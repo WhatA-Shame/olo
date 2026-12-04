@@ -2373,3 +2373,41 @@ export function openCodex(root, opts = {}) {
     },
   });
 }
+
+// 离线导出钩子：把图鉴全部条目（含已格式化的技能文案与 1~15 级裸装属性）
+// 原样吐成 JSON，供 tools/codex-text.mjs 生成纯文本版图鉴。
+// 和 __sfIcon / __sfPortrait 同一套思路：只在被显式调用时才算，不影响运行时。
+if (typeof window !== 'undefined') {
+  window.__codexDump = () => {
+    const entries = buildCodexEntries();
+    return entries.map((e) => {
+      const d = e.def;
+      const out = {
+        id: e.id, name: e.name, title: e.title, role: e.roleName, lane: e.lane,
+        dmgType: e.dmgType, difficulty: e.difficulty, origin: e.origin,
+        one: e.one, why: e.why, live: e.live,
+      };
+      if (d) {
+        out.attackType = d.attackType;
+        out.radius = d.radius;
+        out.base = d.base;
+        out.growth = d.growth;
+        out.tips = d.tips;
+        out.build = pickBuildItems(d).map((id) => ({ id, name: ln[id]?.name || id, cost: ln[id]?.cost ?? null }));
+        out.passive = d.passive
+          ? { name: d.passive.name, brief: d.passive.brief, text: US(d.passive), values: d.passive.values }
+          : null;
+        out.skills = Object.values(d.skills || {}).map((s) => ({
+          slot: s.slot, name: s.name, brief: s.brief, text: US(s),
+          maxLevel: s.maxLevel, cooldown: s.cooldown, manaCost: s.manaCost,
+          values: s.values, cast: s.cast, castTime: s.castTime,
+        }));
+        out.levels = [];
+        for (let lv = 1; lv <= eh; lv++) out.levels.push(f5(d, lv));
+      } else if (e.planned) {
+        out.planned = e.planned;
+      }
+      return out;
+    });
+  };
+}

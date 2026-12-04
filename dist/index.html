@@ -68365,6 +68365,10 @@ function formatSkillRich(text) {
     (t) => t.startsWith("(") ? `<i data-k="${t.includes("\u7269\u653B") ? "ad" : t.includes("\u6CD5\u5F3A") ? "ap" : "hp"}">${t}</i>` : `<b>${t.replace(/\//g, "/<wbr>")}</b>`
   );
 }
+function pickBuildItems(heroDef) {
+  const hasTier2Boots = heroDef.build.some((id2) => ln[id2]?.category === "boots" && ln[id2]?.tier === 2);
+  return heroDef.build.filter((id2) => ln[id2] && !(hasTier2Boots && id2 === "boots")).slice(0, 6);
+}
 function buildCodexEntries() {
   const liveIds = Ml.filter((id2) => id2 in Se);
   for (const id2 of Object.keys(Se)) {
@@ -69952,6 +69956,53 @@ function openCodex(root, opts = {}) {
       opts.onClose?.();
     }
   });
+}
+if (typeof window !== "undefined") {
+  window.__codexDump = () => {
+    const entries = buildCodexEntries();
+    return entries.map((e) => {
+      const d = e.def;
+      const out = {
+        id: e.id,
+        name: e.name,
+        title: e.title,
+        role: e.roleName,
+        lane: e.lane,
+        dmgType: e.dmgType,
+        difficulty: e.difficulty,
+        origin: e.origin,
+        one: e.one,
+        why: e.why,
+        live: e.live
+      };
+      if (d) {
+        out.attackType = d.attackType;
+        out.radius = d.radius;
+        out.base = d.base;
+        out.growth = d.growth;
+        out.tips = d.tips;
+        out.build = pickBuildItems(d).map((id2) => ({ id: id2, name: ln[id2]?.name || id2, cost: ln[id2]?.cost ?? null }));
+        out.passive = d.passive ? { name: d.passive.name, brief: d.passive.brief, text: US(d.passive), values: d.passive.values } : null;
+        out.skills = Object.values(d.skills || {}).map((s) => ({
+          slot: s.slot,
+          name: s.name,
+          brief: s.brief,
+          text: US(s),
+          maxLevel: s.maxLevel,
+          cooldown: s.cooldown,
+          manaCost: s.manaCost,
+          values: s.values,
+          cast: s.cast,
+          castTime: s.castTime
+        }));
+        out.levels = [];
+        for (let lv2 = 1; lv2 <= eh; lv2++) out.levels.push(f5(d, lv2));
+      } else if (e.planned) {
+        out.planned = e.planned;
+      }
+      return out;
+    });
+  };
 }
 
 // src/35-ui-3.js

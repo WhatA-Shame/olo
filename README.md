@@ -46,10 +46,13 @@ olo/
 │  ├─ design-doc.mjs           生成设计表（读 .kart/art.json 里的图标、.kart/portraits 里的风格化头像）
 │  ├─ heroart.mjs              烘英雄立绘 + 抓技能/Buff 图标 → dist/images/hero/、.kart/art.json
 │  ├─ _portraits.mjs           从卡丁车编辑器导出风格化头像（波普撞色 + 网点 + 描边）→ .kart/portraits/
+│  ├─ codexdump.mjs            从运行中的游戏 dump 图鉴原始数据 → .herocheck/codex.json
+│  ├─ codex-text.mjs           把图鉴数据渲染成纯文本 HTML → docs/hero-codex-text.html
 │  └─ build.mjs                用 esbuild 把 src/ 重新打包成 dist/index.html
 ├─ docs/
 │  ├─ ADD-HERO.md              新增英雄手册（接入点清单 + 五个坑）
 │  ├─ hero-design.html         英雄设计表（28 名英雄的定位矩阵 / 技能预设 / Buff / 属性公式，可直接编辑）
+│  ├─ hero-codex-text.html     英雄图鉴纯文本版：全部英雄的属性、成长、技能与数值，供外部评审
 │  ├─ SYMBOLS.md               符号索引：每个顶层绑定 → 所在模块 + 行号 + 用途线索
 │  └─ preview-*.png            运行截图
 ├─ images/beian-gongan.png     页脚备案图标（原页面唯一外部资源）
