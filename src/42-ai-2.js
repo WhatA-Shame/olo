@@ -14,7 +14,7 @@ import { Se, ea, f5, lm } from './02-data.js';
 import { p8, yo } from './21-core-4.js';
 import { kartSpec } from './47-kart.js';
 import { BG, S1, t6 } from './40-ui-8.js';
-import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, hV, jG, kV, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, ye, zk } from './41-ai.js';
+import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, hV, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
 
 class TV {
   interval;
@@ -134,6 +134,8 @@ class TV {
         if (this.heroId === "xuesong" && e5(e, "xuesong_scoop") && xuesongHandleScoop(this)) return;
         // 黄色史莱姆大招滩开期间优先反吸敌人并拖回塔下或队友身边
         if (this.heroId === "slime" && e5(e, "slime_puddle") && slimeHandlePuddle(this)) return;
+        // 智慧磁铁大招升空不可选取期间优先操控落点砸向敌方核心/人堆
+        if (this.heroId === "magnet" && e5(e, "magnet_ult_sky") && magnetHandleSky(this)) return;
         this.dodge() ||
           this.survive() ||
           this.stompPeel() ||
@@ -186,6 +188,7 @@ class TV {
   }
   doTask() {
     if (this.heroId === "monkey" && monkeyAnnoyPeel(this)) return;
+    if (this.heroId === "xuesong" && xuesongSinisterBait(this)) return;
     const t = this.brain.taskOf(this.heroId);
     switch (t.kind) {
       case "jungle":
@@ -780,19 +783,12 @@ class TV {
       }
     const o = !this.nearFoe || this.nearFoeD > 10,
       r = e5(e, "restore");
-    !r &&
-      this.hpR < se.healHp &&
-      o &&
-      !this.inFoeRange &&
-      t.skillReady("heal") &&
-      !e.inCombat &&
-      this.act.castSelf("heal");
     let l =
       this.hpR < this.style.recallHp ||
       (this.manaR < 0.12 && this.hpR < 0.75) ||
       (this.hpR < 0.55 && this.manaR < 0.2);
     if (
-      (l && this.hpR >= 0.2 && (r || (t.skillReady("heal") && o && !e.inCombat)) && (l = !1),
+      (l && this.hpR >= 0.2 && r && (l = !1),
       !l || (this.time < this.fightUntil && this.adv >= 1.3 && this.hpR >= this.style.fleeHp))
     )
       return !1;
@@ -922,13 +918,44 @@ class TV {
       for (const f of this.foes) ye(f.pos, t.pos) <= 4.0 && clustered++;
       if (clustered >= 2) l *= 0.64;
     }
-    // 雪松：有大且目标是非坦克或可抓人时主动找机会贴近铲人
-    if (this.heroId === "xuesong" && s.skillReady("ult") && xuesongPickUltTarget(this, !0)) {
-      l *= 0.65;
+    // 雪松：有大招时极其阴险恶毒，主动蹲草/卡墙/贴塔边勾引，只要能抓到人就果断扑上去颠勺
+    const xsUltReady = this.heroId === "xuesong" && s.skillReady("ult") && this.hpR >= 0.38;
+    if (xsUltReady && (xuesongPickUltTarget(this, !0) || this.friendsNear >= 1 || (this.myStruct && ye(e.pos, this.myStruct.pos) <= 22))) {
+      l *= 0.52;
     }
     // 黄色史莱姆：撞墙窗口或有大招时敢贴脸硬吃控制反吸开团
     if (this.heroId === "slime" && (e5(e, "slime_wall_bounce") || s.skillReady("ult"))) {
       l *= 0.72;
+    }
+    // 娃娃组装员：无位移脆皮法师，没铺够木娃娃不敢硬打；前期绝不顶兵线对点；后期正面团偏谨慎
+    if (this.heroId === "doll") {
+      let dollCnt = 0,
+        hasMega = !1;
+      for (const u of s.allies()) {
+        if (u.kind === "minion" && u.summon && u.summon.ownerId === e.id) {
+          dollCnt++;
+          if (u.summon.mega) hasMega = !0;
+        }
+      }
+      if (dollCnt < 2 && !hasMega) l *= 1.32;
+      else if (dollCnt >= 3 || hasMega) l *= 0.9;
+      if (i < 240 && (this.minionsOnMe > 0 || this.foeMinionsWithin(5.4) >= 2)) l *= 1.42;
+      if (i >= 360 && this.foes.length >= 3) l *= 1.24;
+    }
+    // 暴走骷髅：开着 5 秒无敌敢硬拼；有头分身保命更敢切入；只剩一颗头滚地时优先拉扯保命
+    if (this.heroId === "skeleton") {
+      if (e5(e, "skeleton_invuln")) l *= 0.55;
+      else if (e.skel && e.skel.state === 4) l *= 1.48;
+      else {
+        let hasHead = !1;
+        for (const u of s.allies()) {
+          if (u.kind === "minion" && u.summon && u.summon.ownerId === e.id && u.summon.skelPart === "head") {
+            hasHead = !0;
+            break;
+          }
+        }
+        if (hasHead) l *= 0.84;
+      }
     }
     // 队友配合雪松大招抓回来的目标：果断集火跟上输出
     const xsCaught = e5(t, "xuesong_lifted") || (t.id === this.brain.xsTargetId && i < this.brain.xsTargetUntil);
@@ -949,8 +976,10 @@ class TV {
       u =
         xsCaught
           ? Math.max(13.5, this.engageDist(t))
-          : this.heroId === "paperboy"
-            ? Math.max(8.4, this.engageDist(t))
+          : xsUltReady
+            ? Math.max(11.5, this.engageDist(t))
+            : this.heroId === "paperboy"
+              ? Math.max(8.4, this.engageDist(t))
             : this.heroId === "niumo"
               ? Math.max(6.8, this.engageDist(t))
               : this.engageDist(t),
@@ -1083,6 +1112,45 @@ class TV {
             i.moveDir(sx, sy);
             return;
           }
+        }
+      }
+      i.attack(t.id);
+      return;
+    }
+    if (this.heroId === "doll") {
+      const dist = ye(s.pos, t.pos),
+        meleeFoe = this.meleeThreat() || (t.stats.attackRange < 4 && dist < 5.8 ? t : null),
+        closeFoe = meleeFoe || (this.nearFoe && this.nearFoeD < 5.3 ? this.nearFoe : null);
+      // 自身安全排第一位：任何敌人逼近 5.3m 内或前期兵线在打自己，立刻往后拉开把木娃娃挡在前面
+      const earlyMinionDanger = this.time < 240 && (this.minionsOnMe > 0 || this.foeMinionsWithin(5.0) >= 2) && !this.killable(t);
+      if (closeFoe || earlyMinionDanger) {
+        const threatPos = closeFoe ? closeFoe.pos : t.pos;
+        let rx = s.pos.x - threatPos.x,
+          ry = s.pos.y - threatPos.y;
+        const c = Math.hypot(rx, ry) || 1,
+          f = ye(this.home, s.pos) || 1;
+        rx = rx / c + ((this.home.x - s.pos.x) / f) * 0.65;
+        ry = ry / c + ((this.home.y - s.pos.y) / f) * 0.65;
+        const d = Math.hypot(rx, ry) || 1;
+        ((Ms.x = s.pos.x + (rx / d) * 2.3), (Ms.y = s.pos.y + (ry / d) * 2.3));
+        if (e.walkable(Ms) && !e.enemyStructureCovering(Ms, 0)) {
+          i.moveDir(rx / d, ry / d);
+          return;
+        }
+      }
+      // 攻速冷却期保持在 5.8~6.6m 安全极限射程外拉扯，不向前硬站撸
+      if (dist < 5.7 && a > this.interval * 0.45) {
+        const dx = s.pos.x - t.pos.x,
+          dy = s.pos.y - t.pos.y,
+          c = Math.hypot(dx, dy) || 1,
+          f = ye(this.home, s.pos) || 1,
+          rx = dx / c + ((this.home.x - s.pos.x) / f) * 0.45,
+          ry = dy / c + ((this.home.y - s.pos.y) / f) * 0.45,
+          d = Math.hypot(rx, ry) || 1;
+        ((Ms.x = s.pos.x + (rx / d) * 2.0), (Ms.y = s.pos.y + (ry / d) * 2.0));
+        if (e.walkable(Ms) && !e.enemyStructureCovering(Ms, 0)) {
+          i.moveDir(rx / d, ry / d);
+          return;
         }
       }
       i.attack(t.id);
@@ -1642,12 +1710,11 @@ function HV(n) {
 
 const jk = {
   recall: { type: "self", radius: 0 },
-  heal: { type: "self", radius: 0 },
   flash: { type: "direction", range: ea.flash.range, width: 0 },
 };
 
 function em(n) {
-  return n === "recall" || n === "heal" || n === "flash";
+  return n === "recall" || n === "flash";
 }
 
 const g6 = new WeakMap();
@@ -1679,13 +1746,131 @@ function qk(n, t) {
   return -1;
 }
 
-const Jp = [];
+const Jp = [],
+  FOW_N = 128,
+  FOW_HALF = 64,
+  fowStaticCache = new WeakMap();
+
+function getFowStatic(map, nav) {
+  let st = fowStaticCache.get(map);
+  if (st) return st;
+  const total = FOW_N * FOW_N,
+    wallMask = new Uint8Array(total),
+    bushMask = new Int16Array(total),
+    pt = { x: 0, y: 0 };
+  for (let gy = 0; gy < FOW_N; gy++) {
+    const wy = -FOW_HALF + gy + 0.5;
+    pt.y = wy;
+    const row = gy * FOW_N;
+    for (let gx = 0; gx < FOW_N; gx++) {
+      const wx = -FOW_HALF + gx + 0.5;
+      pt.x = wx;
+      const idx = row + gx;
+      wallMask[idx] = nav.sample(nav.base, wx, wy) < -0.15 ? 1 : 0;
+      bushMask[idx] = qk(map, pt);
+    }
+  }
+  st = { wallMask, bushMask };
+  fowStaticCache.set(map, st);
+  return st;
+}
+
+function createFogState(map, nav) {
+  const st = getFowStatic(map, nav),
+    total = FOW_N * FOW_N,
+    vis = [new Uint8Array(total), new Uint8Array(total)],
+    mkCamps = () =>
+      map.camps.map((c) => ({
+        campId: c.id,
+        alive: !1,
+        respawnIn: c.firstSpawn,
+        known: !0,
+      })),
+    campKnown = [mkCamps(), mkCamps()];
+  return {
+    size: FOW_N,
+    half: FOW_HALF,
+    wallMask: st.wallMask,
+    bushMask: st.bushMask,
+    vis,
+    campKnown,
+    version: 0,
+    lastTime: 0,
+    gridFor(team) {
+      return vis[team === 1 ? 1 : 0];
+    },
+    sample(team, x, y) {
+      const g = vis[team === 1 ? 1 : 0],
+        gx = Math.min(FOW_N - 1, Math.max(0, (x + FOW_HALF) | 0)),
+        gy = Math.min(FOW_N - 1, Math.max(0, (y + FOW_HALF) | 0));
+      return g[gy * FOW_N + gx] / 255;
+    },
+    pointVisible(team, x, y) {
+      const g = vis[team === 1 ? 1 : 0],
+        gx = Math.min(FOW_N - 1, Math.max(0, (x + FOW_HALF) | 0)),
+        gy = Math.min(FOW_N - 1, Math.max(0, (y + FOW_HALF) | 0));
+      return g[gy * FOW_N + gx] >= 96;
+    },
+  };
+}
+
+function stampFowCircle(out, wallMask, bushMask, sx, sy, rad, srcBush, highSight, bushR2) {
+  const r2 = rad * rad,
+    edge = 1.6,
+    innerR = Math.max(0, rad - edge),
+    innerR2 = innerR * innerR,
+    x0 = Math.max(0, Math.floor(sx - rad + FOW_HALF)),
+    x1 = Math.min(FOW_N - 1, Math.ceil(sx + rad + FOW_HALF)),
+    y0 = Math.max(0, Math.floor(sy - rad + FOW_HALF)),
+    y1 = Math.min(FOW_N - 1, Math.ceil(sy + rad + FOW_HALF));
+  for (let gy = y0; gy <= y1; gy++) {
+    const wy = -FOW_HALF + gy + 0.5,
+      dy = wy - sy,
+      dy2 = dy * dy,
+      row = gy * FOW_N;
+    for (let gx = x0; gx <= x1; gx++) {
+      const idx = row + gx;
+      if (out[idx] === 255) continue;
+      const wx = -FOW_HALF + gx + 0.5,
+        dx = wx - sx,
+        d2 = dx * dx + dy2;
+      if (d2 > r2) continue;
+      const cb = bushMask[idx];
+      if (cb >= 0 && !highSight && srcBush !== cb && d2 > bushR2) continue;
+      if (!highSight && d2 > 2.25) {
+        const dist = Math.sqrt(d2),
+          steps = Math.ceil(dist * 1.25);
+        let blocked = !1;
+        for (let k = 1; k < steps; k++) {
+          const t = k / steps,
+            rx = (sx + dx * t + FOW_HALF) | 0,
+            ry = (sy + dy * t + FOW_HALF) | 0;
+          if (rx >= 0 && rx < FOW_N && ry >= 0 && ry < FOW_N && wallMask[ry * FOW_N + rx]) {
+            blocked = !0;
+            break;
+          }
+        }
+        if (blocked) continue;
+      }
+      const val =
+        d2 <= innerR2 ? 255 : Math.min(255, Math.max(0, Math.round(((rad - Math.sqrt(d2)) / edge) * 255)));
+      if (val > out[idx]) out[idx] = val;
+    }
+  }
+}
 
 function x6(n) {
   const t = n.units,
     e = n.map,
     s = n.state.time,
     i = ui.bushReveal * ui.bushReveal;
+  if (!n.fog) {
+    n.fog = createFogState(e, n.nav);
+    n.state.fog = n.fog;
+  }
+  const fog = n.fog,
+    dtFog = Math.max(0, s - fog.lastTime);
+  fog.lastTime = s;
   for (let a = 0; a < t.length; a++) {
     const o = t[a];
     (o.kind === "hero" || o.kind === "minion" || o.kind === "monster") &&
@@ -1693,27 +1878,80 @@ function x6(n) {
   }
   for (const a of [0, 1]) {
     Jp.length = 0;
+    const out = fog.vis[a];
+    out.fill(0);
+    // 友方泉水固定提供稳定基地视野
+    const base = e.bases[a];
+    Jp.push({
+      x: base.fountain.x,
+      y: base.fountain.y,
+      sight: 16,
+      bushId: -1,
+      highSight: !0,
+    });
+    // 大视野单位优先写入，尽量早命中 out[idx] === 255 剪枝
     for (let o = 0; o < t.length; o++) {
       const r = t[o];
-      r.alive && r.team === a && r.rt.sight > 0 && Jp.push(r);
+      if (!r.alive || r.team !== a || r.rt.sight <= 0) continue;
+      if (r.kind === "hero" || r.kind === "tower" || r.kind === "core") {
+        const hs = !!r.rt.highSight;
+        Jp.push({
+          x: r.pos.x,
+          y: r.pos.y,
+          sight: hs ? Math.max(r.rt.sight, 26) : r.rt.sight,
+          bushId: r.bushId,
+          highSight: hs,
+        });
+      }
     }
     for (let o = 0; o < t.length; o++) {
       const r = t[o];
-      if (r.team === a || r.kind === "tower" || r.kind === "core" || r.kind === "monster" || !r.alive) {
+      if (!r.alive || r.team !== a || r.rt.sight <= 0) continue;
+      if (r.kind !== "hero" && r.kind !== "tower" && r.kind !== "core") {
+        const hs = !!r.rt.highSight;
+        Jp.push({
+          x: r.pos.x,
+          y: r.pos.y,
+          sight: hs ? Math.max(r.rt.sight, 26) : r.rt.sight,
+          bushId: r.bushId,
+          highSight: hs,
+        });
+      }
+    }
+    for (let h = 0; h < Jp.length; h++) {
+      const u = Jp[h];
+      stampFowCircle(out, fog.wallMask, fog.bushMask, u.x, u.y, u.sight, u.bushId, u.highSight, i);
+    }
+    for (let o = 0; o < t.length; o++) {
+      const r = t[o];
+      if (r.team === a || r.kind === "tower" || r.kind === "core") {
         r.visible[a] = !0;
         continue;
       }
-      const l = r.bushId >= 0 && r.rt.revealUntil <= s;
-      let c = !1;
       const f = r.pos.x,
         d = r.pos.y;
-      for (let h = 0; h < Jp.length; h++) {
-        const u = Jp[h],
-          m = u.pos.x - f,
-          x = u.pos.y - d,
-          p = m * m + x * x,
-          g = u.rt.highSight ? Math.max(u.rt.sight, 26) : u.rt.sight;
-        if (!(p > g * g) && !(l && !u.rt.highSight && u.bushId !== r.bushId && p > i)) {
+      if (!r.alive) {
+        // 磁铁人死后追击尸体由自身逻辑同步可见性，其余阵亡单位只在视野内显示尸体
+        if (r.heroId === "magnet" && r.h?._mgCorpse?.active) continue;
+        r.visible[a] = fog.pointVisible(a, f, d);
+        continue;
+      }
+      const attackedUs = r.rt.revealTo && r.rt.revealTo[a] > s;
+      let c = !1;
+      if (attackedUs) {
+        c = !0;
+        stampFowCircle(out, fog.wallMask, fog.bushMask, f, d, 3.2, -1, !0, i);
+      } else {
+        const l = r.bushId >= 0 && r.rt.revealUntil <= s;
+        for (let h = 0; h < Jp.length; h++) {
+          const u = Jp[h],
+            m = u.x - f,
+            x = u.y - d,
+            p = m * m + x * x,
+            g = u.sight;
+          if (p > g * g) continue;
+          if (l && !u.highSight && u.bushId !== r.bushId && p > i) continue;
+          if (!u.highSight && p > 2.25 && !n.nav.lineOfSight(u.x, u.y, f, d)) continue;
           c = !0;
           break;
         }
@@ -1723,7 +1961,30 @@ function x6(n) {
         ((h.x = f), (h.y = d), (h.time = s));
       }
     }
+    // 同步本方认知的野区营地状态（史诗野怪全局同步，普通野怪只在看到营地时更新）
+    const campsDef = e.camps,
+      campsReal = n.state.camps,
+      campsKn = fog.campKnown[a];
+    for (let ci = 0; ci < campsDef.length; ci++) {
+      const def = campsDef[ci],
+        real = campsReal[ci],
+        kn = campsKn[ci];
+      if (!real || !kn) continue;
+      if (rn[def.monsterType].epic) {
+        kn.alive = real.alive;
+        kn.respawnIn = real.respawnIn;
+        kn.known = !0;
+      } else if (fog.pointVisible(a, def.pos.x, def.pos.y)) {
+        kn.alive = real.alive;
+        kn.respawnIn = real.respawnIn;
+        kn.known = !0;
+      } else if (!kn.alive) {
+        kn.respawnIn = Math.max(0, kn.respawnIn - dtFog);
+        if (kn.respawnIn <= 0) kn.alive = !0;
+      }
+    }
   }
+  fog.version++;
 }
 
 const GV = 1.6,
@@ -1786,7 +2047,7 @@ class jV {
               ? this.cAlliedHeroes.push(a)
               : (a.kind === "tower" || a.kind === "core") && this.cAlliedStructures.push(a))
           : a.kind === "monster"
-            ? this.cMonsters.push(a)
+            ? a.visible[e] && this.cMonsters.push(a)
             : a.kind === "tower" || a.kind === "core"
               ? this.cEnemyStructures.push(a)
               : a.visible[e] &&
@@ -1819,7 +2080,6 @@ class jV {
   perceivable(t) {
     return (
       t.team === this.team ||
-      t.kind === "monster" ||
       t.kind === "tower" ||
       t.kind === "core" ||
       t.visible[this.team]
@@ -1855,20 +2115,20 @@ class jV {
     return !!e && e.kind === "hero" && e.team === this.team && e.h.controller !== null;
   }
   walkable(t, e) {
-    return this.sim.nav.withNoPoop(this.self.heroId === "maggot", () => this.sim.nav.isFree(t.x, t.y, e ?? this.self.rt.navR));
+    return this.sim.nav.withNoPoop(noPoopUnit(this.self), () => this.sim.nav.isFree(t.x, t.y, e ?? this.self.rt.navR));
   }
   lineClear(t, e, s) {
-    return this.sim.nav.withNoPoop(this.self.heroId === "maggot", () => this.sim.nav.segmentFree(t.x, t.y, e.x, e.y, s ?? this.self.rt.navR));
+    return this.sim.nav.withNoPoop(noPoopUnit(this.self), () => this.sim.nav.segmentFree(t.x, t.y, e.x, e.y, s ?? this.self.rt.navR));
   }
   nearestWalkable(t) {
     const e = { x: t.x, y: t.y };
-    return (this.sim.nav.withNoPoop(this.self.heroId === "maggot", () => this.sim.nav.nearestFree(t.x, t.y, this.self.rt.navR, e)), e);
+    return (this.sim.nav.withNoPoop(noPoopUnit(this.self), () => this.sim.nav.nearestFree(t.x, t.y, this.self.rt.navR, e)), e);
   }
   pathDistance(t) {
     const e = this.self.pos,
       s = this.sim.nav,
       i = this.self.rt.navR;
-    return s.withNoPoop(this.self.heroId === "maggot", () => {
+    return s.withNoPoop(noPoopUnit(this.self), () => {
       if (s.segmentFree(e.x, e.y, t.x, t.y, i)) return Math.hypot(t.x - e.x, t.y - e.y);
       const a = s.findPath(e.x, e.y, t.x, t.y, i);
       if (!a || a.length === 0) return 1 / 0;
@@ -1933,6 +2193,7 @@ class jV {
     return null;
   }
   perceivesPoint(t, e, s) {
+    if (this.sim.fog) return this.sim.fog.pointVisible(this.team, t, e);
     this.refresh();
     const i = VV + s;
     for (const a of this.cAlliedHeroes) {
@@ -1946,6 +2207,12 @@ class jV {
     const t = [];
     for (const e of this.sim.areas)
       e.team === this.team || e.dead || (this.perceivesPoint(e.pos.x, e.pos.y, e.radius) && t.push(e));
+    return t;
+  }
+  alliedAreas() {
+    const t = [];
+    for (const e of this.sim.areas)
+      e.team !== this.team || e.dead || t.push(e);
     return t;
   }
   hostileCones() {
@@ -2169,10 +2436,12 @@ function nu(n, t, e, s, i) {
     slowImmune: !1,
     airborne: null,
     moveMode: Qh,
-    // 装备主动的冷却，按装备栏下标存（6 格）。买/卖装备时对应格会清 0。
-    itemCd: [0, 0, 0, 0, 0, 0],
+    // 装备主动的冷却，按装备栏下标存（前 6 格装备 + 第 7 格专属消耗品格）。买/卖装备时对应格会清 0。
+    itemCd: [0, 0, 0, 0, 0, 0, 0],
     // 消耗品的剩余个数，同样按格存。普通装备这一格恒为 0。
-    itemN: [0, 0, 0, 0, 0, 0],
+    itemN: [0, 0, 0, 0, 0, 0, 0],
+    // 乞讨碗攒下的层数
+    bowlStacks: 0,
     dirX: 0,
     dirY: 0,
     path: null,
@@ -2198,6 +2467,7 @@ function nu(n, t, e, s, i) {
     hitHeroTime: -999,
     hitHeroId: -1,
     revealUntil: -999,
+    revealTo: [-999, -999],
     lastAttackerId: -1,
     thinkAt: 0,
     backdoor: !1,
@@ -2244,7 +2514,6 @@ function KV(n, t, e, s, i, laneIn) {
       s2: f("s2"),
       ult: f("ult"),
       recall: d(ea.recall.cooldown),
-      heal: d(ea.heal.cooldown),
       flash: d(ea.flash.cooldown),
     },
     u = {
@@ -2263,7 +2532,7 @@ function KV(n, t, e, s, i, laneIn) {
       // 占位皮：玩家选的是"角色外观"，技能包还是 heroId 那套。
       // 只给玩家挂，AI 的同类英雄还是原皮，方便对照。
       skin: i ? n.state.config.skin ?? null : null,
-      // 顶着占位皮时名字也跟着换，不然场上一只青蛙顶着"荆轲"很出戏
+      // 顶着占位皮时名字也跟着换，避免模型和名字对不上
       name: (i && kartSpec(n.state.config.skin)?.name) || a.name,
       isPlayer: i,
       // 分路由对局阵容指定（AI 会自由分路），没给就退回英雄的推荐分路
@@ -2279,13 +2548,16 @@ function KV(n, t, e, s, i, laneIn) {
       cs: 0,
       streak: 0,
       skills: h,
-      items: [null, null, null, null, null, null],
+      items: [null, null, null, null, null, null, null],
+      inFountain: !0,
+      boughtConsumables: {},
       respawnIn: 0,
       dmgDealt: 0,
       dmgTaken: 0,
       dmgTower: 0,
       inCombat: !1,
       autoBuy: i && n.state.config.autoBuy === !0,
+      buildIdx: i ? 0 : (a.builds && a.builds.length > 1 ? Math.floor(Math.random() * a.builds.length) : 0),
       buffs: [],
       rt: nu(a.radius, 2, ui.hero, f5(a, 1), u),
       h: {
@@ -2296,6 +2568,12 @@ function KV(n, t, e, s, i, laneIn) {
         atkOrder: !1,
         atkTargetId: -1,
         atkExplicit: !1,
+        atkBufUntil: 0,
+        atkBufPrefer: null,
+        atkBufTargetId: -1,
+        joyX: 0,
+        joyY: 0,
+        joyOn: !1,
         pendingCast: null,
         pendingUntil: 0,
         goldFrac: 0,
@@ -2346,6 +2624,39 @@ function ZV(n, t, e, s, i) {
       buffs: [],
       rt: nu(a.radius, d, ui.minion, { ...l }, f),
       m: { offset: 0, dir: t === 0 ? 1 : -1, goalX: i.x, goalY: i.y, helping: !1, offLane: !1 },
+    };
+  return G0(h, "rt", "m");
+}
+
+function createSummonUnit(n, owner, pos, cfg) {
+  const rad = cfg.radius ?? 0.56,
+    l = Um({
+      maxHp: cfg.maxHp,
+      ad: cfg.ad,
+      armor: cfg.armor ?? 32,
+      mr: cfg.mr ?? 32,
+      attackSpeed: cfg.attackSpeed ?? 0.95,
+      attackRange: cfg.attackRange ?? 1.9,
+      moveSpeed: cfg.moveSpeed ?? 5.05,
+    }),
+    f = {
+      windup: cfg.windup ?? 0.3,
+      dtype: cfg.dtype ?? "magic",
+      visual: cfg.projVisual ?? null,
+      projSpeed: cfg.projSpeed ?? 0,
+      vsStructure: cfg.vsStructure ?? 0.75,
+      vsMinion: 1,
+    },
+    h = {
+      ...su(n, owner.team, pos, cfg.facing ?? owner.facing, rad, l),
+      kind: "minion",
+      team: owner.team,
+      minionType: cfg.minionType ?? "wooddoll",
+      lane: "mid",
+      buffs: [],
+      rt: nu(rad, cfg.weight ?? 1.2, cfg.sight ?? ui.minion, { ...l }, f),
+      m: { offset: 0, dir: owner.team === 0 ? 1 : -1, goalX: pos.x, goalY: pos.y, helping: !1, offLane: !1 },
+      summon: cfg.summon,
     };
   return G0(h, "rt", "m");
 }
@@ -2487,10 +2798,23 @@ function aW(n, t, e) {
   ((s.moveMode = Jh), (s.dirX = t), (s.dirY = e), (s.path = null));
 }
 
+function noPoopUnit(u) {
+  return !!(u && (u.heroId === "maggot" || u.heroId === "dungbeetle" || u.summon?.dbBall));
+}
+
+function dbSteerAngle(cur, want, maxStep) {
+  let diff = want - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (diff > maxStep) diff = maxStep;
+  else if (diff < -maxStep) diff = -maxStep;
+  return cur + diff;
+}
+
 function Ph(n, t, e, s, i) {
   const a = t.rt,
     o = n.nav,
-    noPoop = t.heroId === "maggot";
+    noPoop = noPoopUnit(t);
   o.withNoPoop(noPoop, () => {
     if (
       ((a.goalX = e),
@@ -2517,11 +2841,37 @@ function Yk(n, t, e) {
     i = s.path;
   if (!i) return !1;
   const a = n.nav,
-    noPoop = t.heroId === "maggot",
-    o = t.stats.moveSpeed * e;
+    noPoop = noPoopUnit(t),
+    o = t.stats.moveSpeed * e,
+    tr = s.dbTurnRate || 0;
   let r = o;
   const l = t.pos.x,
     c = t.pos.y;
+  if (tr > 0) {
+    while (s.pathIdx < i.length) {
+      const wp = i[s.pathIdx],
+        wd = Math.hypot(wp.x - t.pos.x, wp.y - t.pos.y);
+      if (wd <= Math.max(0.75, o)) s.pathIdx++;
+      else break;
+    }
+    if (s.pathIdx < i.length) {
+      const m = i[s.pathIdx],
+        want = Math.atan2(m.y - t.pos.y, m.x - t.pos.x);
+      t.facing = dbSteerAngle(t.facing, want, tr * e);
+      const fx = Math.cos(t.facing) * o,
+        fy0 = Math.sin(t.facing) * o;
+      a.withNoPoop(noPoop, () => a.moveWithCollision(t.pos, fx, fy0, s.navR));
+    }
+    const f0 = t.pos.x - l,
+      d0 = t.pos.y - c,
+      h0 = Math.hypot(f0, d0);
+    h0 > 1e-5 && (s.moved = !0);
+    const u0 = s.pathIdx >= i.length;
+    return (
+      !u0 && h0 < o * 0.25 ? ((s.stuck += e), s.stuck > eW && Ph(n, t, s.goalX, s.goalY, !0)) : (s.stuck = 0),
+      u0 ? ((s.path = null), !1) : !0
+    );
+  }
   a.withNoPoop(noPoop, () => {
     for (; r > 1e-6 && s.pathIdx < i.length;) {
       const m = i[s.pathIdx],
@@ -2553,7 +2903,7 @@ function lW(n, t, e) {
     i = n.nav,
     a = -s.dirY,
     o = s.dirX;
-  return i.withNoPoop(t.heroId === "maggot", () => {
+  return i.withNoPoop(noPoopUnit(t), () => {
     const r = i.clearanceAt(t.pos.x, t.pos.y),
       l = i.clearanceAt(t.pos.x + a * t1, t.pos.y + o * t1),
       c = i.clearanceAt(t.pos.x - a * t1, t.pos.y - o * t1);
@@ -2568,13 +2918,22 @@ function cW(n, t, e) {
   if (s.moveMode === Jh) {
     const i = t.stats.moveSpeed * e,
       a = t.pos.x,
-      o = t.pos.y;
-    (n.nav.withNoPoop(t.heroId === "maggot", () => n.nav.moveWithCollision(t.pos, s.dirX * i, s.dirY * i, s.navR)),
-      (t.facing = Math.atan2(s.dirY, s.dirX)));
+      o = t.pos.y,
+      tr = s.dbTurnRate || 0;
+    let mx = s.dirX,
+      my0 = s.dirY;
+    if (tr > 0) {
+      t.facing = dbSteerAngle(t.facing, Math.atan2(s.dirY, s.dirX), tr * e);
+      mx = Math.cos(t.facing);
+      my0 = Math.sin(t.facing);
+    } else {
+      t.facing = Math.atan2(s.dirY, s.dirX);
+    }
+    n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveWithCollision(t.pos, mx * i, my0 * i, s.navR));
     const r = t.pos.x - a,
       l = t.pos.y - o,
       c = r * r + l * l;
-    (c > 1e-10 && (s.moved = !0), c < i * i * b6 * b6 && lW(n, t, i) && (s.moved = !0));
+    (c > 1e-10 && (s.moved = !0), c < i * i * b6 * b6 && tr <= 0 && lW(n, t, i) && (s.moved = !0));
   } else
     s.moveMode === Fm &&
       (s.path === null && Ph(n, t, s.goalX, s.goalY, !1), Yk(n, t, e) || (s.moveMode = Qh));
@@ -2591,7 +2950,7 @@ function dy(n, t, e, s, i) {
     if (c < 0) return;
     if (c < v6) {
       if (t.kind === "hero") Ph(n, t, e, s, !1);
-      else if (n.nav.withNoPoop(t.heroId === "maggot", () => n.nav.segmentFree(t.pos.x, t.pos.y, e, s, a.navR)))
+      else if (n.nav.withNoPoop(noPoopUnit(t), () => n.nav.segmentFree(t.pos.x, t.pos.y, e, s, a.navR)))
         ((a.goalX = e), (a.goalY = s), (a.path = [{ x: e, y: s }]), (a.pathIdx = 0), (a.stuck = 0));
       else return;
     } else Ph(n, t, e, s, !1);
@@ -2610,7 +2969,7 @@ function Kk(n, t, e, s, i) {
   const l = Math.min(r, t.stats.moveSpeed * i),
     c = t.pos.x,
     f = t.pos.y;
-  n.nav.withNoPoop(t.heroId === "maggot", () => n.nav.moveWithCollision(t.pos, (a / r) * l, (o / r) * l, t.rt.navR));
+  n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveWithCollision(t.pos, (a / r) * l, (o / r) * l, t.rt.navR));
   const d = t.pos.x - c,
     h = t.pos.y - f;
   return d * d + h * h > 1e-10 ? ((t.facing = Math.atan2(o, a)), (t.rt.moved = !0), !0) : !1;
@@ -2619,7 +2978,7 @@ function Kk(n, t, e, s, i) {
 function hy(n, t, e, s) {
   const i = t.rt;
   return (
-    n.nav.withNoPoop(t.heroId === "maggot", () => n.nav.nearestFree(e, s, i.navR, t.pos, fy)),
+    n.nav.withNoPoop(noPoopUnit(t), () => n.nav.nearestFree(e, s, i.navR, t.pos, fy)),
     (t.prevPos.x = t.pos.x),
     (t.prevPos.y = t.pos.y),
     (i.path = null),
@@ -2659,7 +3018,7 @@ function Zk(n, t, e, s) {
   i.dash === e &&
     ((i.dash = null),
     e.ignoreWalls &&
-      n.nav.withNoPoop(t.heroId === "maggot", () => {
+      n.nav.withNoPoop(noPoopUnit(t), () => {
         !n.nav.isFree(t.pos.x, t.pos.y, i.navR - 0.05) &&
           n.nav.nearestFree(t.pos.x, t.pos.y, i.navR, t.pos, fy);
       }),
@@ -2690,7 +3049,7 @@ function py(n, t, e) {
     const l = Math.min(i.left, i.speed * e);
     (i.ignoreWalls
       ? ((t.pos.x += i.dirX * l), (t.pos.y += i.dirY * l))
-      : n.nav.withNoPoop(t.heroId === "maggot", () => n.nav.moveStraight(t.pos, i.dirX, i.dirY, l, s.navR)) < l - 1e-4 && (r = "wall"),
+      : n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveStraight(t.pos, i.dirX, i.dirY, l, s.navR)) < l - 1e-4 && (r = "wall"),
       (i.left -= l),
       !r && i.left <= 1e-6 && (r = "arrived"));
   }
@@ -2722,7 +3081,15 @@ function w6(n) {
   if (!n.alive || n.kind === "tower" || n.kind === "core" || n.rt.dash !== null) return !1;
   for (let i = 0; i < n.buffs.length; i++) {
     const id = n.buffs[i].id;
-    if (id === "slime_cling" || id === "slime_puddle" || id === "slime_absorbed") return !1;
+    if (
+      id === "slime_cling" ||
+      id === "slime_puddle" ||
+      id === "slime_absorbed" ||
+      id === "magnet_ult" ||
+      id === "magnet_ult_sky" ||
+      id === "magnet_ult_victim"
+    )
+      return !1;
   }
   return !0;
 }
@@ -2803,11 +3170,15 @@ const uW = 2.5,
     hpPct: 0,
     // 哑铃：最大生命的百分比换成物攻
     hpToAdPct: 0,
-    // 护盾效率 / 治疗加成：给别人套盾、奶人时的乘数
+    // 护盾效率 / 治疗加成 / 技能吸血 / 韧性
     shieldPower: 0,
     healPower: 0,
+    spellVamp: 0,
+    tenacity: 0,
     attackRange: 0,
     armorShred: 0,
+    mrShred: 0,
+    ultCdr: 0,
   };
 
 function gW() {
@@ -2839,7 +3210,11 @@ function gW() {
     (pe.hpToAdPct = 0),
     (pe.shieldPower = 0),
     (pe.healPower = 0),
+    (pe.spellVamp = 0),
+    (pe.tenacity = 0),
     (pe.attackRange = 0),
-    (pe.armorShred = 0));
+    (pe.armorShred = 0),
+    (pe.mrShred = 0),
+    (pe.ultCdr = 0));
 }
-export { RV, Qh, Jh, ry, N3, h6, G0, F3, Ok, CV, LV, NV, Oi, ly, Wk, tu, BV, ql, HV, jk, em, x6, jV, eu, qV, Zo, Xk, XV, KV, ZV, QV, JV, tW, Ss, cy, Ui, fy, Bm, Hl, aW, oW, cW, dy, Kk, hy, uy, iu, py, hW, uW, pW, mW, M6, pe, gW };
+export { RV, Qh, Jh, ry, N3, h6, G0, F3, Ok, CV, LV, NV, Oi, ly, Wk, tu, BV, ql, HV, jk, em, createFogState, x6, jV, eu, qV, Zo, Xk, XV, KV, ZV, createSummonUnit, QV, JV, tW, Ss, cy, Ui, fy, Bm, Hl, aW, oW, cW, dy, Kk, hy, uy, iu, py, hW, uW, pW, mW, M6, pe, gW };

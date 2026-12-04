@@ -327,7 +327,7 @@ const ZH = Jn(`
 .sf-rt__head { position: sticky; top: 0; z-index: 2; height: max(22px, 24u); font-size: var(--sf-fs-xs); letter-spacing: 0.12em; color: var(--sf-c-text-3); background: linear-gradient(180deg, #0d1736 70%, rgba(13, 23, 54, 0)); }
 .sf-rt__head > span { white-space: nowrap; }
 .sf-rt__c { text-align: center; }
-.sf-rt__items-h { width: calc(max(24px, 29u) * 6 + max(3px, 4u) * 5); text-align: center; }
+.sf-rt__items-h { width: calc(max(24px, 29u) * 7 + max(3px, 4u) * 6); text-align: center; }
 .sf-rt__h-short { display: none; }
 .sf-rt__team { display: flex; align-items: center; gap: 14u; height: max(22px, 26u); padding: 0 10u; margin-top: 4u; border-radius: 5u; font-size: var(--sf-fs-xs); letter-spacing: 0.1em; color: var(--sf-c-text-2); background: linear-gradient(90deg, rgba(var(--team-rgb), 0.3), rgba(var(--team-rgb), 0.04) 70%); box-shadow: inset max(3px, 3u) 0 0 rgb(var(--team-rgb)); }
 .sf-rt__team:first-of-type { margin-top: 0; }
@@ -389,7 +389,7 @@ const ZH = Jn(`
   .sf-rt__cell[data-c='cs'], .sf-rt__cell[data-c='tower'], .sf-rt__head > [data-c='cs'], .sf-rt__head > [data-c='tower'] { display: none; }
   .sf-rt__items { gap: 2px; }
   .sf-rt__items .sf-slot { --sf-slot: 22px; }
-  .sf-rt__items-h { width: 142px; }
+  .sf-rt__items-h { width: 166px; }
   .sf-rt__badges .sf-badge { padding: 0 4u; }
   .sf-result__chip:last-child { display: none; }
 }
@@ -569,9 +569,10 @@ function QH(n, t, e, s = {}) {
           return (it.style.setProperty("--v", String(Math.max(0.02, Math.min(1, st)))), it);
         },
         mt = z("span", "sf-rt__items");
-      for (let st = 0; st < 6; st++) {
+      for (let st = 0; st < Math.max(6, F.items.length); st++) {
         const tt = F.items[st] ?? null,
           it = ro(tt ? Po(tt) : null, tt ? { label: ln[tt].name } : {});
+        if (st === 6) it.style.boxShadow = tt ? "0 0 0 1px rgba(255, 196, 86, 0.78)" : "inset 0 0 0 1px rgba(255, 196, 86, 0.28)";
         if (tt) {
           const D = ln[tt];
           ((it.tabIndex = 0), c.push(M0(it, () => uk(D))));
@@ -1060,7 +1061,8 @@ function l$(n, t) {
             z("span", null, ...l("右键"), "点地移动 / 攻击"),
             z("span", null, ...l("空格"), "普攻"),
             z("span", null, ...l("Q", "E", "R"), "技能：按住瞄准，松开施放"),
-            z("span", null, ...l("F", "G", "B"), "闪现 / 疗伤 / 回城"),
+            z("span", null, ...l("F", "B"), "闪现 / 回城"),
+            z("span", null, ...l("G"), "消耗品"),
             z("span", null, ...l("P"), "商店"),
             z("span", null, ...l("Tab"), "战况"),
             z("span", null, ...l("Esc"), "暂停"),
@@ -1111,8 +1113,8 @@ function c$() {
   Zn("sf-hud-overlays", t$);
 }
 
-const A3 = ["s1", "s2", "ult", "recall", "heal", "flash"],
-  N2 = { attack: "空格", s1: "Q", s2: "E", ult: "R", flash: "F", heal: "G", recall: "B" },
+const A3 = ["s1", "s2", "ult", "recall", "flash"],
+  N2 = { attack: "空格", s1: "Q", s2: "E", ult: "R", flash: "F", recall: "B" },
   z4 = { s1: "一技能", s2: "二技能", ult: "大招" },
   R3 = { x: 0.86, y: 0.86 },
   xr = (n, t) => ({
@@ -1126,12 +1128,18 @@ const A3 = ["s1", "s2", "ult", "recall", "heal", "flash"],
     s1: xr(187, F2),
     s2: xr(138.5, F2),
     ult: xr(90, F2),
-    recall: xr(159.5, U2),
-    heal: xr(138.5, U2),
-    flash: xr(117.5, U2),
+    recall: xr(150, U2),
+    flash: xr(124, U2),
+    minion: xr(183, 2.58),
+    tower: xr(95, 2.58),
   },
   O2 = 2.75,
-  F4 = { recall: xr(120, O2), heal: xr(102.5, O2), flash: xr(85, O2) },
+  F4 = {
+    recall: xr(114, O2),
+    flash: xr(90, O2),
+    minion: xr(183, 2.52),
+    tower: xr(153, 2.52),
+  },
   f$ = Jn(`
 .sf-hud__skills { position: absolute; right: var(--hud-r); bottom: calc(var(--hud-b) + var(--hud-lift)); z-index: 3; width: 0; height: 0; }
 .sf-hud__sk {
@@ -1145,11 +1153,14 @@ const A3 = ["s1", "s2", "ult", "recall", "heal", "flash"],
 .sf-hud__sk:focus-visible { outline: none; }
 .sf-hud__sk.is-ult { --d: calc(var(--hud-sk) * 1.07); }
 .sf-hud__sk.is-sum { --d: calc(var(--hud-sk) * 0.74); }
+.sf-hud__sk.is-subatk { --d: calc(var(--hud-sk) * 0.64); display: none; }
+.sf-hud--touch .sf-hud__sk.is-subatk { display: block; }
+.sf-hud.is-no-extra-atk .sf-hud__sk.is-subatk { display: none; }
 .sf-hud__sk.is-atk { --d: calc(var(--hud-sk) * 1.43); }
 .sf-hud__sk.is-down { transform: scale(0.93); }
-/* 竖屏：通用技能键换到大招键上方那组位置(见 LAYOUT_PORTRAIT)；右下技能区随之高出一截，中下的读条 / 提示条跟着上移 */
+/* 竖屏：通用技能键与辅助攻击键换到竖屏不重叠位置(见 F4)；右下技能区随之高出一截，中下的读条 / 提示条跟着上移 */
 @media (orientation: portrait) {
-  .sf-hud__sk.is-sum { right: calc(var(--hud-sk) * var(--xp, var(--x)) - var(--d) / 2); bottom: calc(var(--hud-sk) * var(--yp, var(--y)) - var(--d) / 2); }
+  .sf-hud__sk.is-sum, .sf-hud__sk.is-subatk { right: calc(var(--hud-sk) * var(--xp, var(--x)) - var(--d) / 2); bottom: calc(var(--hud-sk) * var(--yp, var(--y)) - var(--d) / 2); }
   .sf-hud { --hud-ch: calc(var(--hud-sk) * 4.1 + var(--hud-b)); }
 }
 
@@ -1236,7 +1247,65 @@ const A3 = ["s1", "s2", "ult", "recall", "heal", "flash"],
 .sf-hud__sk.is-atk.is-down .sf-hud__atk-face { background: radial-gradient(circle at 50% 38%, #ffe7ad, #b17a2c 62%, #4a2f0c); color: #2b1a04; box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2.5px, calc(var(--d) * 0.04)) #fff4d6, 0 0 calc(var(--d) * 0.36) rgba(255, 214, 130, 0.95); }
 .sf-hud__sk.is-atk.is-forbid .sf-hud__atk-face { filter: grayscale(0.8) brightness(0.65); }
 
-.sf-hud__skills.is-dead .sf-hud__sk { filter: grayscale(1) brightness(0.55); }
+/* 补兵 / 推塔辅助普攻键（仅触控模式显示） */
+.sf-hud__subatk-face {
+  position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; color: #e8f1ff;
+  background: radial-gradient(circle at 50% 35%, rgba(44, 72, 138, 0.94), rgba(11, 20, 48, 0.96) 66%, rgba(5, 9, 22, 0.98));
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.8px, calc(var(--d) * 0.05)) rgba(150, 198, 255, 0.72), 0 calc(var(--d) * 0.06) calc(var(--d) * 0.18) rgba(0, 0, 0, 0.55);
+  transition: box-shadow 0.1s linear, background 0.1s linear;
+}
+.sf-hud__subatk-face > .sf-i { width: 48%; height: 48%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+.sf-hud__sk.is-subatk.is-tower .sf-hud__subatk-face {
+  color: #ffe9b8;
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.8px, calc(var(--d) * 0.05)) rgba(232, 199, 122, 0.8), 0 calc(var(--d) * 0.06) calc(var(--d) * 0.18) rgba(0, 0, 0, 0.55);
+}
+.sf-hud__sk.is-subatk.is-down .sf-hud__subatk-face {
+  background: radial-gradient(circle at 50% 35%, #ffe7ad, #b17a2c 64%, #4a2f0c); color: #2b1a04;
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2px, calc(var(--d) * 0.055)) #fff4d6, 0 0 calc(var(--d) * 0.36) rgba(255, 214, 130, 0.9);
+}
+.sf-hud__sk.is-subatk.is-forbid .sf-hud__subatk-face { filter: grayscale(0.8) brightness(0.6); }
+
+/* 触控端主动装备快捷圆键（拥有主动装备时自动出现在轮盘上方） */
+.sf-hud__actitems {
+  position: absolute; right: calc(var(--hud-sk) * 0.22); bottom: calc(var(--hud-sk) * 4.02); z-index: 3;
+  display: none; flex-direction: row-reverse; align-items: center; gap: calc(var(--hud-sk) * 0.18); pointer-events: none;
+}
+.sf-hud--touch .sf-hud__actitems:not(:empty) { display: flex; }
+@media (orientation: portrait) {
+  .sf-hud__actitems { right: calc(var(--hud-sk) * 0.2); bottom: calc(var(--hud-sk) * 3.85); }
+}
+.sf-hud__actitem {
+  --d: calc(var(--hud-sk) * 0.72); --cd: 0;
+  position: relative; width: var(--d); height: var(--d); padding: 0; margin: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; pointer-events: auto; touch-action: none;
+  transition: transform 0.09s var(--sf-ease-out), filter 0.15s linear;
+}
+.sf-hud__actitem:active { transform: scale(0.92); }
+.sf-hud__actitem-face {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #0a1128;
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2px, calc(var(--d) * 0.05)) rgba(92, 214, 247, 0.85), 0 4u 12u rgba(0, 0, 0, 0.55);
+}
+.sf-hud__actitem-face > svg, .sf-hud__actitem-face > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sf-hud__actitem-cd {
+  --a: calc((1 - var(--cd)) * 360deg);
+  position: absolute; inset: 0; border-radius: 50%; display: none; pointer-events: none;
+  background: conic-gradient(rgba(3, 6, 16, 0) 0deg, rgba(3, 6, 16, 0) calc(var(--a) - 2.5deg), rgba(190, 236, 255, 0.9) var(--a), rgba(3, 6, 16, 0.76) calc(var(--a) + 0.8deg), rgba(3, 6, 16, 0.76) 360deg);
+}
+.sf-hud__actitem.is-cd .sf-hud__actitem-cd { display: block; }
+.sf-hud__actitem.is-cd .sf-hud__actitem-face > svg,
+.sf-hud__actitem.is-cd .sf-hud__actitem-face > img { filter: saturate(0.5) brightness(0.72); }
+.sf-hud__actitem-sec {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font-size: calc(var(--d) * 0.36); font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 1px 2px #000;
+}
+.sf-hud__actitem-cnt {
+  position: absolute; right: -2px; top: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff4d6;
+  background: rgba(8, 14, 34, 0.92); box-shadow: 0 0 0 1px rgba(243, 207, 133, 0.75); pointer-events: none;
+}
+.sf-hud__actitem-cnt:empty { display: none; }
+
+.sf-hud__skills.is-dead .sf-hud__sk, .sf-hud__skills.is-dead .sf-hud__actitem { filter: grayscale(1) brightness(0.55); }
 
 /* 「取消」区：手动瞄准时出现，拖进去松手 = 不放 */
 .sf-hud__cancel {

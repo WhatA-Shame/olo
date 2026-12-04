@@ -222,6 +222,10 @@ const jG = {
     cow: { fleeHp: 0.18, recallHp: 0.3, engage: 0.74, initiator: !0, diveBackline: 0.55, support: !1 },
     monkey: { fleeHp: 0.27, recallHp: 0.36, engage: 0.98, initiator: !1, diveBackline: 0.05, support: !1 },
     slime: { fleeHp: 0.18, recallHp: 0.3, engage: 0.78, initiator: !0, diveBackline: 0.45, support: !1 },
+    magnet: { fleeHp: 0.21, recallHp: 0.34, engage: 0.84, initiator: !0, diveBackline: 0.6, support: !1 },
+    doll: { fleeHp: 0.36, recallHp: 0.44, engage: 1.08, initiator: !1, diveBackline: 0.06, support: !1 },
+    skeleton: { fleeHp: 0.24, recallHp: 0.34, engage: 0.9, initiator: !1, diveBackline: 1.15, support: !1 },
+    dungbeetle: { fleeHp: 0.19, recallHp: 0.3, engage: 0.78, initiator: !0, diveBackline: 0.65, support: !1 },
   },
   se = {
     senseRadius: 15,
@@ -798,11 +802,12 @@ function nV(n, t) {
           return (n.act.castTarget("ult", uTgt.id), !0);
         }
       }
+      // 有大招且手里握着沙子：先往 6.5~8.5 米的目标脸上一铁锹砸减速致盲，再逼近直接大招颠勺
       if (hasSand && wn(n, "s1") && s <= 8.5) return (Bc(n, "s1", t.pos), !0);
       // 保留 2 技能给大招「抓人+撑篙跳回」连招，只有在低血保命或给残血队友套盾时才单独开
-      if (!onPole && wn(n, "s2") && (!wn(n, "ult") || n.hpR < 0.42)) {
-        const lowAlly = n.friends.find((f) => ye(f.pos, e.pos) <= 7.2 && f.hp / f.stats.maxHp < 0.5);
-        if (n.hpR < 0.42 || lowAlly) return (n.act.castSelf("s2"), !0);
+      if (!onPole && wn(n, "s2") && (!wn(n, "ult") || n.hpR < 0.38)) {
+        const lowAlly = n.friends.find((f) => ye(f.pos, e.pos) <= 7.2 && f.hp / f.stats.maxHp < 0.45);
+        if (n.hpR < 0.38 || lowAlly) return (n.act.castSelf("s2"), !0);
       }
       // 进攻/打架时不要乱挖洞堵自己队友的路
       return !1;
@@ -991,6 +996,10 @@ function nV(n, t) {
       if (wn(n, "ult") && s <= 3.6 && (n.hpR < 0.48 || n.foesNear >= 2 || (n.friendsNear >= 1 && s <= 2.9))) {
         return (n.act.castSelf("ult"), !0);
       }
+      // 1 技能被敌人带进敌塔时主动取消脱离
+      if (e5(e, "slime_cling") && n.inEnemyTower && n.hpR < 0.72) {
+        return (n.act.castSelf("s1"), !0);
+      }
       // 1 技能贴身吸附黏住目标（还能防击退）
       if (!e5(e, "slime_cling") && wn(n, "s1") && s <= 5.8 + t.radius) {
         return (n.act.castTarget("s1", t.id), !0);
@@ -1002,7 +1011,428 @@ function nV(n, t) {
       }
       return !1;
     }
+    case "magnet": {
+      if (e5(e, "magnet_ult") || e5(e, "magnet_ult_sky")) return !0;
+      const sticks = e.h?._mgSticks || [];
+      let stuckFoe = null,
+        groundCount = 0;
+      for (let i = 0; i < sticks.length; i++) {
+        const st = sticks[i];
+        if (st.state === "attached" && st.targetId === t.id) stuckFoe = t;
+        else if (st.state === "attached" && st.targetId >= 0) {
+          const v = n.foes.find((f) => f.id === st.targetId);
+          if (v && !stuckFoe) stuckFoe = v;
+        } else if (st.state === "ground") groundCount++;
+      }
+      // 只要有敌方英雄被磁力棒黏住，优先大招强行吸上天暴击开团！
+      if (stuckFoe && wn(n, "ult") && (n.friendsNear >= 1 || n.foesNear >= 2 || stuckFoe.hp / Math.max(1, stuckFoe.stats.maxHp) < 0.72 || n.adv >= 0.95)) {
+        n.v.command({ type: "magnetPull", active: !1 });
+        return (n.act.castSelf("ult"), !0);
+      }
+      // 有磁力棒黏在敌方英雄身上且目标偏远，长按 2 技能往回拖进 1 技能外环射程
+      if (stuckFoe && ye(e.pos, stuckFoe.pos) > 3.6 && ye(e.pos, stuckFoe.pos) <= 13 && !e5(e, "magnet_s1_spin")) {
+        n.v.command({ type: "magnetPull", active: !0 });
+      } else if (groundCount > 0 && !stuckFoe && !e5(e, "magnet_s1_spin")) {
+        n.v.command({ type: "magnetPull", active: !0 });
+      } else if (e.h?._mgPullHeld) {
+        n.v.command({ type: "magnetPull", active: !1 });
+      }
+      // 先抛 Y 形磁力棒
+      if (wn(n, "s2") && sticks.length === 0 && s <= 10.6) {
+        _s(n, t, 0.14, 20.5, Bt);
+        return ($s(n, "s2", Bt), !0);
+      }
+      // 1 技能扭矩甩臂：朝向目标反侧或侧后方起手，确保顺时针甩过 180° 在外环命中！
+      if (wn(n, "s1") && !e5(e, "magnet_s1_spin") && s <= 5.5 + t.radius) {
+        const toAng = Math.atan2(t.pos.y - e.pos.y, t.pos.x - e.pos.x),
+          // 顺时针转 210° (3.66 rad) 后正好砸到目标，所以起手朝向 = toAng - 3.66
+          startAng = toAng - 3.66;
+        return (n.act.castDir("s1", Math.cos(startAng), Math.sin(startAng)), !0);
+      }
+      // 团战人堆即使没黏住也可以开大砸场
+      if (wn(n, "ult") && n.foesNear >= 2 && s <= 4.4 && n.hpR < 0.7) {
+        n.v.command({ type: "magnetPull", active: !1 });
+        return (n.act.castSelf("ult"), !0);
+      }
+      return !1;
+    }
+    case "doll": {
+      const { all: myDolls, small: smallDolls, mega: megaDoll } = dollGetDolls(n);
+      // 自身安全永远排第一：贴脸或低血时优先点脚下 2 技能召回撞退叠盾
+      if (wn(n, "s2") && ((n.nearFoeD < 4.2 && myDolls.length >= 1) || (n.nearFoeD < 5.2 && n.hpR < 0.62) || (n.nearFoeD < 3.4))) {
+        return (n.act.castAt("s2", e.pos), !0);
+      }
+      // 二段拧断发条：巨型木娃娃附近有敌方英雄且残血或过载叠高或人多，果断引爆裂娃娃
+      if (megaDoll && e5(e, "doll_mega_ready") && wn(n, "ult")) {
+        let nearMega = 0;
+        for (let k = 0; k < n.foes.length; k++) ye(n.foes[k].pos, megaDoll.pos) <= 4.4 && nearMega++;
+        const ov = megaDoll.buffs.find((b) => b.id === "doll_mega_overdrive")?.stacks || 0;
+        const lowMega = megaDoll.hp / Math.max(1, megaDoll.stats.maxHp) < 0.35;
+        if (nearMega >= 2 || (nearMega >= 1 && (lowMega || ov >= 5 || t.hp / Math.max(1, t.stats.maxHp) < 0.44))) {
+          return (n.act.castSelf("ult"), !0);
+        }
+      }
+      // 1 技能：发挥短冷却优势保持场上 3 只木娃娃；满 3 只后优先给现有木娃娃拧发条回血超频并打头槌
+      if (wn(n, "s1")) {
+        if (smallDolls.length < 3 && s <= 9.2) {
+          dollPlaceAhead(n, t.pos, smallDolls, Bt);
+          return (Bc(n, "s1", Bt), !0);
+        }
+        const windTarget = dollPickWindupTarget(n, myDolls, t.pos);
+        if (windTarget) return (Bc(n, "s1", windTarget.pos), !0);
+        if (smallDolls.length < 4 && s <= 8.4) {
+          dollPlaceAhead(n, t.pos, smallDolls, Bt);
+          return (Bc(n, "s1", Bt), !0);
+        }
+      }
+      // 大招合体：已有 3 只小木娃娃（或 2 只且团战聚集/残血）时往敌人脚下磁吸合体砸飞
+      if (!megaDoll && !e5(e, "doll_mega_ready") && wn(n, "ult") && s <= 9.6 && (smallDolls.length >= 3 || (smallDolls.length >= 2 && (n.foesNear >= 2 || t.hp / Math.max(1, t.stats.maxHp) < 0.58)))) {
+        _s(n, t, 0.25, 0, Bt);
+        return (Bc(n, "ult", Bt), !0);
+      }
+      // 2 技能向外集火：仅在自身安全（无人贴脸）且有 2 只及以上木娃娃时打出夹击眩晕，避免浪费保命
+      if (wn(n, "s2") && (myDolls.length >= 2 || megaDoll) && s <= 10.2 && (n.nearFoeD >= 4.8 || n.hpR > 0.72)) {
+        _s(n, t, 0.2, 0, Bt);
+        return (Bc(n, "s2", Bt), !0);
+      }
+      return !1;
+    }
+    case "skeleton": {
+      const sk = e.skel,
+        rems = skelGetRemnants(n),
+        s2R = skelS2Range(e),
+        armBf = e.buffs.find((b) => b.id === "skeleton_arm_buff");
+      // 1. 手里拎着拆下来的手臂：敌人想拉开、残血或强化快结束时果断二段砸出去留断臂
+      if (armBf && wn(n, "s1")) {
+        if ((s > 3.5 && s <= 8.2) || (s <= 8.2 && (t.hp < t.stats.maxHp * 0.42 || armBf.timeLeft <= 0.95))) {
+          _s(n, t, 0.14, 18.5, Bt);
+          return (Bc(n, "s1", Bt), !0);
+        }
+      }
+      // 2. 残血或被围殴时有头分身在跳距内，立刻 2 技能跳头开 5 秒无敌反打
+      if (wn(n, "s2") && rems.head.length > 0 && !e5(e, "skeleton_invuln")) {
+        const hd = skelPickRemnant(n, rems.head, s2R, "near", t.pos);
+        if (hd && (n.hpR < 0.46 || n.foesNear >= 2 || (sk && sk.body <= 0) || ye(hd.pos, t.pos) <= 4.4)) {
+          return (Bc(n, "s2", hd.pos), !0);
+        }
+      }
+      // 3. 缺肢体时：先看跳距内有没有对应残躯（已满 1.5 秒可捡）可以直接跳过去捡满血盾，没有则在有胸腔时现长手脚，只剩头时连吐火球
+      const hCap = sk ? sk.headCap || sk.cap : 1,
+        nowT = n.v.state.time;
+      if (sk && (sk.body <= 0 || sk.arm <= 0 || sk.leg <= 0)) {
+        if (wn(n, "s2")) {
+          const needList = (sk.body <= 0 ? rems.body : sk.arm <= 0 ? rems.arm : rems.leg).filter(
+            (u) => nowT >= (u.summon?.bornAt || 0) + 1.4,
+          );
+          const pick = skelPickRemnant(n, needList, s2R, "bestHp", t.pos);
+          if (pick && (!n.v.enemyStructureCovering(pick.pos, 0.4) || n.diving || e5(e, "skeleton_invuln"))) {
+            return (Bc(n, "s2", pick.pos), !0);
+          }
+        }
+        if (sk.body <= 0 && wn(n, "s1") && !armBf && s <= 9.2) {
+          _s(n, t, 0.14, 19.5, Bt);
+          return (Bc(n, "s1", Bt), !0);
+        }
+        if (sk.body > 0 && (sk.arm <= 0 || sk.leg <= 0) && wn(n, "s1") && !armBf && sk.head > hCap * 0.34) {
+          return (n.act.castSelf("s1"), !0);
+        }
+      }
+      // 4. 满身或有头血时，往敌人脚下甩头分身打高额爆发并持续吐火球
+      if (wn(n, "ult") && s <= 9.6 && (!sk || sk.head >= hCap * 0.48) && (rems.head.length === 0 || t.hp < t.stats.maxHp * 0.65 || n.foesNear >= 2)) {
+        _s(n, t, 0.28, 0, Bt);
+        return (Bc(n, "ult", Bt), !0);
+      }
+      // 5. 手臂健全且贴近敌人：拆手臂劈范围平砍
+      if (wn(n, "s1") && !armBf && (!sk || (sk.body > 0 && sk.arm > 0 && sk.leg > 0)) && s <= 4.8) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      // 6. 敌人在普攻范围外：借着追人的断腿或附近残躯 2 技能大跳切入
+      if (wn(n, "s2") && s > 4.2 && rems.all.length > 0) {
+        const gap = skelPickRemnant(n, rems.all, s2R, "near", t.pos);
+        if (gap && ye(gap.pos, t.pos) + 1.8 < s && ye(gap.pos, t.pos) <= 4.5 && (!n.v.enemyStructureCovering(gap.pos, 0.4) || n.diving || e5(e, "skeleton_invuln"))) {
+          return (Bc(n, "s2", gap.pos), !0);
+        }
+      }
+      return !1;
+    }
+    case "dungbeetle": {
+      const pushing = e5(e, "dungbeetle_pushing"),
+        digging = e5(e, "dungbeetle_dig"),
+        inUlt = e5(e, "dungbeetle_ult"),
+        tier = dbAiTier(e);
+      if (inUlt) {
+        if (tier < 4 && wn(n, "ult") && s <= 3.7) return (n.act.castSelf("ult"), !0);
+        return !1;
+      }
+      if (digging) return !1;
+      if (pushing) {
+        if (wn(n, "ult") && s >= 2.6 && s <= 14.0 && (tier >= 3 || n.foesNear >= 2 || (tier >= 2 && n.adv >= 0.9))) {
+          return (n.act.castSelf("ult"), !0);
+        }
+        if (wn(n, "s1") && s <= 15.0 && s >= 2.0 && dbAiFacingToward(e, t.pos, 0.8)) {
+          return (n.act.castSelf("s1"), !0);
+        }
+        return !1;
+      }
+      const parked = dbOwnParkedBalls(n);
+      if (wn(n, "s2")) {
+        for (const b of parked) {
+          const dSelf = ye(e.pos, b.pos),
+            dFoe = ye(b.pos, t.pos);
+          if (dSelf <= 7.4 && dFoe <= s + 1.5 && (!n.v.enemyStructureCovering(b.pos, 0.4) || n.diving)) {
+            return (Bc(n, "s2", b.pos), !0);
+          }
+        }
+        if (s <= 7.2 && s >= 2.6 && n.adv >= 0.9 && (!n.v.enemyStructureCovering(t.pos, 0.4) || n.diving)) {
+          return (Bc(n, "s2", t.pos), !0);
+        }
+      }
+      if (wn(n, "s1") && s >= 5.0 && n.hpR > 0.55) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      return !1;
+    }
   }
+}
+
+function dbAiTier(e) {
+  const bf = e.buffs && e.buffs.find((b) => b.id === "dungbeetle_ball_size");
+  return bf ? bf.stacks : 0;
+}
+
+function dbAiFacingToward(e, pos, minDot = 0.78) {
+  const dx = pos.x - e.pos.x,
+    dy0 = pos.y - e.pos.y,
+    d = Math.hypot(dx, dy0);
+  if (d < 1e-4) return !0;
+  return (Math.cos(e.facing) * dx + Math.sin(e.facing) * dy0) / d >= minDot;
+}
+
+function dbOwnParkedBalls(n) {
+  const id = n.me.id,
+    out = [];
+  for (const u of n.v.allies()) {
+    if (u.kind === "minion" && u.summon && u.summon.ownerId === id && u.summon.dbBall && u.summon.dbPhase === "parked") out.push(u);
+  }
+  return out;
+}
+
+function skelGetRemnants(n) {
+  const e = n.me,
+    all = [],
+    head = [],
+    body = [],
+    arm = [],
+    leg = [];
+  for (const u of n.v.allies()) {
+    if (u.kind !== "minion" || !u.summon || u.summon.ownerId !== e.id || !u.summon.skelPart) continue;
+    all.push(u);
+    const pt = u.summon.skelPart;
+    if (pt === "head") head.push(u);
+    else if (pt === "body") body.push(u);
+    else if (pt === "arm") arm.push(u);
+    else if (pt === "leg") leg.push(u);
+  }
+  return { all, head, body, arm, leg };
+}
+
+function skelS2Range(e) {
+  return !e.skel || e.skel.leg > 0 ? 13.6 : 9.0;
+}
+
+function skelPickRemnant(n, list, maxR, mode, refPos) {
+  const e = n.me;
+  let best = null,
+    bestScore = -1 / 0;
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i],
+      dSelf = ye(e.pos, u.pos);
+    if (dSelf > maxR) continue;
+    let sc = 0;
+    if (mode === "near") {
+      sc = -ye(u.pos, refPos || e.pos);
+    } else if (mode === "bestHp") {
+      sc = (u.hp + u.shield) / Math.max(1, u.stats.maxHp) * 5 - dSelf * 0.25;
+    } else if (mode === "escape") {
+      const dFoe = n.nearFoe ? ye(u.pos, n.nearFoe.pos) : 10,
+        dHome = ye(u.pos, n.home);
+      sc = dFoe * 1.4 - dHome * 0.6 + (u.summon?.skelPart === "head" ? 18 : 0);
+      if (n.v.enemyStructureCovering(u.pos, 0.4)) sc -= 30;
+    }
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = u;
+    }
+  }
+  return best;
+}
+
+function skelManageLimbs(n) {
+  const e = n.me,
+    sk = e.skel;
+  if (!sk || n.v.busy()) return !1;
+  const missing = sk.body <= 0 || sk.arm <= 0 || sk.leg <= 0;
+  if (!missing) return !1;
+  // 缺肢体且安全时，顺路去捡脚边 6.5m 内已快满 1.5 秒可捡的对应残躯
+  const rems = skelGetRemnants(n),
+    nowT = n.v.state.time,
+    needList = (sk.body <= 0 ? rems.body : sk.arm <= 0 ? rems.arm : rems.leg).filter(
+      (u) => nowT >= (u.summon?.bornAt || 0) + 1.1,
+    );
+  if (needList.length > 0 && (!n.nearFoe || n.nearFoeD >= 5.2 || e5(e, "skeleton_invuln"))) {
+    let best = null,
+      bestD = 6.5;
+    for (let i = 0; i < needList.length; i++) {
+      const u = needList[i],
+        d = ye(e.pos, u.pos);
+      if (d < bestD && !n.v.enemyStructureCovering(u.pos, 0.5)) {
+        bestD = d;
+        best = u;
+      }
+    }
+    if (best) {
+      n.act.moveTo(best.pos.x, best.pos.y);
+      n.label = "skel:pickup";
+      return !0;
+    }
+  }
+  // 附近没残躯且胸腔还在、头血健康时，直接 1 技能把缺的手或腿长回来（不能长胸腔）
+  const hCap = sk.headCap || sk.cap;
+  if (sk.body > 0 && (sk.arm <= 0 || sk.leg <= 0) && wn(n, "s1") && !e5(e, "skeleton_arm_buff") && sk.head > hCap * 0.38 && x0(n, "s1") >= 0.18) {
+    return (n.act.castSelf("s1"), (n.label = "skel:regrow"), !0);
+  }
+  return !1;
+}
+
+function dollGetDolls(n) {
+  const e = n.me,
+    all = [],
+    small = [];
+  let mega = null;
+  for (const u of n.v.allies()) {
+    if (u.kind !== "minion" || !u.summon || u.summon.ownerId !== e.id) continue;
+    all.push(u);
+    if (u.summon.mega) mega = u;
+    else small.push(u);
+  }
+  return { all, small, mega };
+}
+
+function dollPlaceAhead(n, refPos, smallDolls, out) {
+  const e = n.me,
+    dx = refPos.x - e.pos.x,
+    dy = refPos.y - e.pos.y,
+    d = Math.hypot(dx, dy) || 1,
+    baseAng = Math.atan2(dy, dx),
+    spread = smallDolls.length === 0 ? 0.32 : smallDolls.length === 1 ? -0.38 : smallDolls.length === 2 ? 0.08 : -0.62,
+    dist = Math.min(8.1, Math.max(2.8, d - 1.1));
+  out.x = e.pos.x + Math.cos(baseAng + spread) * dist;
+  out.y = e.pos.y + Math.sin(baseAng + spread) * dist;
+  // 若该点太靠近已有木娃娃（会误触发上发条而不是现拼），向外侧略偏移
+  for (let k = 0; k < smallDolls.length; k++) {
+    const u = smallDolls[k];
+    if (ye(out, u.pos) < 2.55) {
+      const ang2 = baseAng - spread * 1.4;
+      out.x = e.pos.x + Math.cos(ang2) * Math.min(8.2, Math.max(2.8, dist));
+      out.y = e.pos.y + Math.sin(ang2) * Math.min(8.2, Math.max(2.8, dist));
+      break;
+    }
+  }
+  return out;
+}
+
+function dollPickWindupTarget(n, dolls, refPos) {
+  const e = n.me;
+  let best = null,
+    bestScore = -1 / 0;
+  for (let k = 0; k < dolls.length; k++) {
+    const u = dolls[k];
+    const distSelf = ye(e.pos, u.pos);
+    if (distSelf > 8.4) continue;
+    const hpR = u.hp / Math.max(1, u.stats.maxHp);
+    const left = (u.summon?.expiresAt ?? n.time + 10) - n.time;
+    const overclocked = e5(u, "doll_overclock");
+    const distRef = refPos ? ye(u.pos, refPos) : 4.0;
+    let sc = (u.summon?.mega ? 2.5 : 0) + (1 - hpR) * 3.8 + (overclocked ? -1.4 : 2.2) + (left < 7.5 ? 2.6 : 0) - distRef * 0.45;
+    if (distRef <= 4.6) sc += 2.6;
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = u;
+    }
+  }
+  return best;
+}
+
+function dollManageWorkshop(n) {
+  const e = n.me,
+    t = n.v;
+  if (t.busy()) return !1;
+  const { all: myDolls, small: smallDolls, mega: megaDoll } = dollGetDolls(n);
+  // 1. 有人贴脸优先点脚下 2 技能护主保命
+  if (n.nearFoe && n.nearFoeD < 4.5 && wn(n, "s2") && (myDolls.length >= 1 || n.nearFoeD < 3.4)) {
+    return (n.act.castAt("s2", e.pos), (n.label = "doll:peel"), !0);
+  }
+  // 2. 利用 1 技能短冷却：安全距离持续保持 3 只木娃娃作战；满 3 只后优先给场上木娃娃上发条
+  if (wn(n, "s1") && x0(n, "s1") >= 0.22) {
+    let anchor = null;
+    if (n.nearFoe && n.nearFoeD <= 11.2) anchor = n.nearFoe.pos;
+    else if (n.foeMinions.length > 0) {
+      let bestM = null,
+        bestD = 1 / 0;
+      for (const m of n.foeMinions) {
+        const d = ye(e.pos, m.pos);
+        if (d <= 10.5 && d < bestD) ((bestD = d), (bestM = m));
+      }
+      anchor = bestM ? bestM.pos : null;
+    }
+    if (anchor) {
+      if (smallDolls.length < 3) {
+        dollPlaceAhead(n, anchor, smallDolls, Bt);
+        if (!t.enemyStructureCovering(Bt, 0.3) || n.tankers > 0) {
+          return (Bc(n, "s1", Bt), (n.label = "doll:summon"), !0);
+        }
+      } else {
+        const wind = dollPickWindupTarget(n, myDolls, anchor);
+        const needWind = wind && (!e5(wind, "doll_overclock") || wind.hp < wind.stats.maxHp * 0.82 || (wind.summon?.expiresAt ?? 999) - n.time < 9 || ye(wind.pos, anchor) <= 4.6);
+        if (needWind) {
+          return (Bc(n, "s1", wind.pos), (n.label = "doll:windup"), !0);
+        }
+        if (smallDolls.length < 4 && !megaDoll && x0(n, "s1") >= 0.48) {
+          dollPlaceAhead(n, anchor, smallDolls, Bt);
+          if (!t.enemyStructureCovering(Bt, 0.3) || n.tankers > 0) {
+            return (Bc(n, "s1", Bt), (n.label = "doll:summon4"), !0);
+          }
+        }
+      }
+    }
+  }
+  // 3. 安全时顺手捡地上废零件回蓝减冷却（绝不顶着敌人硬捡）
+  if (n.hpR >= 0.48 && (!n.nearFoe || n.nearFoeD >= 6.4) && !n.inFoeRange && t.alliedAreas) {
+    let bestScrap = null,
+      bestSD = 5.4;
+    for (const ar of t.alliedAreas()) {
+      if (ar.visual !== "doll_scrap_zone" || ar.ownerId !== e.id) continue;
+      const d = ye(e.pos, ar.pos);
+      if (d > bestSD || t.enemyStructureCovering(ar.pos, 0.6)) continue;
+      let unsafe = !1;
+      for (const f of n.foes) {
+        if (ye(f.pos, ar.pos) < 5.8) {
+          unsafe = !0;
+          break;
+        }
+      }
+      if (!unsafe) {
+        bestSD = d;
+        bestScrap = ar;
+      }
+    }
+    if (bestScrap) {
+      n.act.moveTo(bestScrap.pos.x, bestScrap.pos.y);
+      n.label = "doll:scrap";
+      return !0;
+    }
+  }
+  return !1;
 }
 
 function sV(n, t) {
@@ -1102,6 +1532,42 @@ function sV(n, t) {
       if (e5(e, "slime_puddle") && wn(n, "s1") && s <= 2.95 + t.radius) return (n.act.castSelf("s1"), !0);
       if (!e5(e, "slime_cling") && a("s1") && s <= 5.8 + t.radius) return (n.act.castTarget("s1", t.id), !0);
       if (!e5(e, "slime_cling") && a("s2") && s <= 7.5) return (_s(n, t, 0.2, 20, Bt), $s(n, "s2", Bt), !0);
+      return !1;
+    }
+    case "magnet": {
+      if (e5(e, "magnet_ult") || e5(e, "magnet_ult_sky")) return !1;
+      if (wn(n, "s1") && !e5(e, "magnet_s1_spin") && s <= 5.3 + t.radius && a("s1")) {
+        const toAng = Math.atan2(t.pos.y - e.pos.y, t.pos.x - e.pos.x),
+          startAng = s >= 3.0 ? toAng - 3.55 : toAng;
+        return (n.act.castDir("s1", Math.cos(startAng), Math.sin(startAng)), !0);
+      }
+      if (wn(n, "s2") && s <= 10.6 && a("s2")) return (_s(n, t, 0.14, 20.5, Bt), $s(n, "s2", Bt), !0);
+      return !1;
+    }
+    case "doll": {
+      const megaDoll = n.v.allies().find((u) => u.kind === "minion" && u.summon && u.summon.ownerId === e.id && u.summon.mega);
+      if (megaDoll && e5(e, "doll_mega_ready") && wn(n, "ult") && ye(t.pos, megaDoll.pos) <= 4.6)
+        return (n.act.castSelf("ult"), !0);
+      if (wn(n, "s2") && s <= 10.3 && a("s2")) return (_s(n, t, 0.2, 0, Bt), Bc(n, "s2", Bt), !0);
+      if (wn(n, "s1") && s <= 8.5 && a("s1")) return (_s(n, t, 0.2, 0, Bt), Bc(n, "s1", Bt), !0);
+      return !1;
+    }
+    case "skeleton": {
+      const sk = e.skel;
+      if (e5(e, "skeleton_arm_buff") && wn(n, "s1") && s <= 8.2) {
+        return (_s(n, t, 0.14, 18.5, Bt), Bc(n, "s1", Bt), !0);
+      }
+      if (wn(n, "ult") && s <= 9.6 && sk && sk.head * 0.95 >= i * 0.65) {
+        return (_s(n, t, 0.28, 0, Bt), Bc(n, "ult", Bt), !0);
+      }
+      return !1;
+    }
+    case "dungbeetle": {
+      if (e5(e, "dungbeetle_ult") && wn(n, "ult") && s <= 4.1) return (n.act.castSelf("ult"), !0);
+      if (e5(e, "dungbeetle_dig")) return !1;
+      const pushing = e5(e, "dungbeetle_pushing");
+      if (pushing && wn(n, "s1") && s <= 14.5 && dbAiFacingToward(e, t.pos, 0.82)) return (n.act.castSelf("s1"), !0);
+      if (!pushing && wn(n, "s2") && s <= 7.2) return (Bc(n, "s2", t.pos), !0);
       return !1;
     }
   }
@@ -1209,6 +1675,66 @@ function Uk(n, t) {
       if (e5(e, "slime_wall_bounce") && wn(n, "s2") && s <= 10.5) return (_s(n, t, 0.14, 30, Bt), $s(n, "s2", Bt), !0);
       if (!e5(e, "slime_cling") && wn(n, "s1") && x0(n, "s1") >= 0.35 && s <= 5.6 + t.radius && n.adv >= 0.9)
         return (n.act.castTarget("s1", t.id), !0);
+      return !1;
+    }
+    case "magnet": {
+      const sticks = e.h?._mgSticks || [];
+      if (sticks.length > 0 && sticks.some((st) => st.state !== "flying")) {
+        n.v.command({ type: "magnetPull", active: !0 });
+      } else if (e.h?._mgPullHeld) {
+        n.v.command({ type: "magnetPull", active: !1 });
+      }
+      if (wn(n, "s2") && sticks.length === 0 && x0(n, "s2") >= se.pokeMana && s <= 10.4) {
+        _s(n, t, 0.14, 20.5, Bt);
+        return ($s(n, "s2", Bt), !0);
+      }
+      return !1;
+    }
+    case "doll": {
+      const { all: myDolls, small: smallDolls } = dollGetDolls(n);
+      if (wn(n, "s1") && x0(n, "s1") >= 0.22 && s <= 9.2) {
+        if (smallDolls.length < 3) {
+          dollPlaceAhead(n, t.pos, smallDolls, Bt);
+          return (Bc(n, "s1", Bt), !0);
+        }
+        const wind = dollPickWindupTarget(n, myDolls, t.pos);
+        if (wind) return (Bc(n, "s1", wind.pos), !0);
+        if (smallDolls.length < 4 && x0(n, "s1") >= 0.45 && s <= 8.4) {
+          dollPlaceAhead(n, t.pos, smallDolls, Bt);
+          return (Bc(n, "s1", Bt), !0);
+        }
+      }
+      if (wn(n, "s2") && myDolls.length >= 2 && x0(n, "s2") >= 0.42 && s <= 10.0 && n.nearFoeD >= 5.2) {
+        _s(n, t, 0.2, 0, Bt);
+        return (Bc(n, "s2", Bt), !0);
+      }
+      return !1;
+    }
+    case "skeleton": {
+      const sk = e.skel,
+        armBf = e.buffs.find((b) => b.id === "skeleton_arm_buff");
+      if (armBf && wn(n, "s1") && (s > 3.6 || armBf.timeLeft <= 0.85) && s <= 8.2) {
+        return (_s(n, t, 0.14, 18.5, Bt), Bc(n, "s1", Bt), !0);
+      }
+      const hCap = sk ? sk.headCap || sk.cap : 1;
+      if (sk && sk.body > 0 && (sk.arm <= 0 || sk.leg <= 0) && wn(n, "s1") && !armBf && sk.head > hCap * 0.38 && x0(n, "s1") >= 0.2) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (!armBf && wn(n, "s1") && (!sk || (sk.body > 0 && sk.arm > 0 && sk.leg > 0)) && s <= 3.9 && x0(n, "s1") >= se.pokeMana) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      return !1;
+    }
+    case "dungbeetle": {
+      if (e5(e, "dungbeetle_dig") || e5(e, "dungbeetle_ult")) return !1;
+      const pushing = e5(e, "dungbeetle_pushing"),
+        tier = dbAiTier(e);
+      if (!pushing && wn(n, "s1") && x0(n, "s1") >= se.pokeMana && s >= 5.5 && n.hpR > 0.6) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (pushing && tier >= 2 && wn(n, "s1") && s <= 13.5 && x0(n, "s1") >= se.pokeMana && dbAiFacingToward(e, t.pos, 0.85)) {
+        return (n.act.castSelf("s1"), !0);
+      }
       return !1;
     }
   }
@@ -1344,6 +1870,50 @@ function oy(n, t, e) {
         return (n.act.castDir("s2", Bt.x - s.pos.x, Bt.y - s.pos.y), !0);
       return !1;
     }
+    case "magnet": {
+      if (o("s1") && !e5(s, "magnet_s1_spin") && Dd(t, 4.8, Bt) >= a && ye(s.pos, Bt) <= 5.2)
+        return (n.act.castDir("s1", Bt.x - s.pos.x, Bt.y - s.pos.y), !0);
+      return !1;
+    }
+    case "doll": {
+      const { all: myDolls, small: smallDolls } = dollGetDolls(n);
+      if (o("s1") && Dd(t, 2.4, Bt) >= (e ? 1 : 2) && ye(s.pos, Bt) <= 8.4) {
+        if (smallDolls.length < 3) {
+          dollPlaceAhead(n, Bt, smallDolls, Bt);
+          return (n.act.castAt("s1", Bt), !0);
+        }
+        const wind = dollPickWindupTarget(n, myDolls, Bt);
+        if (wind) return (n.act.castAt("s1", wind.pos), !0);
+        if (smallDolls.length < 4) return (n.act.castAt("s1", Bt), !0);
+      }
+      return !1;
+    }
+    case "skeleton": {
+      const sk = s.skel,
+        armBf = s.buffs.find((b) => b.id === "skeleton_arm_buff");
+      if (armBf && wn(n, "s1") && armBf.timeLeft <= 0.8 && Dd(t, 2.4, Bt) >= 1 && ye(s.pos, Bt) <= 8.2) {
+        return (Bc(n, "s1", Bt), !0);
+      }
+      if (!armBf && o("s1") && (!sk || (sk.body > 0 && sk.arm > 0 && sk.leg > 0)) && Dd(t, 3.2, Bt) >= a && ye(s.pos, Bt) <= 4.2) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      return !1;
+    }
+    case "dungbeetle": {
+      if (e5(s, "dungbeetle_dig") || e5(s, "dungbeetle_ult")) return !1;
+      const pushing = e5(s, "dungbeetle_pushing"),
+        tier = dbAiTier(s);
+      if (!pushing && o("s1") && (e || n.foesNear === 0)) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (pushing && tier <= 2 && o("s1") && Dd(t, 2.8, Bt) >= a && ye(s.pos, Bt) <= 10 && dbAiFacingToward(s, Bt, 0.8)) {
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (!pushing && o("s2") && ye(s.pos, r.pos) <= 6.2 && t.length >= a) {
+        return (Bc(n, "s2", r.pos), !0);
+      }
+      return !1;
+    }
   }
 }
 
@@ -1401,15 +1971,25 @@ function a6(n, t, e) {
       return wn(n, "s1", !0) && Kd(n, "s1", t, e, 6.5);
     case "xuesong": {
       const onPole = n.me.buffs.some((b) => b.id === "xuesong_pole"),
-        hasSand = n.me.buffs.some((b) => b.id === "xuesong_sand");
+        hasSand = n.me.buffs.some((b) => b.id === "xuesong_sand"),
+        hasScoop = n.me.buffs.some((b) => b.id === "xuesong_scoop");
+      if (hasScoop) return xuesongHandleScoop(n);
+      // 哪怕在往后撤，只要大招好了且在自家塔附近，直接反手把追兵铲回塔下送走！
+      if (!onPole && i && s && n.hpR >= 0.32 && wn(n, "ult", !0) && n.nearFoeD <= 6.5) {
+        const ownTow = xuesongNearestOwnTower(n, 18);
+        if (ownTow || n.friendsNear >= 1) {
+          n.brain.callFocus(s.id, n.time);
+          return (n.act.castTarget("ult", s.id), !0);
+        }
+      }
       if (onPole && wn(n, "s2", !0)) {
         const a = Math.hypot(t, e) || 1;
         ((Bt.x = n.me.pos.x + (t / a) * 7.2), (Bt.y = n.me.pos.y + (e / a) * 7.2));
         const o = n.v.nearestWalkable(Bt);
         return (n.act.castAt("s2", o), !0);
       }
-      if (!onPole && i && wn(n, "s2", !0)) return (n.act.castSelf("s2"), !0);
       if (hasSand && i && s && n.nearFoeD <= 8.5 && wn(n, "s1", !0)) return (Bc(n, "s1", s.pos), !0);
+      if (!onPole && i && wn(n, "s2", !0)) return (n.act.castSelf("s2"), !0);
       return !1;
     }
     case "stone": {
@@ -1493,6 +2073,55 @@ function a6(n, t, e) {
       if (e5(n.me, "slime_ball_charge") && wn(n, "s2", !0)) return (n.act.castDir("s2", t, e), !0);
       if (wn(n, "ult", !0) && (n.hpR < 0.34 || (i && n.nearFoeD < 4.5 && n.hpR < 0.5))) return (n.act.castSelf("ult"), !0);
       if (wn(n, "s2", !0) && Kd(n, "s2", t, e, 5.2)) return !0;
+      return !1;
+    }
+    case "magnet": {
+      if (n.me.h?._mgPullHeld) n.v.command({ type: "magnetPull", active: !1 });
+      if (wn(n, "ult", !0) && n.hpR < 0.28 && i && n.nearFoeD < 5.5) return (n.act.castSelf("ult"), !0);
+      return !1;
+    }
+    case "doll": {
+      if (i && wn(n, "s2", !0) && n.nearFoeD < 5.4) return (n.act.castAt("s2", n.me.pos), !0);
+      if (i && s && wn(n, "s1", !0) && n.nearFoeD < 6.8) {
+        Bt.x = s.pos.x + (n.me.pos.x - s.pos.x) * 0.45;
+        Bt.y = s.pos.y + (n.me.pos.y - s.pos.y) * 0.45;
+        return (n.act.castAt("s1", Bt), !0);
+      }
+      return !1;
+    }
+    case "skeleton": {
+      const rems = skelGetRemnants(n),
+        s2R = skelS2Range(n.me);
+      if (wn(n, "s2", !0) && rems.all.length > 0) {
+        const esc = skelPickRemnant(n, rems.all, s2R, "escape", n.home);
+        if (esc && (esc.summon?.skelPart === "head" || ye(esc.pos, n.home) + 2.2 < ye(n.me.pos, n.home) || (n.nearFoe && ye(esc.pos, n.nearFoe.pos) > n.nearFoeD + 2.5))) {
+          return (Bc(n, "s2", esc.pos), !0);
+        }
+      }
+      return !1;
+    }
+    case "dungbeetle": {
+      if (e5(n.me, "dungbeetle_ult")) return !1;
+      if (wn(n, "s2", !0)) {
+        const pushing = e5(n.me, "dungbeetle_pushing"),
+          maxR = pushing ? 12.2 : 7.3,
+          parked = dbOwnParkedBalls(n);
+        let bestBall = null,
+          bestHomeD = ye(n.me.pos, n.home) - 1.5;
+        for (const b of parked) {
+          if (ye(n.me.pos, b.pos) <= maxR) {
+            const hd = ye(b.pos, n.home);
+            if (hd < bestHomeD) {
+              bestHomeD = hd;
+              bestBall = b;
+            }
+          }
+        }
+        if (bestBall) return (Bc(n, "s2", bestBall.pos), !0);
+        const a = Math.hypot(t, e) || 1;
+        ((Bt.x = n.me.pos.x + (t / a) * (maxR - 0.6)), (Bt.y = n.me.pos.y + (e / a) * (maxR - 0.6)));
+        return (Bc(n, "s2", Bt), !0);
+      }
       return !1;
     }
   }
@@ -1583,6 +2212,10 @@ function oV(n, t, e) {
     h < o && ((o = h), (a = f));
   }
   if (!a || (!i.busy() && Uk(n, a) && (n.label = "poke"), t)) return !1;
+  // 娃娃组装员是无位移脆皮法师：对线期绝不顶着敌方兵线走上去普攻换血，靠木娃娃消耗即可
+  if (n.heroId === "doll" && (n.aggroMinions >= 2 || n.foeMinionsWithin(6.2) >= 2 || ye(s.pos, a.pos) < 5.6 || (n.time < 240 && n.foeMinions.length >= 3))) {
+    return !1;
+  }
   const r = ye(s.pos, a.pos) - a.radius,
     l = s.stats.attackRange,
     c = 3 + Math.floor(s.level / 3);
@@ -1624,7 +2257,7 @@ function E1(n, t, e) {
     f = i.total(t),
     d = i.prog(a, t, s.pos.x, s.pos.y),
     h = e === "lane" ? iV(n) : null,
-    u = n.ranged ? Math.max(2.5, r - 2.2) : n.style.support ? 1.6 : 1,
+    u = n.heroId === "doll" ? Math.max(4.6, r - 0.8) : n.ranged ? Math.max(2.5, r - 2.2) : n.style.support ? 1.6 : 1,
     m = o.allyFront >= o.ownP - 6 ? o.allyFront : -1,
     x = o.enemyFront,
     p = ZG(d, o.ownP + 2.5, Math.max(o.ownP + 2.5, f * 0.5 - 4));
@@ -1687,17 +2320,11 @@ function E1(n, t, e) {
   }
   if (n.heroId === "stone" && stoneLaneWorkout(n, e)) return;
   if (n.heroId === "xuesong") {
-    if (!e5(s, "xuesong_scoop") && !n.v.busy() && wn(n, "ult")) {
-      const uTgt = xuesongPickUltTarget(n, !1);
-      if (uTgt) {
-        n.brain.callFocus(uTgt.id, n.time);
-        n.act.castTarget("ult", uTgt.id);
-        n.label = "xuesong:ult-pick";
-        return;
-      }
-    }
+    if (xuesongSinisterBait(n)) return;
     if (xuesongPlanPit(n, t, e)) return;
   }
+  if (n.heroId === "doll" && dollManageWorkshop(n)) return;
+  if (n.heroId === "skeleton" && skelManageLimbs(n)) return;
   const b = aV(n, h, v);
   if (b.kill) {
     (n.act.attack(b.kill.id), (n.label = `${e}:lasthit`));
@@ -1931,6 +2558,10 @@ const pV = {
     cow: { cast_s1: "s1", cast_s2: "s2", leap: "s2", cast_ult: "ult" },
     monkey: { cast_s1: "s1", cast_s2: "s2", cast_ult: "ult" },
     slime: { cast_s1: "s1", cast_s2: "s2", dash: "s2", cast_ult: "ult" },
+    magnet: { cast_s1: "s1", cast_s2: "s2", cast_ult: "ult" },
+    doll: { cast_s1: "s1", cast_s2: "s2", cast_ult: "ult" },
+    skeleton: { cast_s1: "s1", cast_s2: "s2", leap: "s2", cast_ult: "ult" },
+    dungbeetle: { cast_s1: "s1", cast_s2: "s2", dash: "s2", leap: "s2", cast_ult: "ult" },
   },
   mV = 20,
   gV = 10,
@@ -2165,7 +2796,7 @@ class yV {
   refreshEpic(t) {
     const e = t.time;
     if (this.epicCamp >= 0) {
-      (!this.epicMonster(t, this.epicCamp) || e - this.epicSince > 50 || this.turtle) &&
+      (!t.state.camps[this.epicCamp]?.alive || e - this.epicSince > 50 || this.turtle) &&
         ((this.epicCamp = -1), (this.epicRetryAt = e + 12));
       return;
     }
@@ -2174,11 +2805,11 @@ class yV {
     const s = t.scoreboard();
     for (const i of t.map.camps) {
       if (!rn[i.monsterType].epic) continue;
-      const a = this.epicMonster(t, i.id);
-      if (!a) {
+      if (!t.state.camps[i.id]?.alive) {
         this.epicLastHp.delete(i.id);
         continue;
       }
+      const a = this.epicMonster(t, i.id);
       const o = i.monsterType === "star_colossus",
         r = o ? se.colossusHeroes : se.drakeHeroes,
         l = o ? se.colossusLevel : se.drakeLevel;
@@ -2195,10 +2826,13 @@ class yV {
       if (c < r || f / c < l) continue;
       let d = 0;
       for (const p of t.enemyHeroes()) ye(p.pos, i.pos) < 20 && d++;
-      const h = this.epicLastHp.get(i.id) ?? a.hp;
-      this.epicLastHp.set(i.id, a.hp);
-      const u = a.hp < h - 1 && a.hp < a.stats.maxHp * 0.9,
-        m = this.aliveAllies - this.aliveFoes;
+      let u = !1;
+      if (a) {
+        const h = this.epicLastHp.get(i.id) ?? a.hp;
+        this.epicLastHp.set(i.id, a.hp);
+        u = a.hp < h - 1 && a.hp < a.stats.maxHp * 0.9;
+      }
+      const m = this.aliveAllies - this.aliveFoes;
       let x = !1;
       if (
         (u
@@ -2401,8 +3035,12 @@ const f6 = {
     cow: { slot: "s2", reach: 7.5 },
     monkey: { slot: "s2", reach: 9.0 },
     slime: { slot: "s2", reach: 8.5 },
+    magnet: { slot: "s2", reach: 10.6 },
+    doll: null,
+    skeleton: { slot: "s2", reach: 10.5 },
+    dungbeetle: { slot: "s1", reach: 10.5 },
   },
-  d6 = { panyue: 1.2, chijin: 0.7, niumo: 0.7, xingli: 0.8, fengling: 0.6, yeque: 0.9, xuesong: 0.85, stone: 0.85, horseman: 0.75, cow: 0.85, monkey: 0.85, slime: 0.9 };
+  d6 = { panyue: 1.2, chijin: 0.7, niumo: 0.7, xingli: 0.8, fengling: 0.6, yeque: 0.9, xuesong: 0.85, stone: 0.85, horseman: 0.75, cow: 0.85, monkey: 0.85, slime: 0.9, magnet: 0.9, doll: 0.85, skeleton: 0.95, dungbeetle: 0.95 };
 function monkeyOwnPeels(n) {
   const e = n.me,
     areas = n.v.sim ? n.v.sim.areas : [],
@@ -2720,50 +3358,225 @@ function stoneLaneWorkout(n, mode) {
   return !1;
 }
 
-// 雪松大招选人（支持隔墙抓取）：前期抓无位移/残血拉回塔下，中后期团战优先抓一切非坦克 C 位
+// 查找离雪松最近的己方存活防御塔（在指定距离内）
+function xuesongNearestOwnTower(n, maxDist = 28) {
+  const e = n.me,
+    structs = n.v.alliedStructures();
+  let best = null,
+    bestD = maxDist;
+  for (let i = 0; i < structs.length; i++) {
+    const s = structs[i];
+    if (!s.alive || s.kind !== "tower") continue;
+    const d = ye(e.pos, s.pos);
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
+// 查找己方水晶坐标（优先真实水晶，兜底基地）
+function xuesongOwnCorePos(n) {
+  const structs = n.v.alliedStructures();
+  for (let i = 0; i < structs.length; i++) {
+    if (structs[i].alive && structs[i].kind === "core") return structs[i].pos;
+  }
+  return n.home;
+}
+
+// 查找队友最密集的方向/中心（用于野区大招往队友多的地方扔）
+function xuesongDensestAllies(n, maxRange = 28) {
+  const e = n.me,
+    allies = n.v.allies(),
+    cands = [];
+  for (let i = 0; i < allies.length; i++) {
+    const a = allies[i];
+    if (a.kind !== "hero" || !a.alive || a.id === e.id) continue;
+    const d = ye(e.pos, a.pos);
+    if (d <= maxRange) cands.push(a);
+  }
+  if (cands.length === 0) return { count: 0, weight: 0, x: n.home.x, y: n.home.y };
+  let bestCount = 0,
+    bestWeight = -1,
+    bestX = cands[0].pos.x,
+    bestY = cands[0].pos.y;
+  for (let i = 0; i < cands.length; i++) {
+    const center = cands[i];
+    let cnt = 0,
+      wSum = 0,
+      sx = 0,
+      sy = 0;
+    for (let k = 0; k < cands.length; k++) {
+      const a = cands[k];
+      if (ye(center.pos, a.pos) > 9.5) continue;
+      const role = Se[a.heroId]?.role,
+        w = role === "marksman" || role === "mage" ? 1.55 : role === "assassin" ? 1.35 : 1.0;
+      cnt++;
+      wSum += w;
+      sx += a.pos.x * w;
+      sy += a.pos.y * w;
+    }
+    // 同人数时优先离自己更近且火力更猛的队友群
+    const cx = sx / Math.max(1e-4, wSum),
+      cy = sy / Math.max(1e-4, wSum),
+      score = cnt * 3.0 + wSum - ye(e.pos, { x: cx, y: cy }) * 0.08;
+    if (cnt > bestCount || (cnt === bestCount && score > bestWeight)) {
+      bestCount = cnt;
+      bestWeight = score;
+      bestX = cx;
+      bestY = cy;
+    }
+  }
+  return { count: bestCount, weight: bestWeight, x: bestX, y: bestY };
+}
+
+// 雪松大招选人（极其阴险恶毒：隔墙偷袭、塔边勾引、专抓脆皮/残血/被沙子减速致盲的倒霉蛋）
 function xuesongPickUltTarget(n, inFight) {
   const e = n.me,
-    early = n.brain.phase === "lane" || n.time < 420,
-    nearTower = n.myStruct && ye(e.pos, n.myStruct.pos) <= 15.5,
-    hasTeam = n.friendsNear >= 1;
-  if (!nearTower && !hasTeam && !inFight) return null;
+    ownTow = xuesongNearestOwnTower(n, 22),
+    nearTower = !!ownTow,
+    allyCluster = xuesongDensestAllies(n, 20),
+    hasTeam = allyCluster.count >= 1;
   let best = null,
     bestScore = -1e9;
   for (let i = 0; i < n.foesAll.length; i++) {
     const f = n.foesAll[i],
       d = ye(e.pos, f.pos);
     if (d > 6.5 || !f.alive || f.rt?.untargetable) continue;
-    const role = Se[f.heroId].role,
+    const role = Se[f.heroId]?.role,
       hpR = f.hp / f.stats.maxHp,
-      noDash = XS_NO_DASH.has(f.heroId);
+      noDash = XS_NO_DASH.has(f.heroId),
+      blindedOrSlowed = e5(f, "blind") || e5(f, "slow"),
+      foeNearOwnTow = ownTow && ye(f.pos, ownTow.pos) <= 15.5;
+    // 没塔没队友且对方满血坦克时不瞎交大；但只要有塔/有队友/对方半血以下，见人就阴！
+    if (!nearTower && !hasTeam && !inFight && hpR > 0.58) continue;
     let sc = 0;
-    if (early && nearTower && !hasTeam) {
-      // 前期在自家塔附近，专挑无位移或残血目标拉回塔下堵起来打
-      if (!noDash && hpR > 0.68) continue;
-      sc = (noDash ? 4.5 : 0) + (1 - hpR) * 5 + (role !== "tank" ? 2.2 : -2.5);
+    if (role === "tank") {
+      const hasBetter = n.foesAll.some((o) => o.alive && !o.rt?.untargetable && Se[o.heroId]?.role !== "tank" && ye(e.pos, o.pos) <= 7.2);
+      if (hasBetter) continue;
+      if (!nearTower && !hasTeam && hpR > 0.42) continue;
+      sc = 2.6 + (1 - hpR) * 4.0 + (foeNearOwnTow ? 2.4 : 0);
     } else {
-      // 中后期团战 / 有队友配合：只要不是坦克就往死里抓，最优先远程 C 位
-      if (role === "tank") {
-        if (hpR > 0.35 || n.foesAll.some((o) => o.alive && Se[o.heroId].role !== "tank" && ye(e.pos, o.pos) <= 7.5)) continue;
-        sc = 1.2 + (1 - hpR) * 3;
-      } else {
-        sc =
-          (role === "marksman" || role === "mage" ? 7.5 : role === "assassin" ? 6.2 : 4.5) +
-          (noDash ? 1.8 : 0) +
-          (1 - hpR) * 2.5;
-      }
+      sc =
+        (role === "marksman" || role === "mage" ? 8.5 : role === "assassin" ? 7.2 : 5.4) +
+        (noDash ? 2.2 : 0.6) +
+        (1 - hpR) * 3.5;
     }
-    // 隔墙抓人往往是必杀偷袭，额外加分
-    if (!n.v.lineClear(e.pos, f.pos)) sc += 1.6;
+    // 靠近自家塔边、中了沙子致盲减速、或者隔墙卡视野偷袭——必抓无疑！
+    if (foeNearOwnTow) sc += 3.2;
+    else if (nearTower) sc += 1.8;
+    if (blindedOrSlowed) sc += 2.2;
+    if (!n.v.lineClear(e.pos, f.pos)) sc += 2.6;
+    if (allyCluster.count >= 2) sc += 1.6;
     if (sc > bestScore) {
       bestScore = sc;
       best = f;
     }
   }
-  return bestScore >= 3.2 ? best : null;
+  return bestScore >= 2.8 ? best : null;
 }
 
-// 雪松大招举起敌人后的完整连招：喊队友集火 -> 2 技能好了直接撑篙跳回塔下/人堆 -> 憋到控制最大再丢回去
+// 有大招的雪松老师极其阴险恶毒：蹲草卡墙、沙子留人、故意贴塔边诱敌，一进 6.5 米直接颠勺带回塔下/人堆
+function xuesongSinisterBait(n) {
+  const e = n.me,
+    v = n.v;
+  if (n.heroId !== "xuesong" || v.busy() || e5(e, "xuesong_scoop") || e5(e, "xuesong_pole") || !wn(n, "ult")) return !1;
+  // 1. 有人已经在 6.5 米内（含隔墙）：立刻毫不留情直接颠勺！
+  const instantTgt = xuesongPickUltTarget(n, !0);
+  if (instantTgt) {
+    n.brain.callFocus(instantTgt.id, n.time);
+    n.act.castTarget("ult", instantTgt.id);
+    n.label = "xuesong:ult-ambush";
+    return !0;
+  }
+  if (n.hpR < 0.42) return !1;
+  const ownTow = xuesongNearestOwnTower(n, 22),
+    allyCluster = xuesongDensestAllies(n, 18);
+  if (!ownTow && allyCluster.count < 1) return !1;
+  // 2. 挑一个 6.5~11.5 米内最肥的猎物（优先脆皮、无位移、靠近自家塔的人）
+  let prey = null,
+    preyScore = -1e9;
+  for (let i = 0; i < n.foesAll.length; i++) {
+    const f = n.foesAll[i];
+    if (!f.alive || f.rt?.untargetable) continue;
+    const d = ye(e.pos, f.pos);
+    if (d <= 6.5 || d > 11.5) continue;
+    const role = Se[f.heroId]?.role;
+    if (role === "tank" && f.hp / f.stats.maxHp > 0.55) continue;
+    if (v.enemyStructureCovering(f.pos, 1.0) !== null) continue;
+    const sc =
+      (role === "marksman" || role === "mage" ? 6.5 : role === "assassin" ? 5.2 : 3.5) +
+      (XS_NO_DASH.has(f.heroId) ? 1.8 : 0) +
+      (1 - f.hp / f.stats.maxHp) * 3 -
+      d * 0.45 +
+      (ownTow && ye(f.pos, ownTow.pos) <= 16.5 ? 2.8 : 0);
+    if (sc > preyScore) {
+      preyScore = sc;
+      prey = f;
+    }
+  }
+  if (!prey || preyScore < 1.5) return !1;
+  const preyD = ye(e.pos, prey.pos);
+  // 3. 手里握着满锹沙子且目标在 8.5 米内：先一铁锹沙子砸减速致盲，留住直接走上去大招铲走！
+  if (e5(e, "xuesong_sand") && wn(n, "s1") && preyD <= 8.5) {
+    Bc(n, "s1", prey.pos);
+    n.label = "xuesong:sand-trap";
+    return !0;
+  }
+  // 4. 看看身边有没有顺路的草丛可以蹲着阴人（在猎物 6~9.5 米、且草丛离自己不远、不在敌方塔下）
+  if (preyD >= 7.2 && preyD <= 10.8 && v.bushAt(e.pos) < 0) {
+    let ambushBush = null,
+      bestBushScore = -1e9;
+    const stepAng = Math.atan2(prey.pos.y - e.pos.y, prey.pos.x - e.pos.x);
+    for (let a = -1.1; a <= 1.11; a += 0.55) {
+      for (let r = 2.4; r <= 5.4; r += 1.5) {
+        const pt = { x: e.pos.x + Math.cos(stepAng + a) * r, y: e.pos.y + Math.sin(stepAng + a) * r };
+        if (v.bushAt(pt) < 0 || !v.walkable(pt, 0.5) || v.enemyStructureCovering(pt, 0.8) !== null) continue;
+        const dPrey = ye(pt, prey.pos);
+        if (dPrey > 8.6 || dPrey < 4.5) continue;
+        const bSc = 10 - dPrey - r * 0.45 + (ownTow && ye(pt, ownTow.pos) <= 17 ? 2.5 : 0);
+        if (bSc > bestBushScore) {
+          bestBushScore = bSc;
+          ambushBush = pt;
+        }
+      }
+    }
+    if (ambushBush) {
+      n.act.moveTo(ambushBush.x, ambushBush.y);
+      n.label = "xuesong:bush-lurk";
+      return !0;
+    }
+  }
+  // 5. 如果已经在草丛里且猎物正靠近：原地憋着阴他，等他再走近一点直接出手；否则主动鬼祟摸近到 6.1 米抓人！
+  if (v.bushAt(e.pos) >= 0 && preyD <= 8.4) {
+    // 若猎物没往这边走，慢慢摸出草丛边缘直接扣大
+    const tx = prey.pos.x - e.pos.x,
+      ty = prey.pos.y - e.pos.y,
+      tl = Math.hypot(tx, ty) || 1;
+    const edgePt = { x: e.pos.x + (tx / tl) * Math.max(0.8, preyD - 6.0), y: e.pos.y + (ty / tl) * Math.max(0.8, preyD - 6.0) };
+    if (v.enemyStructureCovering(edgePt, 0.6) === null) {
+      n.act.moveTo(edgePt.x, edgePt.y);
+      n.label = "xuesong:bush-stalk";
+      return !0;
+    }
+  }
+  // 6. 顺势贴近到 6.1 米直接抓（确保不进敌方塔、且不会被敌方多人反杀）
+  const stalkPt = {
+    x: prey.pos.x + ((e.pos.x - prey.pos.x) / Math.max(0.1, preyD)) * 5.8,
+    y: prey.pos.y + ((e.pos.y - prey.pos.y) / Math.max(0.1, preyD)) * 5.8,
+  };
+  if (v.enemyStructureCovering(stalkPt, 1.0) === null && (ownTow || n.adv >= 0.85 || allyCluster.count >= 1)) {
+    n.act.moveTo(stalkPt.x, stalkPt.y);
+    n.label = "xuesong:ult-stalk";
+    return !0;
+  }
+  return !1;
+}
+
+// 雪松大招举起敌人后的完整阴险连招：
+// - 在线上：多数情况往自家塔下狂奔（配 2 技能撑篙带人跳 7.3 米进塔），尽量往自家水晶方向满距离狠扔！
+// - 在野区：往队友最密集的方向狂奔并满距离扔进队友堆里群殴！
 function xuesongHandleScoop(n) {
   const e = n.me,
     v = n.v,
@@ -2772,76 +3585,131 @@ function xuesongHandleScoop(n) {
   const scoopLeft = scoopBuf.timeLeft,
     onPole = e5(e, "xuesong_pole"),
     tid = e.h?._xsScoopId ?? -1;
-  // 计算最阴间的丢人目的地：有队友优先丢回自家输出人堆，前期塔下优先丢回自家防御塔内+沙坑后
-  let dropX = n.home.x,
-    dropY = n.home.y,
-    hasDrop = !1;
-  let ax = 0,
-    ay = 0,
-    aw = 0;
-  for (let i = 0; i < n.friends.length; i++) {
-    const f = n.friends[i],
-      fd = ye(e.pos, f.pos);
-    if (fd > 17) continue;
-    const role = Se[f.heroId].role,
-      w = role === "marksman" || role === "mage" ? 2.2 : 1.4;
-    ((ax += f.pos.x * w), (ay += f.pos.y * w), (aw += w));
+
+  // 判断在线上还是野区（距离最近分路中心线 > 8.5 米即视为野区）
+  n.geo.nearestLane(e.pos.x, e.pos.y);
+  const inJungle = n.geo.lateral > 8.5,
+    corePos = xuesongOwnCorePos(n),
+    ownTower = xuesongNearestOwnTower(n, 30),
+    allyCluster = xuesongDensestAllies(n, 28);
+
+  let runX = corePos.x,
+    runY = corePos.y,
+    throwDirX = corePos.x - e.pos.x,
+    throwDirY = corePos.y - e.pos.y;
+
+  if (inJungle) {
+    // 野区：优先往队友最多的方向跑、往队友最多的方向扔！
+    if (allyCluster.count >= 1) {
+      runX = allyCluster.x;
+      runY = allyCluster.y;
+      throwDirX = allyCluster.x - e.pos.x;
+      throwDirY = allyCluster.y - e.pos.y;
+    } else if (ownTower) {
+      // 野区附近完全没队友时，往最近自家塔下拖并往水晶方向扔
+      const hx = corePos.x - ownTower.pos.x,
+        hy = corePos.y - ownTower.pos.y,
+        hl = Math.hypot(hx, hy) || 1;
+      runX = ownTower.pos.x + (hx / hl) * 2.8;
+      runY = ownTower.pos.y + (hy / hl) * 2.8;
+      throwDirX = corePos.x - e.pos.x;
+      throwDirY = corePos.y - e.pos.y;
+    }
+  } else {
+    // 在线上：多数情况下往自家塔下跑，且尽量往自家水晶方向扔！
+    if (ownTower) {
+      const hx = corePos.x - ownTower.pos.x,
+        hy = corePos.y - ownTower.pos.y,
+        hl = Math.hypot(hx, hy) || 1,
+        // 塔下偏自家水晶一侧 3.0 米，确保目标落地必吃塔伤且逃不出去
+        towerDeepX = ownTower.pos.x + (hx / hl) * 3.0,
+        towerDeepY = ownTower.pos.y + (hy / hl) * 3.0,
+        distToTower = ye(e.pos, ownTower.pos),
+        distSelfToCore = ye(e.pos, corePos),
+        distTowToCore = ye(ownTower.pos, corePos);
+      if (distSelfToCore <= distTowToCore + 1.5) {
+        // 已经拖进自家塔内侧：继续深拖朝自家水晶狂奔，并正对自家水晶满距扔
+        runX = corePos.x;
+        runY = corePos.y;
+        throwDirX = corePos.x - e.pos.x;
+        throwDirY = corePos.y - e.pos.y;
+      } else {
+        // 还在塔外：直奔自家塔内侧（towerDeep）
+        runX = towerDeepX;
+        runY = towerDeepY;
+        // 扔人时既要落进塔下又尽量朝自家水晶方向延伸
+        if (distToTower <= 9.2) {
+          throwDirX = towerDeepX - e.pos.x;
+          throwDirY = towerDeepY - e.pos.y;
+          // 叠加自家水晶方向确保越扔越深
+          const tl = Math.hypot(throwDirX, throwDirY) || 1;
+          throwDirX = (throwDirX / tl) * 0.65 + (hx / hl) * 0.35;
+          throwDirY = (throwDirY / tl) * 0.65 + (hy / hl) * 0.35;
+        } else {
+          // 离塔还远：直接往自家水晶方向满距猛扔
+          throwDirX = corePos.x - e.pos.x;
+          throwDirY = corePos.y - e.pos.y;
+        }
+      }
+    } else if (allyCluster.count >= 2 && ye(e.pos, { x: allyCluster.x, y: allyCluster.y }) <= 14) {
+      // 该路塔全拆光了且身后有一群队友：拖向队友并往自家水晶方向扔
+      runX = allyCluster.x;
+      runY = allyCluster.y;
+      throwDirX = (corePos.x - e.pos.x) * 0.7 + (allyCluster.x - e.pos.x) * 0.3;
+      throwDirY = (corePos.y - e.pos.y) * 0.7 + (allyCluster.y - e.pos.y) * 0.3;
+    } else {
+      // 没塔可依：直接一路往自家水晶狂奔并朝水晶方向满距扔！
+      runX = corePos.x;
+      runY = corePos.y;
+      throwDirX = corePos.x - e.pos.x;
+      throwDirY = corePos.y - e.pos.y;
+    }
   }
-  const nearOwnTower = n.myStruct && ye(e.pos, n.myStruct.pos) <= 17.5 ? n.myStruct : null;
-  if (aw > 0 && (!nearOwnTower || n.friendsNear >= 2 || n.time >= 360)) {
-    dropX = ax / aw;
-    dropY = ay / aw;
-    hasDrop = !0;
-  } else if (nearOwnTower) {
-    const hx = n.home.x - nearOwnTower.pos.x,
-      hy = n.home.y - nearOwnTower.pos.y,
-      hl = Math.hypot(hx, hy) || 1;
-    // 丢到自家塔下偏内侧，刚好让塔一直打且被提前挖好的洞堵住逃路
-    dropX = nearOwnTower.pos.x + (hx / hl) * 2.2;
-    dropY = nearOwnTower.pos.y + (hy / hl) * 2.2;
-    hasDrop = !0;
-  }
-  if (!hasDrop) {
-    const hx = n.home.x - e.pos.x,
-      hy = n.home.y - e.pos.y,
-      hl = Math.hypot(hx, hy) || 1;
-    dropX = e.pos.x + (hx / hl) * 9;
-    dropY = e.pos.y + (hy / hl) * 9;
-  }
-  tid >= 0 && n.brain.callXuesongCatch(tid, dropX, dropY, n.time);
-  const dx = dropX - e.pos.x,
-    dy = dropY - e.pos.y,
-    distDrop = Math.hypot(dx, dy) || 1;
-  // 正在撑篙：立刻朝塔下/人堆二段跳满 7.3 米（人会跟着铁锹一起飞回去！）
+
+  const tdl = Math.hypot(throwDirX, throwDirY) || 1,
+    tnx = throwDirX / tdl,
+    tny = throwDirY / tdl,
+    // 线上永远尽量满距（6.85m）往自家水晶方向扔；野区往队友中心扔（超距则满距扔过去）
+    throwD = inJungle && allyCluster.count >= 1 ? Math.min(6.85, Math.max(4.5, ye(e.pos, { x: allyCluster.x, y: allyCluster.y }))) : 6.85,
+    rawThrow = { x: e.pos.x + tnx * throwD, y: e.pos.y + tny * throwD },
+    throwLand = v.nearestWalkable(rawThrow);
+
+  tid >= 0 && (n.brain.callXuesongCatch(tid, throwLand.x, throwLand.y, n.time), n.brain.callFocus(tid, n.time));
+
+  const rdx = runX - e.pos.x,
+    rdy = runY - e.pos.y,
+    distRun = Math.hypot(rdx, rdy) || 1;
+
+  // 正在撑篙：立刻朝自家塔下/水晶/队友堆二段满距跳 7.3 米（把敌人连人带锹直接带跳回来！）
   if (onPole) {
     if (wn(n, "s2", !0)) {
-      const jumpD = Math.min(7.3, distDrop),
-        raw = { x: e.pos.x + (dx / distDrop) * jumpD, y: e.pos.y + (dy / distDrop) * jumpD },
-        land = v.nearestWalkable(raw);
+      const jumpD = inJungle ? Math.min(7.3, distRun) : Math.min(7.3, Math.max(5.5, distRun)),
+        rawJump = { x: e.pos.x + (rdx / distRun) * jumpD, y: e.pos.y + (rdy / distRun) * jumpD },
+        land = v.nearestWalkable(rawJump);
       n.act.castAt("s2", land);
       n.label = "xuesong:scoop-jump";
       return !0;
     }
     return !0;
   }
-  // 2 技能好了且离目标点还远、压制时间还充足：先撑篙准备把敌人带跳回去
-  if (wn(n, "s2", !0) && scoopLeft >= 0.78 && distDrop >= 4.2) {
+
+  // 2 技能好了且压制时间还充足：立刻撑篙准备把敌人带跳回塔下/人堆！
+  if (wn(n, "s2", !0) && scoopLeft >= 0.65 && distRun >= 3.2) {
     n.act.castSelf("s2");
     n.label = "xuesong:scoop-pole";
     return !0;
   }
-  // 等到压制快结束（最大控制时间）或自己快死前，再把敌人朝目标点狠狠丢出去
-  if (wn(n, "ult", !0) && (scoopLeft <= 0.42 || n.hpR <= 0.22)) {
-    const throwD = Math.min(6.8, distDrop),
-      raw = { x: e.pos.x + (dx / distDrop) * throwD, y: e.pos.y + (dy / distDrop) * throwD },
-      land = v.nearestWalkable(raw);
-    n.act.castAt("ult", land);
-    n.label = "xuesong:scoop-throw";
+
+  // 憋到压制快结束（最大控制+最大位移距离）或自己残血快死前，狠狠把人朝水晶/队友堆满距扔出去！
+  if (wn(n, "ult", !0) && (scoopLeft <= 0.38 || n.hpR <= 0.24)) {
+    n.act.castAt("ult", throwLand);
+    n.label = inJungle ? "xuesong:scoop-throw-team" : "xuesong:scoop-throw-home";
     return !0;
   }
-  // 压制期间一直往自家塔下/人堆猛拖
-  n.act.moveTo(dropX, dropY, !0);
-  n.label = "xuesong:scoop-drag";
+
+  // 压制期间一路死命往自家塔下 / 水晶 / 队友堆狂奔拖拽
+  n.act.moveTo(runX, runY, !0);
+  n.label = inJungle ? "xuesong:scoop-drag-team" : "xuesong:scoop-drag-tower";
   return !0;
 }
 
@@ -2901,26 +3769,18 @@ function xuesongPlanPit(n, lane, mode) {
     break;
   }
   if (!targetSpot) return !1;
-  // 站在洞口偏自家一侧 3.05 米处面朝洞口开挖（沙坑正好生成在面朝方向 3.07 米处）
+  // 站在洞口偏自家一侧 3.1 米处，直接选定洞口方位开挖
   const toHomeX = laneInfo.ownStruct.pos.x - targetSpot.x,
     toHomeY = laneInfo.ownStruct.pos.y - targetSpot.y,
     toHomeL = Math.hypot(toHomeX, toHomeY) || 1,
     standPt = v.nearestWalkable({
-      x: targetSpot.x + (toHomeX / toHomeL) * 3.05,
-      y: targetSpot.y + (toHomeY / toHomeL) * 3.05,
+      x: targetSpot.x + (toHomeX / toHomeL) * 3.1,
+      y: targetSpot.y + (toHomeY / toHomeL) * 3.1,
     });
-  const dSpot = ye(e.pos, targetSpot),
-    ang = Math.atan2(targetSpot.y - e.pos.y, targetSpot.x - e.pos.x),
-    adiff = Math.abs(Math.atan2(Math.sin(ang - e.facing), Math.cos(ang - e.facing)));
-  if (dSpot >= 2.35 && dSpot <= 3.75 && adiff <= 0.35) {
-    n.act.castSelf("s1");
+  const dSpot = ye(e.pos, targetSpot);
+  if (dSpot >= 2.1 && dSpot <= 4.1) {
+    n.act.castAt("s1", targetSpot);
     n.label = underDogBlock ? "xuesong:block-pit" : "xuesong:prep-pit";
-    return !0;
-  }
-  if (dSpot >= 2.35 && dSpot <= 3.75) {
-    // 站位到了但朝向不对：朝洞口轻挪一步把脸转正
-    n.act.moveDir(Math.cos(ang), Math.sin(ang));
-    n.label = "xuesong:aim-pit";
     return !0;
   }
   if (ye(e.pos, standPt) <= 12) {
@@ -2997,4 +3857,46 @@ function slimeHandlePuddle(n) {
   return !1;
 }
 
-export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, slimeHandlePuddle };
+function magnetHandleSky(n) {
+  const e = n.me;
+  if (n.hpR < 0.26) {
+    n.act.moveTo(n.home.x, n.home.y, !0);
+    n.label = "magnet:sky-escape";
+    return !0;
+  }
+  const ult = e.h?._mgUlt;
+  // 若身上已经俘获了敌方英雄，优先往己方队友或己方塔方向落点带回集火！
+  if (ult && ult.victimIds && ult.victimIds.size > 0) {
+    let dest = null;
+    if (n.friends.length > 0) {
+      let best = n.friends[0],
+        bd = ye(e.pos, best.pos);
+      for (let i = 1; i < n.friends.length; i++) {
+        const d = ye(e.pos, n.friends[i].pos);
+        if (d < bd) ((bd = d), (best = n.friends[i]));
+      }
+      dest = best.pos;
+    } else if (n.foes.length > 0) {
+      dest = n.foes[0].pos;
+    }
+    if (dest) {
+      n.act.moveTo(dest.x, dest.y, !0);
+      n.label = "magnet:sky-carry";
+      return !0;
+    }
+  }
+  if (n.foes.length > 0) {
+    let best = n.foes[0],
+      bd = ye(e.pos, best.pos);
+    for (let i = 1; i < n.foes.length; i++) {
+      const d = ye(e.pos, n.foes[i].pos);
+      if (d < bd) ((bd = d), (best = n.foes[i]));
+    }
+    n.act.moveTo(best.pos.x, best.pos.y, !0);
+    n.label = "magnet:sky-aim";
+    return !0;
+  }
+  return !1;
+}
+
+export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky };

@@ -15,7 +15,7 @@ import { Ut } from './06-three-2.js';
 import { Ae, An, Bn, N0, On, Qs, Sn, Yi, zr } from './07-three-3.js';
 import { Cf, DM, LM, PM, ox, wE } from './08-three-4.js';
 import { ee } from './10-render-2.js';
-import { BM, GM, Yt, aL, fs, fx, ke, nb, nh, nn, un, yl } from './14-three-7.js';
+import { BM, GM, Yt, aL, fs, fx, ke, nb, nbFow, nh, nn, un, yl } from './14-three-7.js';
 
 function cL(n = 256, t = 7) {
   const e = new Uint8Array(n * n * 4),
@@ -248,6 +248,22 @@ float kitKick(vec3 N, vec3 V, vec2 dir) {
   return edge * smoothstep(0.05, 0.6, dot(N.xy, dir));
 }
 `,
+  NfFow = `
+uniform sampler2D tFow;
+uniform float uFowTime;
+float kitFowVis(vec2 worldXZ) {
+  return texture2D(tFow, worldXZ * ${(0.5 / yl).toFixed(8)} + 0.5).r;
+}
+vec3 kitApplyFow(vec3 col, vec2 worldXZ) {
+  float vis = kitFowVis(worldXZ);
+  if (vis >= 0.995) return col;
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  vec3 muted = mix(vec3(lum), col, 0.42);
+  float mist = 0.5 + 0.5 * sin(worldXZ.x * 0.14 + worldXZ.y * 0.11 + uFowTime * 0.45) * cos(worldXZ.x * 0.09 - worldXZ.y * 0.15 - uFowTime * 0.32);
+  vec3 fogCol = muted * vec3(0.22, 0.28, 0.42) + vec3(0.010, 0.018, 0.038) * (0.7 + 0.6 * mist);
+  return mix(fogCol, col, smoothstep(0.02, 0.98, vis));
+}
+`,
   Nf = `
 #define KIT_LIGHT_TINT_GAIN ${BM.toFixed(2)}
 uniform sampler2D tLightTint;
@@ -257,6 +273,7 @@ vec4 kitLightTint(vec2 worldXZ) {
 vec3 kitTintAmbient(vec3 ambient, vec4 lt) {
   return ambient * lt.a + lt.rgb * KIT_LIGHT_TINT_GAIN;
 }
+${NfFow}
 `;
 
 function Ff(n) {
@@ -264,6 +281,8 @@ function Ff(n) {
     ...N0.clone(ee.lights),
     ...N0.clone(ee.fog),
     tLightTint: fs.tLightTint,
+    tFow: fs.tFow,
+    uFowTime: fs.uTime,
     uShadeTintGround: fs.uShadeTintGround,
     uKickDir: fs.uKickDir,
     uKickColor: fs.uKickColor,
@@ -482,6 +501,9 @@ void main() {
 
   col += uEmissive + base.rgb * (vFx.y * uGlowBoost);
   col = mix(col, uFlashColor * 1.8, uFlash);
+  #ifdef TOON_WORLD_POS
+  col = kitApplyFow(col, vWorldPos.xz);
+  #endif
 
   gl_FragColor = vec4(col, base.a);
   ${aa}
@@ -730,6 +752,7 @@ varying vec4 vLt;
 varying vec4 vObj;
 varying vec3 vObjN;
 varying vec2 vUv;
+varying vec2 vWorldXZ;
 flat varying vec4 vMat;
 void main() {
   #include <color_vertex>
@@ -745,6 +768,7 @@ void main() {
   vec4 worldPosition = vec4(skinnedPos, 1.0);
   // 环境染色在顶点采一次就够(贴图 1 米一个 texel)；vObj.w = 离地高度(冷边在脚底渐隐)
   vLt = kitLightTint(skinnedPos.xz);
+  vWorldXZ = skinnedPos.xz;
   vObj = vec4(position, skinnedPos.y);
   vObjN = normal;
   ${Df}
@@ -831,6 +855,7 @@ ${If}
 ${vm}
 ${Vl}
 ${WM}
+${NfFow}
 #define KIT_LIGHT_TINT_GAIN ${BM.toFixed(2)}
 uniform vec4 uRamp;
 uniform vec3 uShadeTint;
@@ -846,6 +871,7 @@ uniform float uTime;
 uniform sampler2D uMap;
 uniform float uMapOn;
 uniform float uMapSRGB;
+uniform float uShellAlpha;
 varying vec4 vFx;
 varying vec4 vInstA;
 varying vec3 vTeam;
@@ -857,6 +883,7 @@ varying vec4 vLt;
 varying vec4 vObj;
 varying vec3 vObjN;
 varying vec2 vUv;
+varying vec2 vWorldXZ;
 flat varying vec4 vMat;
 
 // 各材质类别的参数：x = 高光强度，y = 高光锐度，z = 明暗交界的柔和倍率，w = 假环境反射强度
@@ -875,7 +902,7 @@ ${gL}
 
 void main() {
   float opacity = vInstA.x;
-  if (opacity < 0.995) {
+  if (uShellAlpha >= 0.995 && opacity < 0.995) {
     if (opacity <= ditherThreshold(gl_FragCoord.xy)) discard;
   }
   vec3 N = normalize(vNormal);
@@ -1026,8 +1053,10 @@ void main() {
   col += base * (vFx.y * uGlowBoost * vInstA.z * glowMul);
   // 受击闪白：整体提亮并叠一层暖白，但保留自身的明暗与配色(直接换成纯白的话，被集火的单位会连成一团白色剪影)
   col = mix(col, col * 1.45 + vec3(0.6, 0.58, 0.54), vInstA.y);
+  col = kitApplyFow(col, vWorldXZ);
 
-  gl_FragColor = vec4(col, 1.0);
+  float outAlpha = uShellAlpha < 0.995 ? clamp(mix(uShellAlpha, min(0.86, uShellAlpha + 0.36), fres) * opacity, 0.0, 1.0) : 1.0;
+  gl_FragColor = vec4(col, outAlpha);
   ${aa}
 }
 `,
@@ -1174,6 +1203,7 @@ function TL(n, t, e) {
       uMap: { value: t.map ?? null },
       uMapOn: { value: t.map ? 1 : 0 },
       uMapSRGB: { value: t.mapSRGB ? 1 : 0 },
+      uShellAlpha: { value: t.shellAlpha ?? 1 },
     }),
     defines: s3 ? { UNIT_PATTERNS: "" } : {},
     vertexShader: mL,
@@ -1181,6 +1211,8 @@ function TL(n, t, e) {
     lights: !0,
     fog: !0,
     vertexColors: !0,
+    transparent: (t.shellAlpha ?? 1) < 0.995,
+    depthWrite: (t.shellAlpha ?? 1) >= 0.995,
   });
   return (hx.add(s), s);
 }
@@ -1259,17 +1291,26 @@ class ux {
   depth;
   outline = null;
   outlineMat = null;
+  shellSource = null;
+  shellGeo = null;
+  shell = null;
+  shellMat = null;
+  shellOutline = null;
   xray = null;
   xrayMat = null;
   xrayOn = !0;
   constructor(t, e, s, i = {}, a = "unit-batch") {
     ((this.source = t),
+      (this.shellSource = i.shellGeometry ?? null),
       (this.bones = e),
       (this.capacity = Math.max(1, s)),
       (this.triangles = (t.index ? t.index.count : t.attributes.position.count) / 3),
       (this.wantXray = i.xray === !0),
       t.attributes.aMat ||
         t.setAttribute("aMat", new On(new Uint8Array(t.attributes.position.count * 4), 4, !0)),
+      this.shellSource &&
+        !this.shellSource.attributes.aMat &&
+        this.shellSource.setAttribute("aMat", new On(new Uint8Array(this.shellSource.attributes.position.count * 4), 4, !0)),
       this.allocate(),
       (this.material = TL(this.tex, i, a)),
       (this.depth = EL(this.tex)));
@@ -1306,12 +1347,33 @@ class ux {
         (l.renderOrder = 2),
         (this.outline = l));
     }
+    if (this.shellGeo) {
+      this.shellMat = TL(this.tex, { ...i, specular: i.shellSpecular ?? 0.85, gloss: i.shellGloss ?? 44, shellAlpha: i.shellAlpha ?? 0.34 }, a);
+      const sm = new Sn(this.shellGeo, this.shellMat);
+      ((sm.name = `${a}:shell`),
+        (sm.castShadow = !1),
+        (sm.receiveShadow = !1),
+        (sm.frustumCulled = !1),
+        (sm.matrixAutoUpdate = !1),
+        (sm.visible = !1),
+        (sm.renderOrder = 3),
+        (this.shell = sm));
+      if (this.outlineMat) {
+        const so = new Sn(this.shellGeo, this.outlineMat);
+        ((so.name = `${a}:shellOutline`),
+          (so.frustumCulled = !1),
+          (so.matrixAutoUpdate = !1),
+          (so.visible = !1),
+          (so.renderOrder = 2),
+          (this.shellOutline = so));
+      }
+    }
   }
   addTo(t) {
-    (t.add(this.mesh), this.outline && t.add(this.outline), this.xray && t.add(this.xray));
+    (t.add(this.mesh), this.outline && t.add(this.outline), this.shell && t.add(this.shell), this.shellOutline && t.add(this.shellOutline), this.xray && t.add(this.xray));
   }
   removeFrom(t) {
-    (t.remove(this.mesh), this.outline && t.remove(this.outline), this.xray && t.remove(this.xray));
+    (t.remove(this.mesh), this.outline && t.remove(this.outline), this.shell && t.remove(this.shell), this.shellOutline && t.remove(this.shellOutline), this.xray && t.remove(this.xray));
   }
   setOutlineVisible(t) {
     this.outlineOn = t;
@@ -1348,6 +1410,21 @@ class ux {
       (e.instanceCount = 0),
       (this.geo = e),
       (this.data = new Float32Array(this.bones * 16 * t)));
+    if (this.shellSource) {
+      const se = new Cf(),
+        ss = this.shellSource;
+      se.setIndex(ss.index);
+      for (const a of ["position", "normal", "color", "aFx", "aMat", "aSkin", "aSkin2", "aOutline"])
+        se.setAttribute(a, ss.attributes[a]);
+      ss.attributes.uv && se.setAttribute("uv", ss.attributes.uv);
+      (se.setAttribute("aInstA", this.instA),
+        se.setAttribute("aInstTeam", this.instTeam),
+        se.setAttribute("aInstTint", this.instTint),
+        se.setAttribute("aInstBody", this.instBody),
+        this.instX && se.setAttribute("aInstX", this.instX),
+        (se.instanceCount = 0),
+        (this.shellGeo = se));
+    }
     const i = new zr(this.data, this.bones * 4, t, Gs, fo);
     ((i.minFilter = i.magFilter = ti), (i.generateMipmaps = !1), (i.needsUpdate = !0), (this.tex = i));
   }
@@ -1359,6 +1436,7 @@ class ux {
       a = this.instBody.array,
       o = this.instX ? this.instX.array : null,
       r = this.geo,
+      rs = this.shellGeo,
       l = this.tex;
     ((this.capacity *= 2),
       this.allocate(),
@@ -1374,10 +1452,15 @@ class ux {
       this.outline &&
         this.outlineMat &&
         ((this.outline.geometry = this.geo), (this.outlineMat.uniforms.uBones.value = this.tex)),
+      this.shell &&
+        this.shellMat &&
+        ((this.shell.geometry = this.shellGeo), (this.shellMat.uniforms.uBones.value = this.tex)),
+      this.shellOutline && (this.shellOutline.geometry = this.shellGeo),
       this.xray &&
         this.xrayMat &&
         ((this.xray.geometry = this.geo), (this.xrayMat.uniforms.uBones.value = this.tex)),
       r.dispose(),
+      rs?.dispose(),
       l.dispose());
   }
   begin() {
@@ -1409,8 +1492,11 @@ class ux {
     const t = this.count;
     ((this.mesh.visible = t > 0),
       this.outline && (this.outline.visible = t > 0 && this.outlineOn),
+      this.shell && (this.shell.visible = t > 0),
+      this.shellOutline && (this.shellOutline.visible = t > 0 && this.outlineOn),
       this.xray && (this.xray.visible = t > 0 && this.xrayOn),
       (this.geo.instanceCount = t),
+      this.shellGeo && (this.shellGeo.instanceCount = t),
       t !== 0 &&
         ((this.tex.needsUpdate = !0),
         (this.instA.needsUpdate = !0),
@@ -1424,9 +1510,11 @@ class ux {
   }
   dispose() {
     (this.geo.dispose(),
+      this.shellGeo?.dispose(),
       this.tex.dispose(),
       hx.delete(this.material),
       this.material.dispose(),
+      this.shellMat && (hx.delete(this.shellMat), this.shellMat.dispose()),
       this.depth.dispose(),
       this.outlineMat?.dispose(),
       this.xrayMat?.dispose());
@@ -2073,6 +2161,115 @@ class iI {
   }
 }
 
+class FowMap {
+  size = 128;
+  target;
+  tmp;
+  cur;
+  bytes;
+  texture;
+  lastVer = -1;
+  lastTeam = -1;
+  initialized = !1;
+  constructor() {
+    const n = this.size,
+      total = n * n;
+    this.target = new Float32Array(total);
+    this.tmp = new Float32Array(total);
+    this.cur = new Float32Array(total);
+    this.bytes = new Uint8Array(total * 4);
+    for (let i = 0; i < total; i++) {
+      this.cur[i] = 1;
+      this.target[i] = 1;
+      const o = i * 4;
+      this.bytes[o] = this.bytes[o + 1] = this.bytes[o + 2] = this.bytes[o + 3] = 255;
+    }
+    const tex = new zr(this.bytes, n, n, Gs, mi);
+    tex.name = "moba.fow";
+    tex.colorSpace = Ki;
+    tex.wrapS = tex.wrapT = co;
+    tex.minFilter = tex.magFilter = Ns;
+    tex.generateMipmaps = !1;
+    tex.needsUpdate = !0;
+    this.texture = tex;
+  }
+  update(state, playerTeam, dt) {
+    const fog = state?.fog;
+    if (!fog) return;
+    const n = this.size,
+      total = n * n,
+      team = playerTeam === 1 ? 1 : 0;
+    if (fog.version !== this.lastVer || team !== this.lastTeam) {
+      const raw = fog.gridFor(team),
+        tmp = this.tmp,
+        tgt = this.target;
+      // 水平 + 垂直 3 抽头柔化，让墙影和视野边界自然顺滑
+      for (let y = 0; y < n; y++) {
+        const row = y * n;
+        for (let x = 0; x < n; x++) {
+          const xm = x > 0 ? x - 1 : 0,
+            xp = x < n - 1 ? x + 1 : n - 1;
+          tmp[row + x] = (raw[row + xm] + raw[row + x] * 2 + raw[row + xp]) * (1 / 1020);
+        }
+      }
+      for (let y = 0; y < n; y++) {
+        const ym = y > 0 ? y - 1 : 0,
+          yp = y < n - 1 ? y + 1 : n - 1,
+          r0 = ym * n,
+          r1 = y * n,
+          r2 = yp * n;
+        for (let x = 0; x < n; x++) {
+          tgt[r1 + x] = (tmp[r0 + x] + tmp[r1 + x] * 2 + tmp[r2 + x]) * 0.25;
+        }
+      }
+      this.lastVer = fog.version;
+      this.lastTeam = team;
+      if (!this.initialized) {
+        this.cur.set(tgt);
+        this.initialized = !0;
+        const b = this.bytes;
+        for (let i = 0; i < total; i++) {
+          const v = Math.min(255, Math.max(0, Math.round(this.cur[i] * 255))),
+            o = i * 4;
+          b[o] = b[o + 1] = b[o + 2] = v;
+        }
+        this.texture.needsUpdate = !0;
+        return;
+      }
+    }
+    const k = dt > 0 ? Math.min(1, dt * 11) : 1,
+      cur = this.cur,
+      tgt = this.target,
+      b = this.bytes;
+    let dirty = !1;
+    for (let i = 0; i < total; i++) {
+      const diff = tgt[i] - cur[i];
+      if (diff !== 0) {
+        const next = Math.abs(diff) < 0.004 ? tgt[i] : cur[i] + diff * k;
+        cur[i] = next;
+        const v = Math.min(255, Math.max(0, Math.round(next * 255))),
+          o = i * 4;
+        if (b[o] !== v) {
+          b[o] = b[o + 1] = b[o + 2] = v;
+          dirty = !0;
+        }
+      }
+    }
+    if (dirty) this.texture.needsUpdate = !0;
+  }
+  reset() {
+    this.lastVer = -1;
+    this.lastTeam = -1;
+    this.initialized = !1;
+  }
+  bind(on) {
+    nbFow(on ? this.texture : null);
+  }
+  dispose() {
+    (fs.tFow.value === this.texture && nbFow(null), this.texture.dispose());
+  }
+}
+
 const aI = {
   name: "CopyShader",
   uniforms: { tDiffuse: { value: null }, opacity: { value: 1 } },
@@ -2357,4 +2554,4 @@ class hI extends Uf {
       (t.autoClear = i));
   }
 }
-export { cL, dL, hL, Vl, VM, If, Pf, Df, zf, aa, Nf, Ff, Qc, kL, sh, ux, CL, WL, jM, XL, YL, as, mf, KL, sI, iI, Uf, px, dI, hI };
+export { cL, dL, hL, Vl, VM, If, Pf, Df, zf, aa, Nf, Ff, Qc, kL, sh, ux, CL, WL, jM, XL, YL, as, mf, KL, sI, iI, FowMap, Uf, px, dI, hI };

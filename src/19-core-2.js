@@ -493,7 +493,7 @@ class HP {
       if (
         !o.alive ||
         (o.kind !== "hero" && o.kind !== "monster" && o.kind !== "minion") ||
-        (o.team !== a && o.team !== 2 && !o.visible[a]) ||
+        (o.team !== a && !o.visible[a]) ||
         e.focusDist(o.pos.x, o.pos.y) > OP
       )
         continue;

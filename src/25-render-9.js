@@ -725,6 +725,7 @@ void main() {
   col *= mix(uShadeTintGround, vec3(1.0), shadow);
   // 边界淡出：水面带两侧多出来的部分不应盖住岸
   alpha *= smoothstep(-0.9, -0.3, shore);
+  col = kitApplyFow(col, wp);
 
   gl_FragColor = vec4(col, alpha);
   ${aa}

@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const ASSET_UPSTREAM = 'https://raw.githubusercontent.com/WhatA-Shame/olo/master/dist';
-const SAFE_ASSET = /^[a-z0-9_-]+\.(bin|png)$/;
+const SAFE_ASSET = /^[a-z0-9_-]+\.(bin|png|webp)$/;
 const inflight = new Map();
 const DIST_INDEX = path.join(__dirname, 'dist', 'index.html');
 
@@ -31,7 +31,15 @@ ensureDistBuilt();
 
 const noCacheHtml = {
   setHeaders(res, filePath) {
-    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
+    if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    if (filePath.endsWith('.webmanifest')) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    }
+    if (filePath.endsWith('sw.js')) {
+      res.setHeader('Service-Worker-Allowed', '/');
+    }
   },
 };
 
@@ -43,6 +51,7 @@ app.get(['/', '/index.html', '/dist', '/dist/', '/dist/index.html'], (_req, res,
   res.sendFile(DIST_INDEX, (err) => err && next(err));
 });
 
+app.use(express.static(path.join(__dirname, 'public'), noCacheHtml));
 app.use(express.static(path.join(__dirname, 'dist'), noCacheHtml));
 app.use('/dist', express.static(path.join(__dirname, 'dist'), noCacheHtml));
 app.use('/kart', express.static(path.join(__dirname, 'kart')));
@@ -71,6 +80,12 @@ async function fetchAndCacheAsset(subPath, localDirs) {
   return p;
 }
 
+function assetMime(file) {
+  if (file.endsWith('.webp')) return 'image/webp';
+  if (file.endsWith('.png')) return 'image/png';
+  return 'application/octet-stream';
+}
+
 for (const prefix of ['/kart', '/dist/kart']) {
   app.get(`${prefix}/:file`, async (req, res, next) => {
     const file = req.params.file;
@@ -81,7 +96,7 @@ for (const prefix of ['/kart', '/dist/kart']) {
         path.join(__dirname, 'dist', 'kart'),
       ]);
       if (!buf) return res.status(404).end();
-      res.type(file.endsWith('.png') ? 'image/png' : 'application/octet-stream').send(buf);
+      res.type(assetMime(file)).send(buf);
     } catch {
       res.status(502).end();
     }
@@ -98,7 +113,24 @@ for (const prefix of ['/images/portrait', '/dist/images/portrait']) {
         path.join(__dirname, 'dist', 'images', 'portrait'),
       ]);
       if (!buf) return res.status(404).end();
-      res.type('image/png').send(buf);
+      res.type(assetMime(file)).send(buf);
+    } catch {
+      res.status(502).end();
+    }
+  });
+}
+
+for (const prefix of ['/images/hero', '/dist/images/hero']) {
+  app.get(`${prefix}/:file`, async (req, res, next) => {
+    const file = req.params.file;
+    if (!SAFE_ASSET.test(file)) return next();
+    try {
+      const buf = await fetchAndCacheAsset(`images/hero/${file}`, [
+        path.join(__dirname, 'images', 'hero'),
+        path.join(__dirname, 'dist', 'images', 'hero'),
+      ]);
+      if (!buf) return res.status(404).end();
+      res.type(assetMime(file)).send(buf);
     } catch {
       res.status(502).end();
     }

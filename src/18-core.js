@@ -534,11 +534,23 @@ class dP {
   line(t, e, s, i, a, o, r, l, c = 1) {
     const f = this.alloc();
     if (!f) return;
-    ((f.style = t), f.c0.copy(l ?? t.c0), f.c1.copy(l ?? t.c1), (f.once = !0), (f.widthScale = c));
+    ((f.style = t), f.c0.copy(l ?? t.c0), f.c1.copy(l ?? t.c1), (f.once = !0), (f.grad = !1), (f.widthScale = c));
     const d = 6;
     for (let h = 0; h <= d; h++) {
       const u = h / d;
       this.pushPoint(f, e + (a - e) * u, s + (o - s) * u, i + (r - i) * u, this.now);
+    }
+    ((f.hx = a), (f.hy = o), (f.hz = r), (f.emitting = !1));
+  }
+  curve(t, e, s, i, a, o, r, bx, by, bz, c0, c1, w = 1) {
+    const f = this.alloc();
+    if (!f) return;
+    ((f.style = t), f.c0.copy(c0 ?? t.c0), f.c1.copy(c1 ?? c0 ?? t.c1), (f.once = !0), (f.grad = !0), (f.widthScale = w));
+    const d = Math.min(12, os - 2);
+    for (let h = 0; h <= d; h++) {
+      const u = h / d,
+        arc = Math.sin(u * Math.PI);
+      this.pushPoint(f, e + (a - e) * u + bx * arc, s + (o - s) * u + by * arc, i + (r - i) * u + bz * arc, this.now);
     }
     ((f.hx = a), (f.hy = o), (f.hz = r), (f.emitting = !1));
   }
@@ -582,7 +594,7 @@ class dP {
             y = e[g + 7],
             v = y <= 1 ? 1 : 0,
             _ = v * Math.min(1, Math.min(y, 1 - y) * 5 + 0.25);
-          this.writePoint(g, o, l, p, l.width * 0.5 * _, v * l.alpha * o.widthScale, 0, y);
+          this.writePoint(g, o, l, p, l.width * 0.5 * _, v * l.alpha * o.widthScale, o.grad ? Math.min(1, Math.max(0, y)) : 0, y);
         }
         ((o.active = !1), (o.stale = !0));
         continue;
@@ -2042,6 +2054,8 @@ const yc = ws.panyue,
   cW0 = ws.cow,
   mK0 = ws.monkey,
   sL0 = ws.slime,
+  mG0 = ws.magnet,
+  dlC = ws.doll,
   TP = Lt(16760928),
   EP = Lt(15249520),
   Pb = {
@@ -2659,6 +2673,245 @@ const yc = ws.panyue,
         const pulse = 0.97 + 0.04 * Math.sin(t.age * 7);
         n.decals.at(t.slots[0]).at(t.x, t.z).radius(t.radius * pulse);
         n.decals.at(t.slots[1]).at(t.x, t.z).radius(t.radius * 0.96);
+      },
+    },
+    magnet_corpse_zone: {
+      create(n, t) {
+        const outer = Gd(n, t, Xt.range, 0.06);
+        n.decals.at(outer).params(0.032, 14).color(mG0.hot, 1.9, 0.78).under(mG0.deep, 0.35);
+        const fill = Gd(n, t, Xt.zone, 0.05);
+        n.decals.at(fill).params(0, 0).color(mG0.hot, 1.15, 0.24).under(mG0.dark, 0.16);
+      },
+      update(n, t, e) {
+        const pulse = 0.96 + 0.05 * Math.sin(t.age * 9);
+        n.decals.at(t.slots[0]).at(t.x, t.z).radius(t.radius * pulse).rot(t.age * 1.4, 1);
+        n.decals.at(t.slots[1]).at(t.x, t.z).radius(t.radius * 0.95);
+        for (let i = xc(n, t, e, 7); i > 0; i--) {
+          const a = n.rnd,
+            o = a.next() * oe,
+            r = t.radius * a.range(0.35, 0.9);
+          n.particles
+            .use(Mt.mote)
+            .tint(i % 2 === 0 ? mG0.hot : mG0.glow, mG0.deep)
+            .spawn(t.x + Math.cos(o) * r, 0.22, t.z + Math.sin(o) * r, a.signed() * 0.5, a.range(0.7, 1.6), a.signed() * 0.5, 0.34, 0.16, 0.04);
+        }
+      },
+    },
+    magnet_s1_ring: {
+      create(n, t) {
+        // 透明圆形范围警示：全圆透明底 + 外环边界 + 内圈/外环分界线
+        const fill = Gd(n, t, Xt.zone, 0.05);
+        n.decals.at(fill).params(0, 0).color(mG0.glow, 1.1, 0.22).under(mG0.dark, 0.1);
+        const outer = Gd(n, t, Xt.range, 0.07);
+        n.decals.at(outer).params(0.036, 0).color(mG0.accent, 2.0, 0.85).under(mG0.deep, 0.4);
+        const inner = Gd(n, t, Xt.range, 0.065);
+        n.decals.at(inner).params(0.024, 18).color(mG0.glow, 1.6, 0.65).under(mG0.dark, 0.25);
+      },
+      update(n, t) {
+        const hot = t.age >= 0.98,
+          r = t.radius || 5.4;
+        n.decals
+          .at(t.slots[0])
+          .at(t.x, t.z)
+          .radius(r)
+          .color(hot ? mG0.hot : mG0.glow, hot ? 1.45 : 1.0, hot ? 0.26 : 0.18);
+        n.decals
+          .at(t.slots[1])
+          .at(t.x, t.z)
+          .radius(r * (hot ? 1.0 + 0.015 * Math.sin(t.age * 18) : 1.0))
+          .color(hot ? mG0.hot : mG0.accent, hot ? 2.6 : 1.85, hot ? 0.94 : 0.8);
+        n.decals
+          .at(t.slots[2])
+          .at(t.x, t.z)
+          .radius(r * 0.575)
+          .rot(t.age * (hot ? 2.2 : 1.0), 1)
+          .color(hot ? mG0.accent : mG0.glow, hot ? 2.0 : 1.35, 0.64);
+      },
+    },
+    magnet_stick_zone: {
+      create(n, t) {
+        const fill = Gd(n, t, Xt.zone, 0.05);
+        n.decals.at(fill).params(0, 0).color(mG0.glow, 1.35, 0.28).under(mG0.hot, 0.14);
+        const ring = Gd(n, t, Xt.ring, 0.07);
+        n.decals.at(ring).params(1, 0.2).color(mG0.hot, 2.5, 0.92).under(mG0.deep, 0.45);
+        const mesh = new Sn(mgStickGeo(), xsPoleMat());
+        mesh.castShadow = !0;
+        mesh.receiveShadow = !0;
+        mesh.position.set(t.x, 0.78, t.z);
+        mesh.rotation.set(Math.PI * 0.48, t.phase, 0);
+        mesh.scale.setScalar(1.36);
+        n.ctx.layers.fx.add(mesh);
+        t._mgStickMesh = mesh;
+        t._px = t.x;
+        t._pz = t.z;
+      },
+      update(n, t, e) {
+        const dx = t.x - (t._px ?? t.x),
+          dz = t.z - (t._pz ?? t.z),
+          moved = Math.hypot(dx, dz),
+          spd = moved / Math.max(0.001, e),
+          moving = spd > 2.2,
+          pulse = 0.94 + 0.08 * Math.sin(t.age * 8 + t.phase),
+          warn = t.duration - t.age < 1.5 ? 0.52 + 0.48 * Math.sin(t.age * 22) : 1,
+          blink = t.age % 0.44 < 0.22;
+        n.decals
+          .at(t.slots[0])
+          .at(t.x, t.z)
+          .radius(t.radius * (moving ? 0.85 : 0.96))
+          .color(blink ? mG0.hot : mG0.glow, 1.45 * warn, (moving ? 0.22 : 0.3) * warn);
+        n.decals
+          .at(t.slots[1])
+          .at(t.x, t.z)
+          .radius(t.radius * (moving ? 0.92 : pulse))
+          .color(blink ? mG0.hot : mG0.glow, 2.55 * warn, 0.92 * warn);
+        if (t._mgStickMesh) {
+          if (moving) {
+            // 飞行或被磁力吸回时横置高悬并快速旋转，清晰凸显红蓝双极弹道
+            t._mgStickMesh.position.set(t.x, 0.82, t.z);
+            t._mgStickMesh.rotation.set(Math.PI * 0.48, t.phase + t.age * 13, 0);
+            t._mgStickMesh.scale.setScalar(1.42);
+            if (moved > 0.06) {
+              n.ribbons.trace($n.energy, t._px, 0.82, t._pz, t.x, 0.82, t.z, 0.42, mG0.glow, mG0.hot);
+            }
+          } else {
+            t._mgStickMesh.position.set(t.x, 0.62 + 0.09 * Math.sin(t.age * 6 + t.phase), t.z);
+            t._mgStickMesh.rotation.set(0.32, t.phase + t.age * 3.6, 0.22 * Math.sin(t.age * 4.2 + t.phase));
+            t._mgStickMesh.scale.setScalar(1.34);
+          }
+        }
+        t._px = t.x;
+        t._pz = t.z;
+      },
+      dispose(n, t) {
+        if (t._mgStickMesh) {
+          n.ctx.layers.fx.remove(t._mgStickMesh);
+          t._mgStickMesh = null;
+        }
+      },
+    },
+    magnet_ult_zone: {
+      create(n, t) {
+        const outer = Gd(n, t, Xt.range, 0.08);
+        n.decals.at(outer).params(0.042, 0).color(mG0.hot, 2.6, 0.94).under(mG0.deep, 0.5);
+        const fill = Gd(n, t, Xt.zone, 0.06);
+        n.decals.at(fill).params(0, 0).color(mG0.glow, 1.45, 0.34).under(mG0.deep, 0.28);
+        const sw = Gd(n, t, Xt.swirl, 0.07);
+        n.decals.at(sw).params(4, 1.8).color(mG0.accent, 2.2, 0.72).under(mG0.deep, 0.35);
+      },
+      update(n, t, e) {
+        const u = Math.max(0, Math.min(1, t.age / Math.max(0.1, t.duration))),
+          r = t.radius || 4.4,
+          pulse = 0.97 + 0.05 * Math.sin(t.age * (8 + 18 * u));
+        n.decals
+          .at(t.slots[0])
+          .at(t.x, t.z)
+          .radius(r * pulse)
+          .color(u > 0.75 ? mG0.hot : mG0.glow, 2.2 + 1.2 * u, 0.92);
+        n.decals
+          .at(t.slots[1])
+          .at(t.x, t.z)
+          .radius(r * (0.25 + 0.75 * u))
+          .color(u > 0.75 ? mG0.hot : mG0.accent, 1.3 + 1.4 * u, 0.26 + 0.32 * u);
+        n.decals
+          .at(t.slots[2])
+          .at(t.x, t.z)
+          .radius(r * 0.92)
+          .rot(t.age * (2.0 + 4.5 * u), 1);
+        for (let i = xc(n, t, e, 10 + 18 * u); i > 0; i--) {
+          const a = n.rnd,
+            o = a.next() * oe,
+            d = a.range(0.4, r * 0.95);
+          n.particles
+            .use(i % 3 === 0 ? Mt.star : Mt.mote)
+            .tint(i % 2 === 0 ? mG0.accent : mG0.glow, mG0.hot)
+            .spawn(t.x + Math.cos(o) * d, a.range(0.1, 1.2), t.z + Math.sin(o) * d, -Math.cos(o) * 1.8, a.range(2.2, 5.6), -Math.sin(o) * 1.8, 0.38, 0.22, 0.05);
+        }
+      },
+    },
+    doll_scrap_zone: {
+      create(n, t) {
+        const ring = Gd(n, t, Xt.range, 0.08);
+        n.decals.at(ring).params(0.048, 0).color(dlC.hot, 2.1, 0.88).under(dlC.deep, 0.42);
+        const core = Gd(n, t, Xt.glow, 0.06);
+        n.decals.at(core).params(1.4, 0).color(dlC.accent, 1.5, 0.45).under(dlC.deep, 0.2);
+        const mesh = new Sn(dlScrapGeo(), xsPoleMat());
+        mesh.castShadow = !0;
+        mesh.receiveShadow = !0;
+        mesh.position.set(t.x, 0.42, t.z);
+        mesh.rotation.set(0.22, t.phase, 0.14);
+        mesh.scale.setScalar(1.08);
+        n.ctx.layers.fx.add(mesh);
+        t._dlScrapMesh = mesh;
+      },
+      update(n, t, e) {
+        const left = t.duration - t.age,
+          warn = left < 2.5 ? 0.45 + 0.55 * Math.sin(t.age * 20) : 1,
+          pulse = 0.92 + 0.09 * Math.sin(t.age * 5.6 + t.phase),
+          r = (t.radius || 1.25) * 0.86;
+        n.decals
+          .at(t.slots[0])
+          .at(t.x, t.z)
+          .radius(r * pulse)
+          .rot(t.age * 1.4, 1)
+          .color(dlC.hot, (1.85 + 0.45 * Math.sin(t.age * 6)) * warn, 0.88 * warn);
+        n.decals
+          .at(t.slots[1])
+          .at(t.x, t.z)
+          .radius(r * 0.62 * pulse)
+          .color(dlC.accent, 1.45 * warn, 0.48 * warn);
+        if (t._dlScrapMesh) {
+          const pop = Math.min(1, t.age * 5.5),
+            bob = 0.36 + 0.11 * Math.sin(t.age * 4.8 + t.phase);
+          t._dlScrapMesh.position.set(t.x, bob, t.z);
+          t._dlScrapMesh.rotation.set(0.22 + 0.1 * Math.sin(t.age * 3.1), t.phase + t.age * 2.4, 0.15 * Math.cos(t.age * 2.7));
+          t._dlScrapMesh.scale.setScalar(1.08 * pop * (0.94 + 0.08 * warn));
+        }
+        for (let i = xc(n, t, e, 9); i > 0; i--) {
+          const a = n.rnd,
+            ang = a.next() * oe,
+            d = a.range(0.08, r * 0.62);
+          n.particles
+            .use(i % 2 === 0 ? Mt.spark : Mt.mote)
+            .tint(i % 2 === 0 ? dlC.hot : dlC.accent, dlC.glow)
+            .spawn(t.x + Math.cos(ang) * d, a.range(0.18, 0.72), t.z + Math.sin(ang) * d, a.signed() * 0.4, a.range(1.1, 2.4), a.signed() * 0.4, 0.44, 0.17, 0.04);
+        }
+      },
+      dispose(n, t) {
+        if (t._dlScrapMesh) {
+          n.ctx.layers.fx.remove(t._dlScrapMesh);
+          t._dlScrapMesh = null;
+        }
+      },
+    },
+    doll_fuse_zone: {
+      create(n, t) {
+        const outer = Gd(n, t, Xt.range, 0.08);
+        n.decals.at(outer).params(0.048, 0).color(dlC.hot, 2.5, 0.94).under(dlC.deep, 0.48);
+        const sw = Gd(n, t, Xt.swirl, 0.07);
+        n.decals.at(sw).params(4, 2.0).color(dlC.accent, 2.2, 0.82).under(dlC.deep, 0.38);
+      },
+      update(n, t, e) {
+        const u = Math.max(0, Math.min(1, t.age / Math.max(0.1, t.duration))),
+          r = t.radius || 3.4;
+        n.decals
+          .at(t.slots[0])
+          .at(t.x, t.z)
+          .radius(r * (1.06 - 0.12 * u))
+          .color(dlC.hot, 2.3 + 1.1 * u, 0.94);
+        n.decals
+          .at(t.slots[1])
+          .at(t.x, t.z)
+          .radius(r * (0.95 - 0.55 * u))
+          .rot(t.age * 6.5, 1);
+        for (let i = xc(n, t, e, 24); i > 0; i--) {
+          const a = n.rnd,
+            ang = a.next() * oe,
+            d = a.range(r * 0.4, r * 1.05);
+          n.particles
+            .use(i % 2 === 0 ? Mt.spark : Mt.star)
+            .tint(i % 2 === 0 ? dlC.hot : dlC.accent, dlC.glow)
+            .spawn(t.x + Math.cos(ang) * d, a.range(0.2, 1.3), t.z + Math.sin(ang) * d, -Math.cos(ang) * 5.2, a.range(1.2, 3.2), -Math.sin(ang) * 5.2, 0.3, 0.22, 0.05);
+        }
       },
     },
     panyue_s2_aura: {
@@ -3595,6 +3848,143 @@ function mkPillarGeo() {
   return (_mkPillarGeo = g);
 }
 
+let _mgStickGeo = null;
+function mgStickGeo() {
+  if (_mgStickGeo) return _mgStickGeo;
+  const pos = [],
+    nor = [],
+    col = [],
+    idx = [];
+  const pushCyl = (y0, y1, r0, r1, seg, cr, cg, cb) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2,
+        ca = Math.cos(a),
+        sa = Math.sin(a);
+      pos.push(ca * r0, y0, sa * r0, ca * r1, y1, sa * r1);
+      nor.push(ca, 0, sa, ca, 0, sa);
+      col.push(cr, cg, cb, cr, cg, cb);
+    }
+    for (let i = 0; i < seg; i++) {
+      const k = base + i * 2;
+      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+  };
+  const pushCap = (y, r, up, seg, cr, cg, cb) => {
+    const c = pos.length / 3;
+    pos.push(0, y, 0);
+    nor.push(0, up ? 1 : -1, 0);
+    col.push(cr, cg, cb);
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+      nor.push(0, up ? 1 : -1, 0);
+      col.push(cr, cg, cb);
+    }
+    for (let i = 0; i < seg; i++) {
+      if (up) idx.push(c, c + 1 + i, c + 2 + i);
+      else idx.push(c, c + 2 + i, c + 1 + i);
+    }
+  };
+  // 红蓝双极磁力棒（加粗加长，飞行与落地辨识度拉满）：底银盖 + 蓝极 S + 金色中环 + 红极 N + 顶银盖
+  pushCap(-0.64, 0.21, !1, 10, 0.92, 0.96, 1.0);
+  pushCyl(-0.64, -0.5, 0.21, 0.21, 10, 0.9, 0.94, 1.0);
+  pushCyl(-0.5, -0.07, 0.21, 0.21, 10, 0.12, 0.46, 1.0);
+  pushCyl(-0.07, 0.07, 0.25, 0.25, 10, 1.0, 0.88, 0.25);
+  pushCyl(0.07, 0.5, 0.21, 0.21, 10, 0.98, 0.18, 0.22);
+  pushCyl(0.5, 0.64, 0.21, 0.21, 10, 0.9, 0.94, 1.0);
+  pushCap(0.64, 0.21, !0, 10, 0.92, 0.96, 1.0);
+  const g = new Bn();
+  g.setAttribute("position", new On(new Float32Array(pos), 3));
+  g.setAttribute("normal", new On(new Float32Array(nor), 3));
+  g.setAttribute("color", new On(new Float32Array(col), 3));
+  g.setIndex(idx);
+  return (_mgStickGeo = g);
+}
+
+let _dlScrapGeo = null;
+function dlScrapGeo() {
+  if (_dlScrapGeo) return _dlScrapGeo;
+  const pos = [],
+    nor = [],
+    col = [],
+    idx = [];
+  const pushBox = (cx, cy, cz, hx, hy, hz, yaw, cr, cg, cb) => {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    const faces = [
+      [[0, 0, 1], [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]],
+      [[0, 0, -1], [hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]],
+      [[1, 0, 0], [hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]],
+      [[-1, 0, 0], [-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]],
+      [[0, 1, 0], [-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]],
+      [[0, -1, 0], [-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]],
+    ];
+    for (const [n, ...vs] of faces) {
+      const base = pos.length / 3;
+      const nx = n[0] * c - n[2] * s,
+        ny = n[1],
+        nz = n[0] * s + n[2] * c;
+      for (const v of vs) {
+        pos.push(cx + v[0] * c - v[2] * s, cy + v[1], cz + v[0] * s + v[2] * c);
+        nor.push(nx, ny, nz);
+        col.push(cr, cg, cb);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  };
+  const pushDisc = (cx, cy, cz, r, h, seg, cr, cg, cb) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2,
+        ca = Math.cos(a),
+        sa = Math.sin(a);
+      pos.push(cx + ca * r, cy - h, cz + sa * r, cx + ca * r, cy + h, cz + sa * r);
+      nor.push(ca, 0, sa, ca, 0, sa);
+      col.push(cr, cg, cb, cr, cg, cb);
+    }
+    for (let i = 0; i < seg; i++) {
+      const k = base + i * 2;
+      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+    for (const up of [!0, !1]) {
+      const cap = pos.length / 3,
+        y = up ? cy + h : cy - h;
+      pos.push(cx, y, cz);
+      nor.push(0, up ? 1 : -1, 0);
+      col.push(cr, cg, cb);
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        pos.push(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r);
+        nor.push(0, up ? 1 : -1, 0);
+        col.push(cr, cg, cb);
+      }
+      for (let i = 0; i < seg; i++) {
+        if (up) idx.push(cap, cap + 1 + i, cap + 2 + i);
+        else idx.push(cap, cap + 2 + i, cap + 1 + i);
+      }
+    }
+  };
+  // 黄铜主齿轮盘 + 8 枚齿轮齿 + 斜插的木娃娃断臂块 + 亮青发条芯轴
+  pushDisc(0, 0, 0, 0.34, 0.065, 12, 0.96, 0.74, 0.24);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    pushBox(Math.cos(a) * 0.37, 0, Math.sin(a) * 0.37, 0.075, 0.068, 0.055, -a, 1.0, 0.82, 0.32);
+  }
+  // 断掉的木娃娃躯干/手臂木片
+  pushBox(-0.14, 0.14, 0.1, 0.19, 0.07, 0.11, 0.55, 0.78, 0.52, 0.27);
+  pushBox(0.16, 0.13, -0.08, 0.14, 0.08, 0.09, -0.7, 0.68, 0.42, 0.2);
+  // 中央发条芯与青色提手环
+  pushDisc(0, 0.14, 0, 0.11, 0.15, 8, 0.34, 0.88, 1.0);
+  pushBox(0, 0.3, 0, 0.22, 0.055, 0.045, 0.35, 0.98, 0.85, 0.38);
+  const g = new Bn();
+  g.setAttribute("position", new On(new Float32Array(pos), 3));
+  g.setAttribute("normal", new On(new Float32Array(nor), 3));
+  g.setAttribute("color", new On(new Float32Array(col), 3));
+  g.setIndex(idx);
+  return (_dlScrapGeo = g);
+}
+
 const MG_AURA_R = 5.67,
   MG_BROWN_DASH = Lt(0x8a5b2e),
   MG_GOLD_DASH = Lt(0xf6c93b);
@@ -3719,6 +4109,17 @@ class AP {
     const e = this.k,
       s = ++this.stamp;
     for (const a of t.state.areas) {
+      if (a.team !== t.playerTeam) {
+        let ax = a.pos.x,
+          az = a.pos.y,
+          vis = !1;
+        if (a.followUnitId >= 0 && e.anchor(a.followUnitId)) {
+          ax = e.a.x;
+          az = e.a.z;
+          vis = e.a.visible;
+        }
+        if (!vis && !e.anchors.pointVisible(ax, az)) continue;
+      }
       let o = this.views.get(a.id);
       (o || ((o = this.make(a, t)), this.views.set(a.id, o), this.list.push(o), o.def.create(e, o)),
         (o.seen = s),
@@ -4063,4 +4464,4 @@ function tf(n, t, e, s, i) {
     );
   }
 }
-export { KM, rP, dP, Mt, $n, H0, jo, L0, Ha, Ni, F0, U0, gf, le, vs, bn, xx, Hh, gP, Lr, wm, U1, qo, yx, vx, QM, bx, Of, O1, Mm, B1, km, Sh, Th, JM, MP, xo, AP, RP, CP, Nn, LP, IP, PP, tf, mkBananaGeo, xsPoleMat };
+export { KM, rP, dP, Mt, $n, H0, jo, L0, Ha, Ni, F0, U0, gf, le, vs, bn, xx, Hh, gP, Lr, wm, U1, qo, yx, vx, QM, bx, Of, O1, Mm, B1, km, Sh, Th, JM, MP, xo, AP, RP, CP, Nn, LP, IP, PP, tf, mkBananaGeo, mgStickGeo, xsPoleMat };

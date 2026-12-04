@@ -245,6 +245,101 @@ const ln = {
     },
     color: "#a8794f",
   },
+  roller_shoes: {
+    id: "roller_shoes",
+    name: "轮鞋",
+    category: "boots",
+    tier: 1,
+    cost: 250,
+    stats: {
+      moveSpeed: 0.5,
+    },
+    color: "#52c4ff",
+  },
+  spring_shoes: {
+    id: "spring_shoes",
+    name: "弹簧鞋",
+    category: "boots",
+    tier: 2,
+    cost: 710,
+    from: ["roller_shoes"],
+    stats: {
+      moveSpeed: 0.6,
+    },
+    active: {
+      name: "猛蹦翻墙",
+      cd: 28,
+      kind: "spring_jump",
+      range: 5.5,
+      desc: "向鼠标位置猛蹦出一个闪现的距离，可以直接翻过墙。",
+    },
+    color: "#6be87a",
+  },
+  skate_shoes: {
+    id: "skate_shoes",
+    name: "溜冰鞋",
+    category: "boots",
+    tier: 2,
+    cost: 710,
+    from: ["roller_shoes"],
+    stats: {
+      moveSpeed: 0.6,
+    },
+    active: {
+      name: "直线开溜",
+      cd: 16,
+      kind: "skate_rush",
+      maxSpeedPct: 0.95,
+      rampSec: 3.5,
+      desc: "只能朝一个方向一条直线往前溜，速度越来越快，直到撞墙、放技能或再按一次停下来。",
+    },
+    color: "#69d2ff",
+  },
+  cleat_shoes: {
+    id: "cleat_shoes",
+    name: "钉鞋",
+    category: "boots",
+    tier: 2,
+    cost: 710,
+    from: ["roller_shoes"],
+    stats: {
+      moveSpeed: 0.6,
+    },
+    active: {
+      name: "钉死不动",
+      cd: 24,
+      kind: "cleat_anchor",
+      duration: 3,
+      desc: "把鞋钉扎进土里，3 秒内没法移动，但免疫所有控制。",
+    },
+    color: "#d49b54",
+  },
+  begging_bowl: {
+    id: "begging_bowl",
+    name: "乞讨碗",
+    category: "support",
+    tier: 1,
+    cost: 300,
+    stats: {
+      hp: 160,
+      manaRegen: 2,
+    },
+    passive: {
+      id: "begging_bowl",
+      name: "攒钱进碗",
+      desc: "亲手补死小兵拿不到金币，改成把同等数量的金币存成碗里的层数。",
+    },
+    active: {
+      name: "端碗分钱",
+      cd: 10,
+      kind: "begging_share",
+      range: 9.5,
+      allyRatio: 0.7,
+      selfRatio: 0.4,
+      desc: "把碗里层数的七成变成金币送给范围内最近的队友，自己拿到这笔钱的四成，同时清空层数。",
+    },
+    color: "#c79a63",
+  },
   liberation_shoes: {
     id: "liberation_shoes",
     name: "解放鞋",
@@ -307,6 +402,13 @@ const ln = {
       ad: 45,
       armorPen: 0.18,
     },
+    passive: {
+      id: "armor_shred",
+      name: "拧松",
+      desc: "普攻或物理技能命中敌人时，降低目标 3% 护甲，最多叠加 3 层，持续 3.5 秒。",
+      value: 0.03,
+      value2: 3,
+    },
     color: "#9fb4c9",
   },
   baseball_bat: {
@@ -334,6 +436,13 @@ const ln = {
       ad: 30,
       lifesteal: 0.15,
     },
+    passive: {
+      id: "overheal_shield",
+      name: "提神",
+      desc: "普攻吸血溢出的生命值会转化为护盾，护盾上限为 6% 自身最大生命，持续 5 秒。",
+      value: 0.06,
+      value2: 5,
+    },
     color: "#d8433f",
   },
   megaphone: {
@@ -346,6 +455,13 @@ const ln = {
     stats: {
       ap: 85,
       cdr: 0.09,
+    },
+    passive: {
+      id: "ult_cdr",
+      name: "催场",
+      desc: "大招冷却时间额外缩短 8%。",
+      value: 0.08,
+      value2: 0,
     },
     color: "#8b7bff",
   },
@@ -412,6 +528,13 @@ const ln = {
     stats: {
       hp: 700,
       armor: 90,
+    },
+    passive: {
+      id: "cc_bonus",
+      name: "盾顶",
+      desc: "对敌方英雄施加硬控（眩晕、定身、击飞、沉默、压制）时，额外造成 45(+2% 自身最大生命) 点法术伤害，对同一目标 8 秒冷却。",
+      value: 45,
+      value2: 0.02,
     },
     color: "#7fa07a",
   },
@@ -528,6 +651,13 @@ const ln = {
       ad: 86,
       lifesteal: 0.25,
     },
+    passive: {
+      id: "overheal_shield",
+      name: "顶劲",
+      desc: "普攻吸血溢出的生命值会转化为护盾，护盾上限为 12% 自身最大生命，持续 5 秒；持有该护盾期间物理攻击力提高 12 点。",
+      value: 0.12,
+      value2: 5,
+    },
     color: "#d8433f",
   },
   pry_bar: {
@@ -540,6 +670,13 @@ const ln = {
     stats: {
       ad: 98,
       armorPen: 0.4,
+    },
+    passive: {
+      id: "armor_shred",
+      name: "撬壳",
+      desc: "普攻或物理技能命中敌人时，降低目标 4% 护甲，最多叠加 5 层，持续 3.5 秒。",
+      value: 0.04,
+      value2: 5,
     },
     color: "#9fb4c9",
   },
@@ -555,6 +692,13 @@ const ln = {
       critChance: 0.4,
       critDamage: 0.4,
     },
+    passive: {
+      id: "crit_burst",
+      name: "拍头",
+      desc: "普攻暴击敌方英雄时，额外造成 25(+15% 额外物攻) 点真实伤害并使自身 1.5 秒内移动速度提高 15%，冷却 4 秒。",
+      value: 0.15,
+      value2: 25,
+    },
     color: "#b48cff",
   },
   radio: {
@@ -569,6 +713,13 @@ const ln = {
       mana: 400,
       cdr: 0.15,
     },
+    passive: {
+      id: "ult_cdr",
+      name: "重播",
+      desc: "大招冷却时间额外缩短 18%；施放大招后 2 秒内移动速度提高 20%。",
+      value: 0.18,
+      value2: 0.2,
+    },
     color: "#7f8cff",
   },
   ddvp_concentrate: {
@@ -581,6 +732,13 @@ const ln = {
     stats: {
       ap: 180,
       magicPen: 0.4,
+    },
+    passive: {
+      id: "magic_shred",
+      name: "腐蚀",
+      desc: "技能命中敌人时，降低目标 15% 魔抗（持续 3.5 秒），并使目标在该期间受到你的后续技能伤害提高 6%。",
+      value: 0.15,
+      value2: 0.06,
     },
     color: "#a86bd8",
   },
@@ -614,6 +772,13 @@ const ln = {
     stats: {
       ap: 220,
       apPct: 0.3,
+    },
+    passive: {
+      id: "ap_echo",
+      name: "烈酒",
+      desc: "技能命中敌方英雄时在目标周围 3.2 米内爆开，额外造成 75(+20% 法强) 点法术伤害，冷却 8 秒。",
+      value: 75,
+      value2: 0.2,
     },
     color: "#c9f6ff",
   },
@@ -705,6 +870,13 @@ const ln = {
       ad: 215,
       cdr: 0.12,
     },
+    passive: {
+      id: "demolish_smash",
+      name: "拆墙",
+      desc: "仅限近战英雄生效：对防御塔和水晶的普攻伤害提高 20%；每第 3 次普攻命中敌人时触发重砸，额外造成 35(+20% 额外物攻) 点物理伤害，并对目标周围 2.6 米内其他敌人造成 50% 溅射物理伤害，冷却 2.5 秒。",
+      value: 35,
+      value2: 0.2,
+    },
     color: "#ff8a3c",
   },
   concrete_block: {
@@ -718,6 +890,13 @@ const ln = {
       hp: 1800,
       armor: 220,
       mr: 200,
+    },
+    passive: {
+      id: "cc_bonus",
+      name: "重压",
+      desc: "对敌方英雄施加硬控（眩晕、定身、击飞、沉默、压制）时，额外造成 90(+4% 自身最大生命) 点法术伤害并回复 3% 自身最大生命，对同一目标 6 秒冷却。",
+      value: 90,
+      value2: 0.04,
     },
     color: "#5fa88f",
   },
@@ -733,6 +912,13 @@ const ln = {
       magicPen: 0.3,
       cdr: 0.12,
     },
+    passive: {
+      id: "cc_amplify",
+      name: "震耳",
+      desc: "技能命中处于眩晕、定身、击飞、沉默、致盲或压制状态的敌人时（减速不触发），额外造成 85(+20% 法强) 点法术伤害，对同一目标 6 秒冷却。",
+      value: 85,
+      value2: 0.2,
+    },
     color: "#b48cff",
   },
   gas_tank: {
@@ -744,6 +930,13 @@ const ln = {
     from: ["quilt", "mattress"],
     stats: {
       hp: 3700,
+    },
+    passive: {
+      id: "immolate_aura",
+      name: "漏气炸罐",
+      desc: "战斗状态下每秒对周围 4 米内敌人造成 20(+1.2% 自身最大生命) 点法术伤害（对小兵和野怪每秒上限 60 点）；生命值跌破 30% 时爆裂，对周围 5 米内敌人造成 140(+5% 自身最大生命) 点法术伤害，冷却 45 秒。",
+      value: 20,
+      value2: 0.012,
     },
     color: "#d9a441",
   },
@@ -884,6 +1077,13 @@ const ln = {
       armor: 200,
       shieldPower: 0.5,
     },
+    passive: {
+      id: "shield_burst",
+      name: "喷水",
+      desc: "为自己或友方英雄施加护盾时，使目标 2.5 秒内护甲和魔抗各提高 30 点、移动速度提高 12%（对同一目标 6 秒冷却）；该护盾被击破时向周围 3.5 米喷水，造成 80(+3% 自身最大生命) 点法术伤害并减速 25%，持续 1.5 秒。",
+      value: 30,
+      value2: 0.12,
+    },
     color: "#ff8a3c",
   },
   ginger_tea: {
@@ -898,131 +1098,635 @@ const ln = {
       hp: 1000,
       healPower: 0.4,
     },
+    passive: {
+      id: "heal_haste",
+      name: "发汗",
+      desc: "通过技能或装备治疗自己或友方英雄时，使目标 2.5 秒内移动速度提高 15%、攻击速度提高 18%，并额外回复 60(+18% 法强) 点生命，对同一目标 6 秒冷却。",
+      value: 0.15,
+      value2: 0.18,
+    },
     color: "#e0a86a",
   },
-  trenbolone: {
-    id: "trenbolone",
-    name: "群勃龙",
+  // ── 消耗品（分系 + 小中大件 + 仅持续回复，绝不瞬回）──
+  // ① 零食补给系：辣条 < 薯片 < 奶茶 < 大瓶可乐
+  spicy_strips: {
+    id: "spicy_strips",
+    name: "辣条",
     category: "consumable",
-    tier: 1,
-    cost: 150,
-    stack: 3,
-    stats: {},
-    active: {
-      name: "注射",
-      cd: 1,
-      kind: "consume",
-      desc: "8 秒内物攻 +25、攻速 +15%；立刻损失 10% 当前生命（不会致死）。",
-      costHpPct: 0.1,
-      buffs: [{
-          id: "ad_up",
-          value: 25,
-          duration: 8,
-        }, {
-          id: "attack_speed",
-          value: 0.15,
-          duration: 8,
-        }],
-    },
-    color: "#ff6b5a",
-  },
-  stanozolol: {
-    id: "stanozolol",
-    name: "康力龙",
-    category: "consumable",
-    tier: 1,
-    cost: 140,
-    stack: 3,
-    stats: {},
-    active: {
-      name: "注射",
-      cd: 1,
-      kind: "consume",
-      desc: "10 秒内护甲 +45，且每秒回复 1% 最大生命。",
-      buffs: [{
-          id: "armor_up",
-          value: 45,
-          duration: 10,
-        }, {
-          id: "hp_regen",
-          value: 0.01,
-          duration: 10,
-        }],
-    },
-    color: "#ffb44d",
-  },
-  cigarette: {
-    id: "cigarette",
-    name: "香烟",
-    category: "consumable",
+    group: "零食补给",
     tier: 1,
     cost: 90,
-    stack: 5,
+    stack: 4,
     stats: {},
     active: {
-      name: "点一根",
+      name: "撕包开吃",
       cd: 1,
       kind: "consume",
-      desc: "立刻回复 30% 最大法力；6 秒内法强 +25、移速 −8%。",
-      manaPct: 0.3,
-      buffs: [{
-          id: "ap_up",
-          value: 25,
-          duration: 6,
-        }, {
-          id: "slow",
-          value: 0.08,
-          duration: 6,
-        }],
+      desc: "10 秒内每秒回复 2% 最大生命，同时移速提高 8%。",
+      buffs: [
+        { id: "hp_regen", value: 0.02, duration: 10 },
+        { id: "haste", value: 0.08, duration: 10 },
+      ],
     },
-    color: "#d8d2c4",
+    color: "#e65232",
   },
+  potato_chips: {
+    id: "potato_chips",
+    name: "薯片",
+    category: "consumable",
+    group: "零食补给",
+    tier: 1,
+    cost: 220,
+    stack: 3,
+    stats: {},
+    active: {
+      name: "咔嚓嚼完",
+      cd: 1,
+      kind: "consume",
+      desc: "12 秒内每秒回复 2.6% 最大生命，护甲提高 35 点。",
+      buffs: [
+        { id: "hp_regen", value: 0.026, duration: 12 },
+        { id: "armor_up", value: 35, duration: 12 },
+      ],
+    },
+    color: "#f2c138",
+  },
+  milk_tea: {
+    id: "milk_tea",
+    name: "奶茶",
+    category: "consumable",
+    group: "零食补给",
+    tier: 2,
+    cost: 480,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "猛吸一杯",
+      cd: 1,
+      kind: "consume",
+      desc: "14 秒内每秒回复 3% 最大生命和 3.2% 最大法力。",
+      buffs: [
+        { id: "hp_regen", value: 0.03, duration: 14 },
+        { id: "mana_regen", value: 0.032, duration: 14 },
+      ],
+    },
+    color: "#dfa973",
+  },
+  cola_bottle: {
+    id: "cola_bottle",
+    name: "大瓶可乐",
+    category: "consumable",
+    group: "零食补给",
+    tier: 3,
+    cost: 880,
+    stack: 1,
+    stats: {},
+    active: {
+      name: "拧开猛灌",
+      cd: 1,
+      kind: "consume",
+      desc: "16 秒内每秒回复 3.8% 最大生命和 3.8% 最大法力，攻速提高 22%，移速提高 15%。",
+      buffs: [
+        { id: "hp_regen", value: 0.038, duration: 16 },
+        { id: "mana_regen", value: 0.038, duration: 16 },
+        { id: "attack_speed", value: 0.22, duration: 16 },
+        { id: "haste", value: 0.15, duration: 16 },
+      ],
+    },
+    color: "#cc2b2b",
+  },
+  // ② 提神烟草系：槟榔干 < 香烟 < 大雪茄
   betel_nut: {
     id: "betel_nut",
     name: "槟榔干",
     category: "consumable",
+    group: "提神烟草",
     tier: 1,
-    cost: 100,
-    stack: 5,
+    cost: 120,
+    stack: 3,
     stats: {},
     active: {
       name: "嚼一颗",
       cd: 1,
       kind: "consume",
-      desc: "立刻回复 20% 最大生命；8 秒内移速 +12%。",
-      healPct: 0.2,
-      buffs: [{
-          id: "haste",
-          value: 0.12,
-          duration: 8,
-        }],
+      desc: "10 秒内每秒回复 1.8% 最大生命，移速提高 14%。",
+      buffs: [
+        { id: "hp_regen", value: 0.018, duration: 10 },
+        { id: "haste", value: 0.14, duration: 10 },
+      ],
     },
     color: "#c94f3d",
   },
+  cigarette: {
+    id: "cigarette",
+    name: "香烟",
+    category: "consumable",
+    group: "提神烟草",
+    tier: 2,
+    cost: 460,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "点一根",
+      cd: 1,
+      kind: "consume",
+      desc: "12 秒内每秒回复 3.2% 最大法力，法强提高 45 点，但移速降低 6%。",
+      buffs: [
+        { id: "mana_regen", value: 0.032, duration: 12 },
+        { id: "ap_up", value: 45, duration: 12 },
+        { id: "slow", value: 0.06, duration: 12 },
+      ],
+    },
+    color: "#d8d2c4",
+  },
+  big_cigar: {
+    id: "big_cigar",
+    name: "大雪茄",
+    category: "consumable",
+    group: "提神烟草",
+    tier: 3,
+    cost: 960,
+    stack: 1,
+    stats: {},
+    active: {
+      name: "深抽一口",
+      cd: 1,
+      kind: "consume",
+      desc: "16 秒内每秒回复 2.8% 最大生命和 3.5% 最大法力，法强提高 90 点，物攻提高 45 点。",
+      buffs: [
+        { id: "hp_regen", value: 0.028, duration: 16 },
+        { id: "mana_regen", value: 0.035, duration: 16 },
+        { id: "ap_up", value: 90, duration: 16 },
+        { id: "ad_up", value: 45, duration: 16 },
+      ],
+    },
+    color: "#8f562e",
+  },
+  // ③ 酒水猛灌系：发酵果汁（啤酒） < 伏特加 < 烈酒坛子
   fermented_juice: {
     id: "fermented_juice",
     name: "发酵果汁",
     category: "consumable",
+    group: "酒水猛灌",
     tier: 1,
-    cost: 110,
-    stack: 5,
+    cost: 150,
+    stack: 3,
     stats: {},
     active: {
-      name: "喝一口",
+      name: "喝一口啤酒",
       cd: 1,
       kind: "consume",
-      desc: "8 秒内每秒回复 2% 最大生命与 1.2% 最大法力。",
-      buffs: [{
-          id: "hp_regen",
-          value: 0.02,
-          duration: 8,
-        }, {
-          id: "mana_regen",
-          value: 0.012,
-          duration: 8,
-        }],
+      desc: "10 秒内每秒回复 2.2% 最大生命与 1.6% 最大法力。",
+      buffs: [
+        { id: "hp_regen", value: 0.022, duration: 10 },
+        { id: "mana_regen", value: 0.016, duration: 10 },
+      ],
     },
     color: "#e2a33c",
+  },
+  vodka: {
+    id: "vodka",
+    name: "伏特加",
+    category: "consumable",
+    group: "酒水猛灌",
+    tier: 2,
+    cost: 540,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "闷一大口",
+      cd: 1,
+      kind: "consume",
+      desc: "12 秒内物攻提高 40 点、法强提高 55 点，且每秒回复 2.8% 最大生命和 2.5% 最大法力。",
+      buffs: [
+        { id: "ad_up", value: 40, duration: 12 },
+        { id: "ap_up", value: 55, duration: 12 },
+        { id: "hp_regen", value: 0.028, duration: 12 },
+        { id: "mana_regen", value: 0.025, duration: 12 },
+      ],
+    },
+    color: "#8fe6ff",
+  },
+  white_liquor_jar: {
+    id: "white_liquor_jar",
+    name: "烈酒坛子",
+    category: "consumable",
+    group: "酒水猛灌",
+    tier: 3,
+    cost: 1080,
+    stack: 1,
+    stats: {},
+    active: {
+      name: "抱坛狂灌",
+      cd: 1,
+      kind: "consume",
+      desc: "15 秒内物攻提高 75 点、攻速提高 28%、护甲和魔抗各提高 60 点，每秒回复 3.6% 最大生命。",
+      buffs: [
+        { id: "ad_up", value: 75, duration: 15 },
+        { id: "attack_speed", value: 0.28, duration: 15 },
+        { id: "armor_up", value: 60, duration: 15 },
+        { id: "mr_up", value: 60, duration: 15 },
+        { id: "hp_regen", value: 0.036, duration: 15 },
+      ],
+    },
+    color: "#d85936",
+  },
+  // ④ 猛药针剂系：康力龙 < 群勃龙
+  stanozolol: {
+    id: "stanozolol",
+    name: "康力龙",
+    category: "consumable",
+    group: "猛药针剂",
+    tier: 1,
+    cost: 260,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "扎一针",
+      cd: 1,
+      kind: "consume",
+      desc: "12 秒内护甲提高 65 点、魔抗提高 45 点，且每秒回复 1.8% 最大生命。",
+      buffs: [
+        { id: "armor_up", value: 65, duration: 12 },
+        { id: "mr_up", value: 45, duration: 12 },
+        { id: "hp_regen", value: 0.018, duration: 12 },
+      ],
+    },
+    color: "#ffb44d",
+  },
+  trenbolone: {
+    id: "trenbolone",
+    name: "群勃龙",
+    category: "consumable",
+    group: "猛药针剂",
+    tier: 2,
+    cost: 620,
+    stack: 1,
+    stats: {},
+    active: {
+      name: "扎猛药",
+      cd: 1,
+      kind: "consume",
+      desc: "12 秒内物攻提高 65 点、攻速提高 30%；立刻损失 10% 当前生命（不会把自己扎死）。",
+      costHpPct: 0.1,
+      buffs: [
+        { id: "ad_up", value: 65, duration: 12 },
+        { id: "attack_speed", value: 0.3, duration: 12 },
+      ],
+    },
+    color: "#ff6b5a",
+  },
+  // ⑤ 野区专用：花露水（打野推荐初始装）
+  floral_water: {
+    id: "floral_water",
+    name: "花露水",
+    category: "consumable",
+    group: "野区专用",
+    tier: 1,
+    cost: 200,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "往身上喷",
+      cd: 1,
+      kind: "consume",
+      desc: "打野推荐：45 秒内打野怪伤害提高 35%，待在野区里每秒持续回复 2.4% 最大生命和 1.8% 最大法力。",
+      buffs: [
+        { id: "jungle_floral", value: 0.35, duration: 45 },
+      ],
+    },
+    color: "#43d893",
+  },
+  // ── 新增实用市井装备（韧性鞋 / 重伤减疗 / 咒刃电击 / 灼烧火锅 / 技能吸血火罐 / 破肉水枪 / 保命气囊 / 复活除颤仪 / 冲锋大铁哨）──
+  rain_boots: {
+    id: "rain_boots",
+    name: "防滑雨靴",
+    category: "boots",
+    tier: 2,
+    cost: 760,
+    stats: {
+      moveSpeed: 1.05,
+      mr: 110,
+      tenacity: 0.3,
+    },
+    from: ["slippers", "raincoat"],
+    color: "#38a3d1",
+  },
+  rusty_saw: {
+    id: "rusty_saw",
+    name: "生锈锯条",
+    category: "attack",
+    tier: 2,
+    cost: 800,
+    stats: {
+      ad: 28,
+      attackSpeedPct: 0.1,
+    },
+    passive: {
+      id: "grievous_phys",
+      name: "锈口",
+      desc: "普攻和物理技能命中敌人后，使其 3 秒内受到的治疗和回血效果降低 40%。",
+      value: 0.4,
+      value2: 3,
+    },
+    from: ["steel_nail"],
+    color: "#c86d3b",
+  },
+  chainsaw: {
+    id: "chainsaw",
+    name: "大电锯",
+    category: "attack",
+    tier: 3,
+    cost: 2250,
+    stats: {
+      ad: 70,
+      attackSpeedPct: 0.2,
+      armorPen: 0.15,
+    },
+    passive: {
+      id: "grievous_phys",
+      name: "烂口子",
+      desc: "普攻和物理技能命中敌人后，使其 4 秒内受到的治疗和回血效果降低 45%，并额外造成 18 点物理流血伤害。",
+      value: 0.45,
+      value2: 4,
+    },
+    from: ["rusty_saw", "steel_pipe"],
+    color: "#e04f33",
+  },
+  sour_yogurt: {
+    id: "sour_yogurt",
+    name: "过期酸奶",
+    category: "magic",
+    tier: 2,
+    cost: 850,
+    stats: {
+      ap: 50,
+      cdr: 0.05,
+    },
+    passive: {
+      id: "grievous_mag",
+      name: "拉肚子",
+      desc: "技能命中敌人后，使其 3 秒内受到的治疗和回血效果降低 40%。",
+      value: 0.4,
+      value2: 3,
+    },
+    from: ["spray_can"],
+    color: "#98c95b",
+  },
+  stinky_tofu: {
+    id: "stinky_tofu",
+    name: "臭豆腐坛",
+    category: "magic",
+    tier: 3,
+    cost: 2350,
+    stats: {
+      ap: 125,
+      hp: 350,
+      cdr: 0.1,
+      magicPen: 0.1,
+    },
+    passive: {
+      id: "grievous_mag",
+      name: "熏坏胃",
+      desc: "技能命中敌人后，使其 4 秒内受到的治疗和回血效果降低 45%。",
+      value: 0.45,
+      value2: 4,
+    },
+    from: ["sour_yogurt", "thermos"],
+    color: "#7b629e",
+  },
+  bug_zapper: {
+    id: "bug_zapper",
+    name: "电蚊拍",
+    category: "attack",
+    tier: 2,
+    cost: 900,
+    stats: {
+      ad: 22,
+      mana: 250,
+      cdr: 0.1,
+    },
+    passive: {
+      id: "spellblade",
+      name: "拍一下",
+      desc: "放完技能后 5 秒内，下一次普攻额外造成 80% 基础物攻的物理伤害（冷却 2 秒）。",
+      value: 0.8,
+      value2: 0,
+    },
+    from: ["baton", "power_bank"],
+    color: "#f2c138",
+  },
+  stun_baton: {
+    id: "stun_baton",
+    name: "高压电棒",
+    category: "attack",
+    tier: 3,
+    cost: 2450,
+    stats: {
+      ad: 62,
+      hp: 380,
+      attackSpeedPct: 0.2,
+      cdr: 0.15,
+    },
+    passive: {
+      id: "spellblade",
+      name: "电麻了",
+      desc: "放完技能后 5 秒内，下一次普攻额外造成 130% 基础物攻的物理伤害，并让自己 2 秒内移速 +15%（冷却 1.8 秒）。",
+      value: 1.3,
+      value2: 0.15,
+    },
+    from: ["bug_zapper", "baseball_bat"],
+    color: "#43b7f5",
+  },
+  hotpot: {
+    id: "hotpot",
+    name: "滚烫火锅",
+    category: "magic",
+    tier: 3,
+    cost: 2300,
+    stats: {
+      ap: 115,
+      hp: 420,
+      cdr: 0.1,
+    },
+    passive: {
+      id: "maxhp_burn",
+      name: "红油烫",
+      desc: "技能命中敌人后，使其 3 秒内每秒受到目标 2% 最大生命的魔法灼烧伤害，专打大肉。",
+      value: 0.02,
+      value2: 3,
+    },
+    from: ["thermos", "ddvp"],
+    color: "#e64a2e",
+  },
+  cupping_jar: {
+    id: "cupping_jar",
+    name: "拔罐器",
+    category: "magic",
+    tier: 2,
+    cost: 950,
+    stats: {
+      ap: 55,
+      spellVamp: 0.1,
+    },
+    passive: {
+      id: "vamp_surge",
+      name: "拔火",
+      desc: "技能命中敌方英雄时叠加 1 层，每层提供 6 点法强与 1% 技能吸血，最多叠加 3 层，持续 4 秒。",
+      value: 6,
+      value2: 3,
+    },
+    from: ["ddvp"],
+    color: "#d95b7a",
+  },
+  fire_cupping: {
+    id: "fire_cupping",
+    name: "大号火罐",
+    category: "magic",
+    tier: 3,
+    cost: 2400,
+    stats: {
+      ap: 120,
+      hp: 450,
+      cdr: 0.1,
+      spellVamp: 0.18,
+    },
+    passive: {
+      id: "vamp_surge",
+      name: "猛拔",
+      desc: "技能命中敌方英雄时叠加 1 层，每层提供 12 点法强与 1.5% 技能吸血，最多叠加 5 层，持续 4 秒。",
+      value: 12,
+      value2: 5,
+    },
+    from: ["cupping_jar", "thermos"],
+    color: "#c93b5e",
+  },
+  pressure_washer: {
+    id: "pressure_washer",
+    name: "高压水枪",
+    category: "attack",
+    tier: 3,
+    cost: 2250,
+    stats: {
+      ad: 45,
+      attackSpeedPct: 0.38,
+      lifesteal: 0.1,
+    },
+    passive: {
+      id: "onhit_hp_pct",
+      name: "冲垮",
+      desc: "普攻命中时额外造成目标当前生命 6%（远程英雄为 4%）的物理伤害（对野怪单次上限 60 点），并使自身 1.5 秒内移动速度提高 10%（加速冷却 3 秒）。",
+      value: 0.06,
+      value2: 0.1,
+    },
+    from: ["slingshot", "wrench"],
+    color: "#2ea8e6",
+  },
+  airbag: {
+    id: "airbag",
+    name: "安全气囊",
+    category: "defense",
+    tier: 3,
+    cost: 2300,
+    stats: {
+      ad: 50,
+      hp: 520,
+      tenacity: 0.15,
+    },
+    passive: {
+      id: "lifeline_ad",
+      name: "弹开保命",
+      desc: "血量跌破 35% 时立刻弹出 450(+35/级) 点护盾并获得 25% 加速，持续 4 秒（冷却 55 秒）。",
+      value: 450,
+      value2: 35,
+    },
+    from: ["steel_pipe", "mattress"],
+    color: "#e6b84c",
+  },
+  defibrillator: {
+    id: "defibrillator",
+    name: "除颤仪",
+    category: "defense",
+    tier: 3,
+    cost: 2650,
+    stats: {
+      ad: 40,
+      armor: 120,
+      mr: 80,
+    },
+    passive: {
+      id: "revive",
+      name: "再抢救一下",
+      desc: "受到致命伤害时不死，原地躺平凝滞 2.5 秒后当场复活并回复 45% 最大生命（冷却 180 秒）。",
+      value: 0.45,
+      value2: 2.5,
+    },
+    from: ["bulletproof_vest", "power_bank"],
+    color: "#3ec99e",
+  },
+  big_whistle: {
+    id: "big_whistle",
+    name: "大铁哨",
+    category: "support",
+    tier: 3,
+    cost: 2050,
+    stats: {
+      hp: 500,
+      cdr: 0.15,
+      manaRegen: 6,
+    },
+    active: {
+      name: "吹哨冲锋",
+      cd: 45,
+      kind: "team_haste",
+      radius: 9,
+      value: 0.4,
+      duration: 4,
+      desc: "吹响大铁哨，让周围 9 米内自己和友军 4 秒内移速提高 40%。",
+    },
+    from: ["megaphone", "quilt"],
+    color: "#f0a830",
+  },
+  lighter: {
+    id: "lighter",
+    name: "打火机",
+    category: "attack",
+    tier: 2,
+    cost: 920,
+    stats: {
+      ad: 32,
+      attackSpeedPct: 0.16,
+    },
+    passive: {
+      id: "aa_burn",
+      name: "点火",
+      desc: "普攻命中时点燃目标，在 2.5 秒内每秒造成 12(+6% 额外物攻) 点法术伤害（远程英雄伤害为 60%）。",
+      value: 12,
+      value2: 0.06,
+    },
+    from: ["baton", "slingshot"],
+    color: "#ff7a33",
+  },
+  blowtorch: {
+    id: "blowtorch",
+    name: "煤气喷枪",
+    category: "attack",
+    tier: 3,
+    cost: 2280,
+    stats: {
+      ad: 78,
+      attackSpeedPct: 0.25,
+      hp: 300,
+    },
+    passive: {
+      id: "aa_burn",
+      name: "喷火烤",
+      desc: "普攻命中时点燃目标，在 3 秒内每秒造成 26(+14% 额外物攻) 点法术伤害（远程英雄伤害为 60%）；攻击已点燃目标时普攻伤害提高 6%（远程英雄为 3%）。",
+      value: 26,
+      value2: 0.14,
+    },
+    from: ["lighter", "steel_pipe"],
+    color: "#ff5c26",
   },
 },
   IB = Object.values(ln),
@@ -1035,6 +1739,8 @@ const ln = {
     no_active: "这件装备没有主动",
     gold: "金币不足",
     full: "装备栏已满",
+    fountain: "回泉水才能买消耗品",
+    no_stacks: "碗里还没攒够钱",
   },
   Ps = (n) => `${Math.round(n * 100)}%`,
   v1 = { top: "上路", mid: "中路", bot: "下路" },
@@ -1163,13 +1869,64 @@ const NB = {
     monkey_stick_len: (n) => `棍长修行 ×${n.stacks} 层：铁棍已永久增长 ${(n.stacks * 0.1).toFixed(1)} 码，永久提升攻击距离与外观长度。`,
     slime_regen: () => "弹性回血：刚吃下的物理伤害正在持续反弹回复生命。",
     slime_wall_bounce: () => "撞墙弹射：0.5 秒内按二技能可无视冷却瞬发无需蓄力的满额弹球。",
-    slime_cling: () => "吸附贴身：紧贴敌人并跟随其移动，免疫一切击退效果，每 0.25 秒造成魔法伤害。",
+    slime_cling: () => "吸附贴身：紧贴敌人并跟随其移动，免疫一切击退效果，每 0.25 秒造成魔法伤害；再次按一技能可主动取消脱离。",
     slime_ball_charge: () => "弹球蓄力中：原地压紧蓄力，蓄越久冲得越远、越快、伤害越高，松手或再按立刻弹出。",
     slime_ball_dash: () => "弹球冲撞：高速弹射冲撞，撞飞路径上的敌人。",
     slime_puddle: () => "化整为零：不可选取，摊成 4 倍大滩果冻大量回血并持续灼伤踩到的敌人，期间按一技能可把人全都反吸拖走。",
     slime_absorbed: () => "被果冻吸住：被黄色史莱姆反吸进果冻里，强制跟随其移动，无法自主移动或位移。",
+    magnet_red_mark: () => "永动红磁铁：被智慧磁铁的红磁铁粘住，它的尸体正化身阻碍地形的永动机追着你屁股挡路，靠近还会被减速。",
+    magnet_s1_spin: () => "扭矩甩臂：吊臂正顺时针加速圆周甩动，外环且转过 180° 命中首个敌方英雄将造成巨额物理伤害与眩晕。",
+    magnet_sticks_out: () => "磁力棒就绪：场上存在磁力棒期间二技能高亮且暂不进入冷却，长按二技能可持续回收磁力棒或把黏住的敌方英雄拖向自己。",
+    magnet_stick_debuff: () => "磁力棒黏附：身上黏着智慧磁铁的磁力棒；对方长按二技能会把你拉过去，开大更会把你吸上天吃暴击猛砸！",
+    magnet_s2_pull: () => "磁力回收：正在强力吸取场上的磁力棒，并把黏住的敌方英雄持续拉向自己。",
+    magnet_ult: () => "牛顿也笑了：电力拉满原地升天，1.5 秒后不可选取、4 秒后落地猛砸，被磁力棒黏住的敌方英雄会被一起吸上天吃暴击。",
+    magnet_ult_sky: () => "高空充能：已在屏幕外不可选取，移动控制落点准备落地猛砸。",
+    magnet_ult_victim: () => "磁力俘获：被智慧磁铁的大招强行吸上天且不可选取，落地将吃暴击猛砸！解控或磁力棒到期可提前脱离。",
+    doll_overclock: () => "拧紧发条：发条已拧满并进入超频状态，移动速度提高 32%，攻击速度提高 55%。",
+    doll_mega_overdrive: (n) => `发条过载 ×${n.stacks}：巨型木娃娃发条越转越快，移速 +${n.stacks * 4}%、攻速 +${n.stacks * 12}%，引爆时伤害更高。`,
+    doll_mega_ready: () => "巨型木娃娃在场：大招持续期间再次按大招可不耗法力立刻拧断发条，引爆巨型木娃娃并裂出多只新木娃娃。",
+    doll_antenna_lock: () => "天线锁敌：已被娃娃组装员的天线信号标记，场上全部木娃娃将优先冲向并集火该目标。",
+    skeleton_arm_buff: (n) =>
+      `拆手狂挥：右手正抡着拆下来的断臂横扫，攻速与普攻范围大幅提升${n.value > 0 ? `（按拆下时 ${Math.round(n.value * 100)}% 臂血大幅增伤）` : ""}；再次按一技能可把断臂砸向目标并生成断臂残躯，到期未丢则自动装回。`,
+    skeleton_invuln: () => "捡头无敌：刚捡起头残躯，五秒内免疫一切伤害与控制，随便冲进去硬砍。",
+    skeleton_head_roll: () => "只剩脑袋乱滚：移速暴涨，普攻变成远程追踪火球，一技能变成连续吐出火球，且都吃法术强度加成。",
+    skeleton_no_arm: () => "断了一只手：普攻伤害与攻击距离下降，捡起断臂残躯、用一技能长骨或回泉水可恢复。",
+    skeleton_no_leg: () => "断了一条腿：单腿蹦跳移动变慢，且二技能不吃腿健全的额外跳距，捡起断腿或用一技能可恢复。",
+    skeleton_bone_shield: () => "拼骨护盾：捡起高血量残躯时溢出的生命值已转成临时骨盾。",
+    dungbeetle_ball_size: (n) => `粪球层数 ×${n.stacks}：当前推着 ${n.stacks} 层体积的粪球，血量越厚体积越大，四层会变成巨型金色粪球。`,
+    dungbeetle_pushing: (n) => `推球中：移速提升 ${Math.round((n.value || 0.1) * 100)}%，正面粪球可挡飞行道具并持续长血；期间不能普攻或用二技能外位移。`,
+    dungbeetle_dig: () => "原地刨粪：正在卖力搓球，读条结束立刻获得对应层数的粪球进入推球状态。",
+    dungbeetle_ult: () => "人球合一：已钻进粪球里顶着巨额护盾自由转向冲撞，再次按大招或时间结束轰然炸裂。",
+    dungbeetle_swallowed: () => "被卷进粪球：被巨球吞进肚里压制并持续受到挤压伤害，期间无法被选中。",
     tower_focus: (n) =>
       `塔在打你：塔的伤害越打越疼，现在 +${Ps(Math.min(yr.rampMax, n.stacks * yr.rampPerHit))}。塔下没有小兵就先退出来。`,
+    stasis: () => "金身凝滞：不可被选中且免疫一切伤害，期间无法移动、攻击或施放技能。",
+    ad_up: (n) => (n.value > 0 ? `物攻提升：物理攻击力 +${Math.round(n.value)}。` : "物攻提升：短时间内提高物理攻击力（来自消耗品或增益）。"),
+    ap_up: (n) => (n.value > 0 ? `法强提升：法术强度 +${Math.round(n.value)}。` : "法强提升：短时间内提高法术强度（来自消耗品或增益）。"),
+    armor_up: (n) => (n.value > 0 ? `护甲提升：物理护甲 +${Math.round(n.value)}。` : "护甲提升：短时间内提高护甲（来自消耗品或增益）。"),
+    mr_up: (n) => (n.value > 0 ? `魔抗提升：法术抗性 +${Math.round(n.value)}。` : "魔抗提升：短时间内提高魔抗（来自消耗品或增益）。"),
+    hp_regen: (n) =>
+      n.value > 0
+        ? `持续回血：每秒回复 ${(n.value * 100).toFixed(1).replace(/\.0$/, "")}% 最大生命。`
+        : "持续回血：持续恢复生命值。",
+    mana_regen: (n) =>
+      n.value > 0
+        ? `持续回蓝：每秒回复 ${(n.value * 100).toFixed(1).replace(/\.0$/, "")}% 最大法力。`
+        : "持续回蓝：持续恢复法力值。",
+    jungle_floral: (n) =>
+      `花露水护体：打野怪伤害提高 ${Ps(n.value || 0.35)}，待在野区里每秒持续回复 2.4% 最大生命和 1.8% 最大法力。`,
+    skate_rush: () => "直线溜冰：正沿着一条直线越滑越快，撞墙、放技能或再按一次溜冰鞋就停下。",
+    cleat_anchor: () => "钉鞋扎地：原地没法动，但免疫一切控制。",
+    grievous: (n) => `重伤减疗：受到的所有治疗与回血效果降低 ${Ps(n.value || 0.4)}。`,
+    item_spellblade: () => "带电上膛：下一次普通攻击将附带额外的电击物理伤害。",
+    item_burn: (n) => `红油灼烧：每秒受到目标 ${Ps(n.value || 0.02)} 最大生命的魔法伤害。`,
+    item_revive: () => "抢救中：不可选中且无法行动，倒计时结束后当场复活并恢复生命。",
+    item_aa_burn: (n) => `点燃：每秒受到 ${Math.round(n.value || 12)} 点法术伤害。`,
+    item_armor_shred: (n) => `护甲破损 ×${n.stacks}：护甲降低 ${Math.round((n.value || 0.03) * n.stacks * 100)}%。`,
+    item_mr_shred: (n) => `毒气腐蚀：魔抗降低 ${Math.round((n.value || 0.15) * 100)}%，受到施加者后续技能伤害提高 6%。`,
+    item_vamp_stack: (n) => `拔罐叠层 ×${n.stacks}：法强 +${Math.round((n.value || 6) * n.stacks)}，技能吸血 +${(((n.value || 6) >= 10 ? 1.5 : 1) * n.stacks).toFixed(1).replace(/\.0$/, "")}%。`,
+    item_shield_buff: (n) => `水压护身：护甲和魔抗各提高 ${Math.round(n.value || 30)} 点。`,
+    item_smash_ready: () => "重砸就绪：下一次近战普攻将触发拆迁大锤重砸与溅射伤害。",
   };
 
 function UB(n) {
@@ -1230,6 +1987,8 @@ const J8 = {
     ["hpToAdPct", "生命→物攻", (n) => `+${(n * 100).toFixed(1)}%`],
     ["shieldPower", "护盾效率", (n) => `+${Ps(n)}`],
     ["healPower", "治疗加成", (n) => `+${Ps(n)}`],
+    ["spellVamp", "技能吸血", (n) => `+${Ps(n)}`],
+    ["tenacity", "韧性", (n) => `+${Ps(n)}`],
   ];
 
 function ek(n) {
@@ -2425,7 +3184,244 @@ const qB = {
           `<circle cx="32" cy="22" r="2.8" fill="#ffffff"/>`,
       ),
   },
-  XB = { panyue: $B, chijin: GB, xingli: VB, fengling: jB, yeque: qB, mushroom: mB, niumo: niumoIcons, xuesong: xB, stone: stB, scallion: scB, paperboy: pbB, maggot: mgB, horseman: hmB, cow: cwB, monkey: mkB, slime: slB };
+  magB = {
+    passive: () =>
+      dn(
+        Rs("magnet"),
+        je("g", "#e63946"),
+        We("g", 32, 32, 24) +
+          `<path d="M18 22V34A14 14 0 0 0 46 34V22H38V34A6 6 0 0 1 26 34V22Z" fill="#e63946" stroke="${xe}" stroke-width="1.8" stroke-linejoin="round"/>` +
+          `<rect x="18" y="16" width="8" height="7" fill="#d9e4f5" stroke="${xe}" stroke-width="1.5"/>` +
+          `<rect x="38" y="16" width="8" height="7" fill="#3b82f6" stroke="${xe}" stroke-width="1.5"/>` +
+          `<path d="M22 10Q32 4 42 10" fill="none" stroke="#ffdc4a" stroke-width="2.4" stroke-linecap="round"/>` +
+          `<path d="M25 14Q32 10 39 14" fill="none" stroke="#4cc9f0" stroke-width="2" stroke-linecap="round"/>`,
+      ),
+    s1: () =>
+      dn(
+        Rs("magnet"),
+        je("g", "#ffdc4a"),
+        We("g", 32, 32, 24) +
+          `<circle cx="32" cy="32" r="22" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-dasharray="6 4" opacity=".85"/>` +
+          `<path d="M32 10A22 22 0 1 1 11 38" fill="none" stroke="#ff595e" stroke-width="4.2" stroke-linecap="round"/>` +
+          `<line x1="32" y1="32" x2="15" y2="21" stroke="#ffdc4a" stroke-width="4" stroke-linecap="round"/>` +
+          `<circle cx="32" cy="32" r="5" fill="#ffdc4a" stroke="${xe}" stroke-width="1.6"/>` +
+          `<path d="M10 15L19 19L15 27L7 22Z" fill="#e63946" stroke="${xe}" stroke-width="1.5" stroke-linejoin="round"/>`,
+      ),
+    s2: () =>
+      dn(
+        Rs("magnet"),
+        je("g", "#4cc9f0"),
+        We("g", 32, 32, 24) +
+          `<g transform="rotate(-28 22 24)"><rect x="18" y="11" width="8" height="14" rx="3" fill="#e63946" stroke="${xe}" stroke-width="1.5"/><rect x="18" y="25" width="8" height="14" rx="3" fill="#2563eb" stroke="${xe}" stroke-width="1.5"/></g>` +
+          `<g transform="rotate(28 42 24)"><rect x="38" y="11" width="8" height="14" rx="3" fill="#e63946" stroke="${xe}" stroke-width="1.5"/><rect x="38" y="25" width="8" height="14" rx="3" fill="#2563eb" stroke="${xe}" stroke-width="1.5"/></g>` +
+          `<path d="M22 46Q32 54 42 46" fill="none" stroke="#ffdc4a" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<path d="M32 36V52M27 46L32 52L37 46" fill="none" stroke="#4cc9f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ),
+    ult: () =>
+      dn(
+        Rs("magnet", !0),
+        je("g", "#4cc9f0", 1),
+        We("g", 32, 32, 25) +
+          `<path d="M32 8L24 26H31L26 42L42 22H34L39 8Z" fill="#ffdc4a" stroke="${xe}" stroke-width="1.6" stroke-linejoin="round"/>` +
+          `<ellipse cx="32" cy="49" rx="19" ry="7" fill="none" stroke="#e63946" stroke-width="2.8"/>` +
+          `<ellipse cx="32" cy="49" rx="11" ry="4" fill="none" stroke="#4cc9f0" stroke-width="2"/>` +
+          `<path d="M14 26L14 14M10 18L14 14L18 18M50 26L50 14M46 18L50 14L54 18" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ),
+  },
+  dlB = {
+    passive: () =>
+      dn(
+        Rs("doll"),
+        je("g", "#f0a24a"),
+        We("g", 32, 32, 24) +
+          `<circle cx="32" cy="34" r="14" fill="none" stroke="#ffc95c" stroke-width="5" stroke-dasharray="6 4"/>` +
+          `<circle cx="32" cy="34" r="8" fill="#d97b29" stroke="${xe}" stroke-width="1.8"/>` +
+          `<circle cx="32" cy="34" r="3" fill="#fff2cc"/>` +
+          `<path d="M23 14A5 5 0 1 1 31 19V24H33V19A5 5 0 1 1 41 14" fill="none" stroke="#ffe194" stroke-width="2.6" stroke-linecap="round"/>`,
+      ),
+    s1: () =>
+      dn(
+        Rs("doll"),
+        je("g", "#ffc95c"),
+        We("g", 32, 32, 24) +
+          `<circle cx="32" cy="24" r="9.5" fill="#e6a256" stroke="${xe}" stroke-width="1.8"/>` +
+          `<rect x="23" y="34" width="18" height="15" rx="4" fill="#c77a32" stroke="${xe}" stroke-width="1.8"/>` +
+          `<circle cx="28.5" cy="23.5" r="1.8" fill="${xe}"/><circle cx="35.5" cy="23.5" r="1.8" fill="${xe}"/>` +
+          `<path d="M32 14V8M29 8H35" stroke="#5ad8ff" stroke-width="2.4" stroke-linecap="round"/>` +
+          `<path d="M46 28L52 24V34L46 30Z" fill="#ffd966" stroke="${xe}" stroke-width="1.4" stroke-linejoin="round"/>`,
+      ),
+    s2: () =>
+      dn(
+        Rs("doll"),
+        je("g", "#5ad8ff"),
+        We("g", 32, 32, 24) +
+          `<path d="M32 48V24" stroke="#ffc95c" stroke-width="3.6" stroke-linecap="round"/>` +
+          `<circle cx="32" cy="21" r="4.5" fill="#5ad8ff" stroke="${xe}" stroke-width="1.6"/>` +
+          `<path d="M21 15A15 15 0 0 1 43 15M15 24A22 22 0 0 1 49 24" fill="none" stroke="#5ad8ff" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<path d="M16 44L26 36M48 44L38 36" stroke="#ffc95c" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<circle cx="15" cy="46" r="3.5" fill="#e6a256" stroke="${xe}" stroke-width="1.4"/><circle cx="49" cy="46" r="3.5" fill="#e6a256" stroke="${xe}" stroke-width="1.4"/>`,
+      ),
+    ult: () =>
+      dn(
+        Rs("doll", !0),
+        je("g", "#ff8c2e", 1),
+        We("g", 32, 32, 25) +
+          `<circle cx="32" cy="23" r="11" fill="#f0a24a" stroke="${xe}" stroke-width="2"/>` +
+          `<rect x="19" y="34" width="26" height="17" rx="5" fill="#cc6b24" stroke="${xe}" stroke-width="2"/>` +
+          `<path d="M26 22L29 24M38 22L35 24" stroke="${xe}" stroke-width="2" stroke-linecap="round"/>` +
+          `<path d="M32 12V6M27 7L32 4L37 7" fill="none" stroke="#ffef7a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<path d="M12 18L18 24M52 18L46 24M10 38L16 36M54 38L48 36" stroke="#ff5e36" stroke-width="2.6" stroke-linecap="round"/>`,
+      ),
+  },
+  skB = {
+    passive: () =>
+      dn(
+        Rs("skeleton"),
+        je("g", "#e2e6ee"),
+        We("g", 32, 32, 24) +
+          `<circle cx="32" cy="18" r="8" fill="#eef2f7" stroke="${xe}" stroke-width="1.8"/>` +
+          `<circle cx="29" cy="17.5" r="1.6" fill="${xe}"/><circle cx="35" cy="17.5" r="1.6" fill="${xe}"/>` +
+          `<rect x="25" y="29" width="14" height="12" rx="3" fill="#cfd8e6" stroke="${xe}" stroke-width="1.8"/>` +
+          `<path d="M13 31L22 33M51 31L42 33M25 45L20 53M39 45L44 53" stroke="#6cf2d6" stroke-width="3.2" stroke-linecap="round"/>`,
+      ),
+    s1: () =>
+      dn(
+        Rs("skeleton"),
+        je("g", "#ff8e72"),
+        We("g", 32, 32, 24) +
+          `<path d="M16 44L44 16" stroke="#eef2f7" stroke-width="6" stroke-linecap="round"/>` +
+          `<circle cx="15" cy="45" r="4" fill="#eef2f7" stroke="${xe}" stroke-width="1.6"/>` +
+          `<circle cx="46" cy="15" r="4.5" fill="#eef2f7" stroke="${xe}" stroke-width="1.6"/>` +
+          `<path d="M14 22A22 22 0 0 1 46 28" fill="none" stroke="#ff7a59" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 3"/>`,
+      ),
+    s1_regrow: () =>
+      dn(
+        Rs("skeleton"),
+        je("g", "#5cf2c8"),
+        We("g", 32, 32, 24) +
+          `<path d="M18 47L30 33" stroke="#eef2f7" stroke-width="6.5" stroke-linecap="round"/>` +
+          `<circle cx="16" cy="48" r="4.2" fill="#eef2f7" stroke="${xe}" stroke-width="1.6"/>` +
+          `<path d="M32 31L46 16" stroke="#5cf2c8" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="4 3"/>` +
+          `<circle cx="48" cy="14" r="4.2" fill="#5cf2c8" stroke="${xe}" stroke-width="1.5"/>` +
+          `<path d="M36 44H48M42 38V50" stroke="#7bffd8" stroke-width="3.6" stroke-linecap="round"/>`,
+      ),
+    s1_throw: () =>
+      dn(
+        Rs("skeleton"),
+        je("g", "#ff5e36"),
+        We("g", 32, 32, 24) +
+          `<path d="M13 46Q28 16 49 20" fill="none" stroke="#ff7a59" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="5 3"/>` +
+          `<path d="M24 38L48 18" stroke="#eef2f7" stroke-width="6" stroke-linecap="round"/>` +
+          `<circle cx="22" cy="40" r="4" fill="#eef2f7" stroke="${xe}" stroke-width="1.6"/>` +
+          `<circle cx="50" cy="17" r="4.8" fill="#ffd466" stroke="${xe}" stroke-width="1.6"/>`,
+      ),
+    s1_fire: () =>
+      dn(
+        Rs("skeleton"),
+        je("g", "#ff7a2e"),
+        We("g", 32, 32, 24) +
+          `<circle cx="20" cy="34" r="10" fill="#eef2f7" stroke="${xe}" stroke-width="1.8"/>` +
+          `<circle cx="22" cy="32" r="2.2" fill="${xe}"/><circle cx="22" cy="32" r="0.9" fill="#ffd466"/>` +
+          `<circle cx="38" cy="24" r="4.5" fill="#ff7a2e" stroke="#ffd466" stroke-width="1.6"/>` +
+          `<circle cx="48" cy="32" r="5.2" fill="#ff5520" stroke="#ffe07a" stroke-width="1.6"/>` +
+          `<circle cx="39" cy="42" r="4" fill="#ff9436" stroke="#ffe07a" stroke-width="1.4"/>` +
+          `<path d="M28 33L34 26M29 35L42 32M28 37L35 41" stroke="#ffd466" stroke-width="2.2" stroke-linecap="round"/>`,
+      ),
+    s2: () =>
+      dn(
+        Rs("skeleton"),
+        je("g", "#6cf2d6"),
+        We("g", 32, 32, 24) +
+          `<path d="M14 46Q32 10 50 42" fill="none" stroke="#6cf2d6" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="6 4"/>` +
+          `<circle cx="50" cy="44" r="6" fill="#eef2f7" stroke="${xe}" stroke-width="1.8"/>` +
+          `<path d="M44 44L50 44L50 38" fill="none" stroke="#ffd466" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ),
+    ult: () =>
+      dn(
+        Rs("skeleton", !0),
+        je("g", "#ffd466", 1),
+        We("g", 32, 32, 25) +
+          `<circle cx="32" cy="29" r="14" fill="#f5f8fc" stroke="${xe}" stroke-width="2"/>` +
+          `<rect x="25" y="40" width="14" height="7" rx="2.5" fill="#dce3ee" stroke="${xe}" stroke-width="1.8"/>` +
+          `<circle cx="26.5" cy="28" r="3" fill="${xe}"/><circle cx="37.5" cy="28" r="3" fill="${xe}"/>` +
+          `<circle cx="26.5" cy="28" r="1.1" fill="#ffd466"/><circle cx="37.5" cy="28" r="1.1" fill="#ffd466"/>` +
+          `<circle cx="32" cy="31" r="20" fill="none" stroke="#ffd466" stroke-width="2.2" stroke-dasharray="6 4"/>`,
+      ),
+  },
+  dbB = {
+    passive: () =>
+      dn(
+        Rs("dungbeetle"),
+        je("g", "#d8a446"),
+        We("g", 32, 32, 24) +
+          `<circle cx="32" cy="36" r="15" fill="#7c5228" stroke="${xe}" stroke-width="2"/>` +
+          `<circle cx="27" cy="33" r="3.4" fill="#fff7e6" stroke="${xe}" stroke-width="1.3"/><circle cx="27.6" cy="33" r="1.4" fill="${xe}"/>` +
+          `<circle cx="37" cy="33" r="3.4" fill="#fff7e6" stroke="${xe}" stroke-width="1.3"/><circle cx="37.6" cy="33" r="1.4" fill="${xe}"/>` +
+          `<path d="M25 41Q32 46 39 41" fill="none" stroke="${xe}" stroke-width="2" stroke-linecap="round"/>` +
+          `<path d="M18 18Q32 10 46 18" fill="none" stroke="#8de068" stroke-width="3.2" stroke-linecap="round"/>` +
+          `<path d="M40 12L48 18L41 22" fill="none" stroke="#8de068" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ),
+    s1: () =>
+      dn(
+        Rs("dungbeetle"),
+        je("g", "#e3a64b"),
+        We("g", 32, 32, 24) +
+          `<path d="M12 36H26M14 27H24M14 45H25" stroke="#ffd466" stroke-width="3" stroke-linecap="round"/>` +
+          `<circle cx="40" cy="35" r="13" fill="#825529" stroke="${xe}" stroke-width="2"/>` +
+          `<circle cx="37" cy="32" r="2.8" fill="#fff7e6"/><circle cx="44" cy="32" r="2.8" fill="#fff7e6"/>` +
+          `<circle cx="37.8" cy="32" r="1.2" fill="${xe}"/><circle cx="44.8" cy="32" r="1.2" fill="${xe}"/>` +
+          `<path d="M36 39Q41 43 46 39" fill="none" stroke="${xe}" stroke-width="2" stroke-linecap="round"/>`,
+      ),
+    s1_recall: () =>
+      dn(
+        Rs("dungbeetle"),
+        je("g", "#7fe678"),
+        We("g", 32, 32, 24) +
+          `<path d="M52 34H36M44 26L35 34L44 42" fill="none" stroke="#7fe678" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<circle cx="24" cy="34" r="12" fill="#825529" stroke="${xe}" stroke-width="2"/>` +
+          `<circle cx="21" cy="31" r="2.6" fill="#fff7e6"/><circle cx="27" cy="31" r="2.6" fill="#fff7e6"/>` +
+          `<circle cx="20.4" cy="31" r="1.1" fill="${xe}"/><circle cx="26.4" cy="31" r="1.1" fill="${xe}"/>`,
+      ),
+    s2: () =>
+      dn(
+        Rs("dungbeetle"),
+        je("g", "#b6d85a"),
+        We("g", 32, 32, 24) +
+          `<path d="M14 48Q24 38 34 48Z" fill="#7c5228" stroke="${xe}" stroke-width="1.8"/>` +
+          `<path d="M24 30L48 22L42 36Z" fill="#ffd466" stroke="${xe}" stroke-width="1.8" stroke-linejoin="round"/>` +
+          `<path d="M16 30Q30 16 46 20" fill="none" stroke="#8de068" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="5 3"/>`,
+      ),
+    s2_leap: () =>
+      dn(
+        Rs("dungbeetle"),
+        je("g", "#8de068"),
+        We("g", 32, 32, 24) +
+          `<path d="M13 44Q28 8 46 34" fill="none" stroke="#8de068" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="6 3"/>` +
+          `<circle cx="45" cy="41" r="10" fill="#825529" stroke="${xe}" stroke-width="2"/>` +
+          `<path d="M22 18L30 24L20 26Z" fill="#ffd466" stroke="${xe}" stroke-width="1.5"/>` +
+          `<path d="M35 16L29 24L38 25Z" fill="#ffd466" stroke="${xe}" stroke-width="1.5"/>`,
+      ),
+    ult: () =>
+      dn(
+        Rs("dungbeetle", !0),
+        je("g", "#f5be48", 1),
+        We("g", 32, 32, 25) +
+          `<circle cx="32" cy="34" r="17" fill="#8a5926" stroke="#ffd466" stroke-width="2.4"/>` +
+          `<circle cx="26" cy="31" r="3.6" fill="#fff7e6" stroke="${xe}" stroke-width="1.3"/><circle cx="26.8" cy="31" r="1.5" fill="${xe}"/>` +
+          `<circle cx="38" cy="31" r="3.6" fill="#fff7e6" stroke="${xe}" stroke-width="1.3"/><circle cx="38.8" cy="31" r="1.5" fill="${xe}"/>` +
+          `<path d="M23 39Q32 47 41 39" fill="#3a1c0c" stroke="${xe}" stroke-width="1.8"/>` +
+          `<path d="M10 22L18 26M54 22L46 26M12 46L18 42M52 46L46 42" stroke="#ffd466" stroke-width="2.8" stroke-linecap="round"/>`,
+      ),
+    ult_boom: () =>
+      dn(
+        Rs("dungbeetle", !0),
+        je("g", "#ff7836", 1),
+        We("g", 32, 32, 25) +
+          `<polygon points="32,10 38,22 52,18 44,31 54,42 40,42 36,54 28,43 14,48 21,35 11,24 25,24" fill="#ffb84d" stroke="${xe}" stroke-width="2" stroke-linejoin="round"/>` +
+          `<circle cx="32" cy="33" r="8" fill="#7c5228" stroke="${xe}" stroke-width="1.8"/>`,
+      ),
+  },
+  XB = { panyue: $B, chijin: GB, xingli: VB, fengling: jB, yeque: qB, mushroom: mB, niumo: niumoIcons, xuesong: xB, stone: stB, scallion: scB, paperboy: pbB, maggot: mgB, horseman: hmB, cow: cwB, monkey: mkB, slime: slB, magnet: magB, doll: dlB, skeleton: skB, dungbeetle: dbB };
 
 function Ia(n, t) {
   return XB[n][t]();

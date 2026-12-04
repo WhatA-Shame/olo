@@ -12,8 +12,8 @@
 import { rn } from './01-audio.js';
 import { Se, ea } from './02-data.js';
 import { Fp, Jn, Sf, T2, Zn, _e, z, zi } from './32-ui.js';
-import { E2, J8, OB, Pl, X1, Y1, _3, p4, zB } from './33-data-2.js';
-import { Ar, Jx, Vt, cH, ck, ey, ks, lk, ty } from './34-ui-2.js';
+import { E2, Ia, J8, OB, Pl, X1, Y1, _3, ln, p4, zB } from './33-data-2.js';
+import { Ar, Jx, Po, Vt, cH, ck, ey, ks, lk, ty } from './34-ui-2.js';
 import { A3, Dl, Ef, F4, N2, N4, Na, Rl, br, d$, f$, h$, is, uo, vo, z2, z4 } from './36-ui-4.js';
 
 function p$(n) {
@@ -26,7 +26,7 @@ function p$(n) {
     o = (p, g) => {
       (p.style.setProperty("--x", N4[g].x.toFixed(3)),
         p.style.setProperty("--y", N4[g].y.toFixed(3)),
-        (g === "recall" || g === "heal" || g === "flash") &&
+        (g === "recall" || g === "flash" || g === "minion" || g === "tower") &&
           (p.style.setProperty("--xp", F4[g].x.toFixed(3)), p.style.setProperty("--yp", F4[g].y.toFixed(3))));
     },
     r =
@@ -49,6 +49,30 @@ function p$(n) {
     l.setAttribute("aria-label", "普通攻击"),
     o(l, "attack"),
     (a.attack = l));
+  const subMinion = z(
+    "button",
+    "sf-hud__sk is-subatk is-minion",
+    z("span", "sf-hud__subatk-face", _e(Vt("cs"))),
+    z("i", "sf-hud__sk-name", "补兵"),
+  );
+  ((subMinion.type = "button"),
+    (subMinion.tabIndex = -1),
+    (subMinion.dataset.btn = "minion"),
+    subMinion.setAttribute("aria-label", "优先攻击小兵（补兵）"),
+    o(subMinion, "minion"),
+    (a.minion = subMinion));
+  const subTower = z(
+    "button",
+    "sf-hud__sk is-subatk is-tower",
+    z("span", "sf-hud__subatk-face", _e(Vt("tower"))),
+    z("i", "sf-hud__sk-name", "推塔"),
+  );
+  ((subTower.type = "button"),
+    (subTower.tabIndex = -1),
+    (subTower.dataset.btn = "tower"),
+    subTower.setAttribute("aria-label", "优先攻击防御塔（推塔）"),
+    o(subTower, "tower"),
+    (a.tower = subTower));
   for (const p of A3) {
     const g = p === "s1" || p === "s2" || p === "ult",
       y = z("span", "sf-hud__sk-face");
@@ -91,24 +115,33 @@ function p$(n) {
       (a[p] = b),
       (i[p] = {
         el: b,
+        faceEl: y,
+        iconKey: "",
         setCd: br(b, "--cd", 1 / 360),
         setSec: vo(v),
         setOnCd: is(b, "is-cd"),
+        setActive: is(b, "is-active"),
         setLocked: is(b, "is-locked"),
         setNoMana: is(b, "is-nomana"),
         setForbid: is(b, "is-forbid"),
         pips: k,
+        tagEl: S,
         level: -1,
         wasCd: !1,
       }));
   }
-  s.append(a.recall, a.heal, a.flash, a.s1, a.s2, a.ult, l);
+  s.append(a.recall, a.flash, a.s1, a.s2, a.ult, a.minion, a.tower, l);
+  const actBox = z("div", "sf-hud__actitems");
+  s.appendChild(actBox);
+  let actKey = "";
+  const actEntries = [];
   const c = z("div", "sf-hud__cancel", z("span", null, _e(Vt("close")), "取消"));
   s.appendChild(c);
   const f = is(s, "is-dead"),
     d = is(l, "is-forbid"),
-    h = is(a.recall, "is-active"),
-    u = is(a.heal, "is-active");
+    dMinion = is(subMinion, "is-forbid"),
+    dTower = is(subTower, "is-forbid"),
+    h = is(a.recall, "is-active");
   let m = null;
   function x(p) {
     const g = n.me.skills[p],
@@ -165,45 +198,146 @@ function p$(n) {
       let y = !1,
         v = !1,
         _ = !1,
-        k = !1,
         onPole = !1,
         noAtk = !1;
       for (const M of g.buffs)
-        M.id === "stun" || M.id === "airborne" || M.id === "xuesong_lifted"
+        M.id === "stun" || M.id === "airborne" || M.id === "xuesong_lifted" || M.id === "magnet_ult_victim"
           ? (y = !0)
-          : M.id === "silence"
+          : M.id === "silence" || M.id === "magnet_ult" || M.id === "magnet_ult_sky"
             ? (v = !0)
             : M.id === "recall"
               ? (_ = !0)
-              : M.id === "restore"
-                ? (k = !0)
-                : M.id === "xuesong_pole"
-                  ? (onPole = !0)
-                  : (M.id === "horseman_kick_charge" || M.id === "niumo_march" || M.id === "slime_ball_charge") && (noAtk = !0);
-      (d(g.alive && (y || onPole || noAtk)), h(_), u(k));
+              : M.id === "xuesong_pole"
+                ? (onPole = !0)
+                : (M.id === "horseman_kick_charge" || M.id === "niumo_march" || M.id === "slime_ball_charge" || M.id === "magnet_s1_spin" || M.id === "magnet_ult" || M.id === "magnet_ult_sky") && (noAtk = !0);
+      const atkForbid = g.alive && (y || onPole || noAtk);
+      (d(atkForbid), dMinion(atkForbid), dTower(atkForbid), h(_));
       for (const M of A3) {
         const S = i[M],
           b = g.skills[M],
           hasWallBounce = g.heroId === "slime" && M === "s2" && g.buffs.some((bf) => bf.id === "slime_wall_bounce"),
-          w = b.cd > 0.03 && !hasWallBounce,
+          hasMagnetSticks = g.heroId === "magnet" && M === "s2" && g.buffs.some((bf) => bf.id === "magnet_sticks_out"),
+          w = b.cd > 0.03 && !hasWallBounce && !hasMagnetSticks,
           T = b.level <= 0,
           skDef = M === "s1" || M === "s2" || M === "ult" ? e.skills[M] : null,
-          isRecast = !!(skDef?.recastBuff && g.buffs.some((bf) => bf.id === skDef.recastBuff));
+          isRecast = !!(skDef?.recastBuff && g.buffs.some((bf) => bf.id === skDef.recastBuff)),
+          isActive = g.alive && !T && (hasMagnetSticks || isRecast || hasWallBounce);
         if (
           (S.setOnCd(w),
+          S.setActive(isActive),
           w
             ? (S.setCd(b.cdMax > 0 ? Ef(b.cd / b.cdMax) : 1),
               S.setSec(b.cd >= 9.95 ? String(Math.ceil(b.cd)) : b.cd.toFixed(1)))
             : (S.setSec(""), S.wasCd && g.alive && uo(S.el, "is-ready")),
           (S.wasCd = w),
           S.setLocked(T),
-          S.setNoMana(!T && !isRecast && !hasWallBounce && b.cost > 0 && g.mana < b.cost),
+          S.setNoMana(!T && !isRecast && !hasWallBounce && !hasMagnetSticks && b.cost > 0 && g.mana < b.cost),
           S.setForbid(g.alive && !T && (y || v)),
+          g.heroId === "skeleton" &&
+            M === "s1" &&
+            (() => {
+              const sk = g.skel,
+                headOnly = !!(sk && sk.body <= 0),
+                missingLimb = !!(sk && !headOnly && (sk.arm <= 0 || sk.leg <= 0)),
+                icoKey = isRecast ? "s1_throw" : headOnly ? "s1_fire" : missingLimb ? "s1_regrow" : "s1",
+                txt = isRecast
+                  ? "扔手臂"
+                  : headOnly
+                    ? "吐火球"
+                    : sk && sk.arm <= 0
+                      ? "长手臂"
+                      : sk && sk.leg <= 0
+                        ? "长腿"
+                        : "拆手臂";
+              S.iconKey !== icoKey && ((S.iconKey = icoKey), (S.faceEl.innerHTML = Ia("skeleton", icoKey)));
+              S.tagEl && S.tagEl.textContent !== txt && (S.tagEl.textContent = txt);
+            })(),
+          g.heroId === "dungbeetle" &&
+            (() => {
+              const pushing = g.buffs.some((bf) => bf.id === "dungbeetle_pushing"),
+                digging = g.buffs.some((bf) => bf.id === "dungbeetle_dig"),
+                inUlt = g.buffs.some((bf) => bf.id === "dungbeetle_ult");
+              let icoKey = null,
+                txt = null;
+              if (M === "s1") {
+                icoKey = pushing ? "s1" : "s1_recall";
+                txt = digging ? "刨粪中" : pushing ? "顶球出去" : "原地刨粪";
+              } else if (M === "s2") {
+                icoKey = pushing ? "s2_leap" : "s2";
+                txt = pushing ? "弃球飞跃" : "展翅点水";
+              } else if (M === "ult") {
+                icoKey = inUlt ? "ult_boom" : "ult";
+                txt = inUlt ? "提前炸裂" : "人球合一";
+              }
+              if (icoKey) {
+                S.iconKey !== icoKey && ((S.iconKey = icoKey), (S.faceEl.innerHTML = Ia("dungbeetle", icoKey)));
+                S.tagEl && S.tagEl.textContent !== txt && (S.tagEl.textContent = txt);
+              }
+            })(),
           b.level !== S.level)
         ) {
           for (let E = 0; E < S.pips.length; E++) S.pips[E].classList.toggle("is-on", E < b.level);
           (S.level >= 0 && b.level > S.level && uo(S.el, "is-lvup"), (S.level = b.level));
         }
+      }
+      // 同步触控端主动装备快捷圆键
+      let nextKey = "";
+      const nextActs = [];
+      for (let idx = 0; idx < g.items.length; idx++) {
+        const itemId = g.items[idx];
+        if (!itemId || !ln[itemId]?.active) continue;
+        const cnt =
+          itemId === "begging_bowl"
+            ? Math.floor(g.rt?.bowlStacks ?? 0)
+            : ln[itemId].stack > 1
+              ? (g.rt?.itemN?.[idx] ?? 0)
+              : 0;
+        nextKey += `${idx}:${itemId}:${cnt};`;
+        nextActs.push({ idx, itemId, cnt });
+      }
+      if (nextKey !== actKey) {
+        actKey = nextKey;
+        actEntries.length = 0;
+        actBox.replaceChildren();
+        for (const it of nextActs) {
+          const face = z("span", "sf-hud__actitem-face");
+          face.innerHTML = Po(it.itemId);
+          const cdEl = z("i", "sf-hud__actitem-cd"),
+            secEl = z("b", "sf-hud__actitem-sec sf-num"),
+            showCnt = it.itemId === "begging_bowl" ? it.cnt > 0 : it.cnt > 1,
+            cntEl = z("b", "sf-hud__actitem-cnt sf-num", showCnt ? String(it.cnt) : ""),
+            labelEl = z("i", "sf-hud__sk-name", ln[it.itemId].name.slice(0, 4)),
+            btn = z("button", `sf-hud__actitem${it.idx === 6 ? " is-cons" : ""}`, face, cdEl, secEl, cntEl, labelEl);
+          ((btn.type = "button"),
+            (btn.tabIndex = -1),
+            btn.setAttribute("aria-label", `主动装备：${ln[it.itemId].name}`),
+            btn.addEventListener("pointerdown", (ev) => {
+              if (ev.pointerType === "mouse" && ev.button !== 0) return;
+              (ev.preventDefault(), ev.stopPropagation());
+              if (n.inputBlocked()) return;
+              (n.host.audio.ui("click"), n.host.command({ type: "item", index: it.idx, pos: null }));
+            }),
+            actBox.appendChild(btn),
+            actEntries.push({
+              idx: it.idx,
+              itemId: it.itemId,
+              btn,
+              setCd: br(btn, "--cd", 1 / 360),
+              setSec: vo(secEl),
+              setOnCd: is(btn, "is-cd"),
+            }));
+        }
+      }
+      for (let ai = 0; ai < actEntries.length; ai++) {
+        const ae = actEntries[ai],
+          cd = g.rt?.itemCd?.[ae.idx] ?? 0,
+          max = ln[ae.itemId]?.active?.cd ?? 0,
+          onCd = cd > 0.03;
+        (ae.setOnCd(onCd),
+          onCd
+            ? (ae.setCd(max > 0 ? Ef(cd / max) : 1),
+              ae.setSec(cd >= 9.95 ? String(Math.ceil(cd)) : cd.toFixed(1)))
+            : ae.setSec(""));
       }
     },
   };
@@ -215,16 +349,19 @@ function Cd(n, t) {
     if (n.heroId === "slime" && t === "s1" && n.buffs && n.buffs.some((b) => b.id === "slime_puddle")) {
       return { type: "self", radius: s.values.absorbRadius };
     }
+    const rawMaxR = s.values?.maxRange,
+      skLv = Math.max(1, n.skills?.[t]?.level || 1),
+      maxR = Array.isArray(rawMaxR) ? rawMaxR[Math.min(rawMaxR.length - 1, skLv - 1)] : rawMaxR;
     if (n.heroId === "slime" && t === "s2" && n.buffs && n.buffs.some((b) => b.id === "slime_wall_bounce")) {
-      return { type: "direction", range: s.values.maxRange, width: s.cast.width };
+      return { type: "direction", range: maxR, width: s.cast.width };
     }
     if (s.recastBuff && s.recastCast && n.buffs) {
       const bf = n.buffs.find((b) => b.id === s.recastBuff);
       if (bf) {
-        if (s.values && typeof s.values.minRange === "number" && typeof s.values.maxRange === "number") {
+        if (s.values && typeof s.values.minRange === "number" && typeof maxR === "number") {
           const fc = s.values.fullCharge || 0.9,
             p = Math.max(0, Math.min(1, (bf.duration - bf.timeLeft) / Math.max(0.1, fc)));
-          return { ...s.recastCast, range: s.values.minRange + (s.values.maxRange - s.values.minRange) * p };
+          return { ...s.recastCast, range: s.values.minRange + (maxR - s.values.minRange) * p };
         }
         return s.recastCast;
       }
@@ -236,6 +373,17 @@ function Cd(n, t) {
       const ms = n.stats.moveSpeed || 5.5,
         r = Math.max(4.0, Math.min(13.0, 5.5 + (ms - 4.5) * 0.95));
       return { ...s.cast, range: r };
+    }
+    if (n.heroId === "skeleton" && t === "s1" && n.skel && n.skel.body <= 0) {
+      return { type: "direction", range: s.values.fireRange || 9.4, width: 1.5 };
+    }
+    if (n.heroId === "skeleton" && t === "s2") {
+      const hasLeg = !n.skel || n.skel.leg > 0;
+      return { ...s.cast, range: hasLeg ? 13.8 : 9.2 };
+    }
+    if (n.heroId === "dungbeetle" && t === "s2") {
+      const pushing = !!(n.buffs && n.buffs.some((b) => b.id === "dungbeetle_pushing"));
+      return { type: "direction", range: pushing ? s.values.pushLeapRange : s.values.bareLeapRange, width: 2.2 };
     }
     return s.cast;
   }
@@ -387,7 +535,7 @@ const y$ = Jn(`
 `),
   v$ = Math.cos((7 * Math.PI) / 180),
   b$ = 0.08,
-  _$ = 0.15,
+  _$ = 0.11,
   O4 = 12,
   B4 = 8,
   w$ = 0.09,
@@ -450,10 +598,11 @@ function A$(n, t) {
       (window.addEventListener(O, Y, gt), r.push(() => window.removeEventListener(O, Y, gt)));
     },
     f = (O) => e.command(O),
+    getForced = () => (typeof t.getForced === "function" ? t.getForced() : t.forced),
     d = (O) => {
-      t.forced || (O === "touch" || O === "pen" ? t.setMode("touch") : O === "mouse" && t.setMode("kbm"));
+      getForced() || (O === "touch" || O === "pen" ? t.setMode("touch") : O === "mouse" && t.setMode("kbm"));
     },
-    h = (O) => O.pointerType !== "mouse" || t.forced === "touch",
+    h = (O) => O.pointerType !== "mouse" || getForced() === "touch",
     u = { up: !1, down: !1, left: !1, right: !1 };
   let m = null,
     x = 0,
@@ -574,6 +723,18 @@ function A$(n, t) {
     if (!sk || sk.level <= 0 || sk.cd > 0 || n.me.mana < sk.cost) return !1;
     return !(def.recastBuff && n.me.buffs && n.me.buffs.some((b) => b.id === def.recastBuff));
   }
+  let mgPullHeld = !1,
+    mgPullKey = null,
+    mgPullKeyAt = 0;
+  function hasMagnetSticks() {
+    return n.me.heroId === "magnet" && !!(n.me.buffs && n.me.buffs.some((b) => b.id === "magnet_sticks_out"));
+  }
+  function setMagnetPull(on) {
+    const next = !!on;
+    if (next === mgPullHeld) return;
+    mgPullHeld = next;
+    f({ type: "magnetPull", active: next });
+  }
   // 装备主动：数字键 1~6 对应装备栏的六格。
   // 传送要落点，所以把鼠标在场景里的地面投影一起带过去（拿不到就由引擎退化成朝正前方）。
   function itemActive(ix) {
@@ -581,10 +742,18 @@ function A$(n, t) {
     const gp = it.known ? e.screenToGround(it.x, it.y) : null;
     f({ type: "item", index: ix, pos: gp ? { x: gp.x, y: gp.y } : null });
   }
-  const B = new Set();
+  const B = new Map();
   let G = -1;
-  function q() {
-    n.inputBlocked() || activeChargeSlot() || ((G = o()), f({ type: "attack" }));
+  const isAtkBtn = (btn) => btn === "attack" || btn === "minion" || btn === "tower";
+  const btnPrefer = (btn) => (btn === "minion" ? "minion" : btn === "tower" ? "tower" : null);
+  function q(prefer) {
+    if (n.inputBlocked() || activeChargeSlot()) return;
+    let pref = prefer;
+    if (pref === void 0) {
+      pref = null;
+      for (const v of B.values()) pref = v;
+    }
+    ((G = o()), f(pref ? { type: "attack", prefer: pref } : { type: "attack" }));
   }
   const et = new Map();
   let ct = null;
@@ -625,8 +794,14 @@ function A$(n, t) {
     (O.cancel && (Y.indicator.cancel = !0), (O.sol = Y), P(Y.indicator), sendChargeAim(O.btn, Y.dir));
   }
   function H(O, Y, gt = Number.NaN) {
-    if ((window.clearTimeout(O.timer), et.delete(O.id), a.setDown(O.btn, !1), O.btn === "attack")) {
+    if ((window.clearTimeout(O.timer), et.delete(O.id), a.setDown(O.btn, !1), isAtkBtn(O.btn))) {
       B.delete(O.id);
+      return;
+    }
+    if (O.mgPull) {
+      O.mgPull = !1;
+      setMagnetPull(!1);
+      F(O.id);
       return;
     }
     const ft = O.btn,
@@ -670,8 +845,9 @@ function A$(n, t) {
           sol: null,
           cancel: !1,
         };
-      if ((et.set(ft.pointerId, Dt), a.setDown(O, !0), O === "attack")) {
-        (B.add(ft.pointerId), q());
+      if ((et.set(ft.pointerId, Dt), a.setDown(O, !0), isAtkBtn(O))) {
+        const pref = btnPrefer(O);
+        (B.set(ft.pointerId, pref), q(pref));
         return;
       }
       if (!n.inputBlocked() && canHoldStart(O)) {
@@ -691,6 +867,11 @@ function A$(n, t) {
         }
         return;
       }
+      if (!n.inputBlocked() && O === "s2" && hasMagnetSticks()) {
+        Dt.mgPull = !0;
+        setMagnetPull(!0);
+        return;
+      }
       if (!n.inputBlocked() && !_t && activeChargeSlot() === O) {
         L(O, solveAimForSlot(O));
         Dt.state = "void";
@@ -707,7 +888,7 @@ function A$(n, t) {
     }),
       l(Y, "pointermove", (ft) => {
         const _t = et.get(ft.pointerId);
-        if (!_t || _t.btn === "attack") return;
+        if (!_t || isAtkBtn(_t.btn)) return;
         const Dt = _t.btn,
           zt = ft.clientX - _t.x0,
           Ot = ft.clientY - _t.y0,
@@ -764,6 +945,8 @@ function A$(n, t) {
       }));
   }
   st("attack");
+  st("minion");
+  st("tower");
   for (const O of A3) st(O);
   let tt = null,
     chargeAimOn = !1;
@@ -809,6 +992,13 @@ function A$(n, t) {
         L(O, solveAimForSlot(O));
         return;
       }
+      if (O === "s2" && hasMagnetSticks()) {
+        mgPullKey = Y;
+        mgPullKeyAt = performance.now();
+        setMagnetPull(!0);
+        a.setDown("s2", !0);
+        return;
+      }
       (R !== null && R !== "key") ||
         (tt && a.setDown(tt.slot, !1),
         (tt = { slot: O, code: Y }),
@@ -837,7 +1027,29 @@ function A$(n, t) {
     return ft > 0.001 ? { x: Y / ft, y: gt / ft } : null;
   }
   let Z = null,
-    ot = -1;
+    ot = -1,
+    panId = null,
+    panX0 = 0,
+    panY0 = 0,
+    panOx = 0,
+    panOy = 0,
+    panMoved = !1;
+  const clampPan = (val) => {
+    const bd = n.state.map.bound;
+    return Math.max(-bd, Math.min(bd, val));
+  };
+  function endPan(O, commitTap) {
+    if (panId === null) return;
+    const wasMoved = panMoved;
+    panId = null;
+    panMoved = !1;
+    if (wasMoved) {
+      e.setCameraPeek(null);
+    } else if (commitTap && O && !n.inputBlocked() && !activeChargeSlot()) {
+      const picked = e.pickUnit(O.clientX, O.clientY);
+      j(picked) && (f({ type: "attack", targetId: picked }), z2(s, O.clientX, O.clientY, !0));
+    }
+  }
   function j(O) {
     if (O < 0) return !1;
     const Y = n.unit(O);
@@ -848,7 +1060,22 @@ function A$(n, t) {
       if (n.enabled) {
         if (h(O)) {
           if (O.pointerType === "mouse" && O.button !== 0) return;
-          m === null && C(O) && (O.preventDefault(), T(O));
+          if (m === null && C(O)) {
+            (O.preventDefault(), T(O));
+            return;
+          }
+          if (panId === null) {
+            (O.preventDefault(),
+              (panId = O.pointerId),
+              (panX0 = O.clientX),
+              (panY0 = O.clientY),
+              (panOx = n.me.pos.x),
+              (panOy = n.me.pos.y),
+              (panMoved = !1));
+            try {
+              i.setPointerCapture(O.pointerId);
+            } catch {}
+          }
           return;
         }
         if ((O.preventDefault(), O.button === 2)) {
@@ -881,6 +1108,16 @@ function A$(n, t) {
         E(O);
         return;
       }
+      if (O.pointerId === panId) {
+        const dx = O.clientX - panX0,
+          dy = O.clientY - panY0;
+        if (!panMoved && Math.hypot(dx, dy) >= 12) panMoved = !0;
+        if (panMoved) {
+          const sc = 0.085;
+          e.setCameraPeek({ x: clampPan(panOx + dx * sc), y: clampPan(panOy + dy * sc) });
+        }
+        return;
+      }
       if (O.pointerId === Z && !n.inputBlocked()) {
         const Y = o();
         if (Y - ot < w$) return;
@@ -889,12 +1126,12 @@ function A$(n, t) {
         ((ot = Y), f({ type: "moveTo", pos: gt }));
       }
     }));
-  const at = (O) => {
-    (O.pointerId === m && A(), O.pointerId === Z && (Z = null));
+  const at = (O, commit) => {
+    (O.pointerId === m && A(), O.pointerId === panId && endPan(O, commit), O.pointerId === Z && (Z = null));
   };
-  (l(i, "pointerup", at),
-    l(i, "pointercancel", at),
-    l(i, "lostpointercapture", at),
+  (l(i, "pointerup", (O) => at(O, !0)),
+    l(i, "pointercancel", (O) => at(O, !1)),
+    l(i, "lostpointercapture", (O) => at(O, !1)),
     c("pointermove", (O) => {
       if (O.pointerType === "mouse") {
         ((it.x = O.clientX), (it.y = O.clientY), (it.known = !0));
@@ -942,7 +1179,7 @@ function A$(n, t) {
     }
     if (O.ctrlKey) return;
     const Y = O.code;
-    if ((!t.forced && S$.has(Y) && t.setMode("kbm"), Rt(Y, !0))) {
+    if ((!getForced() && S$.has(Y) && t.setMode("kbm"), Rt(Y, !0))) {
       (O.preventDefault(), b());
       return;
     }
@@ -950,7 +1187,7 @@ function A$(n, t) {
       case "Space":
       case "KeyJ":
         if ((O.preventDefault(), O.repeat)) return;
-        (B.add(Y), a.setDown("attack", !0), q());
+        (B.set(Y, null), a.setDown("attack", !0), q(null));
         break;
       case "KeyQ":
       case "KeyE":
@@ -965,12 +1202,12 @@ function A$(n, t) {
         break;
       }
       case "KeyG":
-        O.repeat || L("heal", null);
+        O.repeat || itemActive(6);
         break;
       case "KeyB":
         O.repeat || L("recall", null);
         break;
-      // 装备主动：1~6 对应装备栏六格（带 Ctrl 的那几个数字键是表情，上面已经 return 掉了）
+      // 装备主动：1~6 对应普通装备格，G 对应第七格专属消耗品格（带 Ctrl 的那几个数字键是表情，上面已经 return 掉了）
       case "Digit1":
       case "Digit2":
       case "Digit3":
@@ -1005,7 +1242,9 @@ function A$(n, t) {
       }
       if (Y === "Space" || Y === "KeyJ")
         (B.delete(Y), !B.has("Space") && !B.has("KeyJ") && a.setDown("attack", !1));
-      else if (tt && tt.code === Y) {
+      else if (mgPullKey && mgPullKey === Y) {
+        ((mgPullKey = null), setMagnetPull(!1), a.setDown("s2", !1));
+      } else if (tt && tt.code === Y) {
         const gt = tt.slot,
           ft = D();
         ($(), Sf() || L(gt, ft));
@@ -1013,8 +1252,9 @@ function A$(n, t) {
     }));
   function V() {
     u.up = u.down = u.left = u.right = !1;
+    ((mgPullKey = null), setMagnetPull(!1));
     for (const Y of Array.from(et.values())) H(Y, !1);
-    (B.clear(), a.setDown("attack", !1), $(), F(R), (Z = null));
+    (B.clear(), a.setDown("attack", !1), a.setDown("minion", !1), a.setDown("tower", !1), $(), F(R), (Z = null), endPan(null, !1));
     const O = m !== null;
     (A(), O || b(), n.actions.isScoreboardPinned() || n.actions.setScoreboard(!1, !1));
   }
@@ -1428,7 +1668,7 @@ const z$ = Jn(`
   isolation: isolate; pointer-events: none; touch-action: none; overscroll-behavior: none;
   --hud-l: max(10u, var(--sf-safe-l)); --hud-r: max(10u, var(--sf-safe-r));
   --hud-t: max(8u, var(--sf-safe-t)); --hud-b: max(6u, var(--sf-safe-b));
-  --hud-sk: clamp(46px, 14vmin, 92px);
+  --hud-sk: calc(clamp(46px, 14vmin, 92px) * var(--sf-touch-scale, 1));
   --hud-cw: calc(var(--hud-sk) * 3.72 + var(--hud-r));
   --hud-ch: calc(var(--hud-sk) * 3.6 + var(--hud-b));
   --hud-mini: 172u;

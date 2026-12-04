@@ -22,3 +22,7 @@ tools/.build.bundle.js
 .kart/glb-raw/
 .kart/portraits/
 .kart/portraits-rect/
+
+# AI Studio 导出时的临时产物（brain artifacts / 临时媒体），不属于工程内容
+.aistudio/
+metadata.json

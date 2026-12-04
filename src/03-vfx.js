@@ -9,6 +9,7 @@
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { At, El, Fc, Hc, It, Jd, NS, Od, Or, Qi, Si, Ti, Tl, Ty, W0, Zm, c5, en, ga, i1, ja, pl, th, yn, zS, zl } from './01-audio.js';
 import { BS, Bd, FS, HS, Iy, Jm, Ly, OS, Se, Uc, Xf, d5, gl, lu, ml, o1, p0 } from './02-data.js';
+import { SFX_LIB } from './03-sfx-lib.js';
 
 const tg = [p0, Uc, gl, d5],
   eg = Se.chijin.skills.ult.values.tick,
@@ -20,7 +21,7 @@ const tg = [p0, Uc, gl, d5],
   GS = {
     cast_panyue_s1: At(
       "技能施放",
-      "樊哙·侧盾闯帐",
+      "巨锹神·侧锹开道",
       (n) => {
         (Or(n, 0, 0.6, 1.15), ja(n, ml, 0.005, 0.26, 0.9), ja(n, o1, 0.1, 0.36, 1));
       },
@@ -28,7 +29,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_panyue_s2: At(
       "技能施放",
-      "樊哙·拥盾怒目",
+      "巨锹神·竖锹怒目",
       (n) => {
         (Or(n, 0, 0.55, 1.1),
           ja(n, ml, 0.005, 0.24, 0.8),
@@ -39,7 +40,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_panyue_ult: At(
       "技能施放",
-      "樊哙·跃盾砸阵",
+      "巨锹神·跃锹砸阵",
       (n) => {
         (Or(n, 0, 0.5, 0.9, 0.3),
           Or(n, 0.09, 0.55, 1.1, 0.3),
@@ -100,7 +101,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_xingli_s1: At(
       "技能施放",
-      "王昭君·一弦穿云",
+      "天冬宝·银针穿云",
       (n) => {
         (Si(n, gl, 0, 0.16, 0.8), Si(n, HS, 0.045, 0.28, 1));
       },
@@ -108,7 +109,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_xingli_s2: At(
       "技能施放",
-      "王昭君·回环收弦",
+      "天冬宝·回环收脉",
       (n) => {
         (Si(n, lu, 0, 0.6, 1, p0), Si(n, Xf, 0.16, 0.4, 0.5));
       },
@@ -116,7 +117,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_xingli_ult: At(
       "技能施放",
-      "王昭君·雁落平沙",
+      "天冬宝·百草封疆",
       (n) => {
         ([Xf, p0, gl, d5].forEach((t, e) => Si(n, t, e * 0.07, e === 3 ? 0.7 : 0.3, 0.7 + e * 0.1)),
           n.noise({ flt: "highpass", fc: 6e3, a: 0.25, d: 0.5, g: 0.05 }));
@@ -149,7 +150,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_yeque_s1: At(
       "技能施放",
-      "荆轲·风萧易水",
+      "心狠手辣喵·猫步突刺",
       (n) => {
         (W0(n, Bd, 0, 0.32, 1),
           n.osc({ f: 73.4, f1: 55, a: 0.01, d: 0.26, g: 0.25 }),
@@ -159,7 +160,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_yeque_s2: At(
       "技能施放",
-      "荆轲·引匕一掷",
+      "心狠手辣喵·三爪掷匕",
       (n) => {
         (W0(n, o1, 0, 0.22, 0.8),
           n.noise({ flt: "bandpass", fc: 2200, fc1: 6800, q: 4, t: 0.01, a: 0.03, d: 0.07, g: 0.5 }),
@@ -169,7 +170,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     cast_yeque_ult: At(
       "技能施放",
-      "荆轲·卷尽匕现",
+      "心狠手辣喵·纸箱伏击",
       (n) => {
         (W0(n, Bd, 0, 0.22, 0.8),
           W0(n, It(68), 0.13, 0.5, 1),
@@ -207,7 +208,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_panyue_passive_hit: At(
       "技能特效",
-      "樊哙·覆盾震地",
+      "巨锹神·覆土震地",
       (n) => {
         const t = n.drive(2);
         (n.osc({ f: 100, f1: 36, ft: 0.14, a: 0.003, d: 0.46, g: 0.5, to: t }),
@@ -231,7 +232,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_panyue_s1_dash: At(
       "技能特效",
-      "樊哙·闯帐起步",
+      "巨锹神·侧锹起步",
       (n) => {
         ([0, 0.1, 0.19].forEach((t, e) => {
           (n.osc({ f: 120 - e * 8, f1: 50, t, a: 0.002, d: 0.1, g: 0.75 - e * 0.12 }),
@@ -244,7 +245,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_panyue_s1_impact: At(
       "技能特效",
-      "樊哙·侧盾撞击",
+      "巨锹神·侧锹撞击",
       (n) => {
         const t = n.drive(2.5);
         (n.osc({ f: 108, f1: 34, ft: 0.15, a: 0.003, d: 0.5, g: 0.6, to: t }),
@@ -261,7 +262,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_panyue_s2_cast: At(
       "技能特效",
-      "樊哙·拥盾一喝",
+      "巨锹神·竖锹一喝",
       (n) => {
         (n.osc({ f: 128, f1: 55, a: 0.002, d: 0.2, g: 0.6 }),
           n.noise({ k: "pink", flt: "lowpass", fc: 800, a: 0.001, d: 0.06, g: 0.5 }),
@@ -273,7 +274,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_panyue_ult_leap: At(
       "技能特效",
-      "樊哙·腾跃",
+      "巨锹神·腾跃",
       (n) => {
         (n.osc({ f: 115, f1: 55, a: 0.002, d: 0.12, g: 0.7 }),
           Ti(n, 0, 0.45, 0.5, 240, 1700, 900, 1, "pink"),
@@ -284,7 +285,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_panyue_ult_land: At(
       "技能特效",
-      "樊哙·砸地(大鼓 + 盾震)",
+      "巨锹神·砸地(大鼓 + 震地)",
       (n) => {
         const t = n.drive(3, n.gain(0.8));
         (n.osc({ f: 76, f1: 25, ft: 0.5, a: 0.004, d: 1.5, g: 0.75, to: t }),
@@ -437,7 +438,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_xingli_passive_burst: At(
       "技能特效",
-      "王昭君·余音三叠",
+      "天冬宝·药性三叠",
       (n) => {
         ([Xf, p0, gl].forEach((t, e) => Si(n, t, e * 0.045, 0.5, 0.8)),
           [Xf, p0, gl, d5].forEach((t) => {
@@ -451,7 +452,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_xingli_s1_cast: At(
       "技能特效",
-      "王昭君·一弦穿云出手",
+      "天冬宝·银针穿云出手",
       (n) => {
         (Si(n, p0, 0, 0.3, 1.1), Si(n, gl, 0.004, 0.26, 0.7));
         const t = n.gain(1);
@@ -473,7 +474,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_xingli_s2_burst: At(
       "技能特效",
-      "王昭君·回环收拨",
+      "天冬宝·回环收脉",
       (n) => {
         (n.noise({ flt: "bandpass", fc: 3200, fc1: 400, fct: 0.12, q: 1.5, a: 0.1, d: 0.04, g: 0.8 }),
           [lu, Xf, Bd, o1].forEach((t, e) => Si(n, t, 0.12 + e * 0.02, 0.62 - e * 0.05, 0.9)),
@@ -484,7 +485,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_xingli_ult_cast: At(
       "技能特效",
-      "王昭君·起曲引雁",
+      "天冬宝·百草起阵",
       (n) => {
         const t = n.filt("lowpass", 5200, 0.8),
           e = 13;
@@ -507,7 +508,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_xingli_meteor: At(
       "技能特效",
-      "王昭君·落雁",
+      "天冬宝·药灵降落",
       (n) => {
         const t = tg[Math.floor(n.rnd() * tg.length) % tg.length];
         (Si(n, t, 0, 0.42, 1, t * 0.667),
@@ -566,7 +567,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_yeque_s1_dash: At(
       "技能特效",
-      "荆轲·风萧易水",
+      "心狠手辣喵·猫步突刺",
       (n) => {
         (Ti(n, 0, 0.17, 0.7, 700, 5200, 1600, 2),
           n.noise({
@@ -598,7 +599,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_yeque_s2_cast: At(
       "技能特效",
-      "荆轲·掷匕",
+      "心狠手辣喵·三爪掷匕",
       (n) => {
         ([0, 0.035, 0.07].forEach((t, e) =>
           n.noise({
@@ -619,7 +620,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_yeque_ult_vanish: At(
       "技能特效",
-      "荆轲·图卷展开",
+      "心狠手辣喵·钻入纸箱",
       (n) => {
         const t = n.gain(1);
         (n.lfo(t.gain, 38, 0.45, 0, 0.45),
@@ -632,7 +633,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     fx_yeque_ult_strike: At(
       "技能特效",
-      "荆轲·卷尽匕现",
+      "心狠手辣喵·纸箱伏击",
       (n) => {
         const e = n.drive(3, n.gain(0.6));
         (n.noise({ flt: "highpass", fc: 3200, t: 0.045, a: 0.001, d: 0.04, g: 1.1 }),
@@ -658,7 +659,7 @@ const tg = [p0, Uc, gl, d5],
     ),
     yeque_refresh: At(
       "技能特效",
-      "荆轲·得手(技能刷新)",
+      "心狠手辣喵·得手(技能刷新)",
       (n) => {
         (n.osc({ f: Uc, a: 0.001, d: 0.6, g: 0.4 }),
           n.osc({ f: Uc * 1.5, t: 0.004, a: 0.001, d: 0.4, g: 0.14 }),
@@ -2001,7 +2002,7 @@ const XS = {
       { ...nr, loud: -22, len: 0.25, gap: 0.2, rev: 0.14 },
     ),
   },
-  r1 = { ...FS, ...GS, ...XS, ...zS, ...YS };
+  r1 = { ...FS, ...GS, ...XS, ...zS, ...YS, ...SFX_LIB };
 
 function KS(n) {
   return VS[n] ?? 1;

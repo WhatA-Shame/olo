@@ -127,11 +127,43 @@ function _o(n, t) {
       case "mana_regen":
         pe.manaRegenPct += d.value;
         break;
+      case "skate_rush":
+        pe.movePct += d.value;
+        break;
       case "scallion_shred":
         pe.armorShred += d.value * d.stacks;
         break;
+      case "item_armor_shred":
+        pe.armorShred += d.value * d.stacks;
+        break;
+      case "item_mr_shred":
+        pe.mrShred += d.value;
+        break;
+      case "item_vamp_stack":
+        pe.ap += d.value * d.stacks;
+        pe.spellVamp += (d.value >= 10 ? 0.015 : 0.01) * d.stacks;
+        break;
+      case "item_shield_buff":
+        pe.armor += d.value;
+        pe.mr += d.value;
+        break;
       case "maggot_aura":
         pe.asPct += d.value * d.stacks;
+        break;
+      case "doll_overclock":
+        pe.movePct += 0.32;
+        pe.asPct += 0.55;
+        break;
+      case "doll_mega_overdrive":
+        pe.movePct += 0.04 * d.stacks;
+        pe.asPct += 0.12 * d.stacks;
+        break;
+      case "dungbeetle_pushing":
+        pe.movePct += d.value;
+        break;
+      case "dungbeetle_ult":
+        pe.movePct += d.value;
+        pe.slowResist = 1;
         break;
       case "frost_insight":
         s = !0;
@@ -166,7 +198,9 @@ function _o(n, t) {
         (pe.manaRegen += u.manaRegen ?? 0),
         (pe.hpToAdPct += u.hpToAdPct ?? 0),
         (pe.shieldPower += u.shieldPower ?? 0),
-        (pe.healPower += u.healPower ?? 0));
+        (pe.healPower += u.healPower ?? 0),
+        (pe.spellVamp += u.spellVamp ?? 0),
+        (pe.tenacity += u.tenacity ?? 0));
     }
     s && (pe.cdr += yn.frostCdr);
     const f = t.h.hooks;
@@ -176,6 +210,7 @@ function _o(n, t) {
     }
   } else
     t.kind === "minion" &&
+      !t.summon &&
       n.state.teams[t.team].blessingLeft > 0 &&
       ((pe.hpPct += yn.blessingMinionBoost), (pe.adPct += yn.blessingMinionBoost));
   const o = e.base,
@@ -189,7 +224,7 @@ function _o(n, t) {
     (r.ad = (o.ad + pe.ad + r.maxHp * pe.hpToAdPct) * (1 + pe.adPct)),
     (r.ap = (o.ap + pe.ap) * (1 + pe.apPct)),
     (r.armor = Math.max(0, (o.armor + pe.armor) * Math.max(0.2, 1 - pe.armorShred))),
-    (r.mr = o.mr + pe.mr),
+    (r.mr = Math.max(0, (o.mr + pe.mr) * Math.max(0.2, 1 - pe.mrShred))),
     (r.attackSpeed = Math.min(uW, o.attackSpeed * Math.max(0.2, 1 + pe.asPct))),
     o.moveSpeed > 0)
   ) {
@@ -199,6 +234,7 @@ function _o(n, t) {
   } else r.moveSpeed = 0;
   ((r.attackRange = o.attackRange + pe.attackRange),
     (r.cdr = Math.min(mW, o.cdr + pe.cdr)),
+    (r.ultCdr = Math.min(0.4, pe.ultCdr)),
     (r.lifesteal = o.lifesteal + pe.lifesteal),
     (r.critChance = Math.min(1, o.critChance + pe.crit)),
     (r.critDamage = o.critDamage + pe.critDmg),
@@ -206,12 +242,44 @@ function _o(n, t) {
     (r.magicPen = Math.min(M6, o.magicPen + pe.magicPen)),
     (r.hpRegen = o.hpRegen + pe.hpRegen + r.maxHp * (pe.hpRegenPct + (i ? yn.blessingRegen : 0))),
     (r.manaRegen = o.manaRegen + pe.manaRegen + r.maxMana * (pe.manaRegenPct + (s ? yn.frostManaRegen : 0))),
-    // 护盾效率 / 治疗加成：裸装是 0，装备叠上来（小兵/塔的 base 里没有这两个字段）
+    // 护盾效率 / 治疗加成 / 技能吸血 / 韧性
     (r.shieldPower = (o.shieldPower ?? 0) + pe.shieldPower),
     (r.healPower = (o.healPower ?? 0) + pe.healPower),
-    t.alive && (r.maxHp > l && (t.hp += r.maxHp - l), r.maxMana > c && (t.mana += r.maxMana - c)),
-    t.hp > r.maxHp && (t.hp = r.maxHp),
-    t.mana > r.maxMana && (t.mana = r.maxMana));
+    (r.spellVamp = (o.spellVamp ?? 0) + pe.spellVamp),
+    (r.tenacity = Math.min(0.6, (o.tenacity ?? 0) + pe.tenacity)));
+  if (t.kind === "hero" && t.heroId === "skeleton" && t.skel) {
+    const pv = Se.skeleton.passive.values,
+      hBonus = Math.min(pv.headBonusMax, pv.headBonusBase + Math.max(0, (t.level || 1) - 1) * pv.headBonusPerLv),
+      newCap = Math.max(1, (r.maxHp - hBonus) * 0.25),
+      newHeadCap = newCap + hBonus;
+    if (t.alive && t.skel.cap > 0) {
+      const prevCap = t.skel.cap,
+        prevHeadCap = t.skel.headCap || prevCap,
+        delta = newCap - prevCap,
+        headDelta = newHeadCap - prevHeadCap;
+      if (t.skel.head > 0) {
+        t.skel.head = headDelta > 0 ? Math.min(newHeadCap, t.skel.head + headDelta) : Math.min(newHeadCap, t.skel.head);
+      }
+      for (const pk of ["body", "arm", "leg"]) {
+        if (t.skel[pk] > 0) {
+          t.skel[pk] = delta > 0 ? Math.min(newCap, t.skel[pk] + delta) : Math.min(newCap, t.skel[pk]);
+        }
+      }
+      t.skel.cap = newCap;
+      t.skel.headCap = newHeadCap;
+      t.hp = t.skel.head + t.skel.body + t.skel.arm + t.skel.leg;
+    } else {
+      t.skel.cap = newCap;
+      t.skel.headCap = newHeadCap;
+    }
+    t.alive && r.maxMana > c && (t.mana += r.maxMana - c);
+    t.hp > r.maxHp && (t.hp = r.maxHp);
+    t.mana > r.maxMana && (t.mana = r.maxMana);
+  } else {
+    (t.alive && (r.maxHp > l && (t.hp += r.maxHp - l), r.maxMana > c && (t.mana += r.maxMana - c)),
+      t.hp > r.maxHp && (t.hp = r.maxHp),
+      t.mana > r.maxMana && (t.mana = r.maxMana));
+  }
 }
 
 const k6 = 0.2,
@@ -243,7 +311,11 @@ function bW(n, t) {
   (t.level++,
     (t.xpToNext = Z6(t.level)),
     _o(n, t),
-    t.alive && ((t.hp += (t.stats.maxHp - t.hp) * k6), (t.mana += (t.stats.maxMana - t.mana) * k6)),
+    t.alive &&
+      (t.heroId === "skeleton" && t.skel
+        ? gy(n, t, t, (t.stats.maxHp - t.hp) * k6, !0)
+        : (t.hp += (t.stats.maxHp - t.hp) * k6),
+      (t.mana += (t.stats.maxMana - t.mana) * k6)),
     vW(t),
     n.emit({ type: "levelUp", unitId: t.id, level: t.level }),
     n.fx("level_up", t.pos, t.team, { unitId: t.id }));
@@ -368,13 +440,28 @@ function wW(n, t, e, s) {
 }
 
 function MW(n, t, e) {
+  if (t.summon) {
+    const a = e && e.kind === "hero" && e.team !== t.team ? e : null,
+      bounty = t.summon.bounty ?? 15;
+    if (a && bounty > 0) {
+      (D0(n, a, bounty, "lasthit", t.pos),
+        n.fx("gold_gain", t.pos, a.team, { unitId: a.id, value: bounty }));
+    }
+    t.summon.onDeath && t.summon.onDeath(n, t, e);
+    return;
+  }
   const s = Y6[t.minionType],
     i = va,
     a = e && e.kind === "hero" && e.team !== t.team ? e : null;
   if (a) {
-    (a.cs++,
-      D0(n, a, s.gold, "lasthit", t.pos),
-      n.fx("gold_gain", t.pos, a.team, { unitId: a.id, value: s.gold }));
+    a.cs++;
+    if (a.items.includes("begging_bowl")) {
+      a.rt.bowlStacks = (a.rt.bowlStacks || 0) + s.gold;
+      n.fx("buff_gain", a.pos, a.team, { unitId: a.id });
+    } else {
+      (D0(n, a, s.gold, "lasthit", t.pos),
+        n.fx("gold_gain", t.pos, a.team, { unitId: a.id, value: s.gold }));
+    }
     for (const l of a.h.hooks) l.onKill && l.onKill(n, a, t);
   }
   const o = i.shareRadius * i.shareRadius,
@@ -525,9 +612,43 @@ function PW(n, t, e) {
   );
 }
 
-function DW(n, t) {
-  if (!(t.team === 2 || !t.alive))
-    for (const e of n.mon.camp.members) e.mon.state === ry && ((e.mon.state = N3), (e.targetId = t.id));
+function monsterPreferSummon(n, mon, campPos, leash, curTarget) {
+  const maxCampR = leash + TW;
+  const cnt = n.grid.query(campPos.x, campPos.y, maxCampR, S6);
+  let best = null,
+    bestD = 1 / 0;
+  for (let k = 0; k < cnt; k++) {
+    const u = S6[k];
+    if (u.kind !== "minion" || !u.summon || u.team === 2 || !Ui(mon, u)) continue;
+    const cx = u.pos.x - campPos.x,
+      cyPos = u.pos.y - campPos.y;
+    if (cx * cx + cyPos * cyPos > maxCampR * maxCampR) continue;
+    const d = Math.hypot(u.pos.x - mon.pos.x, u.pos.y - mon.pos.y);
+    if (d < bestD) {
+      bestD = d;
+      best = u;
+    }
+  }
+  if (!best) return null;
+  if (!curTarget || !curTarget.alive) return best;
+  const curD = Math.hypot(curTarget.pos.x - mon.pos.x, curTarget.pos.y - mon.pos.y);
+  if (curTarget.summon) return best !== curTarget && bestD + 0.65 < curD ? best : curTarget;
+  // 野怪默认优先咬最近的召唤物（如木娃娃），除非当前目标贴得明显更近
+  if (bestD <= curD + 1.6 || bestD <= mon.stats.attackRange + best.radius + 3.2) return best;
+  return curTarget;
+}
+
+function DW(sim, n, t) {
+  if (!(t.team === 2 || !t.alive)) {
+    const campPos = n.mon.camp.def.pos;
+    for (const e of n.mon.camp.members) {
+      if (e.mon.state === ry) {
+        e.mon.state = N3;
+        const pref = monsterPreferSummon(sim, e, campPos, yn.leash, t);
+        e.targetId = (pref ?? t).id;
+      }
+    }
+  }
 }
 
 function zW(n, t, e) {
@@ -547,8 +668,8 @@ function zW(n, t, e) {
       : i.specialAt < 0 && t.monsterType === "abyss_drake" && (i.specialAt = n.state.time + yn.breathFirst),
     i.state === N3)
   ) {
-    const f = n.byId.get(t.targetId),
-      d = yn.leash,
+    let f = n.byId.get(t.targetId);
+    const d = yn.leash,
       h = t.pos.x - o.pos.x,
       u = t.pos.y - o.pos.y;
     let m = !!f && Ui(t, f) && h * h + u * u <= d * d;
@@ -557,6 +678,13 @@ function zW(n, t, e) {
         p = f.pos.y - o.pos.y,
         g = d + TW;
       m = x * x + p * p <= g * g;
+    }
+    if (m && f && s.windupLeft <= 0) {
+      const pref = monsterPreferSummon(n, t, o.pos, d, f);
+      if (pref && pref !== f) {
+        f = pref;
+        t.targetId = pref.id;
+      }
     }
     if (m && f) {
       if (i.specialAt >= 0 && n.state.time >= i.specialAt && s.windupLeft <= 0) {
@@ -572,6 +700,11 @@ function zW(n, t, e) {
       return;
     }
     if (h * h + u * u <= d * d) {
+      const pref = monsterPreferSummon(n, t, o.pos, d, null);
+      if (pref) {
+        (Ga(t), (t.targetId = pref.id));
+        return;
+      }
       const x = n.byId.get(s.lastAttackerId);
       if (x && x !== f && x.team !== 2 && Ui(t, x) && n.state.time - t.lastHitTime < EW) {
         const p = x.pos.x - o.pos.x,
@@ -769,7 +902,43 @@ function OW(n, t, e) {
   const i = s.pos.x - t.pos.x,
     a = s.pos.y - t.pos.y,
     o = Math.hypot(i, a),
-    r = t.speed * e;
+    r = t.speed * e,
+    ax = t.pos.x,
+    ay0 = t.pos.y,
+    stepLen = Math.min(o, r),
+    nx = o > 1e-6 ? ax + (i / o) * stepLen : s.pos.x,
+    ny = o > 1e-6 ? ay0 + (a / o) * stepLen : s.pos.y;
+  // 敌方粪球单位可阻挡飞行道具（包括停在原地的粪球与屎壳郎正面推着的粪球）
+  const qCnt = n.grid.query((ax + nx) * 0.5, (ay0 + ny) * 0.5, stepLen * 0.5 + 2.4, T6);
+  let blockBall = null,
+    bestU = 2;
+  for (let k = 0; k < qCnt; k++) {
+    const d = T6[k];
+    if (!d.alive || d.team === t.team || !d.summon?.dbBall || d.id === t.ownerId) continue;
+    const hitR = d.radius + 0.32;
+    if (Fk(d.pos.x, d.pos.y, ax, ay0, nx, ny) <= hitR * hitR) {
+      const u = iy(d.pos.x, d.pos.y, ax, ay0, nx, ny);
+      if (u < bestU) {
+        bestU = u;
+        blockBall = d;
+      }
+    }
+  }
+  if (!blockBall && s.heroId === "dungbeetle" && s.h && s.h._dbPushBallId >= 0) {
+    const pb = n.byId.get(s.h._dbPushBallId);
+    if (pb && pb.alive && pb.team !== t.team && pb.summon?.dbBall && o <= r + s.radius * 0.85) {
+      const fx = Math.cos(s.facing),
+        fy0 = Math.sin(s.facing),
+        toPx = t.pos.x - s.pos.x,
+        toPy = t.pos.y - s.pos.y,
+        toPl = Math.hypot(toPx, toPy) || 1;
+      if ((toPx * fx + toPy * fy0) / toPl >= -0.15) blockBall = pb;
+    }
+  }
+  if (blockBall) {
+    ((t.pos.x = blockBall.pos.x), (t.pos.y = blockBall.pos.y), (t.traveled += stepLen), eS(n, t, blockBall), sm(n, t));
+    return;
+  }
   if (o <= r + s.radius * 0.5) {
     ((t.pos.x = s.pos.x), (t.pos.y = s.pos.y), (t.traveled += o), eS(n, t, s), sm(n, t));
     return;
@@ -788,15 +957,16 @@ function BW(n, t, e) {
     o = t.pos.y,
     r = a + t.dir.x * i,
     l = o + t.dir.y * i,
-    c = n.grid.query((a + r) * 0.5, (o + l) * 0.5, i * 0.5 + t.radius, T6);
+    c = n.grid.query((a + r) * 0.5, (o + l) * 0.5, i * 0.5 + t.radius + 1.8, T6);
   ((h0.length = 0), (fl.length = 0));
   for (let f = 0; f < c; f++) {
-    const d = T6[f];
+    const d = T6[f],
+      isEnemyDbBall = !!(d.summon?.dbBall && d.team !== t.team);
     if (
       !d.alive ||
       d.id === t.ownerId ||
       t.hitIds.indexOf(d.id) >= 0 ||
-      (t.filter ? !t.filter(d) : !UW(t, d))
+      (!isEnemyDbBall && (t.filter ? !t.filter(d) : !UW(t, d)))
     )
       continue;
     const h = t.radius + d.radius;
@@ -815,7 +985,7 @@ function BW(n, t, e) {
       (t.hitIds.push(u.id), (t.pos.x = a + (r - a) * d[h]), (t.pos.y = o + (l - o) * d[h]));
       const m = eS(n, t, u);
       if (t.dead) return;
-      if (m || !t.pierce) {
+      if (u.summon?.dbBall || m || !t.pierce) {
         ((t.traveled += i * d[h]), sm(n, t));
         return;
       }
@@ -947,8 +1117,31 @@ function YW(n, t) {
       r = i.pos.y - a.fountain.y;
     if (o * o + r * r > a.fountainRadius * a.fountainRadius) continue;
     const l = i.stats;
-    (i.hp < l.maxHp && (i.hp = Math.min(l.maxHp, i.hp + l.maxHp * Xm.regenRatio * t)),
-      i.mana < l.maxMana && (i.mana = Math.min(l.maxMana, i.mana + l.maxMana * Xm.regenRatio * t)));
+    if (i.heroId === "skeleton" && i.skel) {
+      const sk = i.skel,
+        hCap = sk.headCap || sk.cap;
+      let regrew = !1;
+      for (const pk of ["body", "arm", "leg"]) {
+        if (sk[pk] <= 0) {
+          sk[pk] = Math.max(1, sk.cap * 0.06);
+          regrew = !0;
+        }
+      }
+      const rate = Xm.regenRatio * t;
+      if (sk.head < hCap) sk.head = Math.min(hCap, sk.head + hCap * rate);
+      for (const pk of ["body", "arm", "leg"]) {
+        if (sk[pk] < sk.cap) sk[pk] = Math.min(sk.cap, sk[pk] + sk.cap * rate);
+      }
+      i.hp = sk.head + sk.body + sk.arm + sk.leg;
+      if (regrew) {
+        n.fx("skeleton_pickup", i.pos, i.team, { unitId: i.id });
+        i.h._skSyncState && i.h._skSyncState(n, i);
+      }
+      i.mana < l.maxMana && (i.mana = Math.min(l.maxMana, i.mana + l.maxMana * rate));
+    } else {
+      (i.hp < l.maxHp && (i.hp = Math.min(l.maxHp, i.hp + l.maxHp * Xm.regenRatio * t)),
+        i.mana < l.maxMana && (i.mana = Math.min(l.maxMana, i.mana + l.maxMana * Xm.regenRatio * t)));
+    }
     const c = Dh(i, "fountain");
     c ? (c.timeLeft = 0.3) : Wn(n, i, "fountain", { duration: 0.3 });
     // 晦气只有在泉水里才会慢慢消解
@@ -994,6 +1187,10 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
     for (let y = 0; y < g.length; y++) {
       const v = g[y];
       v.modifyDamageDealt && v.modifyDamageDealt(n, t, e, f);
+    }
+    if (e.kind === "monster") {
+      const jf = Dh(t, "jungle_floral");
+      jf && (f.amount *= 1 + (jf.value || 0.35));
     }
     l.teams[t.team].blessingLeft > 0 && Ba(t, "star_blessing") && (f.amount *= 1 + yn.blessingDamage);
   }
@@ -1057,9 +1254,16 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
     u *= 600 / (600 + Math.max(0, g));
   }
   if (!(u > 0)) return 0;
-  const m = e.shield > 0 ? uj(n, e, u) : u,
+  const m = e.shield > 0 ? uj(n, e, u) : u;
+  let x = 0;
+  if (e.kind === "hero" && e.heroId === "skeleton" && e.skel && e.h._skApplyDamage && m > 0) {
+    const prevHp = e.hp;
+    e.h._skApplyDamage(n, e, m, t);
+    x = Math.max(0, prevHp - e.hp);
+  } else {
     x = Math.min(e.hp, m);
-  e.hp -= m;
+    e.hp -= m;
+  }
   const p = u - m + x;
   let saved = !1;
   if (e.hp <= 0 && e.kind === "hero") {
@@ -1076,6 +1280,13 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
     ((e.lastHitTime = c),
     t &&
       ((e.rt.lastAttackerId = t.id),
+      t.team !== e.team &&
+        (e.team === 0 || e.team === 1) &&
+        a !== "env" &&
+        a !== "dot" &&
+        t.rt.revealTo &&
+        (e.kind === "hero" || Math.hypot(t.pos.x - e.pos.x, t.pos.y - e.pos.y) <= 22) &&
+        (t.rt.revealTo[e.team] = Math.max(t.rt.revealTo[e.team], c + ui.revealOnAttack)),
       e.kind === "hero"
         ? ((e.dmgTaken += p),
           t.team !== e.team && ((t.rt.hitHeroTime = c), (t.rt.hitHeroId = e.id)),
@@ -1087,7 +1298,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
             : Ss(t) && (e.h.lastCombatTime = c))
         : t.kind === "hero" && Ss(e)
           ? (t.dmgTower += p)
-          : e.kind === "monster" && DW(e, t)),
+          : e.kind === "monster" && DW(n, e, t)),
     n.emit({
       type: "damage",
       targetId: e.id,
@@ -1097,6 +1308,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
       crit: r,
       pos: { x: e.pos.x, y: e.pos.y },
       skill: a === "skill",
+      dot: a === "dot",
     }),
     e.kind === "hero" &&
       (Ba(e, "recall") && Va(n, e, "recall"),
@@ -1117,14 +1329,57 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
         const v = g[y];
         v.onSkillHit && v.onSkillHit(n, t, e, p, f);
       }
-    } else a === "basic" && t.alive && t.stats.lifesteal > 0 && !Ss(e) && gy(n, t, t, p * t.stats.lifesteal);
+      if (t.alive && t.stats.spellVamp > 0 && !Ss(e)) {
+        const sv = p * t.stats.spellVamp * (e.kind === "hero" ? 1 : 0.45);
+        sv > 0 && gy(n, t, t, sv);
+      }
+    } else if (a === "basic" && t.alive && t.stats.lifesteal > 0 && !Ss(e)) {
+      const ls = p * t.stats.lifesteal,
+        got = gy(n, t, t, ls),
+        over = ls - got;
+      if (over > 0) {
+        const g = t.h.hooks;
+        for (let y = 0; y < g.length; y++) {
+          const v = g[y];
+          v.onLifestealOverheal && v.onLifestealOverheal(n, t, over);
+        }
+      }
+    }
   return p;
 }
 
 function gy(n, t, e, s, i = !1) {
   if (!e.alive || !(s > 0)) return 0;
+  // 重伤减疗：目标带 grievous 状态时按最高重伤比例削减治疗与回血
+  let cut = 0;
+  for (let k = 0; k < e.buffs.length; k++) {
+    const bf = e.buffs[k];
+    if (bf.id === "grievous" && bf.value > cut) cut = bf.value;
+  }
+  const eff = cut > 0 ? s * Math.max(0.1, 1 - cut) : s;
   const a = e.hp;
-  e.hp = Math.min(e.stats.maxHp, a + s);
+  if (e.kind === "hero" && e.heroId === "skeleton" && e.skel) {
+    const sk = e.skel,
+      pCap = (pk) => (pk === "head" ? sk.headCap || sk.cap : sk.cap);
+    let totalMissing = 0;
+    for (const pk of ["head", "body", "arm", "leg"]) {
+      const c0 = pCap(pk);
+      if (sk[pk] > 0 && sk[pk] < c0) totalMissing += c0 - sk[pk];
+    }
+    if (totalMissing > 1e-6) {
+      const actual = Math.min(eff, totalMissing);
+      for (const pk of ["head", "body", "arm", "leg"]) {
+        const c0 = pCap(pk);
+        if (sk[pk] > 0 && sk[pk] < c0) {
+          const miss = c0 - sk[pk];
+          sk[pk] = Math.min(c0, sk[pk] + actual * (miss / totalMissing));
+        }
+      }
+      e.hp = sk.head + sk.body + sk.arm + sk.leg;
+    }
+  } else {
+    e.hp = Math.min(e.stats.maxHp, a + eff);
+  }
   const o = e.hp - a;
   return (
     o >= 1 && !i && n.emit({ type: "heal", targetId: e.id, amount: o, pos: { x: e.pos.x, y: e.pos.y } }),
@@ -1298,14 +1553,16 @@ function rj(n, t, e) {
     l = _i.bonusPhysical,
     c = _i.bonusMagic,
     f = _i.bonusTrue,
-    d = t.rt.atk.dtype;
-  n.fx(o ? "hit_crit" : d === "magic" ? "hit_magic" : "hit_physical", e.pos, t.team, {
-    unitId: t.id,
-    targetId: e.id,
-  });
-  const h = Bo(n, t, e, r, d, "basic", null, o);
-  (l > 0 && Bo(n, t, e, l, "physical", "proc"),
-    c > 0 && Bo(n, t, e, c, "magic", "proc"),
+    isSkelHead = t.heroId === "skeleton" && t.skel && t.skel.body <= 0,
+    d = isSkelHead ? "magic" : t.rt.atk.dtype;
+  isSkelHead ||
+    n.fx(o ? "hit_crit" : d === "magic" ? "hit_magic" : "hit_physical", e.pos, t.team, {
+      unitId: t.id,
+      targetId: e.id,
+    });
+  const h = Bo(n, t, e, isSkelHead ? r + c : r, d, "basic", null, o);
+  (l > 0 && Bo(n, t, e, l, isSkelHead ? "magic" : "physical", "proc"),
+    !isSkelHead && c > 0 && Bo(n, t, e, c, "magic", "proc"),
     f > 0 && Bo(n, t, e, f, "true", "proc"),
     !a &&
       e.alive &&
@@ -1354,6 +1611,30 @@ function sS(n, t, e, s, i, a, o) {
         }));
     }
   } else e.kind === "minion" && (r *= o);
+  if (t && t.summon) {
+    const owner = n.byId.get(t.summon.ownerId) ?? t;
+    const nonHeroMult = t.summon.vsNonHero ?? 1;
+    const mainDmg = e.kind !== "hero" ? r * nonHeroMult : r;
+    n.fx(l, e.pos, t.team, { unitId: t.id, targetId: e.id });
+    const dealt = Bo(n, owner, e, mainDmg, i, "proc");
+    if (t.summon.onHit) t.summon.onHit(n, t, e, mainDmg);
+    if (owner && owner.kind === "hero" && owner.alive && owner.stats.spellVamp > 0 && !Ss(e) && dealt > 0) {
+      gy(n, owner, owner, dealt * owner.stats.spellVamp * 0.4);
+    }
+    if (t.summon.cleaveRadius > 0) {
+      const cleaveFx = i === "physical" ? "hit_physical" : "hit_magic",
+        cleaveMult = t.summon.cleaveMult ?? 0.72,
+        others = Pr(n, e.pos, t.summon.cleaveRadius, ia(t.team, { structures: !1 }));
+      for (let k = 0; k < others.length; k++) {
+        const u = others[k];
+        if (u.id === e.id) continue;
+        const cDmg = (u.kind !== "hero" ? r * nonHeroMult : r) * cleaveMult;
+        n.fx(cleaveFx, u.pos, t.team, { unitId: t.id, targetId: u.id });
+        Bo(n, owner, u, cDmg, i, "proc");
+      }
+    }
+    return;
+  }
   (n.fx(l, e.pos, t ? t.team : 2, { targetId: e.id }), Bo(n, t, e, r, i, "basic"));
 }
 
@@ -1373,7 +1654,7 @@ function Gm(n, t, e, s, i) {
 }
 
 const lj = new Set(["stun", "airborne", "root", "silence", "xuesong_lifted"]),
-  Vm = new Set(["slow", "haste", "attack_speed", "frost_insight", "star_blessing", "scallion_shred", "maggot_aura", "horseman_charge", "horseman_trample", "cow_gains", "cow_exhaust", "cow_giant", "monkey_ult", "monkey_stick_len"]),
+  Vm = new Set(["slow", "haste", "attack_speed", "frost_insight", "star_blessing", "scallion_shred", "maggot_aura", "horseman_charge", "horseman_trample", "cow_gains", "cow_exhaust", "cow_giant", "monkey_ult", "monkey_stick_len", "item_armor_shred", "item_mr_shred", "item_vamp_stack", "item_shield_buff", "doll_overclock", "doll_mega_overdrive", "skeleton_arm_buff", "skeleton_head_roll", "skeleton_no_arm", "skeleton_no_leg", "skate_rush", "dungbeetle_pushing", "dungbeetle_ult"]),
   cj = new Set(["chijin_spin"]);
 
 function iS(n, t) {
@@ -1422,6 +1703,8 @@ function Vf(n) {
     blinded = !1,
     highSight = !1,
     noAtk = !1,
+    mgUlt = !1,
+    mgSky = !1,
     c = null,
     f = 0;
   const d = n.buffs;
@@ -1479,6 +1762,11 @@ function Vf(n) {
         o = !0;
         l = !0;
         break;
+      case "cleat_anchor":
+        s = !0;
+        o = !0;
+        l = !0;
+        break;
       case "horseman_kick_charge":
       case "slime_ball_charge":
         s = !0;
@@ -1490,12 +1778,55 @@ function Vf(n) {
       case "slime_absorbed":
         s = !0;
         break;
+      case "magnet_s1_spin":
+        noAtk = !0;
+        break;
+      case "magnet_ult":
+        noAtk = !0;
+        i = !0;
+        mgUlt = !0;
+        break;
+      case "magnet_ult_sky":
+        a = !0;
+        noAtk = !0;
+        i = !0;
+        mgSky = !0;
+        break;
+      case "magnet_ult_victim":
+        e = !0;
+        s = !0;
+        i = !0;
+        a = !0;
+        break;
       case "niumo_march":
         o = !0;
         noAtk = !0;
         break;
       case "respawn_guard":
         r = !0;
+        break;
+      case "skeleton_invuln":
+        r = !0;
+        o = !0;
+        l = !0;
+        break;
+      case "dungbeetle_pushing":
+        noAtk = !0;
+        break;
+      case "dungbeetle_dig":
+        s = !0;
+        noAtk = !0;
+        break;
+      case "dungbeetle_ult":
+        noAtk = !0;
+        o = !0;
+        l = !0;
+        break;
+      case "dungbeetle_swallowed":
+        e = !0;
+        s = !0;
+        i = !0;
+        a = !0;
         break;
       case "shield":
         f += u.value;
@@ -1505,6 +1836,7 @@ function Vf(n) {
         break;
     }
   }
+  mgUlt && !mgSky && (s = !0);
   ((t.stunned = e || c !== null),
     (t.airborne = c),
     (t.rooted = s),
@@ -1539,9 +1871,13 @@ function Wn(n, t, e, s) {
   }
   const i = lj.has(e);
   if ((i || e === "slow") && iS(t, e)) return null;
-  const a = s.sourceId ?? -1,
-    o = s.duration,
-    r = s.value ?? 0,
+  const a = s.sourceId ?? -1;
+  // 韧性：减少眩晕/定身/沉默/减速的持续时间（击飞不吃韧性）
+  let o = s.duration;
+  if ((e === "stun" || e === "root" || e === "silence" || e === "slow") && t.stats?.tenacity > 0 && o > 0) {
+    o = Math.max(0.15, o * (1 - Math.min(0.6, t.stats.tenacity)));
+  }
+  const r = s.value ?? 0,
     l = s.stacks ?? 1,
     c = s.key ?? (i ? "cc" : e === "shield" ? `#${n.buffSeq++}` : `s${a}`),
     f = n.state.time;
@@ -1584,19 +1920,56 @@ function Wn(n, t, e, s) {
       G0(d, "onTick", "onExpire", "onRemove"),
       t.buffs.push(d));
   }
-  return (
-    Vf(t),
-    i && Ba(t, "stone_train") && Va(n, t, "stone_train"),
-    i && Ba(t, "cow_squat") && Va(n, t, "cow_squat"),
-    (e === "stun" || e === "airborne" || e === "silence" || e === "xuesong_lifted" || e === "stasis") &&
-      Ba(t, "scallion_beam") &&
-      Va(n, t, "scallion_beam"),
-    e === "stun" || e === "airborne" || e === "stasis" || e === "xuesong_lifted"
-      ? A6(n, t, !0)
-      : e === "root" && A6(n, t, !1),
-    (t.kind === "hero" || Vm.has(e)) && _o(n, t),
-    d
-  );
+  Vf(t);
+  i && Ba(t, "stone_train") && Va(n, t, "stone_train");
+  i && Ba(t, "cow_squat") && Va(n, t, "cow_squat");
+  i && Ba(t, "skate_rush") && Va(n, t, "skate_rush");
+  (e === "stun" || e === "airborne" || e === "silence" || e === "xuesong_lifted" || e === "stasis") &&
+    Ba(t, "scallion_beam") &&
+    Va(n, t, "scallion_beam");
+  e === "stun" || e === "airborne" || e === "stasis" || e === "xuesong_lifted"
+    ? A6(n, t, !0)
+    : e === "root" && A6(n, t, !1);
+  (t.kind === "hero" || Vm.has(e)) && _o(n, t);
+  // 控人触发装备被动（防暴盾牌/水泥墩等）
+  if (
+    !s._fromItem &&
+    !n._inCCProc &&
+    a >= 0 &&
+    t.kind === "hero" &&
+    (i || e === "slow" || e === "blind" || e === "xuesong_lifted" || e === "magnet_ult_victim")
+  ) {
+    const src = n.byId.get(a);
+    if (src && src.alive && src.kind === "hero" && src.team !== t.team) {
+      n._inCCProc = !0;
+      try {
+        const hks = src.h.hooks;
+        for (let hi = 0; hi < hks.length; hi++) {
+          const hk = hks[hi];
+          hk.onApplyCC && hk.onApplyCC(n, src, t, e);
+        }
+      } finally {
+        n._inCCProc = !1;
+      }
+    }
+  }
+  // 套盾触发装备被动（消防栓等）
+  if (e === "shield" && (s.value ?? 0) > 0 && !s._fromItem && !n._inShieldProc && a >= 0 && t.kind === "hero") {
+    const src = n.byId.get(a);
+    if (src && src.alive && src.kind === "hero" && src.team === t.team) {
+      n._inShieldProc = !0;
+      try {
+        const hks = src.h.hooks;
+        for (let hi = 0; hi < hks.length; hi++) {
+          const hk = hks[hi];
+          hk.onShieldGiven && hk.onShieldGiven(n, src, t, d);
+        }
+      } finally {
+        n._inShieldProc = !1;
+      }
+    }
+  }
+  return d;
 }
 
 function au(n, t, e) {
@@ -1688,13 +2061,17 @@ function uj(n, t, e) {
     const o = Math.min(i.value, s);
     if (((i.value -= o), (s -= o), i.value <= 1e-6)) {
       const r = a.indexOf(i);
-      (r >= 0 && a.splice(r, 1), n.fx("shield_break", t.pos, t.team, { unitId: t.id }), au(n, t, i));
+      (r >= 0 && a.splice(r, 1),
+        n.fx("shield_break", t.pos, t.team, { unitId: t.id }),
+        i._onBreak && i._onBreak(n, t),
+        au(n, t, i),
+        t.alive && t.kind === "hero" && _o(n, t));
     }
   }
   return (Vf(t), s);
 }
 
-const R6 = ["s1", "s2", "ult", "recall", "heal", "flash"],
+const R6 = ["s1", "s2", "ult", "recall", "flash"],
   pj = 7,
   aS = 2.5,
   oS = 0.75,
@@ -1717,13 +2094,19 @@ function rS(n) {
   const t = [],
     e = BV(n.heroId);
   e && t.push(e);
-  const s = new Set();
+  // 同名唯一被动按最高等次（同级按更贵）生效，保证小件升级大件或同时拿着大小件时自动取强版
+  const best = new Map();
   for (const i of n.items) {
     if (!i) continue;
     const a = ln[i];
-    if (!a.passive || s.has(a.passive.id)) continue;
+    if (!a || !a.passive) continue;
+    const pid = a.passive.id,
+      prev = best.get(pid);
+    if (!prev || a.tier > prev.tier || (a.tier === prev.tier && a.cost > prev.cost)) best.set(pid, a);
+  }
+  for (const a of best.values()) {
     const o = HV(a);
-    o && (s.add(a.passive.id), t.push(o));
+    o && t.push(o);
   }
   n.h.hooks = t;
 }
@@ -1732,37 +2115,111 @@ function lS(n, t) {
   (rS(t), _o(n, t));
 }
 
+const CONSUMABLE_SLOT = 6,
+  CONSUMABLE_ORDER = [6, 0, 1, 2, 3, 4, 5];
+
+function isHeroInFountain(n, t) {
+  if (!t.alive) return !0;
+  const b = n.map.bases[t.team];
+  if (!b) return !1;
+  const dx = t.pos.x - b.fountain.x,
+    dy = t.pos.y - b.fountain.y,
+    rad = b.fountainRadius + 1.5;
+  return dx * dx + dy * dy <= rad * rad;
+}
+
+function isHeroInJungle(n, t) {
+  if (t.inFountain) return !1;
+  for (let i = 0; i < n.camps.length; i++) {
+    const cp = n.camps[i].def.pos,
+      dx = t.pos.x - cp.x,
+      dy = t.pos.y - cp.y;
+    if (dx * dx + dy * dy <= 11 * 11) return !0;
+  }
+  const l = n.lanes;
+  if (l && l.top && l.mid && l.bot) {
+    l.top.project(t.pos.x, t.pos.y);
+    if (l.top.lateral <= 6.2) return !1;
+    l.mid.project(t.pos.x, t.pos.y);
+    if (l.mid.lateral <= 6.2) return !1;
+    l.bot.project(t.pos.x, t.pos.y);
+    if (l.bot.lateral <= 6.2) return !1;
+    return !0;
+  }
+  return !1;
+}
+
+function firstGearSlot(a) {
+  for (let k = 0; k < CONSUMABLE_SLOT; k++) if (a[k] === null) return k;
+  return -1;
+}
+
+function swapItem(n, t, from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= t.items.length || to < 0 || to >= t.items.length || from === to)
+    return !1;
+  const itFrom = t.items[from],
+    itTo = t.items[to];
+  if (!itFrom && !itTo) return !1;
+  if (to === CONSUMABLE_SLOT && itFrom && ln[itFrom]?.category !== "consumable") return !1;
+  if (from === CONSUMABLE_SLOT && itTo && ln[itTo]?.category !== "consumable") return !1;
+  t.items[from] = itTo;
+  t.items[to] = itFrom;
+  const cd0 = t.rt.itemCd[from];
+  t.rt.itemCd[from] = t.rt.itemCd[to];
+  t.rt.itemCd[to] = cd0;
+  const n0 = t.rt.itemN[from];
+  t.rt.itemN[from] = t.rt.itemN[to];
+  t.rt.itemN[to] = n0;
+  return !0;
+}
+
 function cS(n, t, e, s = !1) {
   const i = ln[e];
   if (!i) return !1;
   const a = t.items;
-  // 消耗品走独立分支：优先往已有同 id 的格子里叠，叠满或没有同 id 格才占新格。
-  // 它们不参与合成，所以必须放在合成判断之前。
-  if (i.stack > 1) {
+  // 消耗品：只能在泉水买，优先放进第 7 格（G 键专属消耗品格），满格才顺延到前 6 格。
+  if (i.category === "consumable") {
+    if (!isHeroInFountain(n, t)) return Do(n, t, "fountain", s);
     if (t.gold < i.cost) return Do(n, t, "gold", s);
+    const maxS = i.stack ?? 1;
     let slot = -1;
-    for (let k = 0; k < a.length; k++) if (a[k] === e && (t.rt.itemN[k] ?? 0) < i.stack) { slot = k; break; }
+    for (let idx = 0; idx < CONSUMABLE_ORDER.length; idx++) {
+      const k = CONSUMABLE_ORDER[idx];
+      if (a[k] === e && (t.rt.itemN[k] ?? 1) < maxS) {
+        slot = k;
+        break;
+      }
+    }
     const fresh = slot < 0;
-    if (fresh) slot = a.indexOf(null);
+    if (fresh) {
+      for (let idx = 0; idx < CONSUMABLE_ORDER.length; idx++) {
+        const k = CONSUMABLE_ORDER[idx];
+        if (a[k] === null) {
+          slot = k;
+          break;
+        }
+      }
+    }
     if (slot < 0) return Do(n, t, "full", s);
     return (
       (t.gold -= i.cost),
       (a[slot] = e),
-      (t.rt.itemN[slot] = fresh ? 1 : t.rt.itemN[slot] + 1),
+      (t.rt.itemN[slot] = fresh ? 1 : (t.rt.itemN[slot] || 1) + 1),
       (t.rt.itemCd[slot] = 0),
+      t.boughtConsumables && (t.boughtConsumables[e] = !0),
       lS(n, t),
       n.emit(s ? { type: "itemBought", unitId: t.id, itemId: e, auto: !0 } : { type: "itemBought", unitId: t.id, itemId: e }),
       !0
     );
   }
-  // 合成优先：组件凑齐就吃掉组件、只付差价（成品比组件总价贵一点点，那部分才是这次要付的）
+  // 合成优先：组件凑齐就吃掉组件、只付差价（仅限前 6 个普通装备格）
   const comb = Sk(t, e);
   if (comb) {
     const price = Math.max(0, i.cost - comb.value);
     if (t.gold < price) return Do(n, t, "gold", s);
     t.gold -= price;
     for (const k of comb.slots) a[k] = null;
-    const slot = comb.slots[0] ?? a.indexOf(null);
+    const slot = comb.slots[0] ?? firstGearSlot(a);
     a[slot] = e;
     t.rt.itemCd[slot] = 0;
     lS(n, t);
@@ -1778,7 +2235,7 @@ function cS(n, t, e, s = !1) {
   let o = i.cost,
     r = -1;
   if (i.category === "boots") {
-    const l = a.findIndex((c) => c !== null && ln[c].category === "boots");
+    const l = a.findIndex((c, idx) => idx < CONSUMABLE_SLOT && c !== null && ln[c].category === "boots");
     if (l >= 0) {
       const c = ln[a[l]];
       if (i.tier === 1 || c.id === i.id) return Do(n, t, "full", s);
@@ -1786,7 +2243,7 @@ function cS(n, t, e, s = !1) {
     }
   }
   return (
-    r < 0 && (r = a.indexOf(null)),
+    r < 0 && (r = firstGearSlot(a)),
     r < 0
       ? Do(n, t, "full", s)
       : t.gold < o
@@ -1812,15 +2269,14 @@ function bj(n, t, e) {
       (t.items[e] = null),
       (t.rt.itemCd[e] = 0),
       (t.rt.itemN[e] = 0),
-      t.autoBuy && Tk(t.heroId, s) && (t.autoBuy = !1),
+      s === "begging_bowl" && !t.items.includes("begging_bowl") && (t.rt.bowlStacks = 0),
+      t.autoBuy && Tk(t.heroId, s, t) && (t.autoBuy = !1),
       lS(n, t),
       !0)
     : !1;
 }
 
 // 装备主动：每格独立冷却，效果按 ln[id].active.kind 分派。
-// 主动件是"多一个技能"，所以冷却挂在装备栏下标上而不是装备 id 上：
-// 卖掉再买回来是新的一格，冷却跟着格子走（标准做法）。
 function useItemActive(n, t, e) {
   const s = e.index;
   if (!t.alive || !Number.isInteger(s) || s < 0 || s >= t.items.length) return !1;
@@ -1829,26 +2285,29 @@ function useItemActive(n, t, e) {
   if (!act) return Do(n, t, "no_active", !1);
   const o = t.rt,
     here = { x: t.pos.x, y: t.pos.y };
+  // 溜冰鞋滑行中再按一次立刻刹车停下（无视当前冷却）
+  if (act.kind === "skate_rush" && Ba(t, "skate_rush")) {
+    Va(n, t, "skate_rush");
+    Hl(t);
+    return !0;
+  }
   if (o.itemCd[s] > 0) return Do(n, t, "cooldown", !1);
-  // 金身可以在被控时按出来（那正是它的用途），别的主动被控就按不了
-  if (act.kind !== "stasis" && (o.stunned || o.silenced)) return Do(n, t, "disabled", !1);
+  // 金身和净化可以在被控时按出来（那正是它们的用途），别的主动被控就按不了
+  if (act.kind !== "stasis" && act.kind !== "cleanse" && (o.stunned || o.silenced)) return Do(n, t, "disabled", !1);
   if (o.dash !== null) return Do(n, t, "disabled", !1);
+  if ((act.kind === "spring_jump" || act.kind === "skate_rush") && (o.rooted || Ba(t, "dungbeetle_pushing") || Ba(t, "dungbeetle_ult"))) return Do(n, t, "disabled", !1);
   o.itemCd[s] = act.cd;
   switch (act.kind) {
     case "stasis":
-      // 视觉复用"获得增益"的金色法阵（画在脚下），不另造一套美术
       (Wn(n, t, "stasis", { duration: act.duration, sourceId: t.id, key: "item_stasis", merge: "replace" }),
         n.fx("buff_gain", here, t.team, { unitId: t.id }));
       break;
     case "teleport": {
-      // 复用回城的引导：同一套"一行动就中断"的逻辑（Ba(t,'recall') 那几个检查点），
-      // 只把 onExpire 换成传到指定位置。
       const p = { x: here.x, y: here.y },
         want =
           e.pos && Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y)
             ? e.pos
-            : // 没给落点（鼠标不在场景里）就朝正前方飞满射程，总比原地不动强
-              { x: here.x + Math.cos(t.facing) * act.range, y: here.y + Math.sin(t.facing) * act.range };
+            : { x: here.x + Math.cos(t.facing) * act.range, y: here.y + Math.sin(t.facing) * act.range };
       n.nav.nearestFree(want.x, want.y, o.navR, p, fy);
       const dx = p.x - here.x,
         dy = p.y - here.y,
@@ -1869,31 +2328,110 @@ function useItemActive(n, t, e) {
         n.fx("recall_start", p, t.team, { unitId: t.id }));
       break;
     }
+    case "spring_jump": {
+      Ba(t, "skate_rush") && Va(n, t, "skate_rush");
+      vy(n, t);
+      const range = act.range ?? ea.flash.range;
+      let dx = Math.cos(t.facing),
+        dy = Math.sin(t.facing);
+      if (e.pos && Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y)) {
+        const vx = e.pos.x - here.x,
+          vy0 = e.pos.y - here.y,
+          vl = Math.hypot(vx, vy0);
+        if (vl > 0.05) ((dx = vx / vl), (dy = vy0 / vl));
+      }
+      t.facing = Math.atan2(dy, dx);
+      const toX = here.x + dx * range,
+        toY = here.y + dy * range,
+        jumpDur = 0.34;
+      eu(n, t, "leap", jumpDur, !0);
+      n.fx("buff_gain", here, t.team, { unitId: t.id });
+      fW(n, t, toX, toY, jumpDur, () => {
+        t.alive &&
+          n.fx("flash", t.pos, t.team, {
+            unitId: t.id,
+            from: here,
+            to: { x: t.pos.x, y: t.pos.y },
+            dir: { x: dx, y: dy },
+          });
+      });
+      break;
+    }
+    case "skate_rush": {
+      vy(n, t);
+      Hl(t);
+      let dx = Math.cos(t.facing),
+        dy = Math.sin(t.facing);
+      if (e.pos && Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y)) {
+        const vx = e.pos.x - here.x,
+          vy0 = e.pos.y - here.y,
+          vl = Math.hypot(vx, vy0);
+        if (vl > 0.05) ((dx = vx / vl), (dy = vy0 / vl));
+      }
+      t.facing = Math.atan2(dy, dx);
+      t.h._skateDir = { x: dx, y: dy };
+      t.h._skateElapsed = 0;
+      t.h._skateMax = act.maxSpeedPct ?? 0.95;
+      t.h._skateRamp = act.rampSec ?? 3.5;
+      Wn(n, t, "skate_rush", { duration: 30, value: 0.16, sourceId: t.id, key: "item_skate", merge: "replace" });
+      n.fx("buff_gain", here, t.team, { unitId: t.id });
+      break;
+    }
+    case "cleat_anchor": {
+      Ba(t, "skate_rush") && Va(n, t, "skate_rush");
+      Hl(t);
+      Wn(n, t, "cleat_anchor", { duration: act.duration ?? 3, sourceId: t.id, key: "item_cleat", merge: "replace" });
+      n.fx("buff_gain", here, t.team, { unitId: t.id });
+      break;
+    }
+    case "begging_share": {
+      const stacks = Math.floor(t.rt.bowlStacks || 0);
+      if (stacks <= 0) return ((o.itemCd[s] = 0), Do(n, t, "no_stacks", !1));
+      const range = act.range ?? 9.5;
+      let nearest = null,
+        bestD = range * range;
+      for (let hi = 0; hi < n.heroes.length; hi++) {
+        const u = n.heroes[hi];
+        if (!u.alive || u.team !== t.team || u.id === t.id) continue;
+        const dx = u.pos.x - here.x,
+          dy = u.pos.y - here.y,
+          d2 = dx * dx + dy * dy;
+        if (d2 <= bestD) ((bestD = d2), (nearest = u));
+      }
+      if (!nearest) return ((o.itemCd[s] = 0), Do(n, t, "no_target", !1));
+      const allyGold = Math.max(1, Math.round(stacks * (act.allyRatio ?? 0.7))),
+        selfGold = Math.max(1, Math.round(allyGold * (act.selfRatio ?? 0.4)));
+      t.rt.bowlStacks = 0;
+      D0(n, nearest, allyGold, "passive", nearest.pos);
+      n.fx("gold_gain", nearest.pos, nearest.team, { unitId: nearest.id, value: allyGold });
+      D0(n, t, selfGold, "passive", here);
+      n.fx("gold_gain", here, t.team, { unitId: t.id, value: selfGold });
+      break;
+    }
     case "heal": {
-      const amt = (act.amount + t.stats.maxHp * act.hpRatio) * (1 + (t.stats.healPower ?? 0));
+      const raw = act.amount + t.stats.maxHp * act.hpRatio;
       for (const u of Pr(n, here, act.radius, (v) => v.team === t.team && v.alive && (v.kind === "hero" || v.kind === "minion")))
-        gy(n, u, u, amt) > 0 && n.fx("heal", u.pos, u.team, { unitId: u.id });
+        xS(n, t, u, raw, !0);
       break;
     }
     case "cleanse":
-      (qj(n, t, ["stun", "root", "silence", "slow", "airborne"]),
+      (qj(n, t, ["stun", "root", "silence", "slow", "airborne", "magnet_ult_victim"]),
         Wn(n, t, "unstoppable", { duration: act.duration, sourceId: t.id, key: "item_cleanse", merge: "replace" }),
         n.fx("buff_gain", here, t.team, { unitId: t.id }));
       break;
+    case "team_haste": {
+      for (const u of Pr(n, here, act.radius, (v) => v.team === t.team && v.alive && v.kind === "hero")) {
+        Wn(n, u, "haste", { duration: act.duration, value: act.value, sourceId: t.id, key: "item_team_haste", merge: "replace" });
+        n.fx("buff_gain", u.pos, u.team, { unitId: u.id });
+      }
+      break;
+    }
     case "consume": {
-      // 消耗品：三个原子操作按需组合，引擎不需要为每一件单独写分支。
-      // ① 立刻回复（定值 + 按最大值比例）
-      const hp = (act.heal ?? 0) + t.stats.maxHp * (act.healPct ?? 0),
-        mana = (act.mana ?? 0) + t.stats.maxMana * (act.manaPct ?? 0);
-      if (hp > 0 && gy(n, t, t, hp * (1 + (t.stats.healPower ?? 0))) > 0) n.fx("heal", here, t.team, { unitId: t.id });
-      if (mana > 0) t.mana = Math.min(t.stats.maxMana, t.mana + mana);
-      // ② 立刻付出的代价：扣当前生命，永远不会把自己扣死（留 1 点）
+      // 所有消耗品均走持续回复，绝不瞬回生命/法力；仅保留代价扣血与持续状态效果
       if (act.costHpPct > 0) t.hp = Math.max(1, t.hp - t.hp * act.costHpPct);
-      // ③ 持续增益：id 交给 _o() 的属性开关，value 是增量、duration 是秒
       for (const b of act.buffs ?? [])
         Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id}` });
       n.fx("buff_gain", here, t.team, { unitId: t.id });
-      // 用掉一个；这一格空了就把装备栏腾出来
       const left = (t.rt.itemN[s] ?? 1) - 1;
       if (left > 0) t.rt.itemN[s] = left;
       else ((t.items[s] = null), (t.rt.itemN[s] = 0), (t.rt.itemCd[s] = 0));
@@ -1937,20 +2475,30 @@ function B3(n, t) {
   }
 }
 
-function dS(n, t, e) {
+function dS(n, t, e, prefer) {
   const s = t.stats.attackRange,
     i = n.grid.query(t.pos.x, t.pos.y, s + e, L6);
   let a = null,
     o = 1 / 0,
     r = 1 / 0,
     l = null,
-    c = 1 / 0;
+    c = 1 / 0,
+    lp = 1 / 0;
+  const rank = (d) => {
+    if (prefer === "minion") {
+      return d.kind === "minion" ? (fS(t, d) ? 0 : 1) : d.kind === "monster" ? 2 : d.kind === "hero" ? 3 : 4;
+    }
+    if (prefer === "tower") {
+      return d.kind === "tower" || d.kind === "core" ? 0 : d.kind === "minion" ? 2 : d.kind === "hero" ? 1 : 3;
+    }
+    return B3(t, d);
+  };
   for (let f = 0; f < i; f++) {
     const d = L6[f];
     if (!Ui(t, d)) continue;
     const h = Math.hypot(d.pos.x - t.pos.x, d.pos.y - t.pos.y) - d.radius;
     if (h <= s + oS) {
-      const u = B3(t, d);
+      const u = rank(d);
       let m;
       (d.kind === "hero"
         ? (m = d.hp / d.stats.maxHp)
@@ -1960,15 +2508,16 @@ function dS(n, t, e) {
             ? (m = d.hp)
             : (m = h),
         (u < o || (u === o && m < r)) && ((a = d), (o = u), (r = m)));
-    } else if (h <= s + e && h < c) {
+    } else if (h <= s + e) {
       if (d.kind === "monster" && h > s + aS) continue;
-      ((c = h), (l = d));
+      const u = prefer ? rank(d) : 0;
+      (u < lp || (u === lp && h < c)) && ((lp = u), (c = h), (l = d));
     }
   }
   return a ?? l;
 }
 
-function Mj(n, t, e) {
+function Mj(n, t, e, prefer) {
   if (t.rt.noAttack) return;
   const s = t.h;
   vy(n, t);
@@ -1982,10 +2531,10 @@ function Mj(n, t, e) {
     }
     ((i = o), (a = !0));
   } else {
-    const o = dS(n, t, pj);
+    const o = dS(n, t, pj, prefer);
     if (!o) return;
     const r = s.atkOrder ? n.byId.get(s.atkTargetId) : void 0;
-    if (r && Ui(t, r) && (t.rt.windupLeft > 0 || (yy(t, r, oS) && B3(t, r) <= B3(t, o)))) return;
+    if (!prefer && r && Ui(t, r) && (t.rt.windupLeft > 0 || (yy(t, r, oS) && B3(t, r) <= B3(t, o)))) return;
     i = o;
   }
   if (s.atkOrder && s.atkTargetId === i.id) {
@@ -2029,8 +2578,26 @@ function Sj(n, t) {
   if (n.heroId === "slime" && t === "s1" && Ba(n, "slime_puddle")) {
     return { type: "self", radius: e.values.absorbRadius };
   }
-  if (n.heroId === "slime" && t === "s2" && Ba(n, "slime_wall_bounce")) {
-    return { type: "direction", range: e.values.maxRange, width: e.cast.width };
+  if (n.heroId === "slime" && t === "s2") {
+    const s2Lv = Math.max(1, n.skills?.s2?.level || 1),
+      maxR = Nh(e, "maxRange", s2Lv);
+    if (Ba(n, "slime_wall_bounce")) {
+      return { type: "direction", range: maxR, width: e.cast.width };
+    }
+    if (Ba(n, "slime_ball_charge")) {
+      return { ...e.recastCast, range: maxR };
+    }
+  }
+  if (n.heroId === "skeleton" && t === "s1" && !Ba(n, "skeleton_arm_buff") && n.skel && n.skel.body <= 0) {
+    return { type: "direction", range: e.values.fireRange, width: 1.5 };
+  }
+  if (n.heroId === "skeleton" && t === "s2") {
+    const hasLeg = !!(n.skel && n.skel.leg > 0);
+    return { ...e.cast, range: hasLeg ? e.values.fullRange : e.values.baseRange };
+  }
+  if (n.heroId === "dungbeetle" && t === "s2") {
+    const pushing = Ba(n, "dungbeetle_pushing");
+    return { type: "direction", range: pushing ? e.values.pushLeapRange : e.values.bareLeapRange, width: 2.2 };
   }
   return e.recastBuff && e.recastCast && Ba(n, e.recastBuff) ? e.recastCast : e.cast;
 }
@@ -2054,7 +2621,7 @@ function a5(n, t, e, s) {
     if (f.kind === "tower" || f.kind === "core" || !Ui(t, f)) continue;
     const d = Math.hypot(f.pos.x - t.pos.x, f.pos.y - t.pos.y) - f.radius;
     if (!(d > e))
-      if (f.kind === "hero") {
+      if (f.kind === "hero" || f.isHeroClone) {
         const h = f.hp / f.stats.maxHp;
         h < o && ((o = h), (a = f));
       } else d < l && ((l = d), (r = f));
@@ -2177,7 +2744,7 @@ function hS(n, t, e, s = !1) {
     h = l ? null : t.h.def.skills[i],
     isRecast = !!(h && h.recastBuff && Ba(t, h.recastBuff)),
     canBypassRoot =
-      (isRecast && (Ba(t, "xuesong_pole") || Ba(t, "scallion_beam") || Ba(t, "slime_ball_charge"))) ||
+      (isRecast && (Ba(t, "xuesong_pole") || Ba(t, "scallion_beam") || Ba(t, "slime_ball_charge") || Ba(t, "slime_cling"))) ||
       isWallBounce ||
       Ba(t, "stone_train") ||
       Ba(t, "cow_squat"),
@@ -2185,7 +2752,9 @@ function hS(n, t, e, s = !1) {
   if (o.stunned || (o.silenced && !l && !canBypassSilence) || (c.movement && o.rooted && !canBypassRoot)) return Do(n, t, "disabled", s);
   if (o.noSteerUntil > r && i !== "ult") return Do(n, t, "disabled", s);
   if (!isRecast && !isWallBounce && t.mana < a.cost) return Do(n, t, "mana", s);
-  if (r < o.lockUntil || o.dash !== null) return ((t.h.pendingCast = e), (t.h.pendingUntil = r + mj), !1);
+  const canBypassForcedDash = (isRecast && Ba(t, "slime_ball_charge")) || isWallBounce;
+  if (r < o.lockUntil || (o.dash !== null && !(canBypassForcedDash && o.dash.mode === "forced")))
+    return ((t.h.pendingCast = e), (t.h.pendingUntil = r + mj), !1);
   if (c.canCast) {
     const v = c.canCast(n, t);
     if (v) return Do(n, t, v, s);
@@ -2196,10 +2765,13 @@ function hS(n, t, e, s = !1) {
   const u = a.level,
     manaCost = isRecast || isWallBounce ? 0 : a.cost;
   ((t.mana -= manaCost),
-    (a.cdMax = h ? h.cooldown[u - 1] * (1 - t.stats.cdr) : ea[i].cooldown),
+    (a.cdMax = h
+      ? h.cooldown[u - 1] * (1 - t.stats.cdr) * (i === "ult" ? 1 - (t.stats.ultCdr ?? 0) : 1)
+      : ea[i].cooldown),
     (a.cd = isWallBounce ? Math.max(a.cd, 0.2) : a.cdMax),
     Ga(t),
     i !== "recall" && vy(n, t),
+    Ba(t, "skate_rush") && Va(n, t, "skate_rush"),
     f.type !== "self" && (t.facing = Math.atan2(d.dir.y, d.dir.x)),
     xy(n, t));
   // 耗蓝被动（饭盒/野生狗奶）：全游戏只有这一个扣蓝点，挂在这儿最稳
@@ -2255,6 +2827,15 @@ function D6(n, t) {
   ((t.h.atkOrder = !1), (t.targetId = -1), Ga(t), vy(n, t));
 }
 
+function findInRangeTarget(n, t, targetId, prefer) {
+  if (targetId >= 0) {
+    const o = n.byId.get(targetId);
+    return o && Ui(t, o) && yy(t, o, oS) ? o : null;
+  }
+  const o = dS(n, t, aS, prefer);
+  return o && yy(t, o, oS) ? o : null;
+}
+
 // 表情动作的四个名字（右上角按钮 + Ctrl1~4）。都对应卡丁车那套标准动作里的同名片段。
 const EMOTE_NAMES = new Set(["taunt", "joke", "dance", "cheer"]);
 
@@ -2281,8 +2862,19 @@ function Aj(n, t, e) {
     bj(n, t, e.index);
     return;
   }
+  if (e.type === "swapItem") {
+    swapItem(n, t, e.from, e.to);
+    return;
+  }
   if (e.type === "autoBuy") {
     t.autoBuy = e.enabled === !0;
+    return;
+  }
+  if (e.type === "setBuild") {
+    const builds = Se[t.heroId]?.builds;
+    if (builds && Number.isInteger(e.index) && e.index >= 0 && e.index < builds.length) {
+      t.buildIdx = e.index;
+    }
     return;
   }
   if (!t.alive) return;
@@ -2319,28 +2911,70 @@ function Aj(n, t, e) {
   if ((Ba(t, "horseman_kick_charge") || Ba(t, "slime_ball_charge")) && (e.type === "move" || e.type === "moveTo" || e.type === "attack")) {
     return;
   }
+  if (Ba(t, "skate_rush")) {
+    if (e.type === "stop") {
+      Va(n, t, "skate_rush");
+      Hl(t);
+      return;
+    }
+    if (e.type === "move" || e.type === "moveTo") return;
+  }
   switch (e.type) {
     case "move": {
       const i = Yc(e.dir) ? Math.hypot(e.dir.x, e.dir.y) : 0;
       if (!(i > 0.05)) {
-        s.moveMode === Jh && Hl(t);
+        ((t.h.joyOn = !1), (t.h.joyX = 0), (t.h.joyY = 0), s.moveMode === Jh && Hl(t));
         return;
       }
-      (D6(n, t), aW(t, e.dir.x / i, e.dir.y / i));
+      const nx = e.dir.x / i,
+        ny = e.dir.y / i;
+      ((t.h.joyOn = !0), (t.h.joyX = nx), (t.h.joyY = ny), vy(n, t));
+      // 走A保护：摇杆按住移动期间点/按平A触发了前摇，不要被每 0.08s 的摇杆保活包打断，
+      // 等这一发平A前摇出手的瞬间再立刻恢复移动（无后摇无缝走A）
+      if (s.windupLeft > 0 && n.state.time <= (t.h.atkBufUntil || 0)) {
+        t.h.atkOrder = !1;
+        return;
+      }
+      ((t.h.atkOrder = !1), s.windupLeft > 0 && ((t.targetId = -1), Ga(t)), aW(t, nx, ny));
       return;
     }
     case "moveTo":
       if (!Yc(e.pos)) return;
-      (D6(n, t), oW(n, t, e.pos.x, e.pos.y));
+      ((t.h.joyOn = !1), (t.h.atkBufUntil = 0), D6(n, t), oW(n, t, e.pos.x, e.pos.y));
       return;
     case "stop":
-      (Hl(t), (t.h.atkOrder = !1), (t.h.pendingCast = null), (t.targetId = -1), Ga(t));
+      (Hl(t),
+        (t.h.joyOn = !1),
+        (t.h.atkBufUntil = 0),
+        (t.h.atkOrder = !1),
+        (t.h.pendingCast = null),
+        (t.targetId = -1),
+        Ga(t));
       return;
     case "attack":
-      Mj(n, t, e.targetId);
+      if (t.h.joyOn) {
+        if (t.rt.noAttack) return;
+        vy(n, t);
+        const now = n.state.time,
+          pref = e.prefer ?? null,
+          tid = e.targetId !== void 0 && e.targetId >= 0 ? e.targetId : -1;
+        ((t.h.atkOrder = !1),
+          (t.h.atkBufUntil = Math.max(t.h.atkBufUntil || 0, now + 0.36)),
+          (t.h.atkBufPrefer = pref),
+          (t.h.atkBufTargetId = tid));
+        if (sj(n, t)) {
+          const trg = findInRangeTarget(n, t, tid, pref);
+          if (trg) {
+            (Hl(t), ij(n, t, trg));
+            t.h.atkBufUntil = Math.max(t.h.atkBufUntil, now + s.windupLeft + 0.04);
+          }
+        }
+        return;
+      }
+      Mj(n, t, e.targetId, e.prefer);
       return;
     case "cast":
-      hS(n, t, e);
+      ((t.h.atkBufUntil = 0), hS(n, t, e));
       return;
     case "aim": {
       if (Ba(t, "horseman_kick_charge") && Yc(e.dir)) {
@@ -2363,6 +2997,9 @@ function Aj(n, t, e) {
       }
       return;
     }
+    case "magnetPull":
+      t.h._mgPullHeld = !!e.active;
+      return;
   }
 }
 
@@ -2387,7 +3024,10 @@ function Rj(n, t) {
     (s.disarmUntil = 0),
     (s.act = null),
     (s.revealUntil = -999),
+    s.revealTo && ((s.revealTo[0] = -999), (s.revealTo[1] = -999)),
     (e.atkOrder = !1),
+    (e.atkBufUntil = 0),
+    (e.joyOn = !1),
     (e.pendingCast = null),
     // 复活动作：泉眼里起身那一下，播完自动回待机
     eu(n, t, "revive", 1, !0),
@@ -2417,17 +3057,31 @@ function Cj(n, t, e) {
   // 装备主动的冷却
   const icd = t.rt.itemCd;
   for (let f = 0; f < icd.length; f++) icd[f] > 0 && (icd[f] = icd[f] > e ? icd[f] - e : 0);
+  t.inFountain = isHeroInFountain(n, t);
   if (
     ((t.inCombat = i - a.lastCombatTime < CV),
     t.autoBuy && (s.tick + a.index) % vj === 0 && _j(n, t),
     !t.alive)
   ) {
+    for (let f = 0; f < a.hooks.length; f++) {
+      const d = a.hooks[f];
+      d.onDeadTick && d.onDeadTick(n, t, e);
+    }
     ((t.respawnIn -= e), t.respawnIn <= 1e-9 && Rj(n, t));
     return;
   }
   const r = t.stats;
-  (t.hp < r.maxHp && (t.hp = Math.min(r.maxHp, t.hp + r.hpRegen * e)),
+  (t.hp < r.maxHp &&
+    (t.heroId === "skeleton" && t.skel
+      ? gy(n, t, t, r.hpRegen * e, !0)
+      : (t.hp = Math.min(r.maxHp, t.hp + r.hpRegen * e))),
     t.mana < r.maxMana && (t.mana = Math.min(r.maxMana, t.mana + r.manaRegen * e)));
+  if (Ba(t, "jungle_floral") && isHeroInJungle(n, t)) {
+    const jHp = r.maxHp * 0.024 * e,
+      jMp = r.maxMana * 0.018 * e;
+    t.hp < r.maxHp && gy(n, t, t, jHp, !1);
+    t.mana < r.maxMana && (t.mana = Math.min(r.maxMana, t.mana + jMp));
+  }
   const l = s.teams[t.team].blessingLeft;
   l > 0.05 && !Ba(t, "star_blessing") && Wn(n, t, "star_blessing", { duration: l, key: "team" });
   const c = a.hooks;
@@ -2440,6 +3094,25 @@ function Cj(n, t, e) {
       py(n, t, e);
       return;
     }
+    const skateBf = Dh(t, "skate_rush");
+    if (skateBf && a._skateDir && !o.stunned && !o.rooted && i >= o.lockUntil) {
+      a._skateElapsed = (a._skateElapsed || 0) + e;
+      const pct = 0.16 + ((a._skateMax ?? 0.95) - 0.16) * Math.min(1, a._skateElapsed / Math.max(0.5, a._skateRamp ?? 3.5));
+      if (Math.abs(pct - skateBf.value) > 0.01) {
+        skateBf.value = pct;
+        _o(n, t);
+      }
+      const step = t.stats.moveSpeed * e,
+        moved = n.nav.moveStraight(t.pos, a._skateDir.x, a._skateDir.y, step, o.navR);
+      t.facing = Math.atan2(a._skateDir.y, a._skateDir.x);
+      o.moved = moved > 1e-4;
+      eu(n, t, "run", 0, !1);
+      if (moved < step - 0.015) {
+        Va(n, t, "skate_rush");
+        Hl(t);
+      }
+      return;
+    }
     if (!(o.stunned || i < o.lockUntil)) {
       if (a.pendingCast) {
         const f = a.pendingCast;
@@ -2448,6 +3121,19 @@ function Cj(n, t, e) {
           i <= a.pendingUntil && (hS(n, t, f, !0), i < o.lockUntil || o.dash !== null))
         )
           return;
+      }
+      if (a.joyOn) {
+        if (o.windupLeft > 0) return;
+        if (i <= (a.atkBufUntil || 0) && sj(n, t)) {
+          const trg = findInRangeTarget(n, t, a.atkBufTargetId ?? -1, a.atkBufPrefer ?? null);
+          if (trg) {
+            (Hl(t), ij(n, t, trg));
+            a.atkBufUntil = i + o.windupLeft + 0.04;
+            return;
+          }
+        }
+        (aW(t, a.joyX, a.joyY), o.rooted || cW(n, t, e));
+        return;
       }
       if (a.atkOrder) {
         kj(n, t, e);
@@ -2578,6 +3264,10 @@ function pS(n, t) {
 }
 
 function Uj(n, t, e) {
+  if (t.summon && t.summon.step) {
+    t.summon.step(n, t, e);
+    return;
+  }
   const s = t.rt,
     i = n.state.time;
   if (($m(n, t, e), s.dash)) {
@@ -2677,29 +3367,13 @@ ly("recall", {
   },
 });
 
-function Hj(n, t, e) {
-  const s = ea.heal,
-    i = Math.round(s.duration / mS);
-  (gy(n, t, t, (t.stats.maxHp * s.hpRatio) / i),
-    (t.mana = Math.min(t.stats.maxMana, t.mana + (t.stats.maxMana * s.manaRatio) / i)));
-}
 
-ly("heal", {
-  cast(n) {
-    const { sim: t, caster: e } = n;
-    (Wn(t, e, "restore", {
-      duration: ea.heal.duration,
-      sourceId: e.id,
-      merge: "replace",
-      tickInterval: mS,
-      onTick: Hj,
-    }),
-      t.fx("heal", e.pos, e.team, { unitId: e.id }));
-  },
-});
 
 ly("flash", {
   aim: "facing",
+  canCast(n, t) {
+    return Ba(t, "dungbeetle_pushing") || Ba(t, "dungbeetle_ult") ? "disabled" : null;
+  },
   cast(n) {
     const { sim: t, caster: e, dir: s } = n,
       i = { x: e.pos.x, y: e.pos.y },
@@ -2717,7 +3391,7 @@ function ia(n, t = {}) {
       i.team === n ||
       !cy(i) ||
       i === t.exclude ||
-      (t.heroesOnly && i.kind !== "hero") ||
+      (t.heroesOnly && i.kind !== "hero" && !i.isHeroClone) ||
       (!e && i.kind === "monster") ||
       (!s && Ss(i)) ||
       (t.visibleTo !== void 0 && !i.visible[t.visibleTo])
@@ -2767,15 +3441,28 @@ function zh(n, t, e, s, i, a = null) {
   return Bo(n, t, e, s, i, "skill", a);
 }
 
-function gS(n, t, e, s, i) {
-  return Bo(n, t, e, s, i, "proc");
+function gS(n, t, e, s, i, isDot = !1) {
+  return Bo(n, t, e, s, i, isDot ? "dot" : "proc");
 }
 
 function xS(n, t, e, s, i = !1) {
   // 治疗加成按"奶人的那个人"放大。吸血/泉水回复不走这里，所以不会被它放大
   const hp = (t.stats?.healPower ?? 0) > 0 ? s * (1 + t.stats.healPower) : s,
     a = gy(n, t, e, hp);
-  return (i && a > 0 && n.fx("heal", e.pos, e.team, { unitId: e.id }), a);
+  i && a > 0 && n.fx("heal", e.pos, e.team, { unitId: e.id });
+  if (a > 0 && !n._inHealProc && t && t.alive && t.kind === "hero" && e.kind === "hero" && t.team === e.team) {
+    n._inHealProc = !0;
+    try {
+      const hks = t.h.hooks;
+      for (let hi = 0; hi < hks.length; hi++) {
+        const hk = hks[hi];
+        hk.onHealGiven && hk.onHealGiven(n, t, e, a);
+      }
+    } finally {
+      n._inHealProc = !1;
+    }
+  }
+  return a;
 }
 
 function oa(n, t, e = {}) {
@@ -2981,4 +3668,4 @@ Oi("panyue", "s2", {
       (wo(n, o, a, "magic"), tr(t, o, n.val("slow"), n.val("slowDur"), e, "panyue_s2"));
   },
 });
-export { Bo, Hm, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq };
+export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf };

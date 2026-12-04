@@ -23,11 +23,13 @@ import { ART_H, ART_W, KART_IDS, heroKartId, kartSpec, kartReady, kartPalette, p
 import { KART_ART } from './47-kart-art.js';
 
 function gB(n, t) {
+  const isTouchStage =
+    typeof matchMedia == "function" && matchMedia("(pointer: coarse)").matches;
   let e;
   try {
     e = new cx({
       canvas: n,
-      antialias: !0,
+      antialias: !isTouchStage,
       alpha: !0,
       premultipliedAlpha: !0,
       powerPreference: "high-performance",
@@ -35,8 +37,8 @@ function gB(n, t) {
   } catch {
     return mB(n, t);
   }
-  (P8(e), (e.shadowMap.enabled = !0), (e.shadowMap.type = P1));
-  const s = I8(!0),
+  (P8(e), (e.shadowMap.enabled = !isTouchStage), (e.shadowMap.type = P1));
+  const s = I8(!isTouchStage),
     i = Qc({ vertexColors: !0, steps: 2, rim: 0.2, specular: 0.7, gloss: 40, fog: !1 });
   let a = null,
     o,
@@ -114,7 +116,7 @@ function gB(n, t) {
       ((o = qc(Vx(mid))),
         (r = new of(o, 0.37)),
         l && (l.removeFrom(s.scene), l.dispose()),
-        (l = new ux(o.geometry, o.rig.count, 1, { outline: 1.6, map: o.map, mapSRGB: o.mapSRGB, specular: o.specular }, `preview:${mid}`)),
+        (l = new ux(o.geometry, o.rig.count, 1, { outline: 1.6, map: o.map, mapSRGB: o.mapSRGB, specular: o.specular, shellGeometry: o.shellGeometry, shellAlpha: o.shellAlpha }, `preview:${mid}`)),
         l.addTo(s.scene),
         (d = qAnim),
         (h = 0),
@@ -148,7 +150,7 @@ function gB(n, t) {
       if (g) return;
       const b = Math.max(1, n.clientWidth || n.width),
         w = Math.max(1, n.clientHeight || n.height),
-        T = Math.min(2, window.devicePixelRatio || 1);
+        T = Math.min(isTouchStage ? 1.35 : 2, window.devicePixelRatio || 1);
       (e.setPixelRatio(T), e.setSize(b, w, !1), k());
     },
     S = (b) => {
@@ -364,7 +366,7 @@ function N8(n, w0, h0) {
       const { renderer: e, stage: s } = dh,
         i = qc(Vx(n)),
         a = new of(i, 0.37),
-        o = new ux(i.geometry, i.rig.count, 1, { outline: 1.7, map: i.map, mapSRGB: i.mapSRGB, specular: i.specular }, `portrait:${n}`);
+        o = new ux(i.geometry, i.rig.count, 1, { outline: 1.7, map: i.map, mapSRGB: i.mapSRGB, specular: i.specular, shellGeometry: i.shellGeometry, shellAlpha: i.shellAlpha }, `portrait:${n}`);
       (o.setShadows(!1), o.addTo(s.scene));
       try {
         const r = new Ut(pal?.glow ?? Se[base].palette.glow);

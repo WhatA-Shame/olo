@@ -15,7 +15,7 @@ import { Ut } from './06-three-2.js';
 import { Ae, An, Bn, Ji, Sn, g0, tx, wM, zr } from './07-three-3.js';
 import { gE } from './08-three-4.js';
 import { $M, Yt, cx, k0, ke, oL, rL, un } from './14-three-7.js';
-import { Uf, WL, XL, YL, dI, dL, hI, iI, jM, kL, px, sI } from './15-render-4.js';
+import { FowMap, Uf, WL, XL, YL, dI, dL, hI, iI, jM, kL, px, sI } from './15-render-4.js';
 
 const uI = `
 varying vec2 vUv;
@@ -381,9 +381,9 @@ function _I(n) {
 }
 
 const xb = {
-  low: {
-    name: "low",
-    dprCap: 1,
+  eco: {
+    name: "eco",
+    dprCap: 0.78,
     shadows: !1,
     shadowMapSize: 0,
     post: !1,
@@ -392,9 +392,9 @@ const xb = {
     bloomLevels: 0,
     grade: !1,
     pointLights: 0,
-    foliage: 0.5,
+    foliage: 0.15,
     groundDetail: 0,
-    motes: 0.4,
+    motes: 0,
     shadowType: "pcfsoft",
     shadowRadius: 1,
     haze: 0,
@@ -402,7 +402,32 @@ const xb = {
     atmos: 0,
     waterDetail: 0,
     unitPatterns: !1,
-    props: 0.5,
+    props: 0.25,
+    sceneryRank: 0,
+    shadowRank: 0,
+  },
+  low: {
+    name: "low",
+    dprCap: 0.95,
+    shadows: !1,
+    shadowMapSize: 0,
+    post: !1,
+    msaa: 0,
+    bloom: 0,
+    bloomLevels: 0,
+    grade: !1,
+    pointLights: 0,
+    foliage: 0.3,
+    groundDetail: 0,
+    motes: 0.15,
+    shadowType: "pcfsoft",
+    shadowRadius: 1,
+    haze: 0,
+    bloomThreshold: 1.35,
+    atmos: 0,
+    waterDetail: 0,
+    unitPatterns: !1,
+    props: 0.38,
     sceneryRank: 1,
     shadowRank: 0,
   },
@@ -471,20 +496,28 @@ function wI() {
   }
 }
 
+function isMobileGpuEnv() {
+  if (typeof navigator > "u") return !1;
+  const t = navigator.userAgent,
+    e = typeof matchMedia == "function" && matchMedia("(pointer: coarse)").matches;
+  return /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(t) || (e && Math.min(screen.width, screen.height) < 900);
+}
+
 function MI() {
   if (typeof navigator > "u" || typeof document > "u") return "medium";
   const n = wI();
-  if (n === null || /swiftshader|llvmpipe|software|basic render/.test(n)) return "low";
-  const t = navigator.userAgent,
-    e = typeof matchMedia == "function" && matchMedia("(pointer: coarse)").matches,
-    s =
-      /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(t) ||
-      (e && Math.min(screen.width, screen.height) < 900),
+  if (n === null || /swiftshader|llvmpipe|software|basic render/.test(n)) return "eco";
+  const s = isMobileGpuEnv(),
     i = navigator.deviceMemory ?? 8,
     a = navigator.hardwareConcurrency ?? 8;
   if (s) {
-    const r = /adreno \(tm\) [3-5]\d\d|mali-4|mali-t|powervr/.test(n);
-    return i <= 3 || a <= 4 || r ? "low" : "medium";
+    const ultraLow = i <= 3 || a <= 4 || /adreno \(tm\) [3-5]\d\d|mali-4|mali-t|mali-g5[0-2]|powervr|ge8|rogue/.test(n);
+    if (ultraLow) return "eco";
+    const strongMobile =
+      i >= 6 &&
+      a >= 6 &&
+      /apple gpu|adreno \(tm\) [7-9]\d\d|mali-g7[1-9]\d|immortalis|xclipse/.test(n);
+    return strongMobile ? "medium" : "low";
   }
   const o = /intel/.test(n) && !/arc/.test(n);
   return i <= 2 || a <= 2 || o ? "medium" : "high";
@@ -510,7 +543,13 @@ function SI() {
     if (!mx(n)) return n;
     n.dispose();
   }
-  const t = new cx({ antialias: !0, alpha: !1, stencil: !1, depth: !0, powerPreference: "high-performance" });
+  const t = new cx({
+    antialias: !isMobileGpuEnv(),
+    alpha: !1,
+    stencil: !1,
+    depth: !0,
+    powerPreference: "high-performance",
+  });
   return ((t.info.autoReset = !1), t);
 }
 
@@ -558,6 +597,7 @@ class RI {
   rig;
   lights;
   lightTint = new iI();
+  fow = new FowMap();
   grade;
   viewport = { width: 1, height: 1, dpr: 1 };
   quality;
@@ -586,6 +626,7 @@ class RI {
   slowTime = 0;
   slowFrames = 0;
   slowWindows = 0;
+  fastWindows = 0;
   constructor(t, e) {
     this.container = t;
     const s = SI();
@@ -725,14 +766,15 @@ class RI {
       s.isLight ||
         (s.visible || ((s.visible = !0), t.push(s)), s.frustumCulled && ((s.frustumCulled = !1), e.push(s)));
     }),
-      this.lightTint.bind(!0));
+      this.lightTint.bind(!0),
+      this.fow.bind(!0));
     try {
       this.lights.fitShadow(this.rig.camera);
       const s = this.renderer;
       for (let i = 0; i < 2; i++)
         this.post ? this.post.render(0) : (s.setRenderTarget(null), s.render(this.scene, this.rig.camera));
     } finally {
-      this.lightTint.bind(!1);
+      (this.lightTint.bind(!1), this.fow.bind(!1));
       for (const s of t) s.visible = !1;
       for (const s of e) s.frustumCulled = !0;
     }
@@ -752,7 +794,7 @@ class RI {
     });
     const o = this.post ? new go(16, 16, { type: Dr, depthBuffer: !0, stencilBuffer: !1 }) : null;
     let r = !1;
-    this.lightTint.bind(!0);
+    (this.lightTint.bind(!0), this.fow.bind(!0));
     try {
       this.lights.fitShadow(e);
       const l = [];
@@ -847,7 +889,7 @@ class RI {
       if (r) for (const l of a) l.visible = !0;
       for (const l of s) l.visible = !1;
       for (const l of i) l.frustumCulled = !0;
-      (this.lightTint.bind(!1), this.disposed || t.setRenderTarget(null), o?.dispose());
+      (this.lightTint.bind(!1), this.fow.bind(!1), this.disposed || t.setRenderTarget(null), o?.dispose());
     }
   }
   updateCamera(t) {
@@ -860,12 +902,13 @@ class RI {
       i = this.rig.isDebugView;
     ((s.near = i ? 600 : 42), (s.far = i ? 3e3 : 520), this.frame - this.rectFrame >= 60 && this.readRect());
     const a = this.renderer;
-    (a.info.reset(), this.lightTint.bind(!0));
+    (a.info.reset(), this.lightTint.bind(!0), this.fow.bind(!0));
     const o = this.gpuTimer;
     (o && (o.attach(!0), o.begin("scene")),
       this.post ? this.post.render(t) : (a.setRenderTarget(null), a.render(this.scene, this.rig.camera)),
       o && (o.frameEnd(), o.attach(!1), (this.stats.gpu = o.timings)),
       this.lightTint.bind(!1),
+      this.fow.bind(!1),
       (this.stats.drawCalls = a.info.render.calls),
       (this.stats.triangles = a.info.render.triangles),
       (this.fpsAccum += t),
@@ -877,14 +920,22 @@ class RI {
         (this.fpsFrames = 0)));
   }
   trackPerformance(t) {
-    if (((this.slowTime += t), this.slowFrames++, this.slowTime < 1.5)) return;
+    if (((this.slowTime += t), this.slowFrames++, this.slowTime < 1.2)) return;
     const e = this.slowTime / this.slowFrames;
-    ((this.slowTime = 0),
-      (this.slowFrames = 0),
-      e > 1 / 26 && this.resScale > 0.61
-        ? ++this.slowWindows >= 3 &&
-          ((this.slowWindows = 0), (this.resScale = Math.max(0.6, this.resScale * 0.85)), this.resize())
-        : (this.slowWindows = 0));
+    ((this.slowTime = 0), (this.slowFrames = 0));
+    if (e > 1 / 32 && this.resScale > 0.56) {
+      this.fastWindows = 0;
+      if (++this.slowWindows >= 2) {
+        ((this.slowWindows = 0), (this.resScale = Math.max(0.55, this.resScale * 0.85)), this.resize());
+      }
+    } else if (e < 1 / 52 && this.resScale < 0.99) {
+      this.slowWindows = 0;
+      if (++this.fastWindows >= 4) {
+        ((this.fastWindows = 0), (this.resScale = Math.min(1, this.resScale / 0.9)), this.resize());
+      }
+    } else {
+      ((this.slowWindows = 0), (this.fastWindows = 0));
+    }
   }
   getStats() {
     return this.stats;
@@ -925,6 +976,7 @@ class RI {
       (this.post = null),
       this.lights.dispose(),
       this.lightTint.dispose(),
+      this.fow.dispose(),
       this.gpuTimer?.dispose(),
       (this.gpuTimer = null),
       this.scene.clear(),
@@ -1060,6 +1112,7 @@ function qM(n, t, e) {
       rig: s.rig,
       lights: s.lights,
       lightTint: s.lightTint,
+      fow: s.fow,
       grade: s.grade,
       layers: a,
       map: t.map,
@@ -1263,6 +1316,7 @@ function qM(n, t, e) {
         y(L, B),
         w(L, B),
         E(L),
+        s.fow.update(L, l.playerTeam, et),
         s.updateCamera(et));
       for (const ct of u) ct.update(l);
       s.render(et, q);
@@ -1280,6 +1334,7 @@ function qM(n, t, e) {
       reset() {
         if (!S) {
           for (const L of u) L.reset?.();
+          s.fow.reset();
           s.rig.snap();
         }
       },

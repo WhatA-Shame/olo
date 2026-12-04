@@ -16,11 +16,13 @@ import { $8, G8, Hf, Jn, Kx, M0, Sf, T0, V8, W8, Wx, X8, Xx, Zn, _e, jx, po, q8,
 import { Ia, K1, X1, Y1, ln } from './33-data-2.js';
 import { Ad, Ar, Jx, Ml, Po, Qx, S3, T4, Tf, Vt, Zh, ck, dH, ey, fH, fk, hH, hh, k3, ks, ny, rk, ty, uH } from './34-ui-2.js';
 import { KART_SPECS, kartSpec } from './47-kart.js';
+import { openCodex } from './48-codex.js';
+import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
 
 const I2 = { passive: "被动", s1: "一技能", s2: "二技能", ult: "大招" },
   MH = { s1: "Q", s2: "E", ult: "R" },
   kH = ["passive", "s1", "s2", "ult"],
-  SH = ["flash", "heal", "recall"],
+  SH = ["flash", "recall"],
   TH = Jn(`
 .sf-select { display: flex; flex-direction: column; padding: max(8u, var(--sf-safe-t)) max(20u, var(--sf-safe-r)) max(14u, var(--sf-safe-b)) max(20u, var(--sf-safe-l)); --hero: #8fe9ff; }
 .sf-select__top { display: flex; align-items: center; gap: 14u; flex: none; height: max(44px, 58u); }
@@ -84,7 +86,7 @@ const I2 = { passive: "被动", s1: "一技能", s2: "二技能", ult: "大招" 
   animation: sf-spin 48s linear infinite; }
 .sf-select__ring--in { height: min(62%, 72vw); opacity: 0.4; animation-duration: 36s; animation-direction: reverse; }
 /* 画布蒙版三层相交：四角的椭圆渐隐 + 左右两边、底边的线性渐隐。椭圆那层在边的中段几乎不透明，
-   长兵器(牛伟的斧、樊哙的盾)伸出画布时会被边缘一刀切断；加上线性渐隐后是渐渐淡出 */
+   长兵器(牛伟的斧、巨锹神的巨钳)伸出画布时会被边缘一刀切断；加上线性渐隐后是渐渐淡出 */
 .sf-select__canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(180deg, #000 0, #000 93%, transparent 100%), radial-gradient(ellipse 72% 78% at 50% 50%, #000 62%, transparent 100%);
@@ -265,8 +267,8 @@ function uk(n) {
 }
 
 function EH(n) {
-  const t = n.build.some((e) => ln[e].category === "boots" && ln[e].tier === 2);
-  return n.build.filter((e) => !(t && e === "boots")).slice(0, 6);
+  const t = n.build.some((e) => ln[e]?.category === "boots" && ln[e].tier === 2);
+  return n.build.filter((e) => ln[e] && !(t && ln[e].category === "boots" && ln[e].tier === 1)).slice(0, 6);
 }
 
 function AH(n) {
@@ -337,6 +339,11 @@ function RH(n) {
           "开始",
         ),
         T0({
+          icon: Vt("codex"),
+          label: "图鉴",
+          onClick: () => openCodex(n.root, { host: t, initialHeroId: sk || e }),
+        }),
+        T0({
           icon: Vt("settings"),
           label: "设置",
           onClick: () =>
@@ -356,7 +363,7 @@ function RH(n) {
   // 所以卡片上写"XX 的技能包"，让人知道点下去是套谁的手感。
   const ROSTER = [
     ...Ml.map((h) => ({ hero: h, skin: null })),
-    ...KART_SPECS.filter((k) => !k.native).map((k) => ({ hero: k.kit, skin: k.id })),
+    ...KART_SPECS.filter((k) => !k.native && !k.summonOnly).map((k) => ({ hero: k.kit, skin: k.id })),
   ];
   ROSTER.forEach((pick, et) => {
     const ct = Se[pick.hero],
@@ -499,7 +506,7 @@ function RH(n) {
         ),
       ),
         (nt.innerHTML = R4(US(H))));
-    } else (ct.append(z("div", "sf-skilldesc__meta")), (nt.innerHTML = R4(q.passive.desc)));
+    } else (ct.append(z("div", "sf-skilldesc__meta")), (nt.innerHTML = R4(q.passive.values ? US(q.passive) : q.passive.desc)));
     return (ct.append(nt), ct);
   }
   function E(q) {
@@ -827,7 +834,7 @@ function LH() {
       "技能",
       "<em>Q</em> 一技能 · <em>E</em> 二技能 · <em>R</em> 大招：按下显示指示器，松开朝鼠标位置施放；<em>Esc / 右键</em>取消",
     ),
-    Pa("sum", "通", "通用技能", "<em>F</em> 闪现(朝鼠标) · <em>G</em> 疗伤 · <em>B</em> 回城"),
+    Pa("sum", "通", "通用与消耗品", "<em>F</em> 闪现(朝鼠标) · <em>G</em> 消耗品格 · <em>B</em> 回城"),
     Pa("ui", "界", "界面", "<em>Tab</em> 按住看战况 · <em>P</em> 商店 · <em>Esc</em> 设置 / 暂停"),
   );
   return z("div", "sf-howto__pane", z("div", "sf-howto__fig sf-inset", n, t), e);
@@ -868,7 +875,7 @@ function IH() {
       "技能",
       "<em>轻点</em> = 智能施法；<em>按住拖动</em> = 手动瞄准，松手施放；拖到<em>「取消」</em>区松手则取消；<em>原地长按</em>查看技能说明",
     ),
-    Pa("sum", "4", "通用技能", "闪现(可拖动选方向) · 疗伤 · 回城"),
+    Pa("sum", "4", "通用技能", "闪现(可拖动选方向) · 回城"),
     Pa("ui", "5", "小地图", "点按并拖动可观察战场，松手回到英雄"),
     Pa(
       "ui",
@@ -1085,6 +1092,7 @@ const NH = jx(
 .sf-logo__tag { margin: 16u 0 0; font-size: var(--sf-fs-sm); letter-spacing: 0.34em; color: var(--sf-c-text-2); text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); animation: sf-rise-in 0.8s 1s var(--sf-ease-out) both; }
 
 .sf-home__menu { grid-row: 2; display: flex; flex-direction: column; align-items: stretch; gap: 12u; width: min(100%, max(260px, 330u)); animation: sf-rise-in 0.7s 1.05s var(--sf-ease-out) both; }
+.sf-home__side { display: flex; flex-direction: column; gap: 10u; }
 .sf-home__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12u; }
 /* 「开始对战」+ 它下面的新手引导复选 */
 .sf-home__start { display: flex; flex-direction: column; align-items: stretch; gap: 7u; }
@@ -1112,7 +1120,7 @@ const NH = jx(
   .sf-home__menu { flex-direction: row; align-items: flex-start; width: min(100%, max(520px, 700u)); }
   .sf-home__start { flex: 1.25; gap: 3u; }
   .sf-home__guide { min-height: max(26px, 28u); }
-  .sf-home__row { flex: 2; }
+  .sf-home__side { flex: 1.9; gap: 8u; }
 }
 @media (orientation: portrait) {
   .sf-home { grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 1fr) auto; }
@@ -1159,7 +1167,12 @@ function BH(n) {
     a.addEventListener("click", () => {
       (E3(n.host, "tutorial", !Xc(n.host.getSettings(), "tutorial")), n.host.audio.ui("click"), o());
     }));
-  const r = po({ label: "操作说明", icon: Vt("keyboard"), onClick: () => zH(n.root) }),
+  const codexBtn = po({
+      label: "图鉴",
+      icon: Vt("codex"),
+      onClick: () => openCodex(n.root, { host: n.host }),
+    }),
+    r = po({ label: "操作说明", icon: Vt("keyboard"), onClick: () => zH(n.root) }),
     l = po({
       label: "设置",
       icon: Vt("settings"),
@@ -1173,17 +1186,20 @@ function BH(n) {
           mode: "menu",
         }),
     }),
+    fsCtl = createFullscreenActionButton({ cls: "sf-home__mobbtn" }),
+    pwaCtl = createInstallActionButton({ cls: "sf-home__mobbtn is-pwa", root: n.root }),
+    mobBar = z("div", "sf-home__mobbar", fsCtl.el, pwaCtl.el),
     c = z(
       "div",
       "sf-screen sf-home",
       z("div", "sf-home__logo", s),
-      z("nav", "sf-home__menu", z("div", "sf-home__start", i, a), z("div", "sf-home__row", r, l)),
+      z("nav", "sf-home__menu", z("div", "sf-home__start", i, a), z("div", "sf-home__side", codexBtn, z("div", "sf-home__row", r, l)), mobBar),
       z(
         "p",
         "sf-home__foot",
         z("span", null, "1 名玩家 + 9 名 AI"),
         z("i"),
-        z("span", null, "全部美术与音效均为程序化生成"),
+        z("span", null, "支持手机横屏触控与 PWA 安装"),
         z("i"),
         z("span", null, "v0.1"),
       ),
@@ -1203,7 +1219,9 @@ function BH(n) {
       freeze: () => {
         f = !0;
       },
-      dispose: () => window.removeEventListener("keydown", d),
+      dispose: () => {
+        (window.removeEventListener("keydown", d), fsCtl.dispose(), pwaCtl.dispose());
+      },
     }
   );
 }
@@ -1313,11 +1331,11 @@ const GH = [
     "残血别硬撑：回城要原地站 5 秒才能回到泉水，移动、攻击或受伤都会打断。",
     "被防御塔连续命中，伤害会越打越高——及时退出攻击范围。",
     "连杀会抬高你的赏金，被终结时对手将获得额外金币。",
-    "樊哙的大盾最扛打：让他先冲，其他人跟上。",
+    "巨锹神最扛打：让他先侧锹开道顶人，其他人跟上输出。",
     "牛伟放完技能后的下一下普攻会回血，换血别光放技能。",
-    "王昭君的技能打中同一个人三次会眩晕，被她连中两下就该躲了。",
+    "天冬宝的技能打中同一个人三次会触发药性眩晕，被连中两下就该躲了。",
     "李广站着不动连续射击会越射越快，优先打断他。",
-    "荆轲专挑残血下手：血量低于四成时离他远一点。",
+    "心狠手辣喵专挑残血下手：血量低于四成时离他远一点。",
   ],
   VH = {
     kbm: [

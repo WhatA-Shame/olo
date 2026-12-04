@@ -281,9 +281,12 @@ void main() {
   float shadow = kitShadow();
   vec3 irr = kitTintAmbient(kitAmbient(N), kitLightTint(vWorldPos.xz)) + kitSunColor() * max(dot(N, kitSunDir()), 0.0) * shadow + kitPointLights(N, -vViewPosition);
   paint *= mix(uShadeTintGround, vec3(1.0), shadow);
+  float fowV = kitFowVis(vWorldPos.xz);
+  vec3 litPaint = kitApplyFow(paint * RECIPROCAL_PI * irr, vWorldPos.xz);
+  glow *= mix(0.18, 1.0, fowV);
   // 先对「未预乘」的受光颜色做色调映射/色彩空间转换，再预乘并叠加发光：
   // 这样 low 档直出屏幕时半透明边缘不会出现亮边(HDR 路径下这两步是空操作，结果不变)
-  gl_FragColor = vec4(paint * RECIPROCAL_PI * irr, 1.0);
+  gl_FragColor = vec4(litPaint, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #ifdef TONE_MAPPING
@@ -501,6 +504,7 @@ void main() {
   vec3 col = vColor * RECIPROCAL_PI * irr;
   // 叶尖的逆光金边
   col += vColor * sun * RECIPROCAL_PI * vTip * vTip * 0.14 * shadow;
+  col = kitApplyFow(col, vWorldPos.xz);
   gl_FragColor = vec4(col, 1.0);
   ${aa}
 }
@@ -1494,6 +1498,7 @@ void main() {
   }
   #endif
   col += emissive;
+  col = kitApplyFow(col, wp0);
   gl_FragColor = vec4(col, 1.0);
   ${aa}
 }

@@ -1044,8 +1044,12 @@ const ET = {
     cow: "atk_cow_swing",
     monkey: "atk_panyue_swing",
     slime: "atk_slime_swing",
+    magnet: "atk_magnet_swing",
+    doll: "atk_doll_launch",
+    skeleton: "atk_skeleton_swing",
+    dungbeetle: "atk_dungbeetle_swing",
   },
-  AT = { panyue: "atk_panyue_hit", chijin: "atk_chijin_hit", yeque: "atk_yeque_hit", mushroom: "atk_mushroom_hit", xuesong: "atk_xuesong_hit", stone: "atk_stone_hit", scallion: "atk_scallion_hit", paperboy: "atk_paperboy_hit", maggot: "atk_maggot_hit", horseman: "atk_horseman_hit", cow: "atk_cow_hit", monkey: "atk_chijin_hit", slime: "atk_slime_hit" },
+  AT = { panyue: "atk_panyue_hit", chijin: "atk_chijin_hit", yeque: "atk_yeque_hit", mushroom: "atk_mushroom_hit", xuesong: "atk_xuesong_hit", stone: "atk_stone_hit", scallion: "atk_scallion_hit", paperboy: "atk_paperboy_hit", maggot: "atk_maggot_hit", horseman: "atk_horseman_hit", cow: "atk_cow_hit", monkey: "atk_chijin_hit", slime: "atk_slime_hit", magnet: "atk_magnet_hit", doll: "atk_doll_hit", skeleton: "atk_skeleton_hit", dungbeetle: "atk_dungbeetle_hit" },
   RT = {
     xingli_basic: "atk_xingli_launch",
     fengling_basic: "atk_fengling_launch",
@@ -1054,6 +1058,12 @@ const ET = {
     paperboy_crane: "cast_paperboy_s2",
     maggot_basic: "atk_maggot_launch",
     maggot_basic_gold: "atk_maggot_launch",
+    doll_basic: "atk_doll_launch",
+    doll_s1_pack: "cast_doll_s1",
+    skeleton_arm_throw: "cast_skeleton_s1",
+    skeleton_head_throw: "cast_skeleton_ult",
+    skeleton_head_fireball: "fx_skeleton_fireball_launch",
+    skeleton_limb_drop: "fx_skeleton_limb_drop",
     xingli_s1: "xingli_s1_fly",
     fengling_s1: "fengling_s1_fly",
     yeque_s2: "yeque_s2_fly",
@@ -1071,6 +1081,10 @@ const ET = {
     paperboy_crane: "fx_paperboy_crane_hit",
     maggot_basic: "atk_maggot_hit",
     maggot_basic_gold: "atk_maggot_hit",
+    doll_basic: "atk_doll_hit",
+    skeleton_arm_throw: "fx_skeleton_arm_throw",
+    skeleton_head_throw: "fx_skeleton_head_boom",
+    skeleton_head_fireball: "fx_skeleton_fireball_hit",
     xingli_s1: "xingli_s1_hit",
     fengling_s1: "fengling_s1_hit",
     yeque_s2: "yeque_s2_hit",
@@ -1175,6 +1189,7 @@ class DT {
   ovT = null;
   toneDead = !1;
   hbTimer = 0;
+  stepTimer = 0;
   recallVoice = null;
   frame = 0;
   debug = {
@@ -1343,14 +1358,20 @@ class DT {
     return e && e.kind === "hero" ? e : void 0;
   }
   seen(t) {
-    return t.team === 0 || t.visible[0];
+    const pt = this.pTeam ?? 0;
+    return t.team === pt || t.visible[pt];
   }
   posSeen(t, e) {
+    if (!e) return !1;
+    const p = this.player(t),
+      pt = p ? p.team : 0;
+    this.pTeam = pt;
+    if (t && t.fog) return t.fog.pointVisible(pt, e.x, e.y);
     const s = this.sight;
     if (!this.sightReady) {
       s.length = 0;
       for (const i of t.units) {
-        if (i.team !== 0 || !i.alive) continue;
+        if (i.team !== pt || !i.alive) continue;
         const a =
           i.kind === "hero"
             ? i.buffs && i.buffs.some((b) => b.id === "xuesong_pole")
@@ -1583,6 +1604,7 @@ class DT {
             (f &&
               f.kind === "monster" &&
               !rn[f.monsterType].epic &&
+              this.posSeen(e, c.pos) &&
               this.at("death_monster", c.pos, 0.8, { v: hu[f.monsterType] }),
               this.breathVoice &&
                 this.breathVoice.unitId === c.unitId &&
@@ -1641,9 +1663,22 @@ class DT {
     l && this.playAnnounces(l);
   }
   onFx(t, e, s, i, a) {
-    const o = `fx_${t.key}`,
-      r = t.unitId === s || t.targetId === s;
+    let o = `fx_${t.key}`;
+    const r = t.unitId === s || t.targetId === s;
     switch (t.key) {
+      case "skeleton_invuln_burst":
+        o = "fx_skeleton_invuln";
+        break;
+      case "skeleton_limb_break":
+      case "skeleton_s2_land":
+        o = "fx_skeleton_limb_drop";
+        break;
+      case "skeleton_arm_smash":
+        o = "fx_skeleton_arm_throw";
+        break;
+      case "skeleton_arm_detach":
+        o = "cast_skeleton_s1";
+        break;
       case "level_up":
       case "respawn":
         if (
@@ -1739,9 +1774,9 @@ class DT {
         if (((this.lx = f.pos.x), (this.ly = f.pos.y), f.alive)) {
           let d = 0;
           for (const h of t.heroes)
-            h.team !== 1 ||
+            h.team === f.team ||
               !h.alive ||
-              !h.visible[0] ||
+              !h.visible[f.team] ||
               (Math.hypot(h.pos.x - f.pos.x, h.pos.y - f.pos.y) < 14 && d++);
           (d > 0 && (o = Math.min(1, 0.55 + 0.15 * d)),
             f.inCombat && (o = Math.max(o, 0.85)),
@@ -1774,6 +1809,16 @@ class DT {
         (t.play("heartbeat", { gain: 0.6 + 0.4 * r }), (this.hbTimer = 0.95 - 0.25 * r));
       }
     } else this.hbTimer = 0;
+    const stepD = Math.hypot(e.pos.x - e.prevPos.x, e.pos.y - e.prevPos.y);
+    if (stepD > 0.09 && e.anim !== "dash" && e.anim !== "leap" && e.anim !== "airborne") {
+      this.stepTimer -= s;
+      if (this.stepTimer <= 0) {
+        t.play("hero_footstep", { gain: 0.34 });
+        this.stepTimer = Math.max(0.24, Math.min(0.42, 0.38 - stepD * 0.12));
+      }
+    } else if (this.stepTimer > 0.08) {
+      this.stepTimer = 0.08;
+    }
     let a = 0,
       o = 0;
     for (const r of e.buffs)

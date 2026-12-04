@@ -45,7 +45,7 @@ const Ea = 192,
     shieldMark: 20,
     moon: 21,
   },
-  bb = { low: 0.6, medium: 0.9, high: 1 },
+  bb = { eco: 0.45, low: 0.6, medium: 0.9, high: 1 },
   NI = `
 uniform float uNow;
 uniform float uXray;
@@ -573,7 +573,7 @@ void main() {
     cov = hal * 0.5 * disc;
     fil = hal * 0.06 * disc;
   } else if (type < 20.5) {
-    // ── 盾印：与樊哙漆盾同形的贴地轮廓(上缘两道圆弧、中间起尖；下缘两角上收；两侧微收腰) ──
+    // ── 盾印：巨锹神重压贴地轮廓 ──
     float pop = 1.0 - pow(1.0 - min(1.0, t * 7.0), 3.0);
     float sc = persist > 0.5 ? 1.0 : mix(1.22, 1.0, pop);
     vec2 q = p / sc;
@@ -1260,6 +1260,34 @@ const Lt = (n) => new Ut(n),
       deep: Lt(12881420),
       accent: Lt(16773216),
       dark: Lt(6177544),
+    },
+    magnet: {
+      glow: Lt(5032432),
+      hot: Lt(16736344),
+      deep: Lt(2450411),
+      accent: Lt(16768074),
+      dark: Lt(2697556),
+    },
+    doll: {
+      glow: Lt(16759876),
+      hot: Lt(16771456),
+      deep: Lt(11495962),
+      accent: Lt(5954559),
+      dark: Lt(4858394),
+    },
+    skeleton: {
+      glow: Lt(7927260),
+      hot: Lt(16183516),
+      deep: Lt(2648936),
+      accent: Lt(16767083),
+      dark: Lt(1780528),
+    },
+    dungbeetle: {
+      glow: Lt(14526276),
+      hot: Lt(16768384),
+      deep: Lt(7621414),
+      accent: Lt(11391818),
+      dark: Lt(3810838),
     },
   },
   W = {
@@ -2063,7 +2091,9 @@ class aP {
       }
       if (((e[s++] = a), o < 0)) continue;
       const l = a.shape,
-        c = t[l];
+        y = this.meshes[l];
+      if (!y) continue;
+      const c = t[l];
       if (c >= kb[l]) continue;
       let f = r,
         d = 0;
@@ -2091,7 +2121,6 @@ class aP {
         gc.set(x, p, g),
         Rb.set(h, u, m),
         Cb.compose(gc, Eb, Rb));
-      const y = this.meshes[l];
       if ((y.setMatrixAt(c, Cb), Gg.has(l))) y.setColorAt(c, Lb.setRGB(a.r, a.g, a.b));
       else {
         let v = a.a;

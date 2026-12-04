@@ -11,8 +11,8 @@
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { rn } from './01-audio.js';
 import { Se, kr, z0 } from './02-data.js';
-import { Jn, Qe, T0, Zn, _e, z } from './32-ui.js';
-import { BB, Yh, ln } from './33-data-2.js';
+import { Jn, Qe, T0, Zn, _e, ro, z } from './32-ui.js';
+import { BB, IB, Yh, ln } from './33-data-2.js';
 import { Ar, Po, Qx, Tf, Vt, kl } from './34-ui-2.js';
 import { D2, JH, Na, Vn, gk, is, vo } from './36-ui-4.js';
 import { W2, Y4, hG, j2, pG, uG } from './38-ui-6.js';
@@ -30,8 +30,13 @@ function mG(n) {
     a.setAttribute("aria-label", "小地图：按住拖动可观察战场"));
   const o = i.getContext("2d"),
     r = document.createElement("canvas"),
-    l = JH(t);
-  let c = 0,
+    l = JH(t),
+    fowCv = document.createElement("canvas"),
+    fowCtx = fowCv.getContext("2d");
+  let fowImg = null,
+    fowVer = -1,
+    fowTeam = -1,
+    c = 0,
     f = 1,
     d = 1,
     h = !0,
@@ -133,10 +138,11 @@ function mG(n) {
       (N.fillStyle = kt),
       N.fillRect(0, 0, c, c));
   }
+  const isTouchDev = typeof matchMedia == "function" && matchMedia("(pointer: coarse)").matches;
   function C() {
     const N = x > 0 ? x : i.clientWidth;
     if (N <= 0) return;
-    const J = Math.min(2, window.devicePixelRatio || 1),
+    const J = Math.min(isTouchDev ? 1.25 : 2, window.devicePixelRatio || 1),
       Z = Math.max(64, Math.round(N * J));
     ((h = !1),
       Z !== c &&
@@ -227,7 +233,8 @@ function mG(n) {
         : P(N, Z, ot, j);
   }
   function B(N) {
-    const J = n.state.camps;
+    const teamIdx = n.team === 1 ? 1 : 0,
+      J = n.state.fog ? n.state.fog.campKnown[teamIdx] : n.state.camps;
     for (const Z of e.camps) {
       const ot = J[Z.id] && J[Z.id].campId === Z.id ? J[Z.id] : J.find((Y) => Y.campId === Z.id),
         j = rn[Z.monsterType].epic,
@@ -461,12 +468,59 @@ function mG(n) {
       (N.strokeStyle = `rgb(${j2})`),
       N.stroke());
   }
+  function drawFow(N, teamIdx) {
+    const fog = n.state.fog;
+    if (!fog || !fowCtx) return;
+    if (fowCv.width !== fog.size || fowCv.height !== fog.size) {
+      fowCv.width = fog.size;
+      fowCv.height = fog.size;
+      fowImg = fowCtx.createImageData(fog.size, fog.size);
+      fowVer = -1;
+    }
+    if (fog.version !== fowVer || teamIdx !== fowTeam) {
+      const raw = fog.gridFor(teamIdx),
+        px = fowImg.data,
+        len = raw.length;
+      for (let idx = 0; idx < len; idx++) {
+        const o4 = idx * 4;
+        px[o4] = 5;
+        px[o4 + 1] = 11;
+        px[o4 + 2] = 24;
+        px[o4 + 3] = Math.round((1 - raw[idx] / 255) * 168);
+      }
+      fowCtx.putImageData(fowImg, 0, 0);
+      fowVer = fog.version;
+      fowTeam = teamIdx;
+    }
+    const J = e.bound,
+      bx = b(-J),
+      by = w(-J),
+      bw = 2 * J * f,
+      br = 4 * f;
+    N.save();
+    N.beginPath();
+    N.moveTo(bx + br, by);
+    N.arcTo(bx + bw, by, bx + bw, by + bw, br);
+    N.arcTo(bx + bw, by + bw, bx, by + bw, br);
+    N.arcTo(bx, by + bw, bx, by, br);
+    N.arcTo(bx, by, bx + bw, by, br);
+    N.closePath();
+    N.clip();
+    N.imageSmoothingEnabled = !0;
+    N.drawImage(fowCv, b(-fog.half), w(-fog.half), 2 * fog.half * f, 2 * fog.half * f);
+    N.restore();
+  }
   function mt(N) {
     if (!o || c === 0) return;
-    const J = n.state;
-    (o.setTransform(1, 0, 0, 1, 0, 0), o.drawImage(r, 0, 0), B(o), (M.length = 0), (S.length = 0));
-    const Z = n.team,
-      ot = Math.max(1.6, 2 * d);
+    const J = n.state,
+      Z = n.team;
+    (o.setTransform(1, 0, 0, 1, 0, 0),
+      o.drawImage(r, 0, 0),
+      drawFow(o, Z === 1 ? 1 : 0),
+      B(o),
+      (M.length = 0),
+      (S.length = 0));
+    const ot = Math.max(1.6, 2 * d);
     for (const at of J.units)
       if (at.alive) {
         if (at.kind === "tower" || at.kind === "core") {
@@ -553,7 +607,7 @@ function mG(n) {
       update(N) {
         const J = N.now;
         (h || (!ut && J - u > 1)) && ((u = J), C());
-        const Z = y.length > 0 || H !== null || v.on ? 1 / 30 : 1 / 12;
+        const Z = H !== null ? 1 / 24 : y.length > 0 || v.on ? (isTouchDev ? 1 / 15 : 1 / 24) : isTouchDev ? 1 / 10 : 1 / 12;
         J - m >= Z && ((m = J), mt(J));
       },
       handleEvent(N, J) {
@@ -596,31 +650,154 @@ function Dm(n) {
   return t;
 }
 
-function $f(n) {
-  const t = Se[n.heroId].build,
-    e = n.items,
-    s = Dm(e),
-    i = e.indexOf(null) < 0,
-    a = e.map(() => !1);
-  let o = !1;
-  for (const r of t) {
-    const l = ln[r];
-    if (l.category === "boots") {
-      if (s && (ln[s].tier === 2 || l.tier === 1)) continue;
-      return o && !s ? null : r;
-    }
-    let c = !1;
-    for (let f = 0; f < e.length; f++)
-      if (!a[f] && e[f] === r) {
-        ((a[f] = !0), (c = !0));
-        break;
+function getHeroBuilds(heroId) {
+  const def = Se[heroId];
+  if (def?.builds && def.builds.length) return def.builds;
+  return [{ name: "默认出装", items: def?.build || [] }];
+}
+
+function getHeroBuild(unit) {
+  const list = getHeroBuilds(unit.heroId);
+  const idx = Number.isInteger(unit.buildIdx) && unit.buildIdx >= 0 && unit.buildIdx < list.length ? unit.buildIdx : 0;
+  return list[idx].items;
+}
+
+// 向上合成索引：缓存每个组件可以合成哪些更高阶装备
+let _buildsIntoCache = null;
+function getBuildsInto(itemId) {
+  if (!_buildsIntoCache) {
+    _buildsIntoCache = new Map();
+    for (const it of IB) {
+      if (!it.from) continue;
+      for (const c of it.from) {
+        let arr = _buildsIntoCache.get(c);
+        if (!arr) {
+          arr = [];
+          _buildsIntoCache.set(c, arr);
+        }
+        if (!arr.includes(it.id)) arr.push(it.id);
       }
-    if (!c) {
-      if (!i) return r;
-      o = !0;
     }
   }
-  return null;
+  return _buildsIntoCache.get(itemId) || [];
+}
+
+const CONSUMABLE_SLOT = 6;
+function isConsItem(it) {
+  return !!it && it.category === "consumable";
+}
+function hasGearSpace(inv) {
+  const lim = Math.min(CONSUMABLE_SLOT, inv.length);
+  for (let i = 0; i < lim; i++) if (!inv[i]) return !0;
+  return !1;
+}
+
+// 寻找当前推荐出装里下一个尚未完成的成品目标（同时返回已完成的格子集合，防止把成品当组件扣掉）
+function findNextBuildTarget(unit) {
+  const plan = getHeroBuild(unit),
+    inv = unit.items,
+    wornBoots = Dm(inv),
+    doneMask = inv.map(() => !1),
+    canBuyCons = unit.inFountain !== !1 || !unit.alive;
+  for (const id of plan) {
+    const it = ln[id];
+    if (!it) continue;
+    if (it.category === "boots") {
+      if (wornBoots && (ln[wornBoots].tier >= 2 || it.tier === 1)) {
+        const bi = inv.indexOf(wornBoots);
+        if (bi >= 0) doneMask[bi] = !0;
+        continue;
+      }
+      return { targetId: id, doneMask };
+    }
+    if (isConsItem(it)) {
+      const ci = inv.indexOf(id);
+      if (ci >= 0) {
+        doneMask[ci] = !0;
+        continue;
+      }
+      if (unit.boughtConsumables?.[id]) continue;
+      if (!canBuyCons) continue;
+      return { targetId: id, doneMask };
+    }
+    let found = !1;
+    for (let i = 0; i < inv.length; i++) {
+      if (!doneMask[i] && inv[i] === id) {
+        doneMask[i] = !0;
+        found = !0;
+        break;
+      }
+    }
+    if (!found) return { targetId: id, doneMask };
+  }
+  return { targetId: null, doneMask };
+}
+
+// 智能自动出装 / 快捷购买目标：
+// 先锁定当前推荐方案里下一件未完成的目标装；钱够直接买成品，钱不够就递归拆合成树买小件/中件！
+function $f(n) {
+  const { targetId, doneMask } = findNextBuildTarget(n);
+  if (!targetId) return null;
+  if (zm(n, targetId) && n.gold >= Gf(n, targetId)) return targetId;
+
+  const target = ln[targetId];
+  if (target?.from?.length) {
+    // 用副本标记已匹配的子组件，避免重复把背包里同一件小件抵扣两次
+    const used = new Set();
+    for (let i = 0; i < doneMask.length; i++) if (doneMask[i]) used.add(i);
+    const missing = [];
+
+    function collectMissing(parentId, depth) {
+      const p = ln[parentId];
+      if (!p || !p.from || !p.from.length) return;
+      for (const cid of p.from) {
+        const cItem = ln[cid];
+        if (!cItem) continue;
+        // 已有同款组件（且未被占用）直接跳过
+        let ownedIdx = -1;
+        for (let i = 0; i < n.items.length; i++) {
+          if (!used.has(i) && n.items[i] === cid) {
+            ownedIdx = i;
+            break;
+          }
+        }
+        if (ownedIdx >= 0) {
+          used.add(ownedIdx);
+          continue;
+        }
+        // 鞋类组件特判：已穿进阶鞋时不再买基础鞋
+        if (cItem.category === "boots" && Dm(n.items) && cItem.tier === 1) continue;
+        const fits = zm(n, cid);
+        const cost = Gf(n, cid);
+        missing.push({
+          id: cid,
+          depth,
+          tier: cItem.tier || 1,
+          cost,
+          fits,
+          canBuy: fits && n.gold >= cost,
+        });
+        if (cItem.from && cItem.from.length) collectMissing(cid, depth + 1);
+      }
+    }
+
+    collectMissing(targetId, 1);
+
+    // 1. 钱够买的组件里，优先买高阶/更贵的（比如直接出中件，省得逐一买小件）
+    const affordable = missing.filter((m) => m.canBuy);
+    if (affordable.length) {
+      affordable.sort((a, b) => b.tier - a.tier || b.cost - a.cost || a.depth - b.depth);
+      return affordable[0].id;
+    }
+    // 2. 还没攒够任何小件：选最便宜的放得下的叶/中组件作为下一个攒钱目标
+    const fittable = missing.filter((m) => m.fits);
+    if (fittable.length) {
+      fittable.sort((a, b) => a.cost - b.cost || b.depth - a.depth);
+      return fittable[0].id;
+    }
+  }
+
+  return zm(n, targetId) ? targetId : null;
 }
 
 // 消耗品的卡片副标题：没有常驻属性，就从 active 里的回复量和 buff 列表算出来。
@@ -633,14 +810,17 @@ const XS = {
   attack_speed: ["攻速", (v) => `+${Math.round(v * 100)}%`],
   haste: ["移速", (v) => `+${Math.round(v * 100)}%`],
   slow: ["移速", (v) => `-${Math.round(v * 100)}%`],
-  hp_regen: ["回血", (v) => `${+(v * 100).toFixed(1)}%/秒`],
-  mana_regen: ["回蓝", (v) => `${+(v * 100).toFixed(1)}%/秒`],
+  hp_regen: ["每秒回血", (v) => `${+(v * 100).toFixed(1)}%`],
+  mana_regen: ["每秒回蓝", (v) => `${+(v * 100).toFixed(1)}%`],
+  jungle_floral: ["野区回血打野增伤", () => ""],
 };
 function hS(n) {
   if (!n) return "";
+  if (n.kind === "spring_jump") return "朝鼠标跳一段可翻墙";
+  if (n.kind === "skate_rush") return "直线越滑越快";
+  if (n.kind === "cleat_anchor") return "原地站桩三秒免控";
+  if (n.kind === "begging_share") return "把存钱分给身边队友";
   const e = [];
-  if (n.healPct) e.push(`回血${Math.round(n.healPct * 100)}%`);
-  if (n.manaPct) e.push(`回蓝${Math.round(n.manaPct * 100)}%`);
   for (const b of n.buffs ?? []) {
     const f = XS[b.id];
     f && e.push(f[0] + f[1](b.value));
@@ -648,25 +828,48 @@ function hS(n) {
   return e.slice(0, 2).join("  ");
 }
 
-// 合成：背包里凑齐 from 列出的组件时，买成品只需付差价。
-// 返回 { slots, value }（slots = 要消耗的装备栏下标，value = 这些组件的总价），凑不齐返回 null。
+// 递归部分合成：背包里只要拥有成品合成树里的任意直接组件或下级小件，
+// 购买成品时就会自动吃掉这些已有组件并按原价全额抵扣差价，且不额外占格子。
 function Sk(n, t) {
   const e = ln[t];
   if (!e || !e.from || !e.from.length) return null;
-  const a = n.items,
-    used = [];
-  let v = 0;
-  for (const c of e.from) {
-    let k = -1;
-    for (let i = 0; i < a.length; i++)
-      if (a[i] === c && !used.includes(i)) {
-        k = i;
-        break;
-      }
-    if (k < 0) return null;
-    (used.push(k), (v += ln[c].cost));
+  // 进阶鞋特判：已经穿着进阶鞋时，不要用非鞋小件触发合成（走鞋子替换逻辑避免穿两双鞋）
+  if (e.category === "boots") {
+    const worn = Dm(n.items);
+    if (worn && (worn === t || ln[worn].tier >= 2)) return null;
   }
-  return { slots: used, value: v };
+  const inv = n.items,
+    lim = Math.min(CONSUMABLE_SLOT, inv.length),
+    used = new Set(),
+    slots = [];
+  let value = 0;
+
+  function matchNode(id) {
+    for (let i = 0; i < lim; i++) {
+      if (!used.has(i) && inv[i] === id) {
+        used.add(i);
+        slots.push(i);
+        value += ln[id].cost;
+        return !0;
+      }
+    }
+    const sub = ln[id];
+    if (sub && sub.from && sub.from.length) {
+      let allSub = !0;
+      for (const c of sub.from) {
+        if (!matchNode(c)) allSub = !1;
+      }
+      return allSub;
+    }
+    return !1;
+  }
+
+  let full = !0;
+  for (const c of e.from) {
+    if (!matchNode(c)) full = !1;
+  }
+  if (!slots.length) return null;
+  return { slots, value: Math.min(e.cost, value), full };
 }
 
 function Gf(n, t) {
@@ -675,36 +878,47 @@ function Gf(n, t) {
   if (s) return Math.max(0, e.cost - s.value);
   if (e.category === "boots") {
     const i = Dm(n.items);
-    if (i) return e.cost - Math.floor(ln[i].cost * Yh);
+    if (i) return Math.max(0, e.cost - Math.floor(ln[i].cost * Yh));
   }
   return e.cost;
 }
 
 function zm(n, t) {
   const e = ln[t];
-  if (Sk(n, t)) return !0; // 能合成就不需要空格子
+  if (!e) return !1;
+  if (isConsItem(e)) {
+    if (e.stack > 1) {
+      for (let i = 0; i < n.items.length; i++) {
+        if (n.items[i] === t && (n.rt?.itemN?.[i] ?? 0) < e.stack) return !0;
+      }
+    }
+    return n.items.indexOf(null) >= 0;
+  }
   if (e.category === "boots") {
     const s = Dm(n.items);
     if (s) return e.tier !== 1 && s !== t;
   }
-  return n.items.indexOf(null) >= 0;
+  if (Sk(n, t)) return !0; // 吃掉已有小件/中件合成，不需要空格子
+  return hasGearSpace(n.items);
 }
 
-function Tk(n, t) {
-  return Se[n].build.includes(t);
+function Tk(n, t, unit = null) {
+  const list = unit ? getHeroBuild(unit) : Se[n].build;
+  return list.includes(t);
 }
 
 function Yd(n) {
-  const t = Se[n.heroId].build,
+  const t = getHeroBuild(n),
     e = n.items,
     s = Dm(e),
-    i = $f(n),
+    { targetId } = findNextBuildTarget(n),
+    stepId = $f(n),
     a = [];
   let o = null,
     r = null;
   for (const c of t) {
     const f = ln[c];
-    f.category === "boots" && (f.tier === 1 ? (o = o ?? c) : (r = c));
+    f && f.category === "boots" && (f.tier === 1 ? (o = o ?? c) : (r = c));
   }
   if (o || r) {
     const c = r ?? o,
@@ -719,18 +933,20 @@ function Yd(n) {
       buyId: h,
       cost: h ? Gf(n, h) : 0,
       next: !1,
+      stepId: null,
       order: 1,
     });
   }
   const l = e.map(() => !1);
   for (const c of t) {
-    if (ln[c].category === "boots") continue;
+    if (!ln[c] || ln[c].category === "boots") continue;
     let f = !1;
     for (let d = 0; d < e.length; d++)
       if (!l[d] && e[d] === c) {
         ((l[d] = !0), (f = !0));
         break;
       }
+    if (!f && isConsItem(ln[c]) && n.boughtConsumables?.[c]) f = !0;
     a.push({
       finalId: c,
       baseId: null,
@@ -738,12 +954,16 @@ function Yd(n) {
       buyId: f ? null : c,
       cost: f ? 0 : Gf(n, c),
       next: !1,
+      stepId: null,
       order: a.length + 1,
     });
   }
-  if (i) {
-    const c = a.find((f) => f.buyId === i);
-    c && (c.next = !0);
+  if (targetId) {
+    const c = a.find((f) => f.buyId === targetId || (f.stage !== "done" && f.finalId === targetId));
+    if (c) {
+      c.next = !0;
+      c.stepId = stepId;
+    }
   }
   return a;
 }
@@ -757,7 +977,8 @@ function q2(n) {
   return !t || !zm(n, t) ? (gG(n) ? "done" : "paused") : n.gold >= Gf(n, t) ? "ready" : "saving";
 }
 
-const xG = Math.min(...kr.flatMap((n) => Se[n].build.map((t) => ln[t].cost))),
+// AI 触发购买的最低金币门槛：取最便宜小件价格，这样 AI 也能一早买小件
+const xG = Math.min(...IB.filter((it) => it.category !== "consumable").map((it) => it.cost)),
   Ek = (n) => Math.floor(ln[n].cost * Yh);
 
 function Ak(n) {
@@ -767,24 +988,28 @@ function Ak(n) {
 
 function M1(n, t) {
   const e = ln[t];
+  if (isConsItem(e) && n.inFountain === !1 && n.alive) {
+    return { ok: !1, block: "fountain", cost: e.cost, replaces: null, comb: null };
+  }
   let s = null;
   if (e.category === "boots") {
     const a = Ak(n);
     if (a) {
-      if (a === t) return { ok: !1, block: "boots_same", cost: e.cost, replaces: null };
-      if (e.tier === 1) return { ok: !1, block: "boots_owned", cost: e.cost, replaces: null };
+      if (a === t) return { ok: !1, block: "boots_same", cost: e.cost, replaces: null, comb: null };
+      if (e.tier === 1) return { ok: !1, block: "boots_owned", cost: e.cost, replaces: null, comb: null };
       s = a;
     }
   }
-  const i = Gf(n, t);
+  const comb = Sk(n, t),
+    i = Gf(n, t);
   return zm(n, t)
     ? n.gold < i
-      ? { ok: !1, block: "gold", cost: i, replaces: s }
-      : { ok: !0, block: "ok", cost: i, replaces: s }
-    : { ok: !1, block: "full", cost: i, replaces: s };
+      ? { ok: !1, block: "gold", cost: i, replaces: s, comb }
+      : { ok: !0, block: "ok", cost: i, replaces: s, comb }
+    : { ok: !1, block: "full", cost: i, replaces: s, comb };
 }
 
-const Rk = { gold: "金币不足", full: "装备栏已满", boots_owned: "已有鞋子", boots_same: "已拥有" };
+const Rk = { gold: "金币不足", full: "装备栏已满", boots_owned: "已有鞋子", boots_same: "已拥有", fountain: "回泉水才能买" };
 
 function X2(n) {
   return $f(n);
@@ -795,6 +1020,61 @@ function yG(n) {
   if (!t || !zm(n, t)) return -1;
   const e = Gf(n, t);
   return e <= 0 ? 1 : Math.max(0, Math.min(1, n.gold / e));
+}
+
+// 渲染交互式可视装备合成树（商店详情与装备图鉴共用）
+// unit 为 null 时以纯图鉴模式展示（显示全价）；有 unit 时标记已有组件、显示净差价并支持点击直接选中/购买
+function renderCraftingTree(rootId, unit, onSelect, activeId = rootId) {
+  const rootItem = ln[rootId];
+  if (!rootItem) return null;
+  const used = new Set();
+  const inv = unit?.items || [];
+
+  function claimOwned(id) {
+    if (!unit) return !1;
+    for (let i = 0; i < inv.length; i++) {
+      if (!used.has(i) && inv[i] === id) {
+        used.add(i);
+        return !0;
+      }
+    }
+    return !1;
+  }
+
+  function buildNode(id, isRoot) {
+    const it = ln[id];
+    if (!it) return null;
+    const own = !isRoot && claimOwned(id);
+    const price = unit ? (own ? 0 : Gf(unit, id)) : it.cost;
+    const slotEl = ro(Po(id));
+    const btn = z(
+      "button",
+      `sf-ctree__node${id === activeId ? " is-sel" : ""}${own ? " is-own" : ""}${isRoot ? " is-root" : ""}`,
+      z("span", "sf-ctree__ico", slotEl, own ? z("i", "sf-ctree__chk", _e(Vt("check"))) : null),
+      z("span", "sf-ctree__name", it.name),
+      z("span", "sf-ctree__cost sf-num", own ? "已有" : String(price)),
+    );
+    btn.type = "button";
+    btn.dataset.sfSnd = "select";
+    btn.title = own ? `${it.name}（背包已有）` : `${it.name} · ${price} 金币（点击查看/购买）`;
+    btn.addEventListener("click", () => onSelect && onSelect(id));
+
+    const branch = z("div", "sf-ctree__branch", btn);
+    if (!own && it.from && it.from.length) {
+      const kids = z("div", "sf-ctree__kids");
+      for (const cid of it.from) {
+        const sub = buildNode(cid, !1);
+        sub && kids.appendChild(sub);
+      }
+      if (kids.childElementCount) {
+        branch.classList.add("has-kids");
+        branch.appendChild(kids);
+      }
+    }
+    return branch;
+  }
+
+  return z("div", "sf-ctree", buildNode(rootId, !0));
 }
 
 const vG = Jn(`
@@ -841,8 +1121,10 @@ const vG = Jn(`
 .sf-hud__sb-kda .is-a { color: var(--sf-c-text-2); }
 .sf-hud__sb-gold { color: var(--sf-c-gold-200); }
 .sf-hud__sb-items { display: flex; gap: 3u; }
-.sf-hud__sb-items .sf-slot { --sf-slot: 25u; border-radius: 4u; box-shadow: 0 0 0 1px rgba(224, 177, 96, 0.5); }
+.sf-hud__sb-items .sf-slot { --sf-slot: 23u; border-radius: 4u; box-shadow: 0 0 0 1px rgba(224, 177, 96, 0.5); }
 .sf-hud__sb-items .sf-slot--empty { box-shadow: inset 0 0 0 1px var(--sf-c-line); }
+.sf-hud__sb-items .sf-slot.is-cons { margin-left: 3u; box-shadow: 0 0 0 1px rgba(255, 196, 86, 0.78); }
+.sf-hud__sb-items .sf-slot.is-cons.sf-slot--empty { box-shadow: inset 0 0 0 1px rgba(255, 196, 86, 0.34); }
 
 @media (orientation: landscape) and (max-height: 470px) {
   .sf-hud__sb-row { height: 31u; }
@@ -934,7 +1216,7 @@ function bG(n) {
       w = z("span", "sf-hud__sb-items"),
       T = [];
     for (let A = 0; A < g.items.length; A++) {
-      const C = z("span", "sf-slot sf-slot--empty");
+      const C = z("span", `sf-slot sf-slot--empty${A === CONSUMABLE_SLOT ? " is-cons" : ""}`);
       (T.push(C), w.appendChild(C));
     }
     const E = z(
@@ -1165,7 +1447,13 @@ const K4 = `
 .sf-hud__shop-prog-n > small { margin-left: 4u; font-size: var(--sf-fs-xs); color: var(--sf-c-text-3); }
 .sf-hud__shop-steps > i.is-next { background: var(--sf-c-cyan-400); box-shadow: 0 0 6u rgba(92, 214, 247, 0.7); animation: sf-hud-blink 1s steps(2, jump-none) infinite; }
 /* 桌面：3 列 2 行铺满(每页最多 6 件，不用滚动)；内容实在放不下时整列可滚 */
-.sf-hud__shop-grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(min-content, 1fr)); gap: 8u; }
+.sf-hud__shop-grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, auto); gap: 8u; align-content: start; }
+.sf-hud__shop-fountain { flex: none; display: flex; align-items: center; gap: 6u; margin: 0 0 8u; padding: 6u 10u; border-radius: 6u; font-size: var(--sf-fs-xs); font-weight: 700; color: #b9f5d2; background: rgba(16, 56, 36, 0.55); box-shadow: inset 0 0 0 1px rgba(111, 227, 161, 0.45); }
+.sf-hud__shop-fountain.is-out { color: #ffba9c; background: rgba(74, 22, 22, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 128, 112, 0.5); }
+.sf-hud__shop-fountain .sf-i { width: 1.15em; height: 1.15em; flex: none; }
+.sf-hud__shop-group { grid-column: 1 / -1; display: flex; align-items: center; gap: 8u; margin-top: 4u; font-size: var(--sf-fs-xs); font-weight: 800; letter-spacing: 0.08em; color: var(--sf-c-gold-200); }
+.sf-hud__shop-group:first-child { margin-top: 0; }
+.sf-hud__shop-group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(232, 199, 122, 0.45), transparent); }
 
 /* 卡片：序号 + 图标(+ 鞋的两个阶段点) → 名字 → 一句大白话 → 价格；右上角是状态标签 */
 .sf-hud__card {
@@ -1188,7 +1476,8 @@ const K4 = `
 .sf-hud__card-tag { position: absolute; right: 7u; top: 7u; display: inline-flex; align-items: center; gap: 2u; padding: 1u 6u; border-radius: 3u; font-size: max(10px, 10.5u); font-weight: 800; line-height: 1.4; letter-spacing: 0.04em; white-space: nowrap; }
 .sf-hud__card-tag:empty { display: none; }
 .sf-hud__card.is-poor .sf-hud__card-price { color: #ff8d8d; }
-.sf-hud__card.is-blocked .sf-slot > svg { filter: saturate(0.5) brightness(0.72); }
+.sf-hud__card.is-blocked .sf-slot > svg,
+.sf-hud__card.is-blocked .sf-slot > img { filter: saturate(0.5) brightness(0.72); }
 .sf-hud__card.is-blocked { opacity: 0.62; }
 .sf-hud__card.is-afford { box-shadow: inset 0 0 0 1px rgba(232, 199, 122, 0.55); }
 /* 已买：变暗；价格位置空出来 */
@@ -1246,14 +1535,41 @@ const K4 = `
 .sf-dt-ico svg { display: block; width: 100%; height: 100%; }
 .sf-dt-k { color: var(--sf-c-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-dt-v { margin-left: auto; color: var(--sf-c-cyan-300); font-weight: 700; text-align: right; white-space: nowrap; }
-/* 合成路径：组件名 + 它自己带的属性，一眼看出这一件能省多少 */
-.sf-hud__dt-parts { display: flex; flex-direction: column; gap: 2u; }
-.sf-hud__dt-part { display: flex; align-items: baseline; gap: 6u; min-width: 0; padding: 1u 6u; border-radius: 4u; font-size: var(--sf-fs-sm); color: var(--sf-c-text-2); box-shadow: inset 0 0 0 1px var(--sf-c-line-strong); }
-.sf-hud__dt-part.is-own { color: var(--sf-c-green-300); box-shadow: inset 0 0 0 1px rgba(86, 199, 160, 0.5); background: rgba(86, 199, 160, 0.1); }
-.sf-hud__dt-part .sf-i { width: 1em; height: 1em; flex: none; align-self: center; }
-.sf-hud__dt-partname { flex: none; font-weight: 700; }
-.sf-hud__dt-partstat { margin-left: auto; font-size: calc(var(--sf-fs-sm) * 0.92); color: var(--sf-c-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sf-hud__dt-part.is-own .sf-hud__dt-partstat { color: rgba(86, 199, 160, 0.8); }
+/* 合成树：树形连线 + 图标 + 差价 + 点击直达小件购买 */
+.sf-hud__preset-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5u; margin: 0 0 8u; }
+.sf-hud__preset-btn { height: max(24px, 26u); padding: 0 9u; border-radius: 5u; border: 1px solid var(--sf-c-line-strong); background: rgba(16, 28, 60, 0.56); color: var(--sf-c-text-3); font: inherit; font-size: var(--sf-fs-xs); font-weight: 700; cursor: pointer; transition: color 0.12s, background 0.12s, border-color 0.12s; }
+.sf-hud__preset-btn:hover { color: var(--sf-c-text); border-color: rgba(232, 199, 122, 0.5); }
+.sf-hud__preset-btn.is-on { color: #261603; background: var(--sf-grad-gold); border-color: rgba(255, 236, 178, 0.85); }
+
+.sf-ctree { display: flex; justify-content: center; overflow-x: auto; padding: 4u 2u 2u; scrollbar-width: thin; }
+.sf-ctree__branch { display: flex; flex-direction: column; align-items: center; position: relative; }
+.sf-ctree__node { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2u; padding: 3u 4u; min-width: 48u; border-radius: 6u; border: 1px solid var(--sf-c-line-strong); background: rgba(10, 18, 42, 0.78); color: var(--sf-c-text); font: inherit; cursor: pointer; transition: border-color 0.12s, transform 0.12s, background 0.12s; }
+.sf-ctree__node:hover { border-color: var(--sf-c-gold-300); background: rgba(26, 42, 86, 0.85); transform: translateY(-1px); }
+.sf-ctree__node.is-sel { border-color: var(--sf-c-gold-200); box-shadow: 0 0 0 1px rgba(243, 207, 133, 0.55); background: rgba(46, 62, 108, 0.72); }
+.sf-ctree__node.is-own { border-color: rgba(86, 199, 160, 0.72); background: rgba(22, 68, 56, 0.45); }
+.sf-ctree__ico { position: relative; display: block; }
+.sf-ctree__ico .sf-slot { --sf-slot: max(28px, 31u); border-radius: 5u; }
+.sf-ctree__node.is-root .sf-ctree__ico .sf-slot { --sf-slot: max(32px, 36u); }
+.sf-ctree__chk { position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: #26b879; color: #051c12; box-shadow: 0 0 0 1.5px #071226; }
+.sf-ctree__chk .sf-i { width: 10px; height: 10px; }
+.sf-ctree__name { max-width: 58u; font-size: max(9.5px, 10u); font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sf-c-text); }
+.sf-ctree__cost { font-size: max(9px, 9.5u); font-weight: 700; line-height: 1; color: var(--sf-c-gold-200); }
+.sf-ctree__node.is-own .sf-ctree__cost { color: #6fe3a1; }
+.sf-ctree__kids { position: relative; display: flex; justify-content: center; gap: 8u; padding-top: 12u; margin-top: 2u; }
+.sf-ctree__kids::before { content: ""; position: absolute; top: 0; left: 50%; width: 1.5px; height: 6u; background: rgba(143, 196, 255, 0.55); transform: translateX(-50%); }
+.sf-ctree__kids > .sf-ctree__branch { padding-top: 6u; }
+.sf-ctree__kids > .sf-ctree__branch::before { content: ""; position: absolute; top: 0; left: 50%; width: 1.5px; height: 6u; background: rgba(143, 196, 255, 0.55); transform: translateX(-50%); }
+.sf-ctree__kids > .sf-ctree__branch::after { content: ""; position: absolute; top: 0; left: -4u; right: -4u; height: 1.5px; background: rgba(143, 196, 255, 0.55); }
+.sf-ctree__kids > .sf-ctree__branch:first-child::after { left: 50%; }
+.sf-ctree__kids > .sf-ctree__branch:last-child::after { right: 50%; }
+.sf-ctree__kids > .sf-ctree__branch:only-child::after { display: none; }
+
+.sf-into { display: flex; flex-wrap: wrap; gap: 5u; }
+.sf-into__btn { display: inline-flex; align-items: center; gap: 5u; padding: 3u 7u 3u 4u; border-radius: 6u; border: 1px solid var(--sf-c-line-strong); background: rgba(14, 24, 54, 0.72); color: var(--sf-c-text-2); font: inherit; font-size: var(--sf-fs-xs); font-weight: 700; cursor: pointer; transition: border-color 0.12s, color 0.12s, background 0.12s; }
+.sf-into__btn:hover { color: var(--sf-c-gold-100); border-color: var(--sf-c-gold-300); background: rgba(34, 52, 102, 0.85); }
+.sf-into__btn .sf-slot { --sf-slot: 22px; border-radius: 4u; }
+.sf-into__btn b { font-family: var(--sf-font-num); color: var(--sf-c-gold-200); font-weight: 700; }
+
 /* 主动：冷色块，和被动(琥珀)分开；冷却挂在标题右侧 */
 .sf-hud__dt-active-cd { margin-left: auto; font-size: var(--sf-fs-xs); font-weight: 700; letter-spacing: 0.06em; color: var(--sf-c-text-3); }
 .sf-hud__dt-tip { display: block; margin-top: 5u; font-size: var(--sf-fs-xs); line-height: 1.4; color: var(--sf-c-text-3); }
@@ -1283,9 +1599,17 @@ const K4 = `
 .sf-hud__shop-inv { display: flex; align-items: center; gap: 10u; flex: none; padding: 8u 16u 10u; box-shadow: inset 0 1px 0 var(--sf-c-line-strong); }
 .sf-hud__shop-inv > .sf-heading { flex: none; width: auto; }
 .sf-hud__shop-inv > .sf-heading::after { display: none; }
-.sf-hud__shop-slots { display: flex; gap: 6u; }
-.sf-hud__shop-slots .sf-slot { --sf-slot: max(36px, 40u); }
+.sf-hud__shop-slots { display: flex; align-items: center; gap: 6u; }
+.sf-hud__shop-slots .sf-slot { --sf-slot: max(36px, 40u); position: relative; }
+.sf-hud__shop-slots .sf-slot > svg, .sf-hud__shop-slots .sf-slot > img { pointer-events: none; }
 .sf-hud__shop-slots button.sf-slot--empty { cursor: default; }
+.sf-hud__shop-slots .sf-slot.is-cons { margin-left: 8u; box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(255, 196, 86, 0.85), 0 0 10u rgba(255, 196, 86, 0.25); }
+.sf-hud__shop-slots .sf-slot.is-cons.sf-slot--empty { box-shadow: inset 0 0 0 1.5px rgba(255, 196, 86, 0.55); background: rgba(64, 44, 12, 0.28); }
+.sf-hud__shop-slots .sf-slot-key { position: absolute; left: 1u; top: 1u; z-index: 2; padding: 0 3u; border-radius: 3u; font-style: normal; font-size: max(8px, 9u); font-weight: 800; line-height: 1.3; color: var(--sf-c-text-2); background: rgba(3, 6, 16, 0.78); pointer-events: none; }
+.sf-hud__shop-slots .sf-slot.is-cons .sf-slot-key { color: #ffe7ad; background: rgba(74, 48, 8, 0.92); box-shadow: inset 0 0 0 1px rgba(255, 196, 86, 0.5); }
+.sf-slot.is-drag { opacity: 0.42; transform: scale(0.92); }
+.sf-slot.is-drop-ok { box-shadow: 0 0 0 2px #6fe3a1, 0 0 12u rgba(111, 227, 161, 0.65) !important; }
+.sf-slot.is-drop-no { box-shadow: 0 0 0 2px #ff6e6e, 0 0 12u rgba(255, 110, 110, 0.65) !important; }
 .sf-hud__shop-hint { margin-left: auto; font-size: var(--sf-fs-xs); color: var(--sf-c-text-3); text-align: right; }
 
 /* 矮横屏(手机)：面板几乎铺满；卡片 2 列 3 行，图标在左、右边 名字 / 大白话(一行) / 价格 */
@@ -1346,6 +1670,14 @@ const K4 = `
   SG = 1.2,
   TG = 0.3,
   EG = 320,
-  Z4 = (n) => (n.category === "consumable" ? hS(n.active) : BB(n.stats, 2)),
+  Z4 = (n) => {
+    if (n.category === "consumable") return hS(n.active);
+    const st = BB(n.stats, 2);
+    if (n.active && (!n.stats || Object.keys(n.stats).length <= 1)) {
+      const act = hS(n.active);
+      return st && act ? `${st}  ${act}` : act || st;
+    }
+    return st;
+  },
   K2 = (n) => ln[n].name.slice(-2);
-export { mG, $f, Gf, zm, Sk, Tk, Yd, q2, xG, Ek, Ak, M1, Rk, X2, yG, bG, _G, wG, MG, kG, Y2, SG, TG, EG, Z4, K2 };
+export { mG, $f, Gf, zm, Sk, Tk, Yd, q2, xG, Ek, Ak, M1, Rk, X2, yG, bG, _G, wG, MG, kG, Y2, SG, TG, EG, Z4, K2, getHeroBuilds, getHeroBuild, getBuildsInto, renderCraftingTree };

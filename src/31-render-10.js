@@ -21,11 +21,10 @@ import { aa, as, sh, ux, zf } from './15-render-4.js';
 import { xo } from './18-core.js';
 import { Ct, En, K, Kn, Ux, Wa, Xe, bU, bt, p2, pt, sw } from './25-render-9.js';
 import { AU, Ls, bBg, bNm, bNm2, bNw } from './26-core-5.js';
-import { PU, UU } from './27-core-6.js';
-import { $U, KU, ZU, jU } from './28-core-7.js';
+import { PU } from './27-core-6.js';
+import { KU, ZU } from './28-core-7.js';
 import { JU, QU, fO, lO } from './29-core-8.js';
 import { $x, CO, L8, LO, MO, W1, ao, jc, pO, qi, qw, rs, xa, yO } from './30-core-9.js';
-import { bSlime } from './45-slime-mesh.js';
 
 // 调试用：?dbg=1 时记下每个单位这一帧喂给动画的输入（见下面 ANIM_DBG.set）。
 // 不开就不建这张表，正常对局零开销。herocheck 靠它验"动作档位"这类只在渲染侧成立的逻辑。
@@ -781,9 +780,11 @@ class of {
     const l = this.input,
       c = this.def;
     if (
-      (this.lastAnim !== null &&
-        (l.anim !== this.lastAnim || t !== this.lastKey) &&
-        (this.from.copy(this.pose), (this.blendT = 0), (this.blendDur = c.blend(this.lastAnim, l.anim))),
+      (l.mgSpinOn
+        ? ((this.blendDur = 0), (this.blendT = 0))
+        : this.lastAnim !== null &&
+          (l.anim !== this.lastAnim || t !== this.lastKey) &&
+          (this.from.copy(this.pose), (this.blendT = 0), (this.blendDur = c.blend(this.lastAnim, l.anim))),
       (this.lastAnim = l.anim),
       (this.lastKey = t),
       (this.output.glow = 1),
@@ -807,15 +808,11 @@ class of {
 }
 
 const Gx = {
-    "hero:panyue": UU,
     "hero:chijin": bNw,
-    "hero:xingli": $U,
     "hero:fengling": PU,
-    "hero:yeque": jU,
     "hero:mushroom": bBg,
     "hero:niumo": bNm,
     "hero:niumo2": bNm2,
-    "hero:slime": bSlime,
     "minion:melee": KU,
     "minion:ranged": ZU,
     "minion:siege": QU,
@@ -1246,6 +1243,7 @@ const f0 = { hero: !1, minion: !1, monster: !1, tower: !0, core: !0 },
     high: { shadow: 0.14, xray: 0.2 },
     medium: { shadow: 0.25, xray: 0.25 },
     low: { shadow: 0.25, xray: 0.25 },
+    eco: { shadow: 0.25, xray: 0.25 },
   };
 
 function nB(n) {
@@ -1264,7 +1262,7 @@ function nB(n) {
       return k;
     }
     case "minion":
-      return DO(n.minionType);
+      return n.summon ? `hero:${n.summon.modelId || "wooddoll"}` : DO(n.minionType);
     case "tower":
       return zO(n.tier, n.team);
     case "core":
@@ -1310,6 +1308,12 @@ function aB(n) {
 function oB(n) {
   return n === "hero:horseman"
     ? 12
+    : n === "hero:wooddoll"
+      ? 18
+    : n === "hero:skeleton"
+      ? 24
+    : n === "hero:dungbeetle"
+      ? 8
     : n.startsWith("hero:")
       ? 2
     : n === "minion:melee"
@@ -1353,7 +1357,7 @@ function lB(n) {
     u = Math.atan2(h, d);
   (t.add(l.mesh), t.add(c.mesh));
   let m = n.settings.name,
-    x = m !== "low",
+    x = m !== "low" && m !== "eco",
     p = n.settings.shadows,
     g = 0,
     y = 0,
@@ -1387,7 +1391,7 @@ function lB(n) {
   const P = (D) => (D === 0 ? R.blue : D === 1 ? R.red : R.neutral),
     F = new Map(),
     L = (D, Q) => {
-      const $ = eB[m],
+      const $ = eB[m] ?? eB.low,
         ut = Math.max(0.001, D.scale);
       ((Q.outline = p2(D.geometry, 0)),
         (Q.shadow = p2(D.geometry, $.shadow / ut)),
@@ -1420,7 +1424,7 @@ function lB(n) {
       let Q = a.get(D.key);
       if (!Q) {
         const $ = D.key.startsWith("hero:") || D.key.startsWith("minion:") || D.key.startsWith("monster:");
-        ((Q = new ux(D.geometry, D.rig.count, oB(D.key), { outline: aB(D), xray: $, map: D.map, mapSRGB: D.mapSRGB, specular: D.specular }, D.key)),
+        ((Q = new ux(D.geometry, D.rig.count, oB(D.key), { outline: aB(D), xray: $, map: D.map, mapSRGB: D.mapSRGB, specular: D.specular, shellGeometry: D.shellGeometry, shellAlpha: D.shellAlpha }, D.key)),
           Q.setShadows(p),
           Q.setOutlineVisible(x),
           B(Q, D),
@@ -1435,11 +1439,14 @@ function lB(n) {
         ut = Zw($) ? qc($) : sB(D),
         N = (D.id * 0.618034) % 1,
         J = sh();
-      (J.team.copy(P(D.team)), D.kind === "minion" && D.team === 1 && J.body.copy(R.redIron));
+      (J.team.copy(P(D.team)), D.kind === "minion" && !D.summon && D.team === 1 && J.body.copy(R.redIron));
       let Z = qO[D.kind];
       if (D.kind === "hero") {
         const j = ut.height * ut.scale * Z;
         Z *= (j > Np[1] ? Np[1] / j : j < Np[0] ? Np[0] / j : 1) * (XO[D.heroId] ?? 1);
+      } else if (D.summon) {
+        const j = ut.height * ut.scale * qO.hero;
+        Z = qO.hero * (j > Np[1] ? Np[1] / j : j < Np[0] ? Np[0] / j : 1) * (D.summon.scale ?? 0.72);
       }
       const ot = {
         id: D.id,
@@ -1482,7 +1489,7 @@ function lB(n) {
         radius: Math.max(D.radius, ut.radius * ut.scale * Z),
         height: ut.height * ut.scale * Z,
         hp: 1,
-        ring: D.kind === "hero" ? (D.id === Q.playerId ? BO : OO) : D.kind === "minion" ? e4 : -1,
+        ring: D.kind === "hero" ? (D.id === Q.playerId ? BO : OO) : D.summon ? (D.summon.mega ? OO : e4) : D.kind === "minion" ? e4 : -1,
         tintAmount: 0,
         tintColor: new Ut(1, 1, 1),
         pulseColor: new Ut(1, 1, 1),
@@ -1497,7 +1504,9 @@ function lB(n) {
         special: !1,
         shield: f0[D.kind] && D.invulnerable && D.alive ? 1 : 0,
         shieldBreak: -1,
-        windup: D.kind === "hero" ? Se[D.heroId].basicAttack.windup : f0[D.kind] ? 0.3 : 0.35,
+        windup: D.kind === "hero" ? Se[D.heroId].basicAttack.windup : D.summon ? 0.3 : f0[D.kind] ? 0.3 : 0.35,
+        isSummon: !!D.summon,
+        scaleMul: 1,
       };
       return ((ot.deathDur = iB(ot)), ot);
     },
@@ -1581,7 +1590,7 @@ function lB(n) {
         D.yawRate = $.dt > 1e-4 ? ft / $.dt : 0;
         D.prevYaw = D.yaw;
       }
-      const Rt = Q.team === $.playerTeam || f0[Q.kind] || Q.kind === "monster" || Q.visible[$.playerTeam];
+      const Rt = Q.team === $.playerTeam || f0[Q.kind] || Q.visible[$.playerTeam];
       let kt = Rt ? 1 : 0;
       if (Rt) {
         Q.bushId >= 0 && (kt = 0.62);
@@ -1593,8 +1602,9 @@ function lB(n) {
       }
       const V = ut.time - (1 - N) * xo;
       if (Q.kind === "hero" && !Q.alive) {
-        const ft = V - Q.animStart;
-        kt = Math.min(kt, ft < 2.2 ? 1 : 0);
+        const ft = V - Q.animStart,
+          mgChase = Q.heroId === "magnet" && !!Q.h?._mgCorpse?.active;
+        kt = Math.min(kt, mgChase ? 0.94 : ft < 2.2 ? 1 : 0);
       }
       D.targetOpacity = kt;
       const U = V - Q.lastHitTime;
@@ -1683,7 +1693,11 @@ function lB(n) {
       let cowGiant = !1,
         mkEatP = 0,
         slPuddle = !1,
-        slChargeP = 0;
+        slChargeP = 0,
+        mgSpinOn = !1,
+        mgPullOn = !1,
+        mgUltP = -1,
+        mgUltVictimP = -1;
       for (let ft = 0; ft < Q.buffs.length; ft++) {
         const _t = Q.buffs[ft];
         _t.id === "xuesong_lifted" && (xsLifted = !0);
@@ -1734,7 +1748,7 @@ function lB(n) {
                                           ? (O.mode |= 32768)
                                           : _t.id === "horseman_neigh_guard"
                                             ? (O.mode |= 65536)
-                                            : _t.id === "horseman_dashing"
+                                            : _t.id === "horseman_dashing" || _t.id === "skeleton_s2_dash"
                                               ? (O.mode |= 131072)
                                               : _t.id === "cow_giant"
                                                 ? ((O.mode |= 262144), (cowGiant = !0))
@@ -1757,23 +1771,163 @@ function lB(n) {
           _t.id === "slime_ball_dash" && (O.mode |= 268435456);
           _t.id === "slime_wall_bounce" && (O.mode |= 536870912);
           _t.id === "slime_cling" && (O.mode |= 1073741824);
+          _t.id === "magnet_s1_spin" && (mgSpinOn = !0);
+          _t.id === "magnet_s2_pull" && (mgPullOn = !0);
+          _t.id === "magnet_ult" &&
+            (mgUltP = Math.max(0, Math.min(1, (_t.duration - _t.timeLeft) / Math.max(0.1, _t.duration))));
         }
+        _t.id === "magnet_ult_victim" &&
+          (mgUltVictimP = Math.max(0, Math.min(1, (_t.duration - _t.timeLeft) / Math.max(0.1, _t.duration))));
       }
       Q.kind === "hero" && D.special && Q.anim === "attack" && (O.mode |= 1);
-      xsLifted && (O.anim = "airborne");
+      (xsLifted || mgUltVictimP >= 0) && (O.anim = "airborne");
       const dtPole = Math.min(0.1, Math.max(0.001, $.dt || 0.016));
       D.poleT = xsPole ? Math.min(1, (D.poleT ?? 0) + dtPole / 0.38) : Math.max(0, (D.poleT ?? 0) - dtPole / 0.22);
       D.giantT = cowGiant ? Math.min(1, (D.giantT ?? 0) + dtPole / 0.35) : Math.max(0, (D.giantT ?? 0) - dtPole / 0.35);
       D.slPuddleT = slPuddle ? Math.min(1, (D.slPuddleT ?? 0) + dtPole / 0.24) : Math.max(0, (D.slPuddleT ?? 0) - dtPole / 0.28);
-      const poleEase = 1 - Math.pow(1 - D.poleT, 3);
+      const poleEase = 1 - Math.pow(1 - D.poleT, 3),
+        mgSpin = Q.heroId === "magnet" ? Q.h?._mgSpin : null,
+        mgCorpseOn = Q.heroId === "magnet" && !Q.alive && !!Q.h?._mgCorpse?.active;
+      let mgLift = 0;
+      if (mgUltP >= 0) {
+        // 0~1.5s(0~0.375) 原地升天出屏幕，1.5~3.72s(0.375~0.93) 悬停屏幕外，最后 0.28s 猛砸落地
+        if (mgUltP < 0.375) {
+          const u = mgUltP / 0.375;
+          mgLift = 28 * u * u;
+        } else if (mgUltP < 0.93) {
+          mgLift = 28;
+        } else {
+          const u = (mgUltP - 0.93) / 0.07;
+          mgLift = 28 * (1 - u * u);
+        }
+      } else if (mgUltVictimP >= 0) {
+        const u = Math.min(1, mgUltVictimP / 0.25);
+        mgLift = 24 * u * u;
+      }
+      let mgSpinRel = 0,
+        mgSpinHot = !1,
+        mgSpinT = 0;
+      const mgSpinActive = !!(mgSpinOn && mgSpin?.active);
+      if (mgSpinActive) {
+        const dtSpin = Math.max(0, V - (mgSpin.startTime ?? V)),
+          sweptSmooth = (mgSpin.angVel0 ?? 0.65) * dtSpin + 0.5 * (mgSpin.angAcc ?? 5.2) * dtSpin * dtSpin,
+          smoothAng = (mgSpin.startAng ?? mgSpin.curAng) + sweptSmooth;
+        mgSpin.smoothAng = smoothAng;
+        mgSpin.smoothSwept = sweptSmooth;
+        mgSpinRel = smoothAng - (Math.PI / 2 - D.yaw);
+        mgSpinHot = sweptSmooth >= Math.PI;
+        mgSpinT = dtSpin;
+        O.turn = 0;
+        O.stopT = -1;
+      }
       ((O.digP = xsDigP),
         (O.poleP = poleEase),
         (O.stickBonus = Q.heroId === "monkey" ? (Q.h?.monkeyStickBonus ?? 0) : 0),
         (O.eatP = mkEatP),
         (O.slimePuddleT = D.slPuddleT),
         (O.slimeChargeP = slChargeP),
-        (D.mode = O.mode),
-        D.poleT > 0.001
+        (O.mgCorpse = mgCorpseOn),
+        (O.mgSpinOn = mgSpinActive),
+        (O.mgSpinRel = mgSpinRel),
+        (O.mgSpinHot = mgSpinHot),
+        (O.mgSpinT = mgSpinT),
+        (O.mgPullOn = mgPullOn),
+        (O.mgUltP = mgUltP),
+        (D.mode = O.mode));
+      if (Q.summon) {
+        const sm = Q.summon,
+          oc = Q.buffs.some((bf) => bf.id === "doll_overclock"),
+          odBuf = Q.buffs.find((bf) => bf.id === "doll_mega_overdrive"),
+          odStacks = odBuf ? odBuf.stacks : 0,
+          lifeFrac = sm.maxLife > 0 ? Math.max(0, Math.min(1, (sm.expiresAt - V) / sm.maxLife)) : 1,
+          detP = sm.detonateAt > 0 ? Math.max(0, Math.min(1, 1 - (sm.detonateAt - V) / 0.35)) : 0;
+        O.wdWindup = lifeFrac;
+        O.wdOverclock = oc;
+        O.wdCharge = !!sm.charging;
+        O.wdMega = !!sm.mega;
+        O.wdOverdrive = odStacks;
+        O.wdDetonate = detP;
+        O.skelRemnant = sm.skelPart || null;
+        O.skelState = 0;
+        O.skelArmBuff = !1;
+        O.skelInvuln = !1;
+        O.skelMoving = !1;
+        O.dbInMatch = !0;
+        O.dbBallOnly = !!sm.dbBall;
+        O.dbUltMode = !1;
+        O.dbPushing = !1;
+        O.dbBallTier = sm.dbTier ?? sm.dbSize ?? 1;
+        O.dbBallRoll = sm.dbRoll ?? 0;
+        O.dbBallMoving = !!sm.dbMoving;
+        O.dbLeaping = !1;
+        O.dbDigging = !1;
+        O.dbMoving = !1;
+        if (sm.dbBall) {
+          const tgtSc = sm.dbTargetScale ?? 0.88;
+          D.dbScaleSmooth = D.dbScaleSmooth == null ? tgtSc : D.dbScaleSmooth + (tgtSc - D.dbScaleSmooth) * (1 - Math.exp(-7.5 * Math.min(0.1, dtPole || 0.016)));
+          O.dbBallScale = D.dbScaleSmooth;
+        } else {
+          O.dbBallScale = 1;
+        }
+        const swallowed = Q.buffs && Q.buffs.some((bf) => bf.id === "dungbeetle_swallowed");
+        const targetMul = swallowed
+          ? 0.52
+          : sm.skelPart
+            ? sm.scale ?? 0.96
+            : sm.dbBall
+              ? 1
+              : (oc ? 1.15 : 1) * (1 + 0.03 * odStacks) * (1 + 0.16 * detP);
+        D.scaleMul = (D.scaleMul ?? 1) + (targetMul - (D.scaleMul ?? 1)) * Math.min(1, dtPole * 10);
+      } else {
+        O.skelRemnant = null;
+        O.dbInMatch = !0;
+        O.dbBallOnly = !1;
+        if (Q.heroId === "skeleton") {
+          O.skelState = Q.skel ? Q.skel.state : 0;
+          O.skelArmBuff = Q.buffs.some((bf) => bf.id === "skeleton_arm_buff");
+          O.skelInvuln = Q.buffs.some((bf) => bf.id === "skeleton_invuln");
+          O.skelMoving = Q.anim === "move" || Q.anim === "run" || Math.hypot(Q.pos.x - Q.prevPos.x, Q.pos.y - Q.prevPos.y) > 0.01;
+          D.ghostTint = "skel";
+        } else {
+          O.skelState = 0;
+          O.skelArmBuff = !1;
+          O.skelInvuln = !1;
+          O.skelMoving = !1;
+          D.ghostTint = "fire";
+        }
+        if (Q.heroId === "dungbeetle") {
+          const szBuf = Q.buffs.find((bf) => bf.id === "dungbeetle_ball_size"),
+            inUlt = Q.buffs.some((bf) => bf.id === "dungbeetle_ult"),
+            pushing = Q.buffs.some((bf) => bf.id === "dungbeetle_pushing"),
+            digging = Q.buffs.some((bf) => bf.id === "dungbeetle_dig"),
+            ultSt = Q.h?._dbUlt;
+          O.dbPushing = pushing;
+          O.dbDigging = digging;
+          O.dbUltMode = inUlt;
+          O.dbLeaping = Q.anim === "leap";
+          O.dbMoving = Q.anim === "move" || Q.anim === "run" || Math.hypot(Q.pos.x - Q.prevPos.x, Q.pos.y - Q.prevPos.y) > 0.01;
+          O.dbBallTier = inUlt && ultSt ? ultSt.tier : szBuf ? szBuf.stacks : 0;
+          O.dbBallRoll = inUlt && ultSt ? ultSt.roll : 0;
+          O.dbBallMoving = inUlt && O.dbMoving;
+          const ultSc = inUlt && ultSt ? ultSt.ballScale : 1.0;
+          D.dbScaleSmooth = D.dbScaleSmooth == null ? ultSc : D.dbScaleSmooth + (ultSc - D.dbScaleSmooth) * (1 - Math.exp(-8.5 * Math.min(0.1, dtPole || 0.016)));
+          O.dbBallScale = D.dbScaleSmooth;
+        } else {
+          O.dbPushing = !1;
+          O.dbDigging = !1;
+          O.dbUltMode = !1;
+          O.dbLeaping = !1;
+          O.dbMoving = !1;
+          O.dbBallTier = 0;
+          O.dbBallRoll = 0;
+          O.dbBallMoving = !1;
+          O.dbBallScale = 1;
+        }
+        D.scaleMul = Q.buffs && Q.buffs.some((bf) => bf.id === "dungbeetle_swallowed") ? 0.52 : 1;
+      }
+      mgLift > 0.001
+        ? (D.lift = mgLift)
+        : D.poleT > 0.001
           ? (D.lift = 2.65 * poleEase)
           : xsLifted
             ? (D.lift = 2.45)
@@ -1781,7 +1935,7 @@ function lB(n) {
               ? (D.lift = 4 * 3.4 * O.p * (1 - O.p))
               : Q.anim === "airborne"
                 ? (D.lift = 4 * Math.min(2.2, Math.max(0.8, Q.animDur * 1.7)) * O.p * (1 - O.p))
-                : (D.lift = 0));
+                : (D.lift = 0);
     },
     st = (D) => {
       ((D.dying = 0), (D.alive = !1), D.kind === "tower" && D.team !== 2 && et(D.x, D.z, D.team, 0));
@@ -1848,13 +2002,13 @@ function lB(n) {
           D.y + D.lift,
           D.z,
           D.yaw,
-          D.scale * (1 + 0.42 * (D.giantT ?? 0)),
+          D.scale * (1 + 0.42 * (D.giantT ?? 0)) * (D.scaleMul ?? 1),
         ));
       const j = D.look,
         at = D.puppet.output;
       ((j.opacity = D.opacity), (j.flash = D.flash), (j.glow = at.glow));
       const Rt = 1 + D.flashBoost;
-      (j.body.copy(D.kind === "minion" && D.team === 1 ? R.redIron : JO).multiplyScalar(Rt),
+      (j.body.copy(D.kind === "minion" && !D.isSummon && D.team === 1 ? R.redIron : JO).multiplyScalar(Rt),
         j.team.copy(P(D.team)).multiplyScalar(Rt));
       let kt = D.tintAmount,
         V = D.tintColor;
@@ -1882,16 +2036,17 @@ function lB(n) {
         const lt = D.deathDur - D.dying;
         lt < 0.4 && (j.opacity = Math.max(0, D.opacity * (lt / 0.4)));
       }
-      if ((D.batch.push(D.puppet.skeleton, j), y++, (D.mode & 131072) && D.alive && D.dying < 0)) {
+      if ((D.batch.push(D.puppet.skeleton, j), y++, (D.mode & 131072) && D.alive && D.dying < 0 && D.opacity > 0.15)) {
+        const isSkelG = D.ghostTint === "skel";
         D.ghostAcc = (D.ghostAcc ?? 0.04) + $;
-        if (D.ghostAcc >= 0.032) {
+        if (D.ghostAcc >= (isSkelG ? 0.024 : 0.032)) {
           D.ghostAcc = 0;
           const packed = new Float32Array(D.batch.bones * 16);
           D.puppet.skeleton.pack(packed, 0);
           const gl = sh();
           gl.body.copy(j.body);
           gl.team.copy(j.team);
-          gl.tint.setHex(0xff381c);
+          gl.tint.setHex(isSkelG ? 0x6cf2d6 : 0xff381c);
           gl.tintAmount = 0.86;
           gl.xrayAmount = 0;
           ghosts.push({
@@ -1902,8 +2057,9 @@ function lB(n) {
               },
             },
             look: gl,
+            tintMode: isSkelG ? "skel" : "fire",
             age: 0,
-            dur: 0.34,
+            dur: isSkelG ? 0.44 : 0.34,
             x: D.x,
             z: D.z,
             radius: D.radius,
@@ -2041,7 +2197,9 @@ function lB(n) {
           G.look.opacity = 0.68 * rem * Math.sqrt(rem);
           G.look.glow = 2.6 * (0.55 + 0.45 * rem);
           G.look.rim = 0.9 * rem;
-          G.look.tint.setRGB(1.0, 0.22 + 0.42 * f, 0.1 + 0.08 * f);
+          G.tintMode === "skel"
+            ? G.look.tint.setRGB(0.32 + 0.56 * f, 0.96 - 0.08 * f, 0.86 + 0.12 * f)
+            : G.look.tint.setRGB(1.0, 0.22 + 0.42 * f, 0.1 + 0.08 * f);
           G.look.tintAmount = 0.88;
           G.look.xrayAmount = 0;
           G.batch.push(G.skel, G.look);
@@ -2071,7 +2229,7 @@ function lB(n) {
         );
       },
       setQuality(D) {
-        ((m = D.name), (x = D.name !== "low"), (p = D.shadows));
+        ((m = D.name), (x = D.name !== "low" && D.name !== "eco"), (p = D.shadows));
         for (const Q of o) {
           (Q.setShadows(p), Q.setOutlineVisible(x));
           const $ = F.get(Q);
@@ -2128,7 +2286,11 @@ function lB(n) {
         return ut
           ? (!ut.culled && (ut.puppet.attach(Q, Td) || ut.puppet.attach("chest", Td))
               ? $.set(Td.x, Td.y, Td.z)
-              : $.set(ut.x, ut.y + ut.lift + ut.height * 0.6, ut.z),
+              : $.set(
+                  ut.x,
+                  ut.y + ut.lift + ut.height * (Q === "head" ? 0.9 : Q === "legL" || Q === "legR" ? 0.14 : 0.56),
+                  ut.z,
+                ),
             !0)
           : !1;
       },
@@ -2193,6 +2355,9 @@ const cB = {
     cow: { cast_s1: ["channel", 1.1], cast_s2: ["leap", 0.65], cast_ult: ["cast_ult", 0.75] },
     monkey: { cast_s1: ["cast_s1", 0.45], cast_s2: ["cast_s2", 0.55], cast_ult: ["cast_ult", 0.6] },
     slime: { cast_s1: ["cast_s1", 0.4], cast_s2: ["dash", 0.6], cast_ult: ["cast_ult", 0.65] },
+    magnet: { cast_s1: ["cast_s1", 0.5], cast_s2: ["cast_s2", 0.45], cast_ult: ["cast_ult", 0.7] },
+    doll: { cast_s1: ["cast_s1", 0.45], cast_s2: ["cast_s2", 0.42], cast_ult: ["cast_ult", 0.65] },
+    skeleton: { cast_s1: ["cast_s1", 0.35], cast_s2: ["leap", 0.55], cast_ult: ["cast_ult", 0.55] },
   },
   Ac = { side: 0.07, top: 0.06, bottom: 0.12 },
   a4 = { top: 3.2, halfW: 1.2 },
@@ -2213,6 +2378,9 @@ const cB = {
     cow: { drop: 0.22, dist: 3.3, yaw: -14, x: 0 },
     monkey: { drop: 0.22, dist: 3.35, yaw: -16, x: 0 },
     slime: { drop: 0.14, dist: 2.75, yaw: -12, x: 0 },
+    magnet: { drop: 0.2, dist: 3.35, yaw: -18, x: 0 },
+    doll: { drop: 0.22, dist: 3.2, yaw: -16, x: 0 },
+    skeleton: { drop: 0.22, dist: 3.25, yaw: -16, x: 0 },
   },
   o4 = new Map(),
   r4 = new Float32Array(512);
@@ -2277,6 +2445,9 @@ const v3 = {
     cow: [-0.34, 0.46],
     monkey: [-0.36, 0.48],
     slime: [0, 0.25],
+    magnet: [-0.34, 0.46],
+    doll: [0.15, 0.58],
+    skeleton: [0.18, 0.62],
   },
   hB = 48;
 

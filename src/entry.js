@@ -44,6 +44,7 @@ import './40-ui-8.js';
 import './41-ai.js';
 import './42-ai-2.js';
 import './43-data-3.js';
+import './49-mobile.js';
 import './44-data-4.js';
 
 // 未捕获异常留一份完整栈，出问题时可在控制台执行 __lastErr 直接取到

@@ -1553,4 +1553,754 @@ registerSpecialPose('monkey', {
   },
 });
 
+// ── 智慧磁铁 (magnet) 骨架索引与专属动作 ───────────────────────────────
+// 3: 车体底盘, 4/9/14/18: 四轮, 58: 吊臂转盘, 62: 主吊臂, 64: 伸缩臂, 67: 吊索滑轮, 70: 实心马蹄磁铁
+const MAG_B = {
+  chassis: 3,
+  wheels: [4, 9, 14, 18],
+  turret: 58,
+  boom: 62,
+  ext: 64,
+  cable: 67,
+  head: 70,
+};
+
+registerSpecialPose('magnet', {
+  override(R, I, out, rig, resetPose) {
+    if (rig.count <= MAG_B.head) return false;
+    // 大招【牛顿也笑了】：抬高吊臂电力拉满，把自己原地拉上天
+    if (I.mgUltP >= 0) {
+      resetPose(R);
+      const u = I.mgUltP,
+        t = I.time || 0;
+      const slam = u > 0.9 ? (u - 0.9) / 0.1 : 0;
+      // 抬起主吊臂伸长直指天空，磁铁剧烈充能震颤
+      addEuler(R, MAG_B.chassis, -0.25 * (1 - slam) + 0.35 * slam, 0, Math.sin(t * 28) * 0.08);
+      addEuler(R, MAG_B.turret, 0, t * 7.5, 0);
+      addEuler(R, MAG_B.boom, -1.05 * (1 - slam) + 0.45 * slam, 0, 0);
+      R.t[MAG_B.ext * 3 + 2] += 1.4 * (1 - slam);
+      R.s[MAG_B.head * 3] *= 1.25;
+      R.s[MAG_B.head * 3 + 1] *= 1.25;
+      R.s[MAG_B.head * 3 + 2] *= 1.25;
+      for (const w of MAG_B.wheels) addEuler(R, w, t * 14, 0, 0);
+      out.glow = Math.max(out.glow, 2.4 + 0.8 * Math.sin(t * 24));
+      out.tint = Math.max(out.tint, 0.32);
+      out.tintColor = u > 0.78 ? 0xff4455 : 0x4cc9f0;
+      I.clip = 'chant';
+      return true;
+    }
+    // 1技能【扭矩甩臂】：从干净基准姿态接管整车与转盘，杜绝移动/停步/起手动画切换引起的卡顿
+    if (I.mgSpinOn) {
+      resetPose(R);
+      const t = I.time || 0,
+        rel = I.mgSpinRel || 0,
+        hot = !!I.mgSpinHot,
+        extU = Math.min(1, Math.max(0, (I.mgSpinT ?? 0.2) / 0.12)),
+        extIn = 1 - Math.pow(1 - extU, 3),
+        spd = Math.max(0, I.speed || 0);
+      if (spd > 0.2) {
+        const roll = t * Math.min(16, spd * 2.1);
+        for (const w of MAG_B.wheels) addEuler(R, w, roll, 0, 0);
+      }
+      // 模型局部 +Y 逆时针旋转，世界顺时针旋转角 rel 对应 -rel
+      setEuler(R, MAG_B.turret, 0, -rel, 0);
+      addEuler(R, MAG_B.boom, -0.14 * extIn, 0, 0);
+      R.t[MAG_B.ext * 3 + 2] += 1.95 * extIn;
+      R.s[MAG_B.ext * 3 + 2] *= 1 + 0.48 * extIn;
+      const headS = 1 + (hot ? 0.38 : 0.18) * extIn;
+      R.s[MAG_B.head * 3] *= headS;
+      R.s[MAG_B.head * 3 + 1] *= headS;
+      R.s[MAG_B.head * 3 + 2] *= headS;
+      out.glow = Math.max(out.glow, hot ? 2.5 : 1.72);
+      out.tint = Math.max(out.tint, hot ? 0.28 : 0.12);
+      out.tintColor = hot ? 0xff4048 : 0xffdc4a;
+      I.clip = 'spin';
+      return true;
+    }
+    return false;
+  },
+  always(R, I, out, rig) {
+    if (rig.count <= MAG_B.head) return;
+    // 被动【永动一号】：死亡后尸体化作永动机紧追击杀者屁股，四轮狂转+车头前倾+红磁闪烁
+    if (I.mgCorpse) {
+      const t = I.time || 0;
+      setId(R, MAG_B.chassis);
+      addEuler(R, MAG_B.chassis, 0.14 + Math.sin(t * 16) * 0.06, 0, Math.cos(t * 12) * 0.07);
+      for (const w of MAG_B.wheels) addEuler(R, w, t * 16, 0, 0);
+      addEuler(R, MAG_B.turret, 0, Math.sin(t * 8) * 0.25, 0);
+      addEuler(R, MAG_B.boom, 0.18, 0, 0);
+      out.glow = 1.65 + 0.45 * Math.sin(t * 14);
+      out.tint = 0.34;
+      out.tintColor = 0xe63946;
+    }
+  },
+  post(R, I, out, rig) {
+    if (rig.count <= MAG_B.head) return;
+    const t = I.time || 0;
+    // 2技能长按回收磁力棒：吊臂前探充能发出青红磁光
+    if (I.mgPullOn && !I.mgSpinOn) {
+      addEuler(R, MAG_B.boom, -0.22, 0, 0);
+      R.t[MAG_B.ext * 3 + 2] += 0.55;
+      out.glow = Math.max(out.glow, 1.95 + 0.35 * Math.sin(t * 18));
+      out.tint = Math.max(out.tint, 0.22);
+      out.tintColor = 0x4cc9f0;
+    }
+  },
+});
+
+// ── 黄色史莱姆 (slime) 骨架索引与专属技能形变 ───────────────────────────
+// 0: 黄色史莱姆(根), 1: 节点(全身容器), 2: 外层果冻穹顶, 3: 中层凝胶, 17: 表情组(双眼+大嘴牙齿)
+const SLIME_B = {
+  body: 1,
+  dome: 2,
+  face: 17,
+};
+
+registerSpecialPose('slime', {
+  override(R, I, out, rig, resetPose) {
+    if (rig.count <= SLIME_B.face) return false;
+    const t = I.time || 0,
+      mode = I.mode || 0,
+      puddle = (mode & 134217728) !== 0,
+      puddleT = I.slimePuddleT ?? (puddle ? 1 : 0),
+      ballMode = (mode & 268435456) !== 0,
+      cling = (mode & 1073741824) !== 0,
+      chargeP = I.slimeChargeP ?? 0;
+
+    // 大招【化整为零】：把原版模型整体摊平扩成超大流动史莱姆滩
+    if (puddleT > 0.01) {
+      resetPose(R, t);
+      const e = puddleT * puddleT * (3 - 2 * puddleT),
+        w1 = Math.sin(t * 7.5) * 0.06 * e,
+        w2 = Math.cos(t * 6.2) * 0.06 * e,
+        sx = 1 + 1.32 * e + w1,
+        sz = 1 + 0.96 * e + w2,
+        sy = Math.max(0.22, 1 - 0.74 * e + Math.sin(t * 9) * 0.02 * e);
+      R.s[SLIME_B.body * 3] *= sx;
+      R.s[SLIME_B.body * 3 + 1] *= sy;
+      R.s[SLIME_B.body * 3 + 2] *= sz;
+      out.glow = Math.max(out.glow, 1.15 + 0.85 * e + 0.2 * Math.sin(t * 10) * e);
+      out.tint = Math.max(out.tint, 0.24 * e);
+      out.tintColor = 0xffe848;
+      I.clip = 'chant';
+      return true;
+    }
+
+    // 2技能【弹球】：蓄力缩紧震动 / 冲撞高速前滚
+    if (ballMode) {
+      resetPose(R, t);
+      if (I.anim === 'dash') {
+        R.t[SLIME_B.body * 3 + 1] += 0.56;
+        addEuler(R, SLIME_B.body, (I.t || t) * 16.5, 0, 0);
+        R.s[SLIME_B.body * 3] *= 0.88;
+        R.s[SLIME_B.body * 3 + 1] *= 1.32;
+        R.s[SLIME_B.body * 3 + 2] *= 0.62;
+        out.glow = Math.max(out.glow, 2.25);
+        out.tint = Math.max(out.tint, 0.32);
+        out.tintColor = 0xffc624;
+        I.clip = 'spin';
+        return true;
+      }
+      const vib = (0.025 + 0.07 * chargeP) * Math.sin(t * (22 + 26 * chargeP)),
+        sq = 0.86 - 0.22 * chargeP + vib,
+        wd = 1.1 + 0.22 * chargeP - vib * 0.8;
+      R.s[SLIME_B.body * 3] *= wd;
+      R.s[SLIME_B.body * 3 + 1] *= sq;
+      R.s[SLIME_B.body * 3 + 2] *= Math.max(0.62, 0.94 - 0.16 * chargeP);
+      R.t[SLIME_B.body * 3] += Math.sin(t * 48) * 0.045 * chargeP;
+      R.t[SLIME_B.body * 3 + 2] += Math.cos(t * 44) * 0.045 * chargeP;
+      out.glow = Math.max(out.glow, 1.2 + 1.35 * chargeP);
+      out.tint = Math.max(out.tint, 0.12 + 0.36 * chargeP);
+      out.tintColor = 0xffb820;
+      I.clip = 'chant';
+      return true;
+    }
+
+    // 1技能【吸附】：紧贴目标做 4Hz 高弹性吮吸脉动
+    if (cling) {
+      resetPose(R, t);
+      const pulse = Math.sin(t * 25.13),
+        sx = 1.16 + 0.14 * pulse,
+        sy = 0.9 - 0.12 * pulse;
+      R.t[SLIME_B.body * 3 + 1] += 0.34 + 0.07 * Math.sin(t * 12.5);
+      R.s[SLIME_B.body * 3] *= sx;
+      R.s[SLIME_B.body * 3 + 1] *= sy;
+      R.s[SLIME_B.body * 3 + 2] *= 0.86 + 0.1 * pulse;
+      addEuler(R, SLIME_B.body, Math.sin(t * 11) * 0.14, Math.cos(t * 9) * 0.18, Math.cos(t * 13) * 0.12);
+      addEuler(R, SLIME_B.face, 0, Math.sin(t * 16) * 0.12, 0);
+      out.glow = Math.max(out.glow, 1.7 + 0.3 * pulse);
+      out.tint = Math.max(out.tint, 0.22);
+      out.tintColor = 0xffe438;
+      I.clip = 'attack';
+      return true;
+    }
+    return false;
+  },
+  post(R, I, out, rig) {
+    if (rig.count <= SLIME_B.body) return;
+    // 撞墙弹射窗口：金橘色高弹储能闪光，提示立刻按 2 瞬发满蓄弹球
+    if (((I.mode || 0) & 536870912) !== 0) {
+      const f = 0.5 + 0.5 * Math.sin((I.time || 0) * 34);
+      R.s[SLIME_B.body * 3] *= 1.14 - 0.1 * f;
+      R.s[SLIME_B.body * 3 + 1] *= 0.88 + 0.14 * f;
+      out.glow = Math.max(out.glow, 2.35 + 0.5 * f);
+      out.tint = Math.max(out.tint, 0.38 + 0.18 * f);
+      out.tintColor = 0xff9b1a;
+    }
+  },
+});
+
+// ── 娃娃组装员 (doll) 骨架索引与专属动作 ───────────────────────────────
+// 83: 娃娃胸齿轮, 90: 娃娃发条枢, 139: 组装员大扳手
+const DOLL_B = {
+  gear: 83,
+  key: 90,
+  wrench: 139,
+};
+
+registerSpecialPose('doll', {
+  post(R, I, out, rig) {
+    const t = I.time || 0,
+      casting = I.anim === 'cast_s1' || I.anim === 'cast_s2' || I.anim === 'cast_ult';
+    if (rig.count > DOLL_B.gear) {
+      addEuler(R, DOLL_B.gear, 0, 0, t * (casting ? 8.5 : 2.8));
+    }
+    if (rig.count > DOLL_B.key) {
+      addEuler(R, DOLL_B.key, 0, t * (casting ? 7.2 : 2.4), 0);
+    }
+    if (rig.count > DOLL_B.wrench && casting) {
+      const p = Math.max(0, Math.min(1, I.p || 0)),
+        swing = Math.sin(p * Math.PI);
+      addEuler(R, DOLL_B.wrench, -0.95 * swing, 0.35 * swing, 0.45 * swing);
+      out.glow = Math.max(out.glow, 1.45 + 0.45 * swing);
+    }
+  },
+});
+
+// ── 木娃娃 (wooddoll) 骨架索引与专属发条/天线动作 ──────────────────────
+// 3: 木娃娃上身, 26: 木娃娃发条, 36: 木娃娃头部, 45: 木娃娃弹簧天线
+const WD_B = {
+  upper: 3,
+  key: 26,
+  head: 36,
+  antenna: 45,
+};
+
+registerSpecialPose('wooddoll', {
+  post(R, I, out, rig) {
+    const t = I.time || 0,
+      windup = Math.max(0, Math.min(1, I.wdWindup ?? 1)),
+      overclock = !!I.wdOverclock,
+      charging = !!I.wdCharge,
+      mega = !!I.wdMega,
+      detonate = Math.max(0, Math.min(1, I.wdDetonate ?? 0)),
+      overdrive = Math.max(0, I.wdOverdrive ?? 0);
+    // 背后发条转速随剩余发条电量、超频和巨型过载动态变化
+    if (rig.count > WD_B.key) {
+      const rate = 2.2 + windup * 4.5 + (overclock ? 9.5 : 0) + (charging ? 11 : 0) + overdrive * 2.4 + detonate * 24;
+      addEuler(R, WD_B.key, 0, 0, t * rate);
+    }
+    // 头顶弹簧天线随移动/信号集火/过载高频弹跳
+    if (rig.count > WD_B.antenna) {
+      const freq = charging || detonate > 0 ? 32 : overclock || mega ? 18 : 9,
+        amp = charging || detonate > 0 ? 0.36 : overclock || mega ? 0.22 : 0.1;
+      addEuler(R, WD_B.antenna, Math.sin(t * freq) * amp, 0, Math.cos(t * (freq * 0.85)) * amp);
+    }
+    if (charging && rig.count > WD_B.upper) {
+      addEuler(R, WD_B.upper, 0.28, 0, Math.sin(t * 24) * 0.08);
+      out.glow = Math.max(out.glow, 1.9 + 0.35 * Math.sin(t * 22));
+      out.tint = Math.max(out.tint, 0.22);
+      out.tintColor = 0x5adaff;
+    }
+    if (overclock) {
+      out.glow = Math.max(out.glow, 1.7 + 0.3 * Math.sin(t * 16));
+      out.tint = Math.max(out.tint, 0.2);
+      out.tintColor = 0xffc83d;
+    }
+    if (mega) {
+      const hot = Math.min(1, overdrive / 6);
+      out.glow = Math.max(out.glow, 1.55 + 0.9 * hot + 0.25 * Math.sin(t * (10 + 16 * hot)));
+      if (hot > 0.25) {
+        out.tint = Math.max(out.tint, 0.14 + 0.28 * hot);
+        out.tintColor = hot > 0.65 ? 0xff4c24 : 0xffb830;
+      }
+    }
+    // 拧断发条引爆前 0.35 秒疯狂震颤膨胀变红
+    if (detonate > 0 && rig.count > WD_B.upper) {
+      const sh = 0.12 + 0.18 * detonate;
+      R.t[WD_B.upper * 3] += Math.sin(t * 68) * sh;
+      R.t[WD_B.upper * 3 + 2] += Math.cos(t * 61) * sh;
+      const puff = 1 + 0.22 * detonate;
+      R.s[WD_B.upper * 3] *= puff;
+      R.s[WD_B.upper * 3 + 1] *= puff;
+      R.s[WD_B.upper * 3 + 2] *= puff;
+      out.glow = Math.max(out.glow, 2.8);
+      out.tint = Math.max(out.tint, 0.55);
+      out.tintColor = 0xff3b24;
+    }
+  },
+});
+
+// ── 暴走骷髅 (skeleton) 五种局内形态 + 拆手狂挥 + 四种残躯模型 ──────────
+// 真实骨骼拓扑（154 骨，纯节点刚性绑定）：
+//   1: 根骨(localY -0.023)   2(3..9): 骨盆(localY 1.420)   10: 胸腔根(localY 1.630，11..49 脊柱肋骨脖颈)
+//   50(51..79): 头骨(parent 10, localY 0.840)
+//   80..82(83..94): 右臂(parent 10, local [-0.56, 0.54, 0.08])
+//   95..97(98..109): 左臂(parent 10, local [0.56, 0.54, 0.08])
+//   110(111..131): 右腿(parent 1, local [-0.40, 1.42, 0])
+//   132(133..153): 左腿(parent 1, local [0.40, 1.42, 0])
+// 注意：引擎 solve() 里位置是 rig.local[j] + R.t[j]，所以要把孤立部位放到指定高度，
+// 必须先扣掉 rig.local[j]，不能直接写正数（否则会叠在原身高上飞到 3 米高空）。
+function skZero(R, j) {
+  const o = j * 3;
+  R.s[o] = 0;
+  R.s[o + 1] = 0;
+  R.s[o + 2] = 0;
+}
+
+function skZeroRange(R, a, b) {
+  for (let j = a; j <= b; j++) {
+    const o = j * 3;
+    R.s[o] = 0;
+    R.s[o + 1] = 0;
+    R.s[o + 2] = 0;
+  }
+}
+
+function skScale(R, j, s) {
+  const o = j * 3;
+  R.s[o] *= s;
+  R.s[o + 1] *= s;
+  R.s[o + 2] *= s;
+}
+
+function skSetLocal(R, rig, j, x, y, z) {
+  const o = j * 3,
+    L = rig.local;
+  R.t[o] = x - (L ? L[o] : 0);
+  R.t[o + 1] = y - (L ? L[o + 1] : 0);
+  R.t[o + 2] = z - (L ? L[o + 2] : 0);
+}
+
+function applySkeletonPose(R, I, out, rig) {
+  if (rig.count < 145) return;
+  const t = I.time || 0;
+  const rem = I.skelRemnant || null;
+
+  // ── 四种残躯召唤物（扣除 rig.local 基准高度，全部稳稳落地贴地） ──────
+  if (rem) {
+    if (rem === 'arm') {
+      // 断臂残躯：只留左臂 97，断口贴地撑起、甩手抽打附近敌人
+      skZero(R, 2);
+      skZeroRange(R, 11, 49);
+      skZero(R, 50);
+      skZero(R, 80);
+      skZero(R, 81);
+      skZero(R, 82);
+      skZero(R, 95);
+      skZero(R, 96);
+      skZero(R, 110);
+      skZero(R, 132);
+      skSetLocal(R, rig, 1, 0, 0, 0);
+      setId(R, 1);
+      skSetLocal(R, rig, 10, 0, 0, 0);
+      setId(R, 10);
+      // 左臂几何从肩点向下约 0.50，缩放 1.32 后肩点放 y=0.72 刚好手爪贴地不悬空
+      skSetLocal(R, rig, 97, 0, 0.72, 0);
+      skScale(R, 97, 1.32);
+      const isAtk = I.anim === 'attack' || I.anim === 'attack2';
+      const swing = isAtk ? Math.sin(Math.min(1, I.p || 0) * Math.PI) * 1.65 : Math.sin(t * 5.2) * 0.25;
+      setEuler(R, 97, -0.22 + swing, Math.sin(t * 3.1) * 0.24, 0.18 - swing * 0.3);
+      if (rig.count > 100) setEuler(R, 100, -0.58 - (isAtk ? swing * 0.45 : 0), 0, 0);
+      out.glow = Math.max(out.glow, isAtk ? 2.1 : 1.35);
+      out.tint = Math.max(out.tint, 0.2);
+      out.tintColor = 0xff7a59;
+      return;
+    }
+
+    if (rem === 'leg') {
+      // 断腿残躯：只留左腿 132，脚底贴地高频单腿蹦跳追击敌人
+      skZero(R, 2);
+      skZero(R, 10);
+      skZero(R, 110);
+      skSetLocal(R, rig, 1, 0, 0, 0);
+      setId(R, 1);
+      const hopPhase = Math.abs(Math.sin(t * 11.5));
+      // 左腿原脚底在 y=0.048（髋在 1.42），缩放 1.12 时髋放 1.54 脚底刚好踩地
+      skSetLocal(R, rig, 132, 0, 1.52 + hopPhase * 0.38, 0);
+      skScale(R, 132, 1.12);
+      setEuler(R, 132, -0.2 + hopPhase * 0.4, 0, Math.sin(t * 5.75) * 0.12);
+      if (rig.count > 135) setEuler(R, 135, 0.12 + (1 - hopPhase) * 0.58, 0, 0);
+      out.glow = Math.max(out.glow, 1.65 + 0.25 * hopPhase);
+      out.tint = Math.max(out.tint, 0.4);
+      out.tintColor = 0x6ce8ff;
+      return;
+    }
+
+    if (rem === 'body') {
+      // 胸腔残躯：保留骨盆 2 + 脊柱肋骨 11..49，骨盆底贴地稳坐回血叠骨盾
+      skZero(R, 50);
+      skZero(R, 80);
+      skZero(R, 81);
+      skZero(R, 82);
+      skZero(R, 95);
+      skZero(R, 96);
+      skZero(R, 97);
+      skZero(R, 110);
+      skZero(R, 132);
+      const pulse = Math.sin(t * 4.5);
+      // 骨盆最低顶点原始在 y=1.187，根骨 1 放到 y=-1.15 刚好稳坐地面
+      skSetLocal(R, rig, 1, 0, -1.15 + pulse * 0.04, 0);
+      setEuler(R, 1, 0.1, pulse * 0.08, 0);
+      skScale(R, 10, 1.12 + pulse * 0.04);
+      out.glow = Math.max(out.glow, 1.65 + 0.35 * (0.5 + 0.5 * pulse));
+      out.tint = Math.max(out.tint, 0.28);
+      out.tintColor = 0x5cf2c8;
+      return;
+    }
+
+    if (rem === 'head') {
+      // 头残躯（英雄单位分身）：只留头骨 50，离地十来厘米微微浮晃带金骨光
+      skZero(R, 2);
+      skZeroRange(R, 11, 49);
+      skZero(R, 80);
+      skZero(R, 81);
+      skZero(R, 82);
+      skZero(R, 95);
+      skZero(R, 96);
+      skZero(R, 97);
+      skZero(R, 110);
+      skZero(R, 132);
+      skSetLocal(R, rig, 1, 0, 0, 0);
+      setId(R, 1);
+      skSetLocal(R, rig, 10, 0, 0, 0);
+      setId(R, 10);
+      const bob = Math.sin(t * 4.2);
+      // 头骨下巴在节点下 0.09，缩放 1.28 后放 y=0.26 刚好贴地微浮
+      skSetLocal(R, rig, 50, 0, 0.26 + bob * 0.08, 0);
+      skScale(R, 50, 1.28);
+      setEuler(R, 50, Math.sin(t * 2.4) * 0.12, Math.sin(t * 1.9) * 0.28, Math.cos(t * 2.8) * 0.08);
+      out.glow = Math.max(out.glow, 2.05 + 0.35 * (0.5 + 0.5 * bob));
+      out.tint = Math.max(out.tint, 0.3);
+      out.tintColor = 0xffd466;
+      return;
+    }
+  }
+
+  // ── 英雄本体的五种残缺形态 ─────────────────────────────────────────
+  const st = I.skelState ?? 0; // 0健全 1断手 2断腿 3断手断腿有身子 4只剩头
+  const moving = I.anim === 'move' || I.anim === 'run' || !!I.skelMoving;
+  const armBuff = !!I.skelArmBuff;
+  const invuln = !!I.skelInvuln;
+
+  if (st === 1 && !armBuff) {
+    // 只断一只手：隐藏左臂
+    skZero(R, 95);
+    skZero(R, 96);
+    skZero(R, 97);
+    addEuler(R, 10, 0.08, 0, -0.07);
+  } else if (st === 2) {
+    // 只断一条腿：隐藏左腿，移动时单腿一蹦一跳
+    skZero(R, 132);
+    if (moving) {
+      const hop = Math.abs(Math.sin(t * 9.6));
+      R.t[1 * 3 + 1] += hop * 0.32;
+      addEuler(R, 1, 0.1, 0, Math.sin(t * 9.6) * 0.14 - 0.1);
+      addEuler(R, 110, -0.18 + hop * 0.35, 0, 0);
+      if (rig.count > 113) addEuler(R, 113, (1 - hop) * 0.55, 0, 0);
+      addEuler(R, 82, 0, 0, -0.35);
+      addEuler(R, 97, 0, 0, 0.35);
+    }
+  } else if (st === 3) {
+    // 断手断腿有身子：隐藏双臂双腿，躯干贴地低伏扭爬
+    skZero(R, 80);
+    skZero(R, 81);
+    skZero(R, 82);
+    skZero(R, 95);
+    skZero(R, 96);
+    skZero(R, 97);
+    skZero(R, 110);
+    skZero(R, 132);
+    const scoot = moving ? Math.abs(Math.sin(t * 10.5)) : 0;
+    R.t[1 * 3 + 1] -= 1.15 - scoot * 0.18;
+    addEuler(R, 1, 0.24 + scoot * 0.14, moving ? Math.sin(t * 10.5) * 0.24 : 0, moving ? Math.sin(t * 10.5) * 0.14 : 0);
+  } else if (st === 4) {
+    // 只剩头：隐藏颈部以下整副骨架，头骨贴地高速翻滚！
+    skZero(R, 2);
+    skZeroRange(R, 11, 49);
+    skZero(R, 80);
+    skZero(R, 81);
+    skZero(R, 82);
+    skZero(R, 95);
+    skZero(R, 96);
+    skZero(R, 97);
+    skZero(R, 110);
+    skZero(R, 132);
+    skSetLocal(R, rig, 1, 0, 0, 0);
+    setId(R, 1);
+    skSetLocal(R, rig, 10, 0, 0, 0);
+    setId(R, 10);
+    const rollSpeed = moving ? 15.5 : 3.2;
+    const bounce = moving ? Math.abs(Math.sin(t * 15.5)) * 0.12 : Math.sin(t * 4) * 0.03;
+    skSetLocal(R, rig, 50, 0, 0.32 + bounce, 0);
+    skScale(R, 50, 1.22);
+    setEuler(R, 50, moving ? t * rollSpeed : Math.sin(t * 3) * 0.16, 0, moving ? Math.sin(t * 8) * 0.18 : 0);
+    out.glow = Math.max(out.glow, moving ? 1.75 : 1.25);
+  }
+
+  // 一技能「拆手狂挥」：右手横攥拆下来的左手狂扫！
+  if (armBuff && (st === 0 || st === 1)) {
+    skZero(R, 95);
+    skZero(R, 96);
+    const isAtk = I.anim === 'attack' || I.anim === 'attack2';
+    const swing = isAtk ? Math.sin(Math.min(1, I.p || 0) * Math.PI) : 0;
+    // 右臂抬起前伸作挥棒架势
+    addEuler(R, 82, -0.75 - swing * 1.15, -0.35 + swing * 1.65, -0.25);
+    // 把拆下来的左臂 97 放到右手掌位置当大骨棒挥舞（扣除 rig.local，不再浮在肩膀上方）
+    skSetLocal(R, rig, 97, -0.72 + swing * 0.52, 0.32 + swing * 0.12, 0.54 + swing * 0.28);
+    skScale(R, 97, 1.22);
+    setEuler(R, 97, 1.35 - swing * 0.8, -0.55 + swing * 2.1, -0.45 + Math.sin(t * 12) * 0.16);
+    out.glow = Math.max(out.glow, 1.95 + 0.45 * swing);
+    out.tint = Math.max(out.tint, 0.24 + 0.16 * swing);
+    out.tintColor = 0xff6e42;
+  }
+
+  // 五秒捡头无敌：耀眼金骨护体
+  if (invuln) {
+    out.glow = Math.max(out.glow, 2.55 + 0.45 * Math.sin(t * 14));
+    out.tint = Math.max(out.tint, 0.44);
+    out.tintColor = 0xffd84d;
+  }
+}
+
+registerSpecialPose('skeleton', {
+  post: applySkeletonPose,
+  always: applySkeletonPose,
+});
+
+// ── 史太郎 (dungbeetle) 本体与独立粪球姿态 ────────────────────────────────
+// 2: 粪球大伴枢(2..28 独立粪球，3=压扁枢 4=缩放枢 5=滚枢 16=脸枢 23=大嘴)
+// 29: 史太郎虫总枢(29..180 六腿带翅甲虫，30=身枢 33/37=左右鞘翅 35/39=左右膜翅 45=头)
+// 六条腿骨骼：左前 91/93/95，右前 106/108/110，左中 121/123/125，右中 136/138/140，左后 151/153/155，右后 166/168/170
+function dbResetBone(R, j) {
+  const o3 = j * 3;
+  R.t[o3] = 0;
+  R.t[o3 + 1] = 0;
+  R.t[o3 + 2] = 0;
+  R.s[o3] = 1;
+  R.s[o3 + 1] = 1;
+  R.s[o3 + 2] = 1;
+  setId(R, j);
+}
+
+function dbSetScale(R, j, sx, sy, sz) {
+  const o = j * 3;
+  R.s[o] = sx;
+  R.s[o + 1] = sy;
+  R.s[o + 2] = sz;
+}
+
+function dbPoseLeg(R, rig, root, thigh, knee, swing, lift, forwardReach) {
+  if (rig.count <= knee) return;
+  setEuler(R, root, forwardReach, swing * 0.42, 0);
+  setEuler(R, thigh, -lift * 0.55 + forwardReach * 0.4, 0, 0);
+  setEuler(R, knee, lift * 0.72, 0, 0);
+}
+
+function overrideDungbeetlePose(R, I, out, rig, resetPose) {
+  if (!R || !rig || rig.count < 40) return false;
+  if (
+    !I.dbInMatch ||
+    I.dbBallOnly ||
+    I.dbUltMode ||
+    I.dbDigging ||
+    I.dbLeaping ||
+    I.dbPushing ||
+    I.anim === 'move' ||
+    I.anim === 'run' ||
+    I.anim === 'idle'
+  ) {
+    resetPose(R, 0);
+    return true;
+  }
+  return false;
+}
+
+function applyDungbeetlePose(R, I, out, rig) {
+  if (!R || !rig || rig.count < 40) return;
+  const t = I.time ?? I.t ?? 0;
+
+  // 清除原版动作片段里的粪球乱缩放与虫身倒立偏移
+  dbResetBone(R, 2);
+  dbResetBone(R, 3);
+  dbResetBone(R, 4);
+  dbResetBone(R, 5);
+  dbResetBone(R, 29);
+  dbResetBone(R, 30);
+
+  // ── 选人/图鉴预览（非局内）：安稳站在标准大小球顶，不乱缩放不倒立 ──
+  if (!I.dbInMatch) {
+    const bob = Math.sin(t * 3.0);
+    dbSetScale(R, 4, 1.0, 1.0, 1.0);
+    dbSetScale(R, 3, 1 + 0.015 * bob, 1 - 0.015 * bob, 1 + 0.015 * bob);
+    setEuler(R, 5, Math.sin(t * 1.5) * 0.06, 0, 0);
+    R.t[29 * 3 + 1] = 0.02 * bob;
+    setEuler(R, 30, 0.06, Math.sin(t * 1.6) * 0.08, 0);
+    if (rig.count > 45) setEuler(R, 45, 0.04 * bob, Math.sin(t * 1.2) * 0.14, 0);
+    return;
+  }
+
+  // ── 形态 1：独立粪球单位 或 大招人球合一（只显示平滑缩放的球，藏起甲虫） ──
+  if (I.dbBallOnly || I.dbUltMode) {
+    skZero(R, 29);
+    const tier = Math.max(1, Math.min(4, I.dbBallTier || 1));
+    const sc = Math.max(0.68, Math.min(2.35, I.dbBallScale || 0.9));
+    const moving = !!I.dbBallMoving;
+    dbSetScale(R, 4, sc, sc, sc);
+    // 随球体积增大略抬高球心，保证底部贴地不陷地
+    R.t[2 * 3 + 1] = Math.max(0, (sc - 1.0) * 0.36);
+
+    if (moving) {
+      const sq = Math.sin(t * 13);
+      dbSetScale(R, 3, 1 + 0.035 * sq, 1 - 0.032 * sq, 1 + 0.035 * sq);
+      setEuler(R, 5, I.dbBallRoll || t * 8, 0, Math.sin(t * 7.5) * 0.05);
+      if (rig.count > 23) setEuler(R, 23, 0.18 + 0.14 * Math.abs(Math.sin(t * 11)), 0, 0);
+    } else {
+      const bob = Math.sin(t * 3.4);
+      dbSetScale(R, 3, 1 + 0.016 * bob, 1 - 0.016 * bob, 1 + 0.016 * bob);
+      setEuler(R, 5, I.dbBallRoll || 0, Math.sin(t * 1.6) * 0.08, Math.cos(t * 2.1) * 0.03);
+    }
+
+    if (tier >= 4) {
+      // 四层巨大金色粪球：耀眼金漆质感与光晕
+      out.glow = Math.max(out.glow, 2.1 + 0.25 * Math.sin(t * 10));
+      out.tint = Math.max(out.tint || 0, 0.58);
+      out.tintColor = 0xffd23f;
+    } else if (I.dbUltMode) {
+      out.glow = Math.max(out.glow, 1.72 + 0.2 * Math.sin(t * 12));
+      out.tint = Math.max(out.tint || 0, 0.24);
+      out.tintColor = 0xf5be48;
+    } else if (tier === 3) {
+      out.glow = Math.max(out.glow, 1.28);
+    }
+    return;
+  }
+
+  // ── 形态 2：局内史太郎本体（彻底藏起自带假球，六条腿稳稳踩在地面） ──
+  skZero(R, 2);
+  R.t[29 * 3 + 1] = -0.64;
+
+  // 二技能展翅飞跃：鞘翅大张、膜翅高频狂扇、六腿收拢
+  if (I.dbLeaping) {
+    setEuler(R, 30, 0.22, 0, 0);
+    setEuler(R, 33, 0.46, 0.78, -0.62);
+    setEuler(R, 37, 0.46, -0.78, 0.62);
+    const flap = Math.sin(t * 46) * 0.65;
+    setEuler(R, 35, 0.24 + flap, 0.5, -0.36 + flap * 0.45);
+    setEuler(R, 39, 0.24 + flap, -0.5, 0.36 - flap * 0.45);
+    dbPoseLeg(R, rig, 91, 93, 95, 0, 0.5, -0.2);
+    dbPoseLeg(R, rig, 106, 108, 110, 0, 0.5, -0.2);
+    dbPoseLeg(R, rig, 121, 123, 125, 0, 0.45, -0.15);
+    dbPoseLeg(R, rig, 136, 138, 140, 0, 0.45, -0.15);
+    dbPoseLeg(R, rig, 151, 153, 155, 0, 0.4, -0.25);
+    dbPoseLeg(R, rig, 166, 168, 170, 0, 0.4, -0.25);
+    out.glow = Math.max(out.glow, 1.65);
+    out.tint = Math.max(out.tint || 0, 0.2);
+    out.tintColor = 0xa8e05a;
+    return;
+  }
+
+  // 一技能原地刨粪：低头弓背，两只前脚快速交替刨土搓球
+  if (I.dbDigging) {
+    const scoopA = Math.sin(t * 20),
+      scoopB = -scoopA;
+    R.t[29 * 3 + 1] = -0.68 + Math.abs(scoopA) * 0.04;
+    setEuler(R, 30, 0.36 + scoopA * 0.06, Math.sin(t * 10) * 0.1, 0);
+    if (rig.count > 45) setEuler(R, 45, 0.28 + Math.abs(scoopA) * 0.14, 0, 0);
+    dbPoseLeg(R, rig, 91, 93, 95, scoopA * 0.85, Math.max(0, scoopA) * 0.75, 0.48);
+    dbPoseLeg(R, rig, 106, 108, 110, scoopB * 0.85, Math.max(0, scoopB) * 0.75, 0.48);
+    dbPoseLeg(R, rig, 121, 123, 125, 0, 0.12, 0.1);
+    dbPoseLeg(R, rig, 136, 138, 140, 0, 0.12, 0.1);
+    dbPoseLeg(R, rig, 151, 153, 155, 0, 0.1, -0.1);
+    dbPoseLeg(R, rig, 166, 168, 170, 0, 0.1, -0.1);
+    out.glow = Math.max(out.glow, 1.38);
+    return;
+  }
+
+  // 推球态：前倾发力，双前肢前伸抵球推动，中后四肢交替蹬地迈步
+  if (I.dbPushing) {
+    const moving = !!I.dbMoving;
+    const freq = moving ? 13.5 : 3.2;
+    const phA = Math.sin(t * freq),
+      phB = -phA;
+    const stride = moving ? 1.0 : 0.12;
+    const liftA = moving ? Math.max(0, Math.cos(t * freq)) * 0.7 : 0;
+    const liftB = moving ? Math.max(0, -Math.cos(t * freq)) * 0.7 : 0;
+    const tier = I.dbBallTier || 1;
+    R.t[29 * 3 + 1] = -0.64 + (moving ? Math.abs(phA) * 0.045 : Math.sin(t * 3.2) * 0.015);
+    setEuler(R, 30, 0.24 + (moving ? Math.abs(phA) * 0.04 : 0), phA * 0.07 * stride, phA * 0.05 * stride);
+    if (rig.count > 45) setEuler(R, 45, -0.12, phA * 0.06 * stride, 0);
+    // 前肢向前抬起抵住大粪球
+    dbPoseLeg(R, rig, 91, 93, 95, phA * 0.35 * stride, 0.25 + liftA * 0.25, 0.62);
+    dbPoseLeg(R, rig, 106, 108, 110, phB * 0.35 * stride, 0.25 + liftB * 0.25, 0.62);
+    // 中后腿稳健三角步态发力推球
+    dbPoseLeg(R, rig, 121, 123, 125, phB * 0.9 * stride, liftB, 0.06);
+    dbPoseLeg(R, rig, 136, 138, 140, phA * 0.9 * stride, liftA, 0.06);
+    dbPoseLeg(R, rig, 151, 153, 155, phA * 0.95 * stride, liftA, -0.14);
+    dbPoseLeg(R, rig, 166, 168, 170, phB * 0.95 * stride, liftB, -0.14);
+    if (tier >= 3 && moving) {
+      // 三四层高速推球微张鞘翅助推
+      setEuler(R, 33, 0.18, 0.34, -0.24);
+      setEuler(R, 37, 0.18, -0.34, 0.24);
+      const buzz = Math.sin(t * 36) * 0.28;
+      setEuler(R, 35, 0.1 + buzz, 0.22, -0.14);
+      setEuler(R, 39, 0.1 + buzz, -0.22, 0.14);
+    }
+    return;
+  }
+
+  // 普攻时保留原版攻击挥击，只保证身体接地不倒立
+  if (I.anim === 'attack' || I.anim === 'attack2') {
+    const sw = Math.sin(Math.min(1, I.p || 0) * Math.PI);
+    setEuler(R, 30, 0.18 + sw * 0.26, 0, 0);
+    if (rig.count > 45) setEuler(R, 45, -0.15 + sw * 0.38, 0, 0);
+    dbPoseLeg(R, rig, 91, 93, 95, sw * 0.7, sw * 0.6, 0.45);
+    dbPoseLeg(R, rig, 106, 108, 110, sw * 0.7, sw * 0.6, 0.45);
+    return;
+  }
+
+  // 无球常规移动：正立六腿三角交替快跑（左前+右中+左后 vs 右前+左中+右后）
+  if (I.dbMoving) {
+    const freq = 12.8;
+    const phA = Math.sin(t * freq),
+      phB = -phA;
+    const liftA = Math.max(0, Math.cos(t * freq)) * 0.68;
+    const liftB = Math.max(0, -Math.cos(t * freq)) * 0.68;
+    R.t[29 * 3 + 1] = -0.64 + Math.abs(phA) * 0.05;
+    setEuler(R, 30, 0.09, phA * 0.08, phA * 0.055);
+    if (rig.count > 45) setEuler(R, 45, 0.04, -phA * 0.06, 0);
+    dbPoseLeg(R, rig, 91, 93, 95, phA * 0.9, liftA, 0.12);
+    dbPoseLeg(R, rig, 106, 108, 110, phB * 0.9, liftB, 0.12);
+    dbPoseLeg(R, rig, 121, 123, 125, phB * 0.9, liftB, 0);
+    dbPoseLeg(R, rig, 136, 138, 140, phA * 0.9, liftA, 0);
+    dbPoseLeg(R, rig, 151, 153, 155, phA * 0.9, liftA, -0.1);
+    dbPoseLeg(R, rig, 166, 168, 170, phB * 0.9, liftB, -0.1);
+    return;
+  }
+
+  // 无球待机：六脚稳踩地面，轻微呼吸晃头
+  const idle = Math.sin(t * 2.8);
+  R.t[29 * 3 + 1] = -0.64 + idle * 0.016;
+  setEuler(R, 30, 0.03 + idle * 0.02, Math.sin(t * 1.4) * 0.05, 0);
+  if (rig.count > 45) setEuler(R, 45, idle * 0.04, Math.sin(t * 1.1) * 0.14, 0);
+}
+
+registerSpecialPose('dungbeetle', {
+  override: overrideDungbeetlePose,
+  post: applyDungbeetlePose,
+  always: applyDungbeetlePose,
+});
+
+
 export { evalChainFK, solveArmIK, setEuler, setQ, setId };
+

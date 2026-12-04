@@ -1011,7 +1011,7 @@ class q4 {
       if (
         !a.alive ||
         !(this.jungler
-          ? a.kind === "monster"
+          ? a.kind === "monster" && a.visible[this.team]
           : a.kind === "minion" && a.team !== this.team && a.visible[this.team])
       )
         continue;

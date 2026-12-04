@@ -17,8 +17,10 @@ import { Ef, Vn, a$, br, c$, e$, gk, i$, is, l$, o$, u$, uo, vo } from './36-ui-
 import { A$, D$, E$, N$, p$ } from './37-ui-5.js';
 import { fG, oG } from './38-ui-6.js';
 import { kartAnimDur, kartSpec, lookId } from './47-kart.js';
+import { openCodex } from './48-codex.js';
 import { traitIcon } from './48-item-icons.js';
-import { Ak, EG, Ek, K2, M1, MG, Rk, SG, TG, Tk, X2, Y2, Yd, Z4, _G, bG, kG, mG, q2, wG, yG } from './39-ui-7.js';
+import { Ak, EG, Ek, Gf, K2, M1, MG, Rk, SG, TG, Tk, X2, Y2, Yd, Z4, _G, bG, getBuildsInto, getHeroBuilds, kG, mG, q2, renderCraftingTree, wG, yG } from './39-ui-7.js';
+import { ICON_EXIT_FULLSCREEN, ICON_FULLSCREEN, TOUCH_SCALE_MAP, canFullscreen, isFullscreen, onFullscreenChange, toggleFullscreen } from './49-mobile.js';
 
 function AG(n) {
   Zn("sf-hud-shop", _G);
@@ -171,17 +173,66 @@ function AG(n) {
       z("span", "sf-hud__shop-prog-n", "已买 ", ut, J),
       N,
     ),
+    presetBar = z("div", "sf-hud__preset-bar"),
+    fountainBar = z("div", "sf-hud__shop-fountain"),
     ot = z("div", "sf-hud__shop-grid"),
-    j = z("div", "sf-hud__shop-list sf-scroll", Z, ot),
+    j = z("div", "sf-hud__shop-list sf-scroll", Z, presetBar, fountainBar, ot),
     at = z("aside", "sf-hud__shop-detail"),
     Rt = [],
     kt = z("div", "sf-hud__shop-slots");
+  fountainBar.hidden = !0;
+  let shopDragFrom = -1;
+  const canSwapIdx = (from, to) => {
+    if (from < 0 || to < 0 || from === to) return !1;
+    const aId = n.me.items[from],
+      bId = n.me.items[to];
+    if (!aId && !bId) return !1;
+    if (to === 6 && aId && ln[aId].category !== "consumable") return !1;
+    if (from === 6 && bId && ln[bId].category !== "consumable") return !1;
+    return !0;
+  };
+  const clearShopDrag = () => {
+    shopDragFrom = -1;
+    for (const el of Rt) el.classList.remove("is-drag", "is-drop-ok", "is-drop-no");
+  };
   for (let Tt = 0; Tt < n.me.items.length; Tt++) {
-    const Zt = ro(null, { button: !0 });
+    const Zt = ro(null, { button: !0, cls: Tt === 6 ? "is-cons" : "" });
     ((Zt.dataset.sfSnd = "select"),
       Zt.addEventListener("click", () => {
         n.me.items[Tt] && ((a = { kind: "inv", index: Tt }), Ue());
       }),
+      Zt.addEventListener("dragstart", (ev) => {
+        if (!n.me.items[Tt]) {
+          ev.preventDefault();
+          return;
+        }
+        shopDragFrom = Tt;
+        Zt.classList.add("is-drag");
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", String(Tt));
+        }
+      }),
+      Zt.addEventListener("dragover", (ev) => {
+        if (shopDragFrom < 0 || shopDragFrom === Tt) return;
+        ev.preventDefault();
+        const ok = canSwapIdx(shopDragFrom, Tt);
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = ok ? "move" : "none";
+        Zt.classList.toggle("is-drop-ok", ok);
+        Zt.classList.toggle("is-drop-no", !ok);
+      }),
+      Zt.addEventListener("dragleave", () => {
+        Zt.classList.remove("is-drop-ok", "is-drop-no");
+      }),
+      Zt.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        const from = shopDragFrom;
+        clearShopDrag();
+        if (from >= 0 && from !== Tt) {
+          n.actions.swapItem(from, Tt) && a?.kind === "inv" && (a = { kind: "inv", index: Tt });
+        }
+      }),
+      Zt.addEventListener("dragend", clearShopDrag),
       Rt.push(Zt),
       kt.appendChild(Zt));
   }
@@ -190,7 +241,7 @@ function AG(n) {
       "sf-hud__shop-inv",
       z("h3", "sf-heading", "我的装备"),
       kt,
-      z("span", "sf-hud__shop-hint", `点选装备可出售，返还 ${Math.round(Yh * 100)}%`),
+      z("span", "sf-hud__shop-hint", `拖装备可换格位（G 格专属消耗品）；点选出售返 ${Math.round(Yh * 100)}%`),
     ),
     U = z("div", "sf-hud__shop-panel sf-panel", $, z("div", "sf-hud__shop-body", j, at), V);
   (U.setAttribute("role", "dialog"), U.setAttribute("aria-label", "商店"));
@@ -254,11 +305,59 @@ function AG(n) {
       X
     );
   }
+  let lastPresetKey = "";
+  function syncPresetBar(Tt) {
+    const builds = getHeroBuilds(Tt.heroId);
+    const show = i === "recommend" && builds.length > 1;
+    presetBar.hidden = !show;
+    if (!show) return;
+    const cur = Number.isInteger(Tt.buildIdx) && Tt.buildIdx >= 0 && Tt.buildIdx < builds.length ? Tt.buildIdx : 0;
+    const key = `${Tt.heroId}|${cur}`;
+    if (key === lastPresetKey) return;
+    lastPresetKey = key;
+    presetBar.textContent = "";
+    builds.forEach((b, idx) => {
+      const btn = z("button", `sf-hud__preset-btn${idx === cur ? " is-on" : ""}`, b.name);
+      btn.type = "button";
+      btn.dataset.sfSnd = "click";
+      btn.addEventListener("click", () => {
+        if (idx === cur || n.state.over) return;
+        t.command({ type: "setBuild", index: idx });
+        Tt.buildIdx = idx;
+        ve = "";
+        a = null;
+        lastPresetKey = "";
+        ft();
+        Wf(Tt);
+      });
+      presetBar.appendChild(btn);
+    });
+  }
+  const CONS_GROUPS = ["零食补给", "提神烟草", "酒水猛灌", "猛药针剂", "野区专用"],
+    CONS_TIERS = { 1: "小件", 2: "中件", 3: "大件" };
   function ft() {
     const Tt = n.me;
-    if (((ot.textContent = ""), (r = []), (O = null), i === "recommend"))
+    if (((ot.textContent = ""), (r = []), (O = null), syncPresetBar(Tt), i === "recommend")) {
+      fountainBar.hidden = !0;
       for (const Zt of Yd(Tt)) r.push(gt(Zt.order, lt(Zt, Tt), ln[Zt.finalId].category === "boots"));
-    else {
+    } else if (i === "consumable") {
+      fountainBar.hidden = !1;
+      const allCons = IB.filter((be) => be.category === "consumable");
+      const groups = new Map();
+      for (const grp of CONS_GROUPS) groups.set(grp, []);
+      for (const be of allCons) {
+        const gname = be.group || "其他消耗品";
+        if (!groups.has(gname)) groups.set(gname, []);
+        groups.get(gname).push(be);
+      }
+      for (const [gname, list] of groups) {
+        if (!list.length) continue;
+        list.sort((a0, b0) => (a0.tier || 1) - (b0.tier || 1) || a0.cost - b0.cost);
+        ot.appendChild(z("div", "sf-hud__shop-group", gname));
+        for (const be of list) r.push(gt(0, be.id, !1));
+      }
+    } else {
+      fountainBar.hidden = !0;
       const Zt = IB.filter((be) => be.category === i).sort((be, ce) => be.cost - ce.cost);
       for (const be of Zt) r.push(gt(0, be.id, !1));
     }
@@ -317,10 +416,15 @@ function AG(n) {
       Ze = z(
         "div",
         "sf-hud__dt-meta",
-        // 消耗品的顶部小标题已经写了"消耗品"，badge 再写一遍是废话，改成写可叠加数
         Zt.category === "consumable"
-          ? z("span", "sf-badge sf-badge--mute", `可叠加 ${Zt.stack}`)
+          ? z("span", "sf-badge", CONS_TIERS[Zt.tier || 1] || "小件")
           : z("span", "sf-badge sf-badge--mute", u4[Zt.category]),
+        Zt.category === "consumable" && Zt.group
+          ? z("span", "sf-badge sf-badge--mute", Zt.group)
+          : null,
+        Zt.category === "consumable"
+          ? z("span", "sf-badge sf-badge--mute", `最多带 ${Zt.stack || 1} 个`)
+          : null,
         Zt.category === "boots"
           ? z("span", `sf-badge${Zt.tier === 2 ? "" : " sf-badge--mute"}`, MG[Zt.tier])
           : null,
@@ -368,27 +472,55 @@ function AG(n) {
             "b",
             "sf-hud__dt-h",
             Zt.active.name,
-            // 消耗品没有"冷却"这个概念（上限已经写在 badge 上了），这里留空
-            Zt.stack > 1 ? null : z("span", "sf-hud__dt-active-cd sf-num", `冷却 ${Zt.active.cd} 秒`),
+            Zt.category === "consumable" ? null : z("span", "sf-hud__dt-active-cd sf-num", `冷却 ${Zt.active.cd} 秒`),
           ),
           z("p", "sf-hud__dt-p", Zt.active.desc),
-          z("small", "sf-hud__dt-tip", "装备栏里按数字键 1~6，或直接点那一格"),
+          z(
+            "small",
+            "sf-hud__dt-tip",
+            Zt.category === "consumable"
+              ? "只能在泉水购买；买的第一件放进消耗品格按 G 快用，也可拖进 1~6 格"
+              : "装备栏按数字键 1~6 或直接点格子，拖装备可换键位顺序",
+          ),
         ),
       );
     // 没有被动/主动的装备不写"无"——缺席就是默认，多一行字只会把面板撑高
-    // 合成路径排在效果之后：买这件东西前先要知道它干什么，再看它由什么拼出来。
+    // 交互式装备合成树：点小件/中件可直接切过去购买
     if (Zt.from && Zt.from.length) {
-      const parts = Zt.from.map((c) => {
-        const own = n.me.items.includes(c);
-        return z(
-          "span",
-          `sf-hud__dt-part${own ? " is-own" : ""}`,
-          own ? _e(Vt("check")) : null,
-          z("span", "sf-hud__dt-partname", ln[c].name),
-          z("span", "sf-hud__dt-partstat sf-num", BB(ln[c].stats, 2)),
+      const treeEl = renderCraftingTree(
+        be,
+        n.me,
+        (cid) => {
+          a = { kind: "shop", id: cid };
+          Ue();
+        },
+        be,
+      );
+      treeEl && qs.appendChild(sec("is-build", "合成树（点小件可直接买）", treeEl));
+    }
+    // 向上可合成列表：小件/中件点一下就能看能合什么大件
+    const intoIds = getBuildsInto(be);
+    if (intoIds.length) {
+      const intoWrap = z("div", "sf-into");
+      for (const upId of intoIds) {
+        const upItem = ln[upId];
+        if (!upItem) continue;
+        const btn = z(
+          "button",
+          "sf-into__btn",
+          ro(Po(upId)),
+          z("span", null, upItem.name),
+          z("b", null, String(Gf(n.me, upId))),
         );
-      });
-      qs.appendChild(sec("is-build", "合成路径", z("div", "sf-hud__dt-parts", ...parts)));
+        btn.type = "button";
+        btn.dataset.sfSnd = "select";
+        btn.addEventListener("click", () => {
+          a = { kind: "shop", id: upId };
+          Ue();
+        });
+        intoWrap.appendChild(btn);
+      }
+      intoWrap.childElementCount && qs.appendChild(sec("is-build", "可合成", intoWrap));
     }
     if (
       ((Ot = z("div", "sf-hud__dt-note")),
@@ -434,7 +566,7 @@ function AG(n) {
     if (((be.textContent = ""), (be.className = "sf-hud__dt-note"), Zt.kind === "own" || !Ie || !xt)) return;
     if (Zt.kind === "inv") {
       const qs = Ek(Zt.id);
-      (Tt.autoBuy && Tk(Tt.heroId, Zt.id)
+      (Tt.autoBuy && Tk(Tt.heroId, Zt.id, Tt)
         ? (be.classList.add("is-warn"), be.append("这是推荐装备：卖掉后本局自动出装会关闭"))
         : be.append("出售后返还 ", z("b", "sf-num sf-gold", String(qs)), " 金币"),
         (xt.textContent = `出售 +${qs}`));
@@ -448,11 +580,16 @@ function AG(n) {
       (Ze.replaces
         ? (be.classList.add("is-good"),
           be.append(`替换${ln[Ze.replaces].name}，已抵 `, z("b", "sf-num", String(ce.cost - Ze.cost))))
-        : Ze.block === "full"
-          ? (be.classList.add("is-warn"), be.append("装备栏已满，先卖掉一件再买"))
-          : Ze.block === "boots_owned"
-            ? (be.classList.add("is-warn"), be.append("已经有鞋了，可以直接买进阶鞋替换"))
-            : Ze.block === "boots_same" && (be.classList.add("is-warn"), be.append("已经穿着这双鞋了")),
+        : Ze.comb && ce.cost > Ze.cost
+          ? (be.classList.add("is-good"),
+            be.append("已有合成件，已抵 ", z("b", "sf-num", String(ce.cost - Ze.cost)), " 金币"))
+          : Ze.block === "fountain"
+            ? (be.classList.add("is-warn"), be.append("消耗品只能在泉水商店购买，回泉水再来买"))
+            : Ze.block === "full"
+              ? (be.classList.add("is-warn"), be.append("装备栏已满，先卖掉一件再买"))
+              : Ze.block === "boots_owned"
+                ? (be.classList.add("is-warn"), be.append("已经有鞋了，可以直接买进阶鞋替换"))
+                : Ze.block === "boots_same" && (be.classList.add("is-warn"), be.append("已经穿着这双鞋了")),
       Kt && (Kt.textContent = String(Ze.cost)),
       Jt && ue)
     ) {
@@ -524,7 +661,7 @@ function AG(n) {
       }
       const vt = X ? M1(Tt, X) : null,
         St = !!Oe && Oe.stage === "done",
-        Et = !!vt && (vt.block === "full" || vt.block === "boots_owned" || vt.block === "boots_same"),
+        Et = !!vt && (vt.block === "full" || vt.block === "boots_owned" || vt.block === "boots_same" || vt.block === "fountain"),
         wt =
           a?.kind === "card"
             ? a.order === Re.order && Re.order > 0
@@ -554,19 +691,32 @@ function AG(n) {
                 ? ([re, Te, De] = ["下一件", "is-next", Oe.stage === "base" ? " · 升级" : ""])
                 : Oe.stage === "base" && Oe.baseId
                   ? ([re, Te, De] = [`已有${K2(Oe.baseId)}`, "is-have", " · 稍后升级"])
-                  : Et
-                    ? ([re, Te] = ["栏位已满", "is-step"])
+                  : Et && vt
+                    ? ([re, Te] = [Rk[vt.block] || "栏位已满", "is-step"])
                     : ([re, Te] = [`第 ${Oe.order} 件`, "is-step"])
-            : Ce > 0
-              ? ([re, Te] = [Ce > 1 ? `已有 ×${Ce}` : "已有", "is-own"])
-              : Et && vt && ([re, Te] = [Rk[vt.block], "is-step"]),
+            : Et && vt && vt.block === "fountain"
+              ? ([re, Te] = [Rk.fountain, "is-step"])
+              : Ce > 0
+                ? ([re, Te] = [Ce > 1 ? `已有 ×${Ce}` : "已有", "is-own"])
+                : Et && vt && ([re, Te] = [Rk[vt.block], "is-step"]),
         Re.tag.textContent !== re + De &&
           ((Re.tag.textContent = re), De && Re.tag.appendChild(z("span", "sf-hud__card-tag-more", De))));
       const cn = `sf-hud__card-tag ${Te}`;
       Re.tag.className !== cn && (Re.tag.className = cn);
     }
     Nt = hs;
-    const gi = ce ? be : "-";
+    if (i === "consumable") {
+      const inFnt = Tt.inFountain !== !1 || !Tt.alive;
+      fountainBar.classList.toggle("is-out", !inFnt);
+      const fTxt = inFnt ? "当前在泉水商店，可购买消耗品" : "离开泉水不能买消耗品，回泉水再来买";
+      if (fountainBar.dataset.txt !== fTxt) {
+        fountainBar.dataset.txt = fTxt;
+        fountainBar.textContent = "";
+        fountainBar.append(_e(Vt(inFnt ? "check" : "info")), fTxt);
+      }
+    }
+    syncPresetBar(Tt);
+    const gi = ce ? `${be}|${Tt.buildIdx ?? 0}` : "-";
     if (gi !== ve && ((ve = gi), (Z.hidden = !ce), ce)) {
       ut.textContent = `${ce.filter((Oe) => Oe.stage === "done").length}/${ce.length}`;
       const Re = ce.find((Oe) => Oe.stage === "base" && Oe.baseId);
@@ -581,21 +731,39 @@ function AG(n) {
     }
     for (let Re = 0; Re < Rt.length; Re++) {
       const Oe = Tt.items[Re],
-        X = Rt[Re];
-      // 消耗品要在格子上显示剩余个数，所以判重条件要带上数量，不然用掉一个不会重绘
-      const cnt = Oe && ln[Oe].stack > 1 ? (Tt.rt.itemN[Re] ?? 0) : 0;
-      (X.dataset.item !== (Oe ?? "") || X.dataset.n !== String(cnt)) &&
-        ((X.dataset.item = Oe ?? ""),
-        (X.dataset.n = String(cnt)),
-        (X.innerHTML = Oe ? Po(Oe) : ""),
-        cnt > 1 && X.appendChild(z("b", "sf-slot__n sf-num", String(cnt))),
-        X.classList.toggle("sf-slot--empty", !Oe),
-        X.setAttribute("aria-label", Oe ? `${ln[Oe].name}（点选可出售）` : "空装备栏")),
-        X.classList.toggle("is-active", a?.kind === "inv" && a.index === Re);
+        X = Rt[Re],
+        isConsSlot = Re === 6,
+        keyLbl = isConsSlot ? "G" : String(Re + 1);
+      // 消耗品显示剩余个数，乞讨碗显示存钱层数
+      const cnt =
+        Oe === "begging_bowl"
+          ? Math.floor(Tt.rt?.bowlStacks ?? 0)
+          : Oe && ln[Oe].stack > 1
+            ? (Tt.rt?.itemN?.[Re] ?? 0)
+            : 0;
+      if (X.dataset.item !== (Oe ?? "") || X.dataset.n !== String(cnt)) {
+        X.dataset.item = Oe ?? "";
+        X.dataset.n = String(cnt);
+        X.draggable = !!Oe;
+        X.innerHTML = Oe ? Po(Oe) : "";
+        X.appendChild(z("i", "sf-slot-key sf-num", keyLbl));
+        const showBadge = Oe === "begging_bowl" ? cnt > 0 : cnt > 1;
+        showBadge && X.appendChild(z("b", "sf-slot__n sf-num", String(cnt)));
+        X.classList.toggle("sf-slot--empty", !Oe);
+        X.setAttribute(
+          "aria-label",
+          Oe
+            ? `${ln[Oe].name}（点选可出售，可拖动换格位）`
+            : isConsSlot
+              ? "消耗品专属格（按 G 使用）"
+              : `空装备栏 ${keyLbl}`,
+        );
+      }
+      X.classList.toggle("is-active", a?.kind === "inv" && a.index === Re);
     }
     o = a?.kind === "card" ? (ce?.[a.order - 1]?.buyId ?? null) : null;
     const js = Dt(Tt, ce),
-      qs = js ? `${js.kind}|${js.id}|${js.title}|${js.invIndex}` : "";
+      qs = js ? `${js.kind}|${js.id}|${js.title}|${js.invIndex}|${be}` : "";
     (qs !== l && ((l = qs), qt(js)), te(Tt));
   }
   let zn = null,
@@ -647,15 +815,27 @@ function AG(n) {
         gi === "done" && !ra && ((ra = !0), I({ tag: "推荐出装已买齐", text: "", itemId: null, warn: !1 })));
     }
   }
-  let Mo = -1;
-  const Fr = [];
+  let Mo = -1,
+    BoIdx = -1,
+    FoIn = null,
+    BoStk = -1;
+  const Fr = [],
+    FrN = [];
   function ou(Tt) {
-    const Zt = Math.floor(Tt.gold);
-    let be = Zt !== Mo || Fr.length !== Tt.items.length;
-    for (let ce = 0; ce < Tt.items.length && !be; ce++) be = Fr[ce] !== Tt.items[ce];
+    const Zt = Math.floor(Tt.gold),
+      bi = Tt.buildIdx ?? 0,
+      fnt = Tt.inFountain !== !1 || !Tt.alive,
+      bstk = Math.floor(Tt.rt?.bowlStacks ?? 0);
+    let be = Zt !== Mo || bi !== BoIdx || fnt !== FoIn || bstk !== BoStk || Fr.length !== Tt.items.length;
+    for (let ce = 0; ce < Tt.items.length && !be; ce++) {
+      be = Fr[ce] !== Tt.items[ce] || FrN[ce] !== (Tt.rt?.itemN?.[ce] ?? 0);
+    }
     if (be) {
-      ((Mo = Zt), (Fr.length = Tt.items.length));
-      for (let ce = 0; ce < Tt.items.length; ce++) Fr[ce] = Tt.items[ce];
+      ((Mo = Zt), (BoIdx = bi), (FoIn = fnt), (BoStk = bstk), (Fr.length = Tt.items.length), (FrN.length = Tt.items.length));
+      for (let ce = 0; ce < Tt.items.length; ce++) {
+        Fr[ce] = Tt.items[ce];
+        FrN[ce] = Tt.rt?.itemN?.[ce] ?? 0;
+      }
     }
     return be;
   }
@@ -724,7 +904,7 @@ function AG(n) {
 const RG = Jn(`
 .sf-hud { --hud-lift: 0px; }
 .sf-hud__status {
-  --w: 458u;
+  --w: 500u;
   position: absolute; bottom: 0; z-index: 3; left: min(50%, calc(100% - var(--hud-cw) - var(--w) / 2 - 6u)); transform: translateX(-50%);
   display: flex; align-items: flex-end; gap: 8u; width: var(--w); padding: 7u 10u max(6u, var(--sf-safe-b)); border-radius: 12u 12u 0 0;
   background: var(--hud-plate); box-shadow: 0 -4u 16u rgba(2, 4, 12, 0.5), inset 0 1px 0 rgba(143, 233, 255, 0.12);
@@ -771,7 +951,8 @@ const RG = Jn(`
 .is-charge > .sf-hud__bar-fill { background: linear-gradient(180deg, #fff1a8 0%, #f5c838 45%, #c78b0c 100%); transition: transform 0.08s linear; }
 .is-charge.is-full { box-shadow: inset 0 0 0 1px rgba(255, 165, 140, 0.7), 0 0 8u rgba(255, 58, 46, 0.72); }
 .is-charge.is-full > .sf-hud__bar-fill { background: linear-gradient(180deg, #ffb49e 0%, #ff3d30 45%, #b81212 100%); }
-.sf-hud__bar-shield { transform: translateX(calc(var(--p) * 100%)) scaleX(var(--s)); background: linear-gradient(180deg, #ffffff, #cfe2ff); transition: transform 0.12s linear; }
+.sf-hud__bar-regen { transform: translateX(calc(var(--p) * 100%)) scaleX(var(--rg, 0)); background: linear-gradient(180deg, #9ab9a0 0%, #6f9678 45%, #4d6c55 100%); box-shadow: inset 1px 0 0 rgba(12, 22, 18, 0.55); transition: transform 0.12s linear; }
+.sf-hud__bar-shield { transform: translateX(calc((var(--p) + var(--rg, 0)) * 100%)) scaleX(var(--s)); background: linear-gradient(180deg, #ffffff, #cfe2ff); transition: transform 0.12s linear; }
 .sf-hud__bar-gloom { transform: translateX(calc(var(--gl, 0) * 100%)) scaleX(var(--gw, 0)); background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 70%, #dce6f2 100%); box-shadow: inset 1px 0 0 rgba(12, 18, 34, 0.55); transition: transform 0.12s linear; }
 /* 每 1000 生命一道刻度：血厚的英雄一眼能看出来 */
 .sf-hud__bar-ticks { background: repeating-linear-gradient(90deg, rgba(3, 6, 16, 0) 0, rgba(3, 6, 16, 0) calc(var(--seg) - 1px), rgba(3, 6, 16, 0.6) calc(var(--seg) - 1px), rgba(3, 6, 16, 0.6) var(--seg)); }
@@ -779,22 +960,57 @@ const RG = Jn(`
 .sf-hud__bar-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5u; font-size: max(11px, 12.5u); font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 1px 1px rgba(2, 4, 12, 0.95), 0 0 4u rgba(2, 4, 12, 0.9); white-space: nowrap; }
 .sf-hud__bar-text em { font-style: normal; color: #dff0ff; }
 .sf-hud__bar-text em:empty { display: none; }
+/* 暴走骷髅四段独立血条：头 / 胸腔 / 手臂 / 腿 */
+.sf-hud__skel-segs { display: none; position: absolute; inset: 0; gap: 2px; padding: 1px; background: rgba(3, 6, 16, 0.92); }
+.sf-hud__bar.is-skel > .sf-hud__bar-trail,
+.sf-hud__bar.is-skel > .sf-hud__bar-fill,
+.sf-hud__bar.is-skel > .sf-hud__bar-regen,
+.sf-hud__bar.is-skel > .sf-hud__bar-gloom,
+.sf-hud__bar.is-skel > .sf-hud__bar-ticks { display: none; }
+.sf-hud__bar.is-skel > .sf-hud__skel-segs { display: flex; }
+.sf-hud__bar.is-skel > .sf-hud__bar-shield { top: 0; bottom: auto; height: 3px; transform: scaleX(var(--s)); background: linear-gradient(90deg, #ffffff, #bde8ff); z-index: 2; }
+.sf-hud__bar.is-skel.is-invuln { box-shadow: inset 0 0 0 1.5px #ffe57a, 0 0 10u rgba(255, 224, 102, 0.65); }
+.sf-hud__skel-seg { position: relative; flex: 1 1 0; height: 100%; border-radius: 2u; overflow: hidden; background: rgba(16, 22, 36, 0.92); box-shadow: inset 0 0 0 1px rgba(150, 178, 235, 0.16); }
+.sf-hud__skel-seg.is-broken { background: rgba(24, 10, 14, 0.96); box-shadow: inset 0 0 0 1px rgba(255, 77, 79, 0.48); }
+.sf-hud__skel-seg > i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--sp, 0)); transition: transform 0.12s linear; }
+.sf-hud__skel-seg.is-head > i { background: linear-gradient(180deg, #fff5b8 0%, #ebd06a 45%, #b88a22 100%); }
+.sf-hud__skel-seg.is-body > i { background: linear-gradient(180deg, #9cfce0 0%, #4ad9b0 45%, #1d8f70 100%); }
+.sf-hud__skel-seg.is-arm > i { background: linear-gradient(180deg, #ffba99 0%, #f0744f 45%, #b3381d 100%); }
+.sf-hud__skel-seg.is-leg > i { background: linear-gradient(180deg, #9ed9ff 0%, #4ba8f5 45%, #1d64b8 100%); }
+.sf-hud__skel-seg > b { position: absolute; left: 2u; top: 1u; z-index: 1; font-size: max(8px, 8.5u); font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 2px rgba(2, 4, 12, 0.95); pointer-events: none; }
+.sf-hud__skel-seg.is-broken > b { color: rgba(255, 160, 160, 0.55); }
+.sf-hud__skel-x { position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none; }
+.sf-hud__skel-x > svg { display: block; width: 100%; height: 100%; }
+.sf-hud__skel-seg.is-broken > .sf-hud__skel-x { display: block; }
 .sf-hud__bar.is-mp { height: 13u; }
 .sf-hud__bar.is-mp .sf-hud__bar-text { font-size: max(10px, 10.5u); }
 .sf-hud__xp { --p: 0; position: relative; height: max(3px, 4u); border-radius: 2u; overflow: hidden; background: rgba(3, 6, 16, 0.82); box-shadow: inset 0 0 0 1px rgba(150, 178, 235, 0.22); }
 .sf-hud__xp > i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--p)); transition: transform 0.3s var(--sf-ease-out); background: linear-gradient(90deg, #c08c3c, #ffe7ad); box-shadow: 0 0 6u rgba(255, 214, 130, 0.8); }
 
-/* ── 装备 ── */
-.sf-hud__st-items { flex: none; display: grid; grid-template-columns: repeat(3, auto); gap: 3u; }
+/* ── 装备（6 普通装备格 + 第 7 专属消耗品格 G） ── */
+.sf-hud__st-items { flex: none; display: grid; grid-template-columns: repeat(3, auto) auto; grid-template-rows: repeat(2, auto); gap: 3u; align-items: center; }
 .sf-hud__st-items .sf-slot { --sf-slot: 27u; border-radius: 5u; box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(224, 177, 96, 0.5); }
+.sf-hud__st-items .sf-slot > svg, .sf-hud__st-items .sf-slot > img { pointer-events: none; }
 .sf-hud__st-items .sf-slot--empty { box-shadow: inset 0 0 0 1px var(--sf-c-line-strong); }
-/* 主动装备：这一格能按（数字键 1~6 / 点一下），冷却时盖扇形 + 读秒 */
+.sf-hud__st-items .sf-slot.is-cons {
+  grid-column: 4; grid-row: 1 / span 2; align-self: center; margin-left: 4u; --sf-slot: 35u;
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(255, 196, 86, 0.85), 0 0 10u rgba(255, 196, 86, 0.25);
+}
+.sf-hud__st-items .sf-slot.is-cons.sf-slot--empty {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 196, 86, 0.55); background: rgba(64, 44, 12, 0.32);
+}
+.sf-hud__st-items .sf-slot.is-cons .sf-hud__st-num {
+  color: #ffe7ad; background: rgba(74, 48, 8, 0.92); box-shadow: inset 0 0 0 1px rgba(255, 196, 86, 0.45);
+}
+/* 主动装备：这一格能按（数字键 1~6 / 消耗品格 G / 点一下），冷却时盖扇形 + 读秒 */
 .sf-hud__st-items .sf-slot.is-act { cursor: pointer; box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(143, 233, 255, 0.82), 0 0 10u rgba(92, 214, 247, 0.3); }
+.sf-hud__st-items .sf-slot.is-cons.is-act { box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(255, 206, 102, 0.95), 0 0 12u rgba(255, 196, 86, 0.4); }
 .sf-hud__st-cd { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: conic-gradient(rgba(3, 6, 16, 0.66) calc((1 - var(--t, 0)) * 360deg), rgba(3, 6, 16, 0) 0); }
 .sf-hud__st-sec { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: max(9px, 9.5u); font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(2, 4, 12, 0.95), 0 0 4u rgba(2, 4, 12, 0.9); pointer-events: none; }
 .sf-hud__st-sec:empty { display: none; }
-.sf-hud__st-num { position: absolute; right: 0; bottom: 0; z-index: 3; padding: 0 1.5u; border-radius: 3u 0 3u 0; font-style: normal; font-size: max(8px, 8u); font-weight: 800; line-height: 1.35; color: var(--sf-c-gold-100); background: rgba(3, 6, 16, 0.72); pointer-events: none; }
-.sf-hud__st-items .sf-slot.is-cd > svg { filter: grayscale(0.5) brightness(0.72); }
+.sf-hud__st-num { position: absolute; left: 0; top: 0; z-index: 3; padding: 0 2u; border-radius: 3u 0 3u 0; font-style: normal; font-size: max(8px, 8u); font-weight: 800; line-height: 1.3; color: var(--sf-c-gold-100); background: rgba(3, 6, 16, 0.78); pointer-events: none; }
+.sf-hud__st-items .sf-slot.is-cd > svg,
+.sf-hud__st-items .sf-slot.is-cd > img { filter: grayscale(0.5) brightness(0.72); }
 /* 新到手的装备(手动买的、自动出装买的都算)：那一格亮一下再落定 */
 .sf-hud__st-items .sf-slot.is-new { animation: sf-hud-item-new 1.1s var(--sf-ease-out); }
 @keyframes sf-hud-item-new {
@@ -816,7 +1032,7 @@ const RG = Jn(`
 .sf-hud__st-shop-gold { font-size: max(11px, 12.5u); font-weight: 800; line-height: 1; }
 /* 窄横屏放不下：收起这个入口，状态栏变窄（左侧的商店按钮还在） */
 @media (orientation: landscape) and (max-width: 760px) {
-  .sf-hud__status { --w: 404u; }
+  .sf-hud__status { --w: 444u; }
   .sf-hud__st-shop { display: none; }
 }
 
@@ -842,8 +1058,9 @@ const RG = Jn(`
   .sf-hud__st-por { width: 48u; height: 48u; margin: -12u 3u 3u 3u; }
   .sf-hud__st-stats { display: none; }
   .sf-hud__st-shop { display: none; }
-  .sf-hud__st-items { grid-template-columns: repeat(6, auto); }
-  .sf-hud__st-items .sf-slot { --sf-slot: 28u; }
+  .sf-hud__st-items { grid-template-columns: repeat(7, auto); grid-template-rows: auto; }
+  .sf-hud__st-items .sf-slot { --sf-slot: 25u; }
+  .sf-hud__st-items .sf-slot.is-cons { grid-column: auto; grid-row: auto; margin-left: 2u; --sf-slot: 25u; }
   .sf-hud__st-passive { --sf-slot: max(20px, 22u); left: -7u; top: -9u; bottom: auto; }
   .sf-hud__st-lv { right: -7u; }
   /* 竖屏：左上角是被动图标，名签排在它右边，只写名字(职业图标省掉)，状态图标行相应右移一点 */
@@ -877,12 +1094,28 @@ function IG(n) {
     f = z("span", "sf-num"),
     d = z("em", "sf-num"),
     h = z("span", "sf-num"),
+    skSegs = [
+      ["head", "头"],
+      ["body", "身"],
+      ["arm", "手"],
+      ["leg", "腿"],
+    ].map(([k0, lbl]) => {
+      const fillEl = z("i"),
+        xEl = z("span", "sf-hud__skel-x");
+      xEl.innerHTML =
+        '<svg viewBox="0 0 24 14" preserveAspectRatio="none"><path d="M3 2 L21 12 M21 2 L3 12" stroke="#ff4d4f" stroke-width="2.4" stroke-linecap="round"/></svg>';
+      const segEl = z("span", `sf-hud__skel-seg is-${k0}`, fillEl, z("b", null, lbl), xEl);
+      return { key: k0, el: segEl, lastGrow: "", setP: br(segEl, "--sp", 0.004), setBroken: is(segEl, "is-broken") };
+    }),
+    skWrap = z("span", "sf-hud__skel-segs", ...skSegs.map((s0) => s0.el)),
     u = z(
       "div",
       "sf-hud__bar is-hp",
       z("i", "sf-hud__bar-trail"),
       z("i", "sf-hud__bar-fill"),
+      z("i", "sf-hud__bar-regen"),
       z("i", "sf-hud__bar-gloom"),
+      skWrap,
       z("i", "sf-hud__bar-shield"),
       z("i", "sf-hud__bar-ticks"),
       z("i", "sf-hud__bar-gloss"),
@@ -943,19 +1176,70 @@ function IG(n) {
   const k = z("div", "sf-hud__st-bars", v, u, x, cbEl, p),
     M = z("div", "sf-hud__st-items"),
     S = [];
+  let hudDragFrom = -1,
+    hudDragEndAt = 0;
+  const canHudSwap = (from, to) => {
+    if (from < 0 || to < 0 || from === to) return !1;
+    const aId = n.me.items[from],
+      bId = n.me.items[to];
+    if (!aId && !bId) return !1;
+    if (to === 6 && aId && ln[aId].category !== "consumable") return !1;
+    if (from === 6 && bId && ln[bId].category !== "consumable") return !1;
+    return !0;
+  };
+  const clearHudDrag = () => {
+    hudDragFrom = -1;
+    for (const s0 of S) s0.el.classList.remove("is-drag", "is-drop-ok", "is-drop-no");
+  };
   for (let N = 0; N < n.me.items.length; N++) {
-    const J = ro(null);
+    const isConsSlot = N === 6,
+      J = ro(null, { cls: isConsSlot ? "is-cons" : "" });
     (J.setAttribute("data-hud-hit", ""),
-      // 触摸端没有数字键：带主动的格子直接点一下就放（落点交给引擎按朝向兜底）
+      // 触摸端没有数字键：带主动的格子直接点一下就放（刚拖完装备不触发）
       J.addEventListener("click", () => {
+        if (performance.now() - hudDragEndAt < 180) return;
         const Z = n.me.items[N];
         Z &&
           ln[Z].active &&
           !n.inputBlocked() &&
           (n.host.audio.ui("click"), n.host.command({ type: "item", index: N, pos: null }));
       }),
+      J.addEventListener("dragstart", (ev) => {
+        if (!n.me.items[N]) {
+          ev.preventDefault();
+          return;
+        }
+        hudDragFrom = N;
+        J.classList.add("is-drag");
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", String(N));
+        }
+      }),
+      J.addEventListener("dragover", (ev) => {
+        if (hudDragFrom < 0 || hudDragFrom === N) return;
+        ev.preventDefault();
+        const ok = canHudSwap(hudDragFrom, N);
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = ok ? "move" : "none";
+        J.classList.toggle("is-drop-ok", ok);
+        J.classList.toggle("is-drop-no", !ok);
+      }),
+      J.addEventListener("dragleave", () => {
+        J.classList.remove("is-drop-ok", "is-drop-no");
+      }),
+      J.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        const from = hudDragFrom;
+        hudDragEndAt = performance.now();
+        clearHudDrag();
+        from >= 0 && from !== N && n.actions.swapItem(from, N);
+      }),
+      J.addEventListener("dragend", () => {
+        hudDragEndAt = performance.now();
+        clearHudDrag();
+      }),
       M.appendChild(J),
-      S.push({ el: J, id: null, off: null, cdEl: null, secEl: null, last: -1 }));
+      S.push({ el: J, id: "__init__", n: -1, off: null, cdEl: null, secEl: null, last: -1 }));
   }
   const b = z("span", "sf-hud__st-shop-gold sf-num", "0"),
     w = z("button", "sf-hud__st-shop", z("span", "sf-hud__st-shop-ico", _e(Vt("shop"))), b);
@@ -985,7 +1269,22 @@ function IG(n) {
     rt = Vn(a),
     mt = is(R, "is-dead"),
     nt = is(u, "is-mid"),
-    H = is(u, "is-low");
+    H = is(u, "is-low"),
+    skMode = is(u, "is-skel"),
+    skInvuln = is(u, "is-invuln");
+  base === "skeleton" &&
+    (u.setAttribute("data-hud-hit", ""),
+    i.push(
+      M0(u, () => {
+        const sk = n.me.skel;
+        if (!sk) return "";
+        const cap = Math.round(sk.cap || n.me.stats.maxHp * 0.25),
+          hCap = Math.round(sk.headCap || cap),
+          row = (nm, val, lim) =>
+            `<span style="color:var(--sf-c-text-3)">${nm}</span><b class="sf-num" style="color:${val > 0 ? "var(--sf-c-text)" : "#ff7a6b"};text-align:right">${val > 0 ? `${Math.ceil(val)} / ${lim}` : "已断"}</b>`;
+        return `<div class="sf-tip__title"><span>四段骨头血条</span><span class="sf-tip__meta">头空才死</span></div><div style="display:grid;grid-template-columns:auto auto auto auto;gap:2px 12px;margin-top:4px">${row("头", sk.head, hCap)}${row("胸腔", sk.body, cap)}${row("手臂", sk.arm, cap)}${row("腿", sk.leg, cap)}</div>`;
+      }),
+    ));
   let st = -1,
     tt = -1,
     it = -1,
@@ -993,31 +1292,66 @@ function IG(n) {
   function Q(N) {
     for (let J = 0; J < S.length; J++) {
       const Z = S[J],
-        ot = N.items[J] ?? null;
-      // 消耗品要显示剩余个数；数量变化也要触发重绘，所以判重要带上个数
-      const cnt = ot && ln[ot].stack > 1 ? (N.rt.itemN?.[J] ?? 0) : 0;
+        ot = N.items[J] ?? null,
+        isConsSlot = J === 6,
+        keyLbl = isConsSlot ? "G" : String(J + 1);
+      // 消耗品显示剩余个数，乞讨碗显示存钱层数；变化时触发重绘
+      const cnt =
+        ot === "begging_bowl"
+          ? Math.floor(N.rt?.bowlStacks ?? 0)
+          : ot && ln[ot].stack > 1
+            ? (N.rt?.itemN?.[J] ?? 0)
+            : 0;
       if (ot !== Z.id || Z.n !== cnt) {
+        const prevId = Z.id;
         ((Z.id = ot),
           (Z.n = cnt),
           Z.off?.(),
           (Z.off = null),
           (Z.cdEl = Z.secEl = null),
           (Z.last = -1),
+          (Z.el.draggable = !!ot),
           Z.el.classList.toggle("sf-slot--empty", ot === null),
           Z.el.classList.toggle("is-act", !!ot && !!ln[ot].active),
           (Z.el.innerHTML = ot ? Po(ot) : ""));
         if (ot) {
           const act = ln[ot].active;
-          (Z.el.setAttribute("aria-label", act ? `${ln[ot].name}（主动 · 数字键 ${J + 1}）` : ln[ot].name),
-            (Z.off = M0(Z.el, () => fk(ln[ot]))));
-          act &&
+          (Z.el.setAttribute(
+            "aria-label",
+            act ? `${ln[ot].name}（主动 · ${isConsSlot ? "G 键" : `数字键 ${keyLbl}`}，可拖动换格）` : `${ln[ot].name}（可拖动换格）`,
+          ),
+            (Z.off = M0(Z.el, () => {
+              let html = fk(ln[ot]);
+              if (ot === "begging_bowl") {
+                html += `<div style="margin-top:4px;color:var(--sf-c-gold-200);font-weight:700">当前碗里存钱：<span class="sf-num">${Math.floor(n.me.rt?.bowlStacks ?? 0)}</span></div>`;
+              }
+              return html;
+            })));
+          if (act) {
             ((Z.cdEl = z("i", "sf-hud__st-cd")),
-            (Z.secEl = z("b", "sf-hud__st-sec sf-num")),
-            Z.el.append(Z.cdEl, Z.secEl, z("i", "sf-hud__st-num sf-num", String(J + 1))));
+              (Z.secEl = z("b", "sf-hud__st-sec sf-num")),
+              Z.el.append(Z.cdEl, Z.secEl, z("i", "sf-hud__st-num sf-num", keyLbl)));
+          } else {
+            Z.el.appendChild(z("i", "sf-hud__st-num sf-num", keyLbl));
+          }
           // 角标最后加，避免被上面的 append / innerHTML 覆盖
-          cnt > 1 && Z.el.appendChild(z("b", "sf-slot__n sf-num", String(cnt)));
-          D && uo(Z.el, "is-new");
-        } else (Z.el.removeAttribute("aria-label"), Z.el.classList.remove("is-new", "is-cd"));
+          const showBadge = ot === "begging_bowl" ? cnt > 0 : cnt > 1;
+          showBadge && Z.el.appendChild(z("b", "sf-slot__n sf-num", String(cnt)));
+          D && prevId !== ot && uo(Z.el, "is-new");
+        } else {
+          Z.el.classList.remove("is-new", "is-cd");
+          if (isConsSlot) {
+            Z.el.appendChild(z("i", "sf-hud__st-num sf-num", "G"));
+            Z.el.setAttribute("aria-label", "消耗品专属格（按 G 使用）");
+            Z.off = M0(
+              Z.el,
+              () =>
+                '<div class="sf-tip__title"><span>消耗品专属格</span><span class="sf-tip__meta sf-num">按 G 使用</span></div><div>买的第一件消耗品会自动放进这格；也可以拖动消耗品放进 1~6 号格，普通装备不能拖进这格。</div>',
+            );
+          } else {
+            Z.el.removeAttribute("aria-label");
+          }
+        }
       }
       // 主动冷却：扇形遮罩 + 剩余秒数。--t = 剩余比例，1 全黑、0 消失。
       if (Z.cdEl && Z.secEl) {
@@ -1095,9 +1429,10 @@ function IG(n) {
       const J = N.me,
         Z = J.stats,
         ot = Math.max(0, J.shield),
-        j = Math.max(1, Z.maxHp, J.hp + ot),
-        at = J.alive ? Math.max(0, J.hp) : 0;
-      (I(at / j), P(ot / j), B(Math.ceil(at)), G(Math.round(Z.maxHp)), q(Math.round(ot)));
+        at = J.alive ? Math.max(0, J.hp) : 0,
+        rgHp = J.alive ? Math.max(0, Math.min(Math.max(0, Z.maxHp - at), J.slimeRegenPool || 0)) : 0,
+        j = Math.max(1, Z.maxHp, at + rgHp + ot);
+      (I(at / j), u.style.setProperty("--rg", (rgHp / j).toFixed(4)), P(ot / j), B(Math.ceil(at)), G(Math.round(Z.maxHp)), q(Math.round(ot)));
       let gs = 0;
       for (let gi = 0; gi < J.buffs.length; gi++) {
         if (J.buffs[gi].id === "paperboy_gloom") {
@@ -1110,6 +1445,24 @@ function IG(n) {
         u.style.setProperty("--gw", (gDmg / j).toFixed(4)));
       const Rt = at / Math.max(1, Z.maxHp);
       (H(Rt < 0.25), nt(Rt >= 0.25 && Rt < 0.5));
+      if (J.heroId === "skeleton" && J.skel) {
+        const sk = J.skel,
+          cap = Math.max(1, sk.cap || Z.maxHp * 0.25),
+          hCap = Math.max(cap, sk.headCap || cap);
+        skMode(!0);
+        skInvuln(J.buffs.some((bf) => bf.id === "skeleton_invuln"));
+        P(Math.min(1, ot / Math.max(1, Z.maxHp)));
+        for (let si = 0; si < skSegs.length; si++) {
+          const seg = skSegs[si],
+            pCap = seg.key === "head" ? hCap : cap,
+            grow = (pCap / cap).toFixed(3),
+            val = J.alive ? Math.max(0, sk[seg.key] || 0) : 0;
+          seg.lastGrow !== grow && ((seg.lastGrow = grow), (seg.el.style.flexGrow = grow));
+          (seg.setP(Math.min(1, val / pCap)), seg.setBroken(val <= 0));
+        }
+      } else {
+        (skMode(!1), skInvuln(!1));
+      }
       const kt = Math.round(j);
       kt !== st && ((st = kt), u.style.setProperty("--seg", `${((1e3 / j) * 100).toFixed(3)}%`));
       const V = Math.round(Z.maxMana),
@@ -1335,9 +1688,22 @@ function DG(n) {
       (document.removeEventListener("pointerdown", emoteOff, !0), (emoteOff = null));
     }
   }
+  const fsBtn = T0({
+    icon: isFullscreen() ? ICON_EXIT_FULLSCREEN : ICON_FULLSCREEN,
+    label: isFullscreen() ? "退出全屏" : "全屏横屏",
+    onClick: () => toggleFullscreen(),
+  });
+  fsBtn.hidden = !canFullscreen();
+  const fsOff = onFullscreenChange((on) => {
+    fsBtn.replaceChildren(_e(on ? ICON_EXIT_FULLSCREEN : ICON_FULLSCREEN));
+    const lbl = on ? "退出全屏" : "全屏横屏";
+    fsBtn.setAttribute("aria-label", lbl);
+    fsBtn.title = lbl;
+  });
+  const codexBtn = T0({ icon: Vt("codex"), label: "图鉴", onClick: () => n.actions.openCodex() });
   const _ = T0({ icon: Vt("pause"), label: "暂停 / 设置", onClick: () => n.actions.openSettings() });
   _.appendChild(z("span", "sf-hud__key", "Esc"));
-  const k = z("div", "sf-hud__tr", p, y, v, emote, _),
+  const k = z("div", "sf-hud__tr", p, y, v, codexBtn, emote, fsBtn, _),
     M = Vn(e),
     S = Vn(s),
     b = Vn(i),
@@ -1375,6 +1741,9 @@ function DG(n) {
       const st = Math.floor(H.gold);
       (P(st), st !== B && (B >= 0 && st - B >= 15 && uo(y, "is-pop"), (B = st)));
     },
+    dispose() {
+      (fsOff(), setEmoteOpen(!1));
+    },
   };
 }
 
@@ -1397,16 +1766,18 @@ function Z2(n) {
 function FG(n, t, e, s = {}) {
   (Hf(), N$(), c$(), Zn("sf-hud-index", NG));
   const i = s.input === "touch" || s.input === "kbm" ? s.input : null,
+    initCfg = t.getSettings?.() ?? {},
     a = z("div", "sf-root sf-hud");
   let o = null,
-    r = !1;
+    r = !1,
+    forcedMode = i ?? (initCfg.inputMode === "touch" || initCfg.inputMode === "kbm" ? initCfg.inputMode : null);
   const l = {
       root: a,
       host: t,
       state: e,
       me: Z2(e),
       team: Z2(e).team,
-      mode: E$(i),
+      mode: E$(forcedMode),
       paused: !1,
       enabled: s.inputEnabled !== !1,
       now: performance.now() / 1e3,
@@ -1484,6 +1855,22 @@ function FG(n, t, e, s = {}) {
           },
         })));
     },
+    openCodex() {
+      o ||
+        r ||
+        l.state.over ||
+        (zi(),
+        T.reset(),
+        (l.paused = !0),
+        t.setPaused(!0),
+        (o = openCodex(a, {
+          host: t,
+          initialHeroId: l.me.heroId,
+          onClose: () => {
+            ((o = null), (l.paused = !1), r || t.setPaused(!1));
+          },
+        })));
+    },
     buy(tt) {
       if (l.state.over) return !1;
       const it = M1(l.me, tt);
@@ -1502,6 +1889,20 @@ function FG(n, t, e, s = {}) {
         t.audio.ui("confirm"),
         l.toast(`已出售 ${ln[it].name}，返还 ${Ek(it)} 金币`, "info"));
     },
+    swapItem(from, to) {
+      if (l.state.over || from === to || from < 0 || to < 0 || from >= l.me.items.length || to >= l.me.items.length)
+        return !1;
+      const aId = l.me.items[from],
+        bId = l.me.items[to];
+      if (!aId && !bId) return !1;
+      if (
+        (to === 6 && aId && ln[aId].category !== "consumable") ||
+        (from === 6 && bId && ln[bId].category !== "consumable")
+      ) {
+        return (t.audio.ui("error"), l.toast("消耗品格只能放消耗品", "warn"), !1);
+      }
+      return (t.command({ type: "swapItem", from, to }), t.audio.ui("select"), !0);
+    },
     // 表情：嘲讽 / 笑话 / 跳舞 / 庆祝。时长按当前外观的片段真实长度传下去，
     // 引擎只用它决定"站多久"，动画那边按原速播完（kartAnimDur 拿不到就交给引擎兜底）。
     emote(tt) {
@@ -1515,7 +1916,15 @@ function FG(n, t, e, s = {}) {
     },
   };
   l.actions = w;
-  const T = A$(l, { field: c, skills: x, forced: i, setMode: b });
+  const applySettings = (cfg) => {
+    if (!cfg) return;
+    forcedMode = i ?? (cfg.inputMode === "touch" || cfg.inputMode === "kbm" ? cfg.inputMode : null);
+    b(forcedMode ?? E$(null));
+    const sc = TOUCH_SCALE_MAP[cfg.touchScale] ?? 1;
+    a.style.setProperty("--sf-touch-scale", String(sc));
+    a.classList.toggle("is-no-extra-atk", cfg.extraAttackBtns === !1);
+  };
+  const T = A$(l, { field: c, skills: x, forced: forcedMode, getForced: () => forcedMode, setMode: b });
   a.append(
     ...y.els.slice(0, 2),
     c,
@@ -1599,7 +2008,7 @@ function FG(n, t, e, s = {}) {
         it.evCur > it.evMax && (it.evMax = it.evCur),
         (it.evCur = 0));
   }
-  (b(l.mode), a.classList.toggle("is-locked", !l.enabled), n.appendChild(a));
+  (applySettings(initCfg), b(l.mode), a.classList.toggle("is-locked", !l.enabled), n.appendChild(a));
   const q = qx(a, t.audio),
     et = () => {
       document.hidden && s.autoPause !== !1 && !l.state.over && w.openSettings();
@@ -1680,6 +2089,7 @@ function FG(n, t, e, s = {}) {
       u.demo({ type: "announce", key: tt, team: it, unitId: D, victimId: Q }, l);
     },
     getInputMode: () => l.mode,
+    applySettings,
     setInputEnabled(tt) {
       tt === l.enabled ||
         r ||
@@ -2163,7 +2573,7 @@ const ze = $a,
       }),
       ult: bi("maggot", "ult", {
         roles: ["burst", "control"],
-        damage: "magic",
+        damage: Gi("magic", { ad: "adRatio", ap: "apRatio" }),
         delay: ze("maggot", "ult", "delay"),
         slow: ze("maggot", "ult", "slow"),
         slowDur: ze("maggot", "ult", "slowDur"),
@@ -2172,12 +2582,12 @@ const ze = $a,
     horseman: {
       s1: bi("horseman", "s1", {
         roles: ["burst", "control"],
-        damage: "physical",
+        damage: Gi("physical", { ad: "adRatio" }),
         stun: ze("horseman", "s1", "stunDur"),
       }),
       s2: bi("horseman", "s2", {
         roles: ["control", "defense", "buff"],
-        damage: "magic",
+        damage: Gi("magic", { ad: "adRatio", ap: "apRatio" }),
         selfBuffs: ["horseman_neigh_guard"],
       }),
       ult: bi("horseman", "ult", {
@@ -2194,11 +2604,11 @@ const ze = $a,
       }),
       s2: bi("cow", "s2", {
         roles: ["dash", "burst"],
-        damage: "physical",
+        damage: Gi("physical", { ad: "adRatio" }),
       }),
       ult: bi("cow", "ult", {
         roles: ["buff", "control", "burst"],
-        damage: "physical",
+        damage: Gi("physical", { base: "stompDamage", ad: "adRatio", hits: 3 }),
         duration: ze("cow", "ult", "giantDur"),
         stun: ze("cow", "ult", "stompStun"),
         selfBuffs: ["cow_giant", "cow_stomp_ready"],
@@ -2243,6 +2653,88 @@ const ze = $a,
         selfBuffs: ["slime_puddle"],
       }),
     },
+    magnet: {
+      s1: bi("magnet", "s1", {
+        roles: ["burst", "control"],
+        damage: Gi("physical", { base: "damage", ad: "adRatio" }),
+        aoeRadius: 5.4,
+        duration: ze("magnet", "s1", "duration"),
+      }),
+      s2: bi("magnet", "s2", {
+        roles: ["control", "zone"],
+        damage: Gi("physical", { base: "hitDmg", ad: "adRatio" }),
+        lineWidth: 1.8,
+        speed: 20.5,
+      }),
+      ult: bi("magnet", "ult", {
+        roles: ["burst", "control", "dash"],
+        damage: Gi("physical", { base: "damage", ad: "adRatio" }),
+        aoeRadius: 4.4,
+        duration: ze("magnet", "ult", "duration"),
+        selfBuffs: ["magnet_ult"],
+      }),
+    },
+    doll: {
+      s1: bi("doll", "s1", {
+        roles: ["burst", "zone", "buff"],
+        damage: Gi("magic", { base: "damage", ap: "apRatio" }),
+        aoeRadius: 2.1,
+      }),
+      s2: bi("doll", "s2", {
+        roles: ["control", "shield"],
+        damage: Gi("magic", { base: "damage", ap: "apRatio" }),
+        aoeRadius: 2.8,
+        stun: ze("doll", "s2", "stun"),
+      }),
+      ult: bi("doll", "ult", {
+        roles: ["burst", "control", "zone"],
+        damage: Gi("magic", { base: "slamDmg", ap: "slamApRatio" }),
+        aoeRadius: 3.4,
+        duration: ze("doll", "ult", "megaDur"),
+        selfBuffs: ["doll_mega_ready"],
+      }),
+    },
+    skeleton: {
+      s1: bi("skeleton", "s1", {
+        roles: ["burst", "buff"],
+        damage: Gi("physical", { base: "throwDmg", ad: "throwAdRatio" }),
+        aoeRadius: 2.3,
+        duration: ze("skeleton", "s1", "buffDur"),
+        selfBuffs: ["skeleton_arm_buff"],
+      }),
+      s2: bi("skeleton", "s2", {
+        roles: ["dash", "engage", "escape"],
+        damage: Gi("physical", { base: "stompDmg", ad: "stompAdRatio" }),
+        aoeRadius: 2.2,
+      }),
+      ult: bi("skeleton", "ult", {
+        roles: ["burst", "zone", "shield"],
+        damage: Gi("physical", { base: null, hp: "reviveHeadPct" }),
+        aoeRadius: 2.8,
+        duration: ze("skeleton", "ult", "invulnDur"),
+      }),
+    },
+    dungbeetle: {
+      s1: bi("dungbeetle", "s1", {
+        roles: ["control", "burst", "engage"],
+        damage: Gi("physical", { base: "damage", ad: "adRatio", hp: "hpRatio" }),
+        aoeRadius: 3.1,
+      }),
+      s2: bi("dungbeetle", "s2", {
+        roles: ["dash", "control"],
+        damage: Gi("physical", { base: "damage", ad: "adRatio", hp: "hpRatio" }),
+        aoeRadius: 2.8,
+        slow: ze("dungbeetle", "s2", "slow"),
+        slowDur: ze("dungbeetle", "s2", "slowDur"),
+      }),
+      ult: bi("dungbeetle", "ult", {
+        roles: ["engage", "control", "burst"],
+        damage: Gi("physical", { base: "damage", ad: "adRatio", hp: "hpRatio" }),
+        aoeRadius: 3.6,
+        duration: ze("dungbeetle", "ult", "duration"),
+        selfBuffs: ["dungbeetle_ult"],
+      }),
+    },
   };
 
 kr.flatMap((n) => [Oa[n].s1, Oa[n].s2, Oa[n].ult]);
@@ -2264,9 +2756,15 @@ const OG = {
     cow: ["ult", "s2", "s1"],
     monkey: ["ult", "s2", "s1"],
     slime: ["ult", "s2", "s1"],
+    magnet: ["ult", "s1", "s2"],
+    doll: ["ult", "s1", "s2"],
+    skeleton: ["ult", "s1", "s2"],
+    dungbeetle: ["ult", "s1", "s2"],
   },
   BG = {
     telegraph: "incoming",
+    doll_scrap_zone: "none",
+    doll_fuse_zone: "incoming",
     xingli_s2_well: "incoming",
     chijin_ult_spin: "damage",
     niumo_trail: "damage",
@@ -2290,6 +2788,10 @@ const OG = {
     monkey_peel: "none",
     monkey_pillar: "zone",
     slime_puddle_zone: "damage",
+    magnet_corpse_zone: "zone",
+    magnet_s1_ring: "incoming",
+    magnet_stick_zone: "zone",
+    magnet_ult_zone: "incoming",
     fountain_zone: "none",
   };
 
@@ -2308,9 +2810,9 @@ function Ik(n, t, e, s) {
 function Pk(n, t, e, s) {
   const i = Oa[n.heroId][t].damage,
     a = n.skills[t].level;
-  if (!i || a <= 0) return 0;
+  if (!i || typeof i !== "object" || a <= 0) return 0;
   const o = Se[n.heroId].skills[t],
-    r = (f) => (f ? Nh(o, f, a) : 0);
+    r = (f) => (typeof f === "number" ? f : f ? Nh(o, f, a) : 0);
   let l = r(i.base) + r(i.ad) * n.stats.ad + r(i.ap) * n.stats.ap + r(i.hp) * n.stats.maxHp;
   (e && i.missing && (l += r(i.missing) * Math.max(0, e.stats.maxHp - e.hp)),
     e && e.kind !== "hero" && (l *= i.nonHeroRatio));

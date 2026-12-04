@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "星陨战纪 · Starfall",
+  "short_name": "星陨战纪",
+  "description": "原创网页 5v5 MOBA：1 名玩家 + 9 名 AI 的三路对决，适配手机触控与横屏全屏体验。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "theme_color": "#070a14",
+  "background_color": "#070a14",
+  "lang": "zh-CN",
+  "categories": ["games", "action"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

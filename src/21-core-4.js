@@ -60,15 +60,15 @@ function cz(n) {
     m = (y) => {
       if (y.targetId !== void 0 && y.key.startsWith("hit_") && t.anchor(y.targetId)) {
         const v = t.a.unit;
-        if (v && v.team !== o.playerTeam && v.team !== 2 && v.id !== o.playerId && !v.visible[o.playerTeam])
+        if (v && v.team !== o.playerTeam && v.id !== o.playerId && !v.visible[o.playerTeam])
           return !1;
       }
       return y.team === o.playerTeam ||
         (t.anchor(y.unitId) && t.a.visible) ||
         (t.anchor(y.targetId) && t.a.visible) ||
-        t.anchors.pointVisible(y.pos.x, y.pos.y)
+        (y.pos != null && t.anchors.pointVisible(y.pos.x, y.pos.y))
         ? !0
-        : y.to !== void 0 && t.anchors.pointVisible(y.to.x, y.to.y);
+        : y.to != null && t.anchors.pointVisible(y.to.x, y.to.y);
     },
     x = (y) => {
       const v = $D[y.key];
@@ -93,10 +93,11 @@ function cz(n) {
             !_ ||
             _.kind !== "hero" ||
             Se[_.heroId].attackType === "ranged" ||
+            (_.heroId === "skeleton" && _.skel && _.skel.body <= 0) ||
             t.focusDist(t.a.x, t.a.z) > Jr
           )
             return;
-          const k = ws[_.heroId],
+          const k = ws[_.heroId] ?? ws.panyue,
             M = _.id,
             S = (c.get(M) ?? 0) + 1;
           c.set(M, S);
@@ -133,7 +134,7 @@ function cz(n) {
           break;
         }
         case "monsterSpawn":
-          if (v.time < 1 || t.focusDist(y.pos.x, y.pos.y) > Jr) return;
+          if (v.time < 1 || t.focusDist(y.pos.x, y.pos.y) > Jr || !t.anchors.pointVisible(y.pos.x, y.pos.y)) return;
           zP(t, y.pos.x, y.pos.y, y.monsterType);
           break;
         case "epicSlain":
@@ -141,7 +142,11 @@ function cz(n) {
           FP(t, y.pos.x, y.pos.y, y.team, y.monsterType, v);
           break;
         case "damage":
-          if (y.dtype === "magic" && t.focusDist(y.pos.x, y.pos.y) <= Jr) {
+          if (
+            y.dtype === "magic" &&
+            t.focusDist(y.pos.x, y.pos.y) <= Jr &&
+            (t.anchors.pointVisible(y.pos.x, y.pos.y) || (t.anchor(y.targetId) && t.a.visible))
+          ) {
             const _ = t.anchors.unit(y.sourceId);
             _ && _.kind === "monster" && _.monsterType === "abyss_drake" && PP(t, y.sourceId, y.targetId);
           }
@@ -715,7 +720,68 @@ class yz {
             break;
           }
           case "minion":
-            p.hp < p.stats.maxHp - 0.5 &&
+            if (p.summon) {
+              const sm = p.summon;
+              if (sm.skelPart) {
+                const pt = sm.skelPart,
+                  ally = p.team === e.playerTeam,
+                  isHead = pt === "head",
+                  isLeg = pt === "leg",
+                  bw = (isHead ? 64 : 46) * r,
+                  bh = (isHead ? 6.5 : 5) * r,
+                  col = ally
+                    ? isHead
+                      ? "#ffe066"
+                      : pt === "body"
+                        ? "#5ce8be"
+                        : pt === "arm"
+                          ? "#ff845c"
+                          : "#66c0ff"
+                    : isHead
+                      ? "#ff8e52"
+                      : lr.enemy.fill,
+                  prevA = t.globalAlpha;
+                if (isLeg) t.globalAlpha = prevA * 0.72;
+                this.simple(t, p, g, k, M, bw, bh, col, isHead);
+                if (p.shield > 0.5) {
+                  const shW = Math.min(bw, (bw * p.shield) / Math.max(1, p.stats.maxHp)),
+                    sx = Math.round(k - bw / 2),
+                    sy = Math.round(M - bh);
+                  t.fillStyle = pz;
+                  t.fillRect(sx, sy, shW, Math.max(1.5, bh * 0.36));
+                }
+                const frac = sm.maxLife > 0 ? Math.max(0, Math.min(1, (sm.expiresAt - f.time) / sm.maxLife)) : 0,
+                  ebH = Math.max(2, Math.round(2.2 * r)),
+                  fx = Math.round(k - bw / 2);
+                t.fillStyle = "rgba(8,10,18,0.85)";
+                t.fillRect(fx - 1, Math.round(M) + 1, bw + 2, ebH + 1);
+                t.fillStyle = col;
+                t.fillRect(fx, Math.round(M) + 1, bw * frac, ebH);
+                const lblText = isHead ? "头分身" : pt === "body" ? "胸腔" : pt === "arm" ? "断臂" : "断腿",
+                  lblCol = ally ? (isHead ? "#fff0a8" : "#e8f4ff") : "#ffc6bc",
+                  lbl = this.text.get(lblText, Math.round((isHead ? 11 : 9.5) * r), lblCol, "rgba(8,10,18,0.92)");
+                t.drawImage(lbl.canvas, k - lbl.w / 2, M - bh - 2.5 * r - lbl.h, lbl.w, lbl.h);
+                t.globalAlpha = prevA;
+              } else {
+                const mega = !!sm.mega,
+                  bw = (mega ? 84 : 46) * r,
+                  bh = (mega ? 7 : 5) * r,
+                  col = p.team === e.playerTeam ? (mega ? "#ffb838" : "#56d4ff") : lr.enemy.fill;
+                this.simple(t, p, g, k, M, bw, bh, col, mega);
+                // 发条剩余时间能量条
+                const frac = sm.maxLife > 0 ? Math.max(0, Math.min(1, (sm.expiresAt - f.time) / sm.maxLife)) : 0,
+                  ebH = Math.max(2, Math.round(2.5 * r)),
+                  fx = Math.round(k - bw / 2);
+                t.fillStyle = "rgba(8,10,18,0.85)";
+                t.fillRect(fx - 1, Math.round(M) + 1, bw + 2, ebH + 1);
+                t.fillStyle = sm.detonateAt > 0 ? "#ff4c24" : "#ffd24c";
+                t.fillRect(fx, Math.round(M) + 1, bw * frac, ebH);
+                if (mega) {
+                  const lbl = this.text.get("巨型木娃娃", Math.round(11 * r), "#ffe08a", "rgba(10,8,2,0.92)");
+                  t.drawImage(lbl.canvas, k - lbl.w / 2, M - bh - 3 * r - lbl.h, lbl.w, lbl.h);
+                }
+              }
+            } else if (p.hp < p.stats.maxHp - 0.5)
               this.simple(
                 t,
                 p,
@@ -822,48 +888,113 @@ class yz {
       x = Math.round(i - d / 2 + m * 0.5),
       p = Math.round(a - barH),
       g = e.stats.maxHp,
-      y = Math.max(g, e.hp + e.shield);
-    ((t.fillStyle = s2), t.fillRect(x - 2, p - 2, d + 4, barH + 4));
+      rgHp = e.alive ? Math.max(0, Math.min(Math.max(0, g - e.hp), e.slimeRegenPool || 0)) : 0,
+      y = Math.max(g, e.hp + rgHp + e.shield);
+    const sk = e.heroId === "skeleton" ? e.skel : null,
+      skInv = sk && e.buffs && e.buffs.some((b) => b.id === "skeleton_invuln");
+    ((t.fillStyle = skInv ? "#ffd84d" : s2), t.fillRect(x - 2, p - 2, d + 4, barH + 4));
     const v = (d * Math.max(0, e.hp)) / y,
+      rg = (d * rgHp) / y,
       _ = (d * e.shield) / y;
-    (s.trail > e.hp &&
-      ((t.fillStyle = Yb), t.fillRect(x + v + _, p, Math.min(d - v - _, (d * (s.trail - e.hp)) / y), h)),
-      (t.fillStyle = c.fill),
-      t.fillRect(x, p, v, h),
-      _ > 0 && ((t.fillStyle = pz), t.fillRect(x + v, p, _, h)),
-      (t.fillStyle = "rgba(255,255,255,0.26)"),
-      t.fillRect(x, p, v + _, h * 0.42));
-    // 纸札人晦气白条：纸札人可看到所有敌人的白色血条，敌人自己也能看到自己的白色血条
-    if ((l || (this._vp && e.team !== r.playerTeam)) && e.buffs && e.buffs.length > 0 && v > 0) {
-      let gs = 0;
-      for (let _i = 0; _i < e.buffs.length; _i++) {
-        if (e.buffs[_i].id === "paperboy_gloom") {
-          gs = e.buffs[_i].stacks;
-          break;
+    if (sk) {
+      // 暴走骷髅四段独立血条：头血更厚按上限比例分格，断掉的部位黑底画红叉
+      const cap = Math.max(1, sk.cap || g * 0.25),
+        hCap = Math.max(cap, sk.headCap || cap),
+        totalCap = hCap + cap * 3,
+        gap = Math.max(1, Math.round(1.4 * o)),
+        availW = Math.max(4, d - gap * 3),
+        parts = [
+          [sk.head, hCap, skInv ? "#fff6b0" : "#f5e288"],
+          [sk.body, cap, "#5ce8be"],
+          [sk.arm, cap, "#ff825c"],
+          [sk.leg, cap, "#62b8ff"],
+        ];
+      t.fillStyle = "rgba(8,12,24,0.95)";
+      t.fillRect(x, p, d, h);
+      let sx = x;
+      for (let si = 0; si < 4; si++) {
+        const pCap = parts[si][1],
+          segW = (availW * pCap) / totalCap,
+          val = Math.max(0, parts[si][0] || 0),
+          frac = Math.min(1, val / pCap),
+          fw = segW * frac;
+        t.fillStyle = val > 0 ? "rgba(28,36,56,0.92)" : "rgba(24,10,14,0.96)";
+        t.fillRect(sx, p, segW, h);
+        if (fw > 0.4) {
+          t.fillStyle = parts[si][2];
+          t.fillRect(sx, p, fw, h);
+          t.fillStyle = "rgba(255,255,255,0.28)";
+          t.fillRect(sx, p, fw, h * 0.42);
+        } else {
+          // 断肢槽位画醒目红叉
+          const padX = Math.max(1.2, segW * 0.18),
+            padY = Math.max(1.0, h * 0.16);
+          t.save();
+          t.strokeStyle = "#ff4d4f";
+          t.lineWidth = Math.max(1.4, 1.55 * o);
+          t.lineCap = "round";
+          t.beginPath();
+          t.moveTo(sx + padX, p + padY);
+          t.lineTo(sx + segW - padX, p + h - padY);
+          t.moveTo(sx + segW - padX, p + padY);
+          t.lineTo(sx + padX, p + h - padY);
+          t.stroke();
+          t.restore();
+        }
+        sx += segW + gap;
+      }
+      if (e.shield > 0.5) {
+        const shW = Math.min(d, (d * e.shield) / Math.max(1, g));
+        t.fillStyle = pz;
+        t.fillRect(x, p, shW, Math.max(2, h * 0.3));
+      }
+      s.flash > 0 &&
+        ((t.fillStyle = `rgba(255,255,255,${Math.min(0.8, s.flash * 6)})`), t.fillRect(x, p, d, h));
+    } else {
+      (s.trail > e.hp &&
+        ((t.fillStyle = Yb), t.fillRect(x + v + rg + _, p, Math.min(d - v - rg - _, (d * (s.trail - e.hp)) / y), h)),
+        (t.fillStyle = c.fill),
+        t.fillRect(x, p, v, h),
+        rg > 0.5 &&
+          ((t.fillStyle = "#6f9678"),
+          t.fillRect(x + v, p, rg, h),
+          (t.fillStyle = "rgba(12,22,18,0.5)"),
+          t.fillRect(Math.round(x + v), p, 1, h)),
+        _ > 0 && ((t.fillStyle = pz), t.fillRect(x + v + rg, p, _, h)),
+        (t.fillStyle = "rgba(255,255,255,0.26)"),
+        t.fillRect(x, p, v + rg + _, h * 0.42));
+      // 纸札人晦气白条：纸札人可看到所有敌人的白色血条，敌人自己也能看到自己的白色血条
+      if ((l || (this._vp && e.team !== r.playerTeam)) && e.buffs && e.buffs.length > 0 && v > 0) {
+        let gs = 0;
+        for (let _i = 0; _i < e.buffs.length; _i++) {
+          if (e.buffs[_i].id === "paperboy_gloom") {
+            gs = e.buffs[_i].stacks;
+            break;
+          }
+        }
+        if (gs > 0) {
+          const gw = Math.min(v, (d * (g * gs * 0.01)) / y);
+          if (gw > 0.5) {
+            ((t.fillStyle = "#ffffff"),
+              t.fillRect(x + v - gw, p, gw, h),
+              (t.fillStyle = "rgba(18,24,42,0.55)"),
+              t.fillRect(Math.round(x + v - gw), p, 1, h));
+          }
         }
       }
-      if (gs > 0) {
-        const gw = Math.min(v, (d * (g * gs * 0.01)) / y);
-        if (gw > 0.5) {
-          ((t.fillStyle = "#ffffff"),
-            t.fillRect(x + v - gw, p, gw, h),
-            (t.fillStyle = "rgba(18,24,42,0.55)"),
-            t.fillRect(Math.round(x + v - gw), p, 1, h));
-        }
+      t.fillStyle = Kb;
+      for (let R = 1e3; R < y; R += 1e3) {
+        const I = R % 5e3 === 0;
+        t.fillRect(x + Math.round((d * R) / y) - (I ? 1 : 0), p, I ? 2 : 1, I ? h : h * 0.8);
       }
+      s.flash > 0 &&
+        ((t.fillStyle = `rgba(255,255,255,${Math.min(0.8, s.flash * 6)})`), t.fillRect(x, p, v, h));
     }
-    t.fillStyle = Kb;
-    for (let R = 1e3; R < y; R += 1e3) {
-      const I = R % 5e3 === 0;
-      t.fillRect(x + Math.round((d * R) / y) - (I ? 1 : 0), p, I ? 2 : 1, I ? h : h * 0.8);
-    }
-    (s.flash > 0 &&
-      ((t.fillStyle = `rgba(255,255,255,${Math.min(0.8, s.flash * 6)})`), t.fillRect(x, p, v, h)),
-      e.stats.maxMana > 0 &&
-        ((t.fillStyle = "rgba(20,34,60,0.9)"),
-        t.fillRect(x, p + h + 1, d, u),
-        (t.fillStyle = mz),
-        t.fillRect(x, p + h + 1, (d * Math.max(0, e.mana)) / e.stats.maxMana, u)));
+    e.stats.maxMana > 0 &&
+      ((t.fillStyle = "rgba(20,34,60,0.9)"),
+      t.fillRect(x, p + h + 1, d, u),
+      (t.fillStyle = mz),
+      t.fillRect(x, p + h + 1, (d * Math.max(0, e.mana)) / e.stats.maxMana, u));
     // 第三条蓄力条（蓝条下方）：平时黄色显示蓄力进度，蓄满变红提示强化就绪
     if (cH > 0) {
       const cy = p + h + u + 2,
@@ -991,7 +1122,7 @@ const vz = [],
   bz = [
     { size: 21, top: "#fff6e0", bottom: "#ffb45a", stroke: "#8a3a08" },
     { size: 21, top: "#eafcff", bottom: "#6fd0ff", stroke: "#134a94" },
-    { size: 21, top: "#ffffff", bottom: "#dfe4f0", stroke: "#4a5068" },
+    { size: 22, top: "#ffffff", bottom: "#f5f8ff", stroke: "#182032" },
     { size: 31, top: "#fff8b0", bottom: "#ff9a1e", stroke: "#9a2400", italic: !0 },
     { size: 20, top: "#e6ffe0", bottom: "#5fe87a", stroke: "#0f6a2c" },
     { size: 19, top: "#fff6b8", bottom: "#ffc02a", stroke: "#7a4a00" },
@@ -1048,6 +1179,7 @@ class Ez {
         scale: 1,
         alpha: 1,
         crit: !1,
+        dot: !1,
         coin: !1,
         src: -1,
         dst: -1,
@@ -1102,6 +1234,7 @@ class Ez {
       (p.scale = r),
       (p.alpha = l),
       (p.crit = c),
+      (p.dot = !1),
       (p.coin = !1),
       (p.src = -1),
       (p.dst = t),
@@ -1113,11 +1246,11 @@ class Ez {
       p
     );
   }
-  mergeable(t, e, s, i) {
+  mergeable(t, e, s, i, dot = !1) {
     for (const a of this.pool)
       if (
-        !(!a.live || a.src !== t || a.dst !== e || a.style !== s) &&
-        (a.t < wz || (a.t < Mz && Math.abs(a.last - i) < 1))
+        !(!a.live || a.src !== t || a.dst !== e || a.style !== s || a.dot !== dot) &&
+        (a.t < (dot ? 0.45 : wz) || (a.t < Mz && Math.abs(a.last - i) < 1))
       )
         return a;
     return null;
@@ -1129,7 +1262,7 @@ class Ez {
     return e >= kz || s >= Sz;
   }
   hidden(t, e) {
-    return t !== void 0 && t.id !== e && t.team !== this.team && t.team !== 2 && !t.visible[this.team];
+    return t !== void 0 && t.id !== e && t.team !== this.team && !t.visible[this.team];
   }
   handle(t, e, s, i) {
     const a = e.playerId;
@@ -1141,12 +1274,13 @@ class Ez {
           const r = o.sourceId === a || o.targetId === a,
             l = s.unit(o.targetId);
           if (this.hidden(l, a) || (!r && (l === void 0 || l.kind !== "hero"))) break;
-          const c = o.crit ? Al.crit : Az(o.dtype),
-            f = this.mergeable(o.sourceId, o.targetId, c, o.amount);
+          const isDot = !!o.dot,
+            c = o.crit && o.dtype !== "true" ? Al.crit : Az(o.dtype),
+            f = this.mergeable(o.sourceId, o.targetId, c, o.amount, isDot);
           if (f) {
             ((f.amount += o.amount), (f.last = o.amount));
             const u = Math.round(f.amount);
-            ((f.text = o.crit ? `${u}!` : String(u)), (f.t = Math.min(f.t, 0.04)));
+            ((f.text = o.crit ? `${u}!` : String(u)), (f.t = Math.min(f.t, isDot ? 0.22 : 0.04)));
             break;
           }
           if (!r && this.minorFull(o.targetId)) break;
@@ -1158,16 +1292,21 @@ class Ez {
               o.pos.y,
               c,
               o.crit ? `${d}!` : String(d),
-              r ? 1 : 0.7,
-              r ? 1 : 0.72,
-              o.crit,
+              r ? (isDot ? 0.88 : 1) : 0.7,
+              r ? (isDot ? 0.92 : 1) : 0.72,
+              isDot ? !1 : o.crit,
             );
           h &&
-            ((h.src = o.sourceId),
+            ((h.dot = isDot),
+            (h.src = o.sourceId),
             (h.amount = o.amount),
             (h.last = o.amount),
             (h.prio = r ? 2 : 1),
-            o.targetId === a && o.sourceId !== a && ((h.ox -= 60), (h.dir = -1)));
+            isDot
+              ? ((h.life = 1.08),
+                (h.ox = (o.targetId === a && o.sourceId !== a ? -44 : 24) + (h.dir > 0 ? 6 : -6)),
+                (h.oy = -6))
+              : o.targetId === a && o.sourceId !== a && ((h.ox -= 60), (h.dir = -1)));
           break;
         }
         case "heal": {
@@ -1237,11 +1376,22 @@ class Ez {
       const c = l.t / l.life;
       if (!s(l.wx, l.wy, l.wz, r) || r.x < -80 || r.x > i + 80 || r.y < -80 || r.y > a + 80) continue;
       const f = 1 - (1 - c) * (1 - c),
-        d = r.x + (l.ox + l.dir * 16 * c) * o,
-        h = r.y + (l.oy - 18 - 40 * f - l.liftNow) * o,
-        u = l.crit ? 2 - 1 * Tz(Math.min(1, l.t / 0.26)) : 1.4 - 0.4 * Math.min(1, l.t / 0.12),
+        isSmooth = l.dot || l.style === Al.heal,
+        d = isSmooth ? r.x + l.ox * o : r.x + (l.ox + l.dir * 16 * c) * o,
+        h = isSmooth
+          ? r.y + (l.oy - 14 - 30 * c - l.liftNow * 0.55) * o
+          : r.y + (l.oy - 18 - 40 * f - l.liftNow) * o,
+        u = l.dot
+          ? 0.92
+          : l.style === Al.heal
+            ? 0.98
+            : l.crit
+              ? 2 - 1 * Tz(Math.min(1, l.t / 0.26))
+              : 1.4 - 0.4 * Math.min(1, l.t / 0.12),
         m = l.scale * u * o,
-        x = l.alpha * (c < 0.62 ? 1 : 1 - (c - 0.62) / 0.38);
+        x = isSmooth
+          ? l.alpha * (c < 0.12 ? c / 0.12 : c < 0.68 ? 1 : 1 - (c - 0.68) / 0.32)
+          : l.alpha * (c < 0.62 ? 1 : 1 - (c - 0.62) / 0.38);
       if (((t.globalAlpha = x), l.sprite)) {
         const p = l.sprite.w * m,
           g = l.sprite.h * m;

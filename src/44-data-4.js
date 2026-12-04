@@ -21,9 +21,10 @@ import { $H } from './35-ui-3.js';
 import { QH, XH } from './36-ui-4.js';
 import { $a, E0, FG } from './40-ui-8.js';
 import { WG, rf } from './41-ai.js';
-import { JV, KV, NV, Oi, QV, RV, Ss, XV, Xk, Zo, hW, iu, jV, qV, ql, tu, x6 } from './42-ai-2.js';
+import { Hl, JV, Jh, KV, NV, Oi, QV, RV, Ss, Ui, XV, Xk, Zo, createFogState, createSummonUnit, dy, eu, hW, hy, iu, jV, py, qV, ql, tu, x6 } from './42-ai-2.js';
 import { heroKartId, kartSpec, preloadKart } from './47-kart.js';
-import { $j, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, am, aq, by, ds, eq, fW, fj, gS, hj, ia, iq, jW, jj, my, nS, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
+import { initMobilePwa, setLandscapeHintEnabled } from './49-mobile.js';
+import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
 
 Oi("panyue", "ult", {
   movement: !0,
@@ -421,7 +422,7 @@ function nmFlame(sim, src, u, dps) {
     tickInterval: 1,
     onTick(s, b) {
       const o = s.byId.get(b.sourceId);
-      o && o.alive && u.alive && zh(s, o, u, b.value * b.stacks, "magic", "s2");
+      o && o.alive && u.alive && gS(s, o, u, b.value * b.stacks, "magic", !0);
     },
   });
 }
@@ -698,7 +699,7 @@ Oi("xuesong", "s1", {
   lockTime: 0,
   cast(n) {
     const { sim: t, caster: e } = n;
-    // 二段：抛沙子（高额法伤 + 强力致盲 + 沙暴特效）
+    // 二段：抛沙子（高额法伤 + 强力减速 + 致盲 + 沙暴特效）
     if (n.isRecast) {
       Va(t, e, "xuesong_sand");
       const dst = Cs(n.targetPos),
@@ -707,24 +708,49 @@ Oi("xuesong", "s1", {
         vS(t, e, "cast_s1", 0.32, !1),
         ds(t, "xuesong_sand_throw", e.pos, e.team, { unitId: e.id, to: dst, targetPos: dst, radius: rad }));
       const dmg = oa(n, "damage", { ap: "apRatio" }),
-        blindDur = n.val("blindDur");
+        blindDur = n.val("blindDur"),
+        slowVal = n.val("slow"),
+        slowDur = n.val("slowDur");
       Wm(n, 0.26, () => {
         ds(t, "xuesong_sand_burst", dst, e.team, { unitId: e.id, radius: rad });
         for (const u of Pr(t, dst, rad, ia(e.team))) {
           if (!u.alive) continue;
-          (wo(n, u, dmg, "magic"), Wn(t, u, "blind", { duration: blindDur, sourceId: e.id }));
+          (wo(n, u, dmg, "magic"),
+            Wn(t, u, "blind", { duration: blindDur, sourceId: e.id }),
+            Wn(t, u, "slow", { duration: slowDur, value: slowVal, sourceId: e.id, key: "xuesong_s1_slow", merge: "replace" }));
         }
       });
       return;
     }
-    // 一段：原地花 2 秒反复撬地铲沙，挖出 60 秒阻挡通行的凹陷沙坑
+    // 一段：按选定方位原地花 2 秒反复撬地铲沙，挖出 60 秒阻挡通行的凹陷沙坑
     const digTime = n.val("digTime"),
       pitR = n.val("pitRadius"),
       pitDur = n.val("pitDur"),
       holdDur = n.val("holdDur"),
-      fx = Math.cos(e.facing),
-      fy = Math.sin(e.facing),
-      pitPos = { x: e.pos.x + fx * (pitR + e.radius + 0.15), y: e.pos.y + fy * (pitR + e.radius + 0.15) };
+      pitOffset = pitR + e.radius + 0.15;
+    let fx = n.dir ? n.dir.x : Math.cos(e.facing),
+      fy = n.dir ? n.dir.y : Math.sin(e.facing),
+      dl = Math.hypot(fx, fy);
+    if (dl > 1e-4) {
+      fx /= dl;
+      fy /= dl;
+    } else {
+      fx = Math.cos(e.facing);
+      fy = Math.sin(e.facing);
+    }
+    let useDist = pitOffset;
+    if (n.targetPos) {
+      const pdx = n.targetPos.x - e.pos.x,
+        pdy = n.targetPos.y - e.pos.y,
+        pdist = Math.hypot(pdx, pdy);
+      if (pdist > 1e-4) {
+        fx = pdx / pdist;
+        fy = pdy / pdist;
+      }
+      useDist = Math.max(pitOffset, Math.min(3.8, pdist));
+    }
+    e.facing = Math.atan2(fy, fx);
+    const pitPos = { x: e.pos.x + fx * useDist, y: e.pos.y + fy * useDist };
     t.nav.nearestFree(pitPos.x, pitPos.y, 0.6, pitPos);
     e.h._xsDigZone && (Xk(t, e.h._xsDigZone), (e.h._xsDigZone = null));
     const digZone = Zo(t, {
@@ -1536,7 +1562,7 @@ Oi("scallion", "ult", {
 });
 
 const PBP = Se.paperboy.passive.values,
-  PB_CC = ["stun", "airborne", "root", "silence", "slow", "blind", "xuesong_lifted"],
+  PB_CC = ["stun", "airborne", "root", "silence", "slow", "blind", "xuesong_lifted", "magnet_ult_victim"],
   pbTmpPos = { x: 0, y: 0 };
 
 function paperboyFindTower(sim, unit) {
@@ -3644,8 +3670,10 @@ function slimeLaunchBall(sim, unit, dir, lv, chargeP) {
     minDmg = Nh(s2Def, "minDamage", lv),
     maxDmg = Nh(s2Def, "damage", lv),
     dmg = minDmg + (maxDmg - minDmg) * p + unit.stats.ap * SLS2.apRatio + unit.stats.maxHp * SLS2.hpRatio,
-    dist = SLS2.minRange + (SLS2.maxRange - SLS2.minRange) * p,
-    speed = SLS2.minSpeed + (SLS2.maxSpeed - SLS2.minSpeed) * p,
+    maxRange = Nh(s2Def, "maxRange", lv),
+    maxSpeed = Nh(s2Def, "maxSpeed", lv),
+    dist = SLS2.minRange + (maxRange - SLS2.minRange) * p,
+    speed = SLS2.minSpeed + (maxSpeed - SLS2.minSpeed) * p,
     airDur = SLS2.minAir + (SLS2.maxAir - SLS2.minAir) * p,
     startPos = Cs(unit.pos),
     endPos = { x: startPos.x + nx * dist, y: startPos.y + ny * dist };
@@ -3663,14 +3691,13 @@ function slimeLaunchBall(sim, unit, dir, lv, chargeP) {
     charge: p,
   });
   Hm(sim, unit, {
-    dirX: nx,
-    dirY: ny,
+    dir: { x: nx, y: ny },
     distance: dist,
     speed,
     hitRadius: SLS2.hitRadius,
     filter: (u) => Ui(unit, u) && !Ss(u),
     onHit(u) {
-      Xm(sim, u, airDur, unit);
+      yS(sim, u, airDur, unit);
       Bo(sim, unit, u, dmg, "magic", "skill", "s2");
       ds(sim, "slime_ball_hit", u.pos, unit.team, { unitId: unit.id, targetId: u.id, charge: p });
       return !1;
@@ -3681,14 +3708,76 @@ function slimeLaunchBall(sim, unit, dir, lv, chargeP) {
   });
 }
 
+function slimeUpdateRegenPool(unit) {
+  if (!unit.alive) {
+    unit.slimeRegenPool = 0;
+    return;
+  }
+  let total = unit.h._slHealAcc || 0;
+  const reg = unit.h._slRegen;
+  if (reg && reg.length > 0) {
+    for (let i = 0; i < reg.length; i++) {
+      if (reg[i].left > 0) total += reg[i].rate * reg[i].left;
+    }
+  }
+  unit.slimeRegenPool = total > 0.5 ? total : 0;
+}
+
+function slimeBeginCling(sim, unit, tgt, cfg) {
+  unit.h._slClingCd = cfg.cdMax;
+  unit.h._slClingStart = sim.state.time;
+  unit.h._slClingId = tgt.id;
+  if (unit.skills.s1) unit.skills.s1.cd = 0;
+  unit.rt.dash && iu(sim, unit, "interrupted");
+  Hl(unit);
+  unit.pos.x = tgt.pos.x;
+  unit.pos.y = tgt.pos.y;
+  unit.facing = tgt.facing;
+  const firstDmg = cfg.baseTick + unit.stats.ap * cfg.apR + unit.stats.maxHp * cfg.hpR;
+  Bo(sim, unit, tgt, firstDmg, "magic", "skill", "s1");
+  ds(sim, "slime_cling_start", tgt.pos, unit.team, { unitId: unit.id, targetId: tgt.id });
+  Wn(sim, unit, "slime_cling", {
+    duration: cfg.dur,
+    sourceId: unit.id,
+    key: "slime_cling",
+    merge: "replace",
+    tickInterval: cfg.tick,
+    onTick(s, u) {
+      const cur = s.byId.get(u.h._slClingId);
+      if (!u.alive || !cur || !cur.alive || cur.rt.untargetable) {
+        u.h._slClingId = -1;
+        Va(s, u, "slime_cling");
+        return;
+      }
+      const dmg = cfg.baseTick + u.stats.ap * cfg.apR + u.stats.maxHp * cfg.hpR;
+      Bo(s, u, cur, dmg, "magic", "skill", "s1");
+      ds(s, "slime_cling_tick", cur.pos, u.team, { unitId: u.id, targetId: cur.id });
+    },
+    onRemove(s, u) {
+      u.h._slClingId = -1;
+      if (u.skills.s1 && u.skills.s1.cd <= 0.01) {
+        u.skills.s1.cd = u.h._slClingCd || u.skills.s1.cdMax;
+      }
+    },
+    onExpire(s, u) {
+      u.h._slClingId = -1;
+      if (u.skills.s1 && u.skills.s1.cd <= 0.01) {
+        u.skills.s1.cd = u.h._slClingCd || u.skills.s1.cdMax;
+      }
+    },
+  });
+}
+
 tu("slime", {
   onSpawn(n, t) {
     t.h._slRegen = [];
     t.h._slHealAcc = 0;
     t.h._slHealTimer = 0;
     t.h._slClingId = -1;
+    t.h._slLatch = null;
     t.h._slAbsorbed = [];
     t.h._slPuddleZone = null;
+    t.slimeRegenPool = 0;
   },
   onDamageTaken(n, e, t, p, f) {
     if (!e.alive || !f || f.dtype !== "physical" || p <= 0) return;
@@ -3698,14 +3787,23 @@ tu("slime", {
       pool = p * pct;
     if (!e.h._slRegen) e.h._slRegen = [];
     e.h._slRegen.push({ rate: pool / dur, left: dur });
+    slimeUpdateRegenPool(e);
     Wn(n, e, "slime_regen", {
       duration: dur,
       sourceId: e.id,
       key: "slime_regen",
       merge: "replace",
     });
-    // 吸附期间免疫击退；大招不可选取或弹球冲撞中也不触发被动击退
-    if (Ba(e, "slime_cling") || Ba(e, "slime_puddle") || Ba(e, "slime_ball_dash") || !t || t.id === e.id) return;
+    // 吸附/扑向目标期间、大招不可选取或弹球冲撞中不触发被动击退
+    if (
+      Ba(e, "slime_cling") ||
+      e.h._slLatch ||
+      Ba(e, "slime_puddle") ||
+      Ba(e, "slime_ball_dash") ||
+      !t ||
+      t.id === e.id
+    )
+      return;
     const hpPct = pool / Math.max(1, e.stats.maxHp);
     if (t.kind !== "hero" && t.kind !== "tower" && hpPct < 0.012) return;
     let dx = e.pos.x - t.pos.x,
@@ -3719,12 +3817,7 @@ tu("slime", {
     const nx = dx / dl,
       ny = dy / dl,
       dist = Math.max(t.kind === "hero" || t.kind === "tower" ? SLP.minKnock : 0.45, Math.min(SLP.maxKnock, hpPct * SLP.knockScale));
-    // 挨物理伤害若正在蓄力弹球会被弹性顶飞打断
-    if (Ba(e, "slime_ball_charge")) {
-      e.h._slBallReleased = !0;
-      Va(n, e, "slime_ball_charge");
-      e.skills.s2.cd = Math.min(e.h._slBallCd || e.skills.s2.cdMax, 2.2);
-    }
+    // 二技能蓄力弹球不再被被动击退打断，被顶飞时照常保持蓄力
     const pushed = dW(n, e, nx, ny, dist, SLP.knockSpeed, (reason) => {
       if (reason === "wall" && e.alive) slimeGrantWallBounce(n, e);
     });
@@ -3737,6 +3830,8 @@ tu("slime", {
       if (t.h._slRegen) t.h._slRegen.length = 0;
       t.h._slHealAcc = 0;
       t.h._slClingId = -1;
+      t.h._slLatch = null;
+      t.slimeRegenPool = 0;
       slimeReleaseAbsorbed(n, t);
       slimeClearPuddleZone(n, t);
       return;
@@ -3768,7 +3863,47 @@ tu("slime", {
         rb.timeLeft = maxLeft;
       }
     }
-    // 2. 1技能【吸附】跟随目标重叠移动
+    slimeUpdateRegenPool(t);
+    // 2. 1技能【吸附】顺滑扑向目标（不瞬移），贴近后进入吸附状态
+    const latch = t.h._slLatch;
+    if (latch) {
+      const tgt = n.byId.get(latch.targetId);
+      latch.timeLeft -= dt;
+      if (
+        !tgt ||
+        !tgt.alive ||
+        tgt.rt.untargetable ||
+        t.rt.stunned ||
+        (t.rt.dash && t.rt.dash.mode === "forced") ||
+        latch.timeLeft <= 0
+      ) {
+        t.h._slLatch = null;
+      } else {
+        Hl(t);
+        const dx = tgt.pos.x - t.pos.x,
+          dy = tgt.pos.y - t.pos.y,
+          dist = Math.hypot(dx, dy),
+          step = 22 * dt;
+        if (dist > 1e-4) t.facing = Math.atan2(dy, dx);
+        const arriveDist = Math.max(0.32, (t.radius + tgt.radius) * 0.35);
+        if (dist <= step + arriveDist) {
+          if (dist > 1e-4) n.nav.moveStraight(t.pos, dx / dist, dy / dist, dist, t.rt.navR);
+          t.h._slLatch = null;
+          slimeBeginCling(n, t, tgt, latch);
+        } else {
+          const ox = t.pos.x,
+            oy = t.pos.y;
+          n.nav.moveStraight(t.pos, dx / dist, dy / dist, step, t.rt.navR);
+          if (Math.hypot(t.pos.x - ox, t.pos.y - oy) < step * 0.15) {
+            latch.stuck = (latch.stuck || 0) + dt;
+            if (latch.stuck > 0.14) t.h._slLatch = null;
+          } else {
+            latch.stuck = 0;
+          }
+        }
+      }
+    }
+    // 2b. 1技能【吸附】跟随目标重叠移动
     if (Ba(t, "slime_cling")) {
       const tgt = n.byId.get(t.h._slClingId);
       if (!tgt || !tgt.alive || tgt.rt.untargetable) {
@@ -3779,7 +3914,6 @@ tu("slime", {
         t.pos.x = tgt.pos.x;
         t.pos.y = tgt.pos.y;
         t.facing = tgt.facing;
-        n.grid.move(t);
       }
     } else if (t.h._slClingId >= 0) {
       t.h._slClingId = -1;
@@ -3807,7 +3941,6 @@ tu("slime", {
           if (od > 0.02) {
             n.nav.moveStraight(v.pos, ox / od, oy / od, od, v.rt.navR);
           }
-          n.grid.move(v);
         }
       }
     }
@@ -3829,10 +3962,10 @@ Oi("slime", "s1", {
         remDur = Math.max(0.35, Math.min(dur, pb ? pb.timeLeft : dur)),
         rad = n.val("absorbRadius"),
         list = [];
-      n.sim.grid.query(e.pos.x, e.pos.y, rad + 1.5, list);
+      const cnt = t.grid.query(e.pos.x, e.pos.y, rad + 1.5, list);
       if (!e.h._slAbsorbed) e.h._slAbsorbed = [];
       let count = 0;
-      for (let i = 0; i < list.length; i++) {
+      for (let i = 0; i < cnt; i++) {
         const u = list[i];
         if (!Ui(e, u) || Ss(u)) continue;
         const d = Math.hypot(u.pos.x - e.pos.x, u.pos.y - e.pos.y);
@@ -3854,7 +3987,6 @@ Oi("slime", "s1", {
         u.pos.x = e.pos.x;
         u.pos.y = e.pos.y;
         if (pullD > 0.02) t.nav.moveStraight(u.pos, Math.cos(ang), Math.sin(ang), pullD, u.rt.navR);
-        t.grid.move(u);
         const tickDmg = baseTick + e.stats.ap * apR + e.stats.maxHp * hpR;
         Bo(t, e, u, tickDmg, "magic", "skill", "s1");
         Wn(t, u, "slime_absorbed", {
@@ -3878,42 +4010,68 @@ Oi("slime", "s1", {
       return;
     }
 
-    // 普通释放：贴住一名敌人 3 秒（模型重叠、随对方位移同步移动、期间免疫击退）
+    // 吸附期间再次按下 1 技能：主动取消，顺滑滑开脱离（不瞬移）
+    if (n.isRecast || Ba(e, "slime_cling")) {
+      const cdMax = e.h._slClingCd || e.skills.s1.cdMax;
+      if (t.state.time - (e.h._slClingStart ?? -99) < 0.16) {
+        e.skills.s1.cd = 0;
+        return;
+      }
+      const curTgt = t.byId.get(e.h._slClingId);
+      e.h._slClingId = -1;
+      e.h._slLatch = null;
+      Va(t, e, "slime_cling");
+      let dx = 0,
+        dy = 0;
+      if (e.rt.moveMode === Jh && Math.hypot(e.rt.dirX, e.rt.dirY) > 0.1) {
+        dx = e.rt.dirX;
+        dy = e.rt.dirY;
+      } else if (curTgt) {
+        dx = -Math.cos(curTgt.facing);
+        dy = -Math.sin(curTgt.facing);
+      } else {
+        dx = -Math.cos(e.facing);
+        dy = -Math.sin(e.facing);
+      }
+      const dl = Math.hypot(dx, dy) || 1;
+      Hm(t, e, {
+        dir: { x: dx / dl, y: dy / dl },
+        distance: 1.25,
+        speed: 9.5,
+        anim: "dash",
+      });
+      e.skills.s1.cd = cdMax;
+      ds(t, "slime_bounce", e.pos, e.team, { unitId: e.id });
+      return;
+    }
+
+    // 普通释放：顺滑扑向敌人（不瞬移），贴上后进入 3 秒吸附状态
     const tgt = n.target;
     if (!tgt || !tgt.alive) return;
+    const cdMax = e.skills.s1.cdMax;
+    e.h._slClingCd = cdMax;
     e.rt.dash && iu(t, e, "interrupted");
     Hl(e);
-    e.h._slClingId = tgt.id;
-    e.pos.x = tgt.pos.x;
-    e.pos.y = tgt.pos.y;
-    t.grid.move(e);
-    const firstDmg = baseTick + e.stats.ap * apR + e.stats.maxHp * hpR;
-    Bo(t, e, tgt, firstDmg, "magic", "skill", "s1");
-    ds(t, "slime_cling_start", tgt.pos, e.team, { unitId: e.id, targetId: tgt.id });
-    Wn(t, e, "slime_cling", {
-      duration: dur,
-      sourceId: e.id,
-      key: "slime_cling",
-      merge: "replace",
-      tickInterval: tick,
-      onTick(sim, unit) {
-        const cur = sim.byId.get(unit.h._slClingId);
-        if (!unit.alive || !cur || !cur.alive || cur.rt.untargetable) {
-          unit.h._slClingId = -1;
-          Va(sim, unit, "slime_cling");
-          return;
-        }
-        const dmg = baseTick + unit.stats.ap * apR + unit.stats.maxHp * hpR;
-        Bo(sim, unit, cur, dmg, "magic", "skill", "s1");
-        ds(sim, "slime_cling_tick", cur.pos, unit.team, { unitId: unit.id, targetId: cur.id });
-      },
-      onRemove(sim, unit) {
-        unit.h._slClingId = -1;
-      },
-      onExpire(sim, unit) {
-        unit.h._slClingId = -1;
-      },
-    });
+    const cfg = {
+      targetId: tgt.id,
+      cdMax,
+      dur,
+      tick,
+      baseTick,
+      apR,
+      hpR,
+      timeLeft: 0.75,
+      stuck: 0,
+    };
+    const initDist = Math.hypot(tgt.pos.x - e.pos.x, tgt.pos.y - e.pos.y);
+    if (initDist <= Math.max(0.35, (e.radius + tgt.radius) * 0.45)) {
+      e.h._slLatch = null;
+      slimeBeginCling(t, e, tgt, cfg);
+    } else {
+      e.h._slLatch = cfg;
+      e.facing = Math.atan2(tgt.pos.y - e.pos.y, tgt.pos.x - e.pos.x);
+      ds(t, "slime_bounce", e.pos, e.team, { unitId: e.id });
+    }
   },
 });
 
@@ -3930,6 +4088,7 @@ Oi("slime", "s2", {
       ny = n.dir.y / dl;
 
     // 若在大招或吸附状态下释放弹球，先解除贴身状态
+    e.h._slLatch = null;
     if (Ba(e, "slime_cling")) {
       e.h._slClingId = -1;
       Va(t, e, "slime_cling");
@@ -4019,6 +4178,7 @@ Oi("slime", "ult", {
       apR = n.val("apRatio"),
       hpR = n.val("hpRatio");
 
+    e.h._slLatch = null;
     if (Ba(e, "slime_cling")) {
       e.h._slClingId = -1;
       Va(t, e, "slime_cling");
@@ -4068,6 +4228,3443 @@ Oi("slime", "ult", {
     });
   },
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 智慧磁铁 (magnet) — 被动【永动一号】 / 1技能【扭矩甩臂】 / 2技能【watch out磁力棒】 / 3技能【牛顿也笑了】
+// ═══════════════════════════════════════════════════════════════════════════
+const MAGP = Se.magnet.passive.values,
+  mgHitsBuf = [];
+let mgStickSeq = 1;
+
+function mgPointSegDist(px, py, ax, ay, bx, by) {
+  const vx = bx - ax,
+    vy = by - ay,
+    lenSq = vx * vx + vy * vy;
+  if (lenSq < 1e-6) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+function mgRemoveZone(sim, z) {
+  if (!z || z.dead) return;
+  z.dead = !0;
+}
+
+function mgClearCorpse(sim, unit) {
+  const c = unit.h._mgCorpse;
+  if (!c) return;
+  if (c.hasObs) {
+    sim.nav.removeObstacle(c.obsId);
+    c.hasObs = !1;
+  }
+  if (c.zone) {
+    mgRemoveZone(sim, c.zone);
+    c.zone = null;
+  }
+  if (c.targetId >= 0) {
+    const tgt = sim.byId.get(c.targetId);
+    if (tgt) {
+      Va(sim, tgt, "magnet_red_mark", `magnet_red_${unit.id}`);
+      Va(sim, tgt, "slow", `magnet_corpse_slow_${unit.id}`);
+    }
+  }
+  c.active = !1;
+  unit.h._mgCorpse = null;
+}
+
+function mgStopSpin(sim, unit) {
+  const sp = unit.h._mgSpin;
+  if (!sp) return;
+  sp.active = !1;
+  if (sp.ringZone) {
+    mgRemoveZone(sim, sp.ringZone);
+    sp.ringZone = null;
+  }
+  unit.h._mgSpin = null;
+  Ba(unit, "magnet_s1_spin") && Va(sim, unit, "magnet_s1_spin");
+}
+
+function mgHasStickOn(unit, targetId) {
+  const list = unit.h._mgSticks;
+  if (!list || list.length === 0) return !1;
+  for (let i = 0; i < list.length; i++) {
+    const st = list[i];
+    if (st.state === "attached" && st.targetId === targetId) return !0;
+  }
+  return !1;
+}
+
+function mgSyncVictimStickDebuff(sim, unit, victim) {
+  if (!victim || !victim.alive) return;
+  const list = unit.h._mgSticks;
+  let maxLeft = 0;
+  if (list) {
+    for (let i = 0; i < list.length; i++) {
+      const st = list[i];
+      if (st.state === "attached" && st.targetId === victim.id) {
+        const left = st.expireAt - sim.state.time;
+        if (left > maxLeft) maxLeft = left;
+      }
+    }
+  }
+  const key = `magnet_stick_${unit.id}`;
+  if (maxLeft > 0.04) {
+    Wn(sim, victim, "magnet_stick_debuff", {
+      duration: maxLeft,
+      sourceId: unit.id,
+      key,
+      merge: "replace",
+    });
+  } else {
+    Va(sim, victim, "magnet_stick_debuff", key);
+  }
+}
+
+function mgSyncSticksOutBuff(sim, unit) {
+  const list = unit.h._mgSticks;
+  let maxLeft = 0;
+  if (list && list.length > 0) {
+    const now = sim.state.time;
+    for (let i = 0; i < list.length; i++) {
+      const left = list[i].expireAt - now;
+      if (left > maxLeft) maxLeft = left;
+    }
+  }
+  const hadSticks = Ba(unit, "magnet_sticks_out");
+  if (maxLeft > 0.04 && unit.alive) {
+    Wn(sim, unit, "magnet_sticks_out", {
+      duration: maxLeft,
+      sourceId: unit.id,
+      key: "magnet_sticks_out",
+      merge: "replace",
+    });
+  } else {
+    hadSticks && Va(sim, unit, "magnet_sticks_out");
+    Ba(unit, "magnet_s2_pull") && Va(sim, unit, "magnet_s2_pull");
+    // 所有磁力棒消失/全部回收后，才按回收返还比例正式进入 2 技能冷却
+    if (hadSticks || unit.h._mgS2CdMax > 0) {
+      const sk2 = unit.skills.s2;
+      if (sk2 && sk2.level > 0) {
+        const s2Def = Se.magnet.skills.s2,
+          s2Lv = Math.max(1, sk2.level),
+          baseCd = unit.h._mgS2CdMax || sk2.cdMax || s2Def.cooldown[s2Lv - 1] * (1 - unit.stats.cdr),
+          refund = Math.min(2, unit.h._mgS2RefundCount || 0) * Nh(s2Def, "refundPct", s2Lv),
+          finalCd = Math.max(0.5, baseCd * Math.max(0.1, 1 - refund));
+        sk2.cdMax = baseCd;
+        sk2.cd = finalCd;
+      }
+      unit.h._mgS2CdMax = 0;
+      unit.h._mgS2RefundCount = 0;
+    }
+  }
+}
+
+function mgAttachStick(sim, unit, st, target) {
+  const left = st.expireAt - sim.state.time;
+  if (left <= 0.02 || !target || !target.alive) return;
+  if (st.zone) {
+    mgRemoveZone(sim, st.zone);
+    st.zone = null;
+  }
+  st.state = "attached";
+  st.targetId = target.id;
+  st.pos.x = target.pos.x;
+  st.pos.y = target.pos.y;
+  zh(sim, unit, target, st.hitDmg, "physical", "s2");
+  if (target.alive) {
+    mgSyncVictimStickDebuff(sim, unit, target);
+    ds(sim, "magnet_stick_attach", target.pos, unit.team, { unitId: unit.id, targetId: target.id });
+  }
+}
+
+function mgReleaseUltVictim(sim, caster, vid) {
+  const v = sim.byId.get(vid);
+  if (!v) return;
+  Va(sim, v, "magnet_ult_victim", `magnet_ult_${caster.id}`);
+  if (v.alive) {
+    const ang = (vid * 2.39996) % (Math.PI * 2),
+      tx = v.pos.x + Math.cos(ang) * 0.45,
+      ty = v.pos.y + Math.sin(ang) * 0.45;
+    Xj(sim, v, { x: tx, y: ty });
+  }
+}
+
+function mgCancelUlt(sim, unit) {
+  const u = unit.h._mgUlt;
+  if (!u) return;
+  u.active = !1;
+  for (const vid of u.victimIds) mgReleaseUltVictim(sim, unit, vid);
+  u.victimIds.clear();
+  if (u.zone) {
+    mgRemoveZone(sim, u.zone);
+    u.zone = null;
+  }
+  unit.h._mgUlt = null;
+  Ba(unit, "magnet_ult") && Va(sim, unit, "magnet_ult");
+  Ba(unit, "magnet_ult_sky") && Va(sim, unit, "magnet_ult_sky");
+}
+
+function mgCaptureStuckEnemies(sim, unit, u) {
+  const list = unit.h._mgSticks;
+  if (!list || list.length === 0) return;
+  const remDur = Math.max(0.15, u.landAt - sim.state.time + 0.1);
+  for (let i = 0; i < list.length; i++) {
+    const st = list[i];
+    if (st.state !== "attached" || st.targetId < 0 || u.victimIds.has(st.targetId)) continue;
+    const v = sim.byId.get(st.targetId);
+    if (!v || !v.alive || v.kind !== "hero" || v.team === unit.team) continue;
+    if (v.rt.unstoppable || v.rt.untargetable) continue;
+    u.victimIds.add(v.id);
+    if (v.rt.dash) iu(sim, v, "interrupted");
+    Hl(v);
+    Wn(sim, v, "magnet_ult_victim", {
+      duration: remDur,
+      sourceId: unit.id,
+      key: `magnet_ult_${unit.id}`,
+      merge: "replace",
+    });
+    ds(sim, "magnet_stick_attach", v.pos, unit.team, { unitId: unit.id, targetId: v.id });
+  }
+}
+
+function mgTickSticks(sim, unit, dt, allowPull) {
+  const list = unit.h._mgSticks;
+  if (!list || list.length === 0) {
+    if (Ba(unit, "magnet_sticks_out") || Ba(unit, "magnet_s2_pull") || unit.h._mgS2CdMax > 0) {
+      mgSyncSticksOutBuff(sim, unit);
+    }
+    return;
+  }
+  const now = sim.state.time,
+    s2Def = Se.magnet.skills.s2,
+    s2Lv = Math.max(1, unit.skills.s2.level || 1),
+    pullPct = Nh(s2Def, "pullPct", s2Lv),
+    refundPct = Nh(s2Def, "refundPct", s2Lv),
+    pickupR = Nh(s2Def, "pickupRadius", s2Lv),
+    pullSpeed = unit.stats.moveSpeed * pullPct,
+    pulling =
+      allowPull &&
+      !!unit.h._mgPullHeld &&
+      unit.alive &&
+      !unit.rt.stunned &&
+      !unit.rt.silenced &&
+      !Ba(unit, "magnet_ult");
+
+  if (pulling) {
+    Wn(sim, unit, "magnet_s2_pull", {
+      duration: 0.18,
+      sourceId: unit.id,
+      key: "magnet_s2_pull",
+      merge: "replace",
+    });
+    if (now - (unit.h._mgPullSfxAt ?? -99) >= 0.42) {
+      unit.h._mgPullSfxAt = now;
+      sim.fx("magnet_pull", unit.pos, unit.team, { unitId: unit.id });
+    }
+  } else if (Ba(unit, "magnet_s2_pull")) {
+    Va(sim, unit, "magnet_s2_pull");
+  }
+
+  const pulledVictims = new Set();
+  let changed = !1;
+
+  for (let i = list.length - 1; i >= 0; i--) {
+    const st = list[i];
+    if (now >= st.expireAt) {
+      if (st.zone) {
+        mgRemoveZone(sim, st.zone);
+        st.zone = null;
+      }
+      const oldTid = st.targetId;
+      list.splice(i, 1);
+      changed = !0;
+      if (oldTid >= 0) {
+        const v = sim.byId.get(oldTid);
+        v && mgSyncVictimStickDebuff(sim, unit, v);
+      }
+      continue;
+    }
+
+    if (st.state === "flying") {
+      const step = Math.min(st.travelLeft, st.speed * dt);
+      const nx = st.pos.x + st.dir.x * step,
+        ny = st.pos.y + st.dir.y * step;
+      let blocked = !1;
+      if (!sim.nav.isFree(nx, ny, 0.25)) {
+        blocked = !0;
+      } else {
+        st.pos.x = nx;
+        st.pos.y = ny;
+        st.travelLeft -= step;
+        if (st.zone) {
+          st.zone.pos.x = st.pos.x;
+          st.zone.pos.y = st.pos.y;
+        }
+      }
+      // 飞行途中碰撞首个敌人立刻黏附（英雄优先）
+      const cnt = sim.grid.query(st.pos.x, st.pos.y, 1.5, mgHitsBuf);
+      let hitHero = null,
+        hitOther = null,
+        bestHd = 1e9,
+        bestOd = 1e9;
+      for (let k = 0; k < cnt; k++) {
+        const u = mgHitsBuf[k];
+        if (!Ui(unit, u) || Ss(u)) continue;
+        const d = Math.hypot(u.pos.x - st.pos.x, u.pos.y - st.pos.y);
+        if (d <= 0.78 + u.radius) {
+          if (u.kind === "hero") {
+            if (d < bestHd) ((bestHd = d), (hitHero = u));
+          } else if (d < bestOd) {
+            ((bestOd = d), (hitOther = u));
+          }
+        }
+      }
+      const hit = hitHero || hitOther;
+      if (hit) {
+        mgAttachStick(sim, unit, st, hit);
+        changed = !0;
+        continue;
+      }
+      if (blocked || st.travelLeft <= 0.02) {
+        st.state = "ground";
+        if (!st.zone) {
+          st.zone = Zo(sim, {
+            visual: "magnet_stick_zone",
+            owner: unit,
+            pos: Cs(st.pos),
+            radius: 1.15,
+            duration: Math.max(0.1, st.expireAt - now),
+          });
+        } else {
+          st.zone.pos.x = st.pos.x;
+          st.zone.pos.y = st.pos.y;
+        }
+      }
+      continue;
+    }
+
+    if (st.state === "ground") {
+      if (pulling) {
+        const dx = unit.pos.x - st.pos.x,
+          dy = unit.pos.y - st.pos.y,
+          dist = Math.hypot(dx, dy);
+        if (dist <= pickupR) {
+          // 记录回收枚数，待磁力棒全部结束后结算返还冷却
+          if (st.zone) {
+            mgRemoveZone(sim, st.zone);
+            st.zone = null;
+          }
+          list.splice(i, 1);
+          changed = !0;
+          unit.h._mgS2RefundCount = (unit.h._mgS2RefundCount || 0) + 1;
+          const sk2 = unit.skills.s2;
+          if (sk2 && sk2.cd > 0) {
+            const baseMax = sk2.cdMax > 0 ? sk2.cdMax : s2Def.cooldown[Math.max(0, s2Lv - 1)];
+            sk2.cd = Math.max(0, sk2.cd - baseMax * refundPct);
+          }
+          ds(sim, "magnet_stick_recover", unit.pos, unit.team, { unitId: unit.id });
+          continue;
+        }
+        const moveStep = Math.min(dist, pullSpeed * dt);
+        st.pos.x += (dx / dist) * moveStep;
+        st.pos.y += (dy / dist) * moveStep;
+      }
+      if (st.zone) {
+        st.zone.pos.x = st.pos.x;
+        st.zone.pos.y = st.pos.y;
+      }
+      // 地面或被回收途中碰到敌方英雄（静止时也吸附非英雄）都会立刻黏住，且不刷新剩余时间
+      const cnt = sim.grid.query(st.pos.x, st.pos.y, 1.65, mgHitsBuf);
+      let hitHero = null,
+        hitOther = null,
+        bestHd = 1e9,
+        bestOd = 1e9;
+      for (let k = 0; k < cnt; k++) {
+        const u = mgHitsBuf[k];
+        if (!Ui(unit, u) || Ss(u)) continue;
+        const d = Math.hypot(u.pos.x - st.pos.x, u.pos.y - st.pos.y);
+        if (d <= 0.85 + u.radius) {
+          if (u.kind === "hero") {
+            if (d < bestHd) ((bestHd = d), (hitHero = u));
+          } else if (!pulling && d < bestOd) {
+            ((bestOd = d), (hitOther = u));
+          }
+        }
+      }
+      const hit = hitHero || hitOther;
+      if (hit) {
+        mgAttachStick(sim, unit, st, hit);
+        changed = !0;
+      }
+      continue;
+    }
+
+    if (st.state === "attached") {
+      const v = sim.byId.get(st.targetId);
+      if (!v || !v.alive) {
+        list.splice(i, 1);
+        changed = !0;
+        continue;
+      }
+      st.pos.x = v.pos.x;
+      st.pos.y = v.pos.y;
+      // 吸附在敌方英雄身上时，按住 2 技能以吸取速度的 50% 将其拉向自己
+      if (
+        pulling &&
+        v.kind === "hero" &&
+        !pulledVictims.has(v.id) &&
+        !v.rt.untargetable &&
+        !v.rt.unstoppable &&
+        v.rt.dash === null
+      ) {
+        pulledVictims.add(v.id);
+        const dx = unit.pos.x - v.pos.x,
+          dy = unit.pos.y - v.pos.y,
+          dist = Math.hypot(dx, dy),
+          minStop = unit.radius + v.radius + 0.35;
+        if (dist > minStop) {
+          const step = Math.min(dist - minStop, pullSpeed * 0.5 * dt);
+          sim.nav.moveStraight(v.pos, dx / dist, dy / dist, step, v.rt.navR);
+          st.pos.x = v.pos.x;
+          st.pos.y = v.pos.y;
+        }
+      }
+    }
+  }
+
+  if (changed || list.length === 0) mgSyncSticksOutBuff(sim, unit);
+}
+
+function mgTickSpin(sim, unit, dt) {
+  const sp = unit.h._mgSpin;
+  if (!sp || !sp.active) return;
+  if (!unit.alive || unit.rt.stunned || Ba(unit, "magnet_ult") || !Ba(unit, "magnet_s1_spin")) {
+    mgStopSpin(sim, unit);
+    return;
+  }
+  const prevAng = sp.curAng,
+    prevVel = sp.angVel;
+  sp.angVel += sp.angAcc * dt;
+  const dAng = 0.5 * (prevVel + sp.angVel) * dt;
+  sp.curAng += dAng;
+  sp.swept += dAng;
+  if (sp.ringZone) {
+    sp.ringZone.pos.x = unit.pos.x;
+    sp.ringZone.pos.y = unit.pos.y;
+  }
+
+  const midAng = prevAng + dAng * 0.5,
+    ax = unit.pos.x,
+    ay = unit.pos.y,
+    bx1 = ax + Math.cos(midAng) * sp.outerR,
+    by1 = ay + Math.sin(midAng) * sp.outerR,
+    bx2 = ax + Math.cos(sp.curAng) * sp.outerR,
+    by2 = ay + Math.sin(sp.curAng) * sp.outerR;
+
+  const s1Def = Se.magnet.skills.s1,
+    baseDmg = Nh(s1Def, "damage", sp.lv),
+    adRatio = Nh(s1Def, "adRatio", sp.lv),
+    curHpRatio = Nh(s1Def, "curHpRatio", sp.lv),
+    stunDur = Nh(s1Def, "stun", sp.lv),
+    slowVal = Nh(s1Def, "slow", sp.lv),
+    slowDur = Nh(s1Def, "slowDur", sp.lv);
+
+  const cnt = sim.grid.query(ax, ay, sp.outerR + 1.5, mgHitsBuf);
+  let heroHit = null,
+    heroBestDist = -1;
+
+  for (let i = 0; i < cnt; i++) {
+    const u = mgHitsBuf[i];
+    if (!Ui(unit, u) || Ss(u)) continue;
+    const dist = Math.hypot(u.pos.x - ax, u.pos.y - ay);
+    if (dist > sp.outerR + u.radius + 0.35) continue;
+    const segD = Math.min(
+      mgPointSegDist(u.pos.x, u.pos.y, ax, ay, bx1, by1),
+      mgPointSegDist(u.pos.x, u.pos.y, ax, ay, bx2, by2),
+    );
+    if (segD > 0.78 + u.radius) continue;
+
+    if (u.kind !== "hero") {
+      // 小兵与野怪不会使旋转停下，造成减半伤害
+      if (!sp.hitNonHeroes.has(u.id)) {
+        sp.hitNonHeroes.add(u.id);
+        const dmg = (baseDmg + unit.stats.ad * adRatio + Math.min(u.hp, 3600) * curHpRatio) * 0.5;
+        zh(sim, unit, u, dmg, "physical", "s1");
+        ds(sim, "magnet_s1_light", u.pos, unit.team, { unitId: unit.id, targetId: u.id });
+      }
+    } else if (dist > heroBestDist) {
+      heroBestDist = dist;
+      heroHit = u;
+    }
+  }
+
+  if (heroHit) {
+    const dist = heroBestDist,
+      fullDmg = baseDmg + unit.stats.ad * adRatio + heroHit.hp * curHpRatio,
+      isOuter = dist >= sp.innerR - heroHit.radius * 0.35,
+      isHeavy = isOuter && sp.swept >= Math.PI;
+    if (isHeavy) {
+      zh(sim, unit, heroHit, fullDmg, "physical", "s1");
+      heroHit.alive && Gj(sim, heroHit, stunDur, unit);
+      ds(sim, "magnet_s1_heavy", heroHit.pos, unit.team, { unitId: unit.id, targetId: heroHit.id });
+      sim.fx("magnet_slam", heroHit.pos, unit.team, { unitId: unit.id });
+    } else {
+      zh(sim, unit, heroHit, fullDmg * 0.5, "physical", "s1");
+      heroHit.alive &&
+        Wn(sim, heroHit, "slow", { duration: slowDur, value: slowVal, sourceId: unit.id, key: "magnet_s1_slow" });
+      ds(sim, "magnet_s1_light", heroHit.pos, unit.team, { unitId: unit.id, targetId: heroHit.id });
+    }
+    mgStopSpin(sim, unit);
+  }
+}
+
+function mgTickUlt(sim, unit, dt) {
+  const u = unit.h._mgUlt;
+  if (!u || !u.active) return;
+  if (!unit.alive) {
+    mgCancelUlt(sim, unit);
+    return;
+  }
+  const now = sim.state.time;
+  if (u.zone) {
+    u.zone.pos.x = unit.pos.x;
+    u.zone.pos.y = unit.pos.y;
+  }
+  // 升空阶段也持续捕捉刚被磁力棒黏住的敌方英雄
+  if (!u.inSky) {
+    mgCaptureStuckEnemies(sim, unit, u);
+    if (now >= u.untargetAt) {
+      u.inSky = !0;
+      Wn(sim, unit, "magnet_ult_sky", {
+        duration: Math.max(0.1, u.landAt - now + 0.05),
+        sourceId: unit.id,
+        key: "magnet_ult_sky",
+        merge: "replace",
+      });
+    }
+  }
+  // 维护所有被磁力棒吸上天的敌方英雄：解控或磁力棒到期即提前脱离
+  for (const vid of Array.from(u.victimIds)) {
+    const v = sim.byId.get(vid);
+    const escaped =
+      !v ||
+      !v.alive ||
+      v.rt.unstoppable ||
+      !Ba(v, "magnet_ult_victim") ||
+      !mgHasStickOn(unit, vid);
+    if (escaped) {
+      u.victimIds.delete(vid);
+      if (v) mgReleaseUltVictim(sim, unit, vid);
+      continue;
+    }
+    // 快速吸到智慧磁铁正下方并随落点移动，绝望地被击飞且不可选取
+    const dx = unit.pos.x - v.pos.x,
+      dy = unit.pos.y - v.pos.y,
+      dist = Math.hypot(dx, dy);
+    if (dist > 0.08) {
+      const pullStep = Math.min(dist, 24 * dt);
+      v.pos.x += (dx / dist) * pullStep;
+      v.pos.y += (dy / dist) * pullStep;
+    }
+    v.facing += 9.5 * dt;
+  }
+
+  // 4 秒到期：落地猛砸！
+  if (now >= u.landAt) {
+    const captured = new Set(u.victimIds);
+    u.active = !1;
+    if (u.zone) {
+      mgRemoveZone(sim, u.zone);
+      u.zone = null;
+    }
+    unit.h._mgUlt = null;
+    Ba(unit, "magnet_ult") && Va(sim, unit, "magnet_ult");
+    Ba(unit, "magnet_ult_sky") && Va(sim, unit, "magnet_ult_sky");
+
+    // 先解除被俘获敌人的不可选取，确保落地猛砸必定命中并触发暴击
+    for (const vid of captured) {
+      const v = sim.byId.get(vid);
+      if (!v) continue;
+      Va(sim, v, "magnet_ult_victim", `magnet_ult_${unit.id}`);
+      if (v.alive) {
+        const ang = (vid * 2.39996) % (Math.PI * 2);
+        Xj(sim, v, { x: unit.pos.x + Math.cos(ang) * 0.65, y: unit.pos.y + Math.sin(ang) * 0.65 });
+      }
+    }
+
+    ds(sim, "magnet_ult_slam", unit.pos, unit.team, { unitId: unit.id, radius: u.radius });
+    sim.fx("magnet_slam", unit.pos, unit.team, { unitId: unit.id });
+
+    const slamBase = u.baseDmg + unit.stats.ad * u.adRatio;
+    const cnt = sim.grid.query(unit.pos.x, unit.pos.y, u.radius + 1.6, mgHitsBuf);
+    const hitDone = new Set();
+    for (let i = 0; i < cnt; i++) {
+      const foe = mgHitsBuf[i];
+      if (!Ui(unit, foe) || Ss(foe) || hitDone.has(foe.id)) continue;
+      const d = Math.hypot(foe.pos.x - unit.pos.x, foe.pos.y - unit.pos.y);
+      if (d > u.radius + foe.radius && !captured.has(foe.id)) continue;
+      hitDone.add(foe.id);
+      if (captured.has(foe.id)) {
+        // 被磁力棒吸上天的敌方英雄落地吃暴击猛砸
+        Bo(sim, unit, foe, slamBase * u.critMult, "physical", "skill", "ult", !0);
+        foe.alive && yS(sim, foe, u.victimKnockup, unit);
+      } else {
+        zh(sim, unit, foe, slamBase, "physical", "ult");
+        foe.alive && yS(sim, foe, u.knockup, unit);
+      }
+    }
+    // 消耗被猛砸暴击目标身上的磁力棒
+    if (captured.size > 0 && unit.h._mgSticks) {
+      const list = unit.h._mgSticks;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const st = list[i];
+        if (st.state === "attached" && captured.has(st.targetId)) {
+          const v = sim.byId.get(st.targetId);
+          list.splice(i, 1);
+          v && mgSyncVictimStickDebuff(sim, unit, v);
+        }
+      }
+      mgSyncSticksOutBuff(sim, unit);
+    }
+  }
+}
+
+function mgTickCorpse(sim, unit, dt) {
+  const c = unit.h._mgCorpse;
+  if (!c || !c.active) return;
+  const tgt = sim.byId.get(c.targetId);
+  if (!tgt || !tgt.alive) {
+    mgClearCorpse(sim, unit);
+    return;
+  }
+  // 永动一号移速：40% 自身基础移速 + 20% 敌人基础移速
+  const selfBaseMs = unit.rt.base?.moveSpeed || unit.h.def.base.moveSpeed || 5.45,
+    foeBaseMs = tgt.rt.base?.moveSpeed || tgt.h.def?.base?.moveSpeed || 5.4,
+    chaseSpd = selfBaseMs * MAGP.selfPct + foeBaseMs * MAGP.foePct;
+  // 追着击杀者屁股贴身挡路
+  const aimX = tgt.pos.x - Math.cos(tgt.facing) * 0.95,
+    aimY = tgt.pos.y - Math.sin(tgt.facing) * 0.95,
+    dx = aimX - unit.pos.x,
+    dy = aimY - unit.pos.y,
+    dist = Math.hypot(dx, dy);
+
+  if (dist > 0.12) {
+    // 暂时移开自己的阻挡圆再沿地图通行网追过去，避免把自己卡住
+    if (c.hasObs) {
+      sim.nav.removeObstacle(c.obsId);
+      c.hasObs = !1;
+    }
+    const step = Math.min(dist, chaseSpd * dt);
+    sim.nav.moveStraight(unit.pos, dx / dist, dy / dist, step, unit.rt.navR);
+    unit.facing = Math.atan2(tgt.pos.y - unit.pos.y, tgt.pos.x - unit.pos.x);
+  }
+  // 重新印上可移动阻碍地形（每隔 3 帧或移动超 0.25m 刷新一次导航障碍，保证寻路和硬挡路都生效）
+  c.obsTick = (c.obsTick || 0) + 1;
+  if (!c.hasObs || c.obsTick >= 3 || Math.hypot(unit.pos.x - c.obsX, unit.pos.y - c.obsY) >= 0.25) {
+    c.obsTick = 0;
+    if (c.hasObs) sim.nav.removeObstacle(c.obsId);
+    sim.nav.addObstacle(c.obsId, unit.pos.x, unit.pos.y, 0.9, "magnet_corpse");
+    c.obsX = unit.pos.x;
+    c.obsY = unit.pos.y;
+    c.hasObs = !0;
+  }
+  if (c.zone) {
+    c.zone.pos.x = unit.pos.x;
+    c.zone.pos.y = unit.pos.y;
+  }
+  // 继承被追目标的视野可见性，让击杀者与队友清楚看到这台缠人的永动机
+  unit.visible[0] = tgt.visible[0];
+  unit.visible[1] = tgt.visible[1];
+
+  // 硬体积挡路：把贴近尸体的敌方单位推到尸体阻挡圆外（不造成伤害，纯挡路）
+  const bodyR = 0.96,
+    cnt = sim.grid.query(unit.pos.x, unit.pos.y, bodyR + 1.5, mgHitsBuf);
+  for (let i = 0; i < cnt; i++) {
+    const u = mgHitsBuf[i];
+    if (!u.alive || Ss(u) || u.team === unit.team || u.rt.untargetable || u.rt.dash !== null) continue;
+    const ox = u.pos.x - unit.pos.x,
+      oy = u.pos.y - unit.pos.y,
+      d = Math.hypot(ox, oy),
+      need = bodyR + u.radius + 0.08;
+    if (d < need) {
+      const nx = d > 1e-4 ? ox / d : Math.cos(tgt.facing),
+        ny = d > 1e-4 ? oy / d : Math.sin(tgt.facing),
+        push = need - d;
+      sim.nav.moveStraight(u.pos, nx, ny, push, u.rt.navR);
+    }
+  }
+
+  // 击杀者靠近尸体会被减速
+  const killerDist = Math.hypot(tgt.pos.x - unit.pos.x, tgt.pos.y - unit.pos.y);
+  if (killerDist <= MAGP.slowRadius + tgt.radius) {
+    Wn(sim, tgt, "slow", {
+      duration: 0.35,
+      value: MAGP.slow,
+      sourceId: unit.id,
+      key: `magnet_corpse_slow_${unit.id}`,
+      merge: "replace",
+    });
+  }
+}
+
+tu("magnet", {
+  onTick(sim, unit, dt) {
+    mgTickSpin(sim, unit, dt);
+    mgTickSticks(sim, unit, dt, !0);
+    mgTickUlt(sim, unit, dt);
+  },
+  onDeadTick(sim, unit, dt) {
+    mgTickSticks(sim, unit, dt, !1);
+    mgTickCorpse(sim, unit, dt);
+  },
+  onDeath(sim, unit, killer) {
+    unit.h._mgPullHeld = !1;
+    mgStopSpin(sim, unit);
+    mgCancelUlt(sim, unit);
+    mgClearCorpse(sim, unit);
+    // 死亡后丢出红磁铁粘住击杀者（若击杀者是塔/小兵，则粘住 18 米内最近的敌方英雄）
+    let target =
+      killer && killer.kind === "hero" && killer.team !== unit.team && killer.alive ? killer : null;
+    if (!target) {
+      let bestD = 18;
+      for (let i = 0; i < sim.heroes.length; i++) {
+        const h = sim.heroes[i];
+        if (!h.alive || h.team === unit.team) continue;
+        const d = Math.hypot(h.pos.x - unit.pos.x, h.pos.y - unit.pos.y);
+        if (d < bestD) ((bestD = d), (target = h));
+      }
+    }
+    if (!target) return;
+    const dur = Math.max(2, unit.respawnIn || 8),
+      obsId = `mg_corpse_${unit.id}`;
+    Wn(sim, target, "magnet_red_mark", {
+      duration: dur,
+      sourceId: unit.id,
+      key: `magnet_red_${unit.id}`,
+      merge: "replace",
+    });
+    const zone = Zo(sim, {
+      visual: "magnet_corpse_zone",
+      owner: unit,
+      pos: Cs(unit.pos),
+      radius: MAGP.slowRadius,
+      duration: dur,
+    });
+    sim.nav.addObstacle(obsId, unit.pos.x, unit.pos.y, 0.9, "magnet_corpse");
+    unit.h._mgCorpse = {
+      active: !0,
+      targetId: target.id,
+      obsId,
+      zone,
+      obsX: unit.pos.x,
+      obsY: unit.pos.y,
+      hasObs: !0,
+      obsTick: 0,
+    };
+    ds(sim, "magnet_corpse_start", unit.pos, unit.team, { unitId: unit.id, targetId: target.id });
+    ds(sim, "magnet_stick_throw", unit.pos, unit.team, { unitId: unit.id, from: Cs(unit.pos), to: Cs(target.pos) });
+  },
+  onSpawn(sim, unit) {
+    unit.h._mgPullHeld = !1;
+    mgClearCorpse(sim, unit);
+  },
+});
+
+Oi("magnet", "s1", {
+  lockTime: 0.08,
+  cast(n) {
+    const { sim: t, caster: e } = n,
+      lv = n.level,
+      outerR = n.val("outerRadius"),
+      innerR = n.val("innerRadius"),
+      dur = n.val("duration"),
+      startAng = Math.atan2(n.dir.y, n.dir.x);
+    mgStopSpin(t, e);
+    // 较慢初角速度 0.65 + 角加速度 5.2 -> 起手厚重，顺时针旋转至 0.98s 时正好转过 180°（与地面警示圈转红同步）
+    e.h._mgSpin = {
+      active: !0,
+      startTime: t.state.time,
+      startAng,
+      curAng: startAng,
+      smoothAng: startAng,
+      smoothSwept: 0,
+      angVel0: 0.65,
+      angVel: 0.65,
+      angAcc: 5.2,
+      swept: 0,
+      innerR,
+      outerR,
+      lv,
+      ringZone: null,
+      hitNonHeroes: new Set(),
+    };
+    Wn(t, e, "magnet_s1_spin", {
+      duration: dur,
+      sourceId: e.id,
+      key: "magnet_s1_spin",
+      merge: "replace",
+      onExpire(sim, unit) {
+        mgStopSpin(sim, unit);
+      },
+      onRemove(sim, unit) {
+        mgStopSpin(sim, unit);
+      },
+    });
+  },
+});
+
+Oi("magnet", "s2", {
+  aimSpeed: $a("magnet", "s2", "speed"),
+  lockTime: 0.08,
+  canCast(sim, unit) {
+    return unit.h._mgSticks && unit.h._mgSticks.length > 0 ? "disabled" : null;
+  },
+  cast(n) {
+    const { sim: t, caster: e } = n,
+      lv = n.level,
+      range = n.val("range"),
+      speed = n.val("speed"),
+      stickDur = n.val("stickDur"),
+      hitDmg = n.val("hitDmg") + e.stats.ad * n.val("adRatio"),
+      baseAng = Math.atan2(n.dir.y, n.dir.x),
+      spread = 0.27;
+    if (!e.h._mgSticks) e.h._mgSticks = [];
+    // 磁力棒存在期间 2 技能暂不进入冷却，待全部收回或到期后再结算冷却
+    e.h._mgS2CdMax = e.skills.s2.cdMax;
+    e.h._mgS2RefundCount = 0;
+    e.skills.s2.cd = 0;
+    const org = { x: e.pos.x + n.dir.x * 0.9, y: e.pos.y + n.dir.y * 0.9 },
+      expireAt = t.state.time + stickDur;
+    for (const sign of [-1, 1]) {
+      const ang = baseAng + sign * spread,
+        dx = Math.cos(ang),
+        dy = Math.sin(ang);
+      const zone = Zo(t, {
+        visual: "magnet_stick_zone",
+        owner: e,
+        pos: Cs(org),
+        radius: 1.15,
+        duration: stickDur,
+      });
+      const st = {
+        id: mgStickSeq++,
+        state: "flying",
+        pos: Cs(org),
+        dir: { x: dx, y: dy },
+        speed,
+        travelLeft: range,
+        expireAt,
+        maxDur: stickDur,
+        lv,
+        hitDmg,
+        targetId: -1,
+        zone,
+      };
+      e.h._mgSticks.push(st);
+      ds(t, "magnet_stick_throw", org, e.team, {
+        unitId: e.id,
+        from: Cs(org),
+        to: { x: org.x + dx * range, y: org.y + dy * range },
+      });
+    }
+    mgSyncSticksOutBuff(t, e);
+  },
+});
+
+Oi("magnet", "ult", {
+  lockTime: 0.1,
+  cast(n) {
+    const { sim: t, caster: e } = n,
+      untargetAt = n.val("untargetAt"),
+      dur = n.val("duration"),
+      rad = n.val("radius"),
+      baseDmg = n.val("damage"),
+      adRatio = n.val("adRatio"),
+      critMult = n.val("critMult"),
+      knockup = n.val("knockup"),
+      victimKnockup = n.val("victimKnockup");
+    mgStopSpin(t, e);
+    e.h._mgPullHeld = !1;
+    Ba(e, "magnet_s2_pull") && Va(t, e, "magnet_s2_pull");
+    mgCancelUlt(t, e);
+    Hl(e);
+
+    const ultZone = Zo(t, {
+      visual: "magnet_ult_zone",
+      owner: e,
+      pos: Cs(e.pos),
+      radius: rad,
+      duration: dur,
+    });
+    const u = {
+      active: !0,
+      startTime: t.state.time,
+      untargetAt: t.state.time + untargetAt,
+      landAt: t.state.time + dur,
+      inSky: !1,
+      radius: rad,
+      baseDmg,
+      adRatio,
+      critMult,
+      knockup,
+      victimKnockup,
+      zone: ultZone,
+      victimIds: new Set(),
+    };
+    e.h._mgUlt = u;
+    Wn(t, e, "magnet_ult", {
+      duration: dur + 0.08,
+      sourceId: e.id,
+      key: "magnet_ult",
+      merge: "replace",
+    });
+    ds(t, "magnet_ult_launch", e.pos, e.team, { unitId: e.id, radius: rad });
+    mgCaptureStuckEnemies(t, e, u);
+  },
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 娃娃组装员 (doll) — 召唤师法师｜召唤发条木娃娃作战、拧发条超频、天线集火夹击、合体巨型木娃娃与二段自爆分裂
+// ══════════════════════════════════════════════════════════════════════════════
+const dlP = Se.doll.passive.values;
+
+function dlLiveDolls(sim, owner, opts = {}) {
+  const out = [];
+  if (!owner || !owner.h) return out;
+  const ids = owner.h._dlDolls;
+  if (!ids) return out;
+  for (let i = ids.length - 1; i >= 0; i--) {
+    const u = sim.byId.get(ids[i]);
+    if (!u || !u.alive || !u.summon || u.summon.ownerId !== owner.id) {
+      ids.splice(i, 1);
+      continue;
+    }
+    if (opts.onlySmall && u.summon.mega) continue;
+    if (opts.onlyMega && !u.summon.mega) continue;
+    out.push(u);
+  }
+  return out;
+}
+
+function dlGetMega(sim, owner) {
+  if (!owner || !owner.h || !(owner.h._dlMegaId > 0)) return null;
+  const u = sim.byId.get(owner.h._dlMegaId);
+  if (u && u.alive && u.summon && u.summon.mega && u.summon.ownerId === owner.id) return u;
+  owner.h._dlMegaId = -1;
+  return null;
+}
+
+function dlDropScrap(sim, owner, pos) {
+  if (!owner || owner.kind !== "hero") return;
+  const dropPos = Cs(pos);
+  sim.nav.nearestFree(dropPos.x, dropPos.y, 0.45, dropPos, 4);
+  const pickupR = dlP.pickupRadius;
+  let picked = !1;
+  Zo(sim, {
+    visual: "doll_scrap_zone",
+    owner,
+    pos: dropPos,
+    radius: 1.25,
+    duration: dlP.scrapLife,
+    tickInterval: 0.12,
+    firstTick: 0.08,
+    onTick(s, z) {
+      if (picked || !owner.alive) return;
+      const d = Math.hypot(owner.pos.x - z.pos.x, owner.pos.y - z.pos.y);
+      if (d <= pickupR) {
+        picked = !0;
+        owner.mana = Math.min(owner.stats.maxMana, owner.mana + owner.stats.maxMana * dlP.manaPct);
+        tq(owner, "s1", dlP.cdRefund);
+        tq(owner, "s2", dlP.cdRefund);
+        ds(s, "doll_scrap_pickup", z.pos, owner.team, { unitId: owner.id, to: Cs(owner.pos) });
+        Xk(s, z);
+      }
+    },
+  });
+}
+
+function dlStartUltCd(owner) {
+  if (!owner || !owner.skills || !owner.skills.ult) return;
+  const u = owner.skills.ult;
+  const cdMax = owner.h?._dlUltCdMax || u.cdMax || 38;
+  u.cdMax = cdMax;
+  if (u.cd <= 0.05) u.cd = cdMax;
+  owner.h._dlUltCdMax = 0;
+}
+
+function dlDetonateMega(sim, mega) {
+  const sm = mega.summon;
+  if (!sm || sm.detonated) return;
+  sm.detonated = !0;
+  const owner = sim.byId.get(sm.ownerId);
+  const pos = Cs(mega.pos);
+  const ultDef = Se.doll.skills.ult;
+  const lv = Math.max(1, sm.ultLv || (owner?.skills?.ult?.level || 1));
+  const boomRad = Nh(ultDef, "boomRadius", lv);
+  const boomBase = Nh(ultDef, "boomDmg", lv);
+  const boomAp = Nh(ultDef, "boomApRatio", lv);
+  const boomSlow = Nh(ultDef, "boomSlow", lv);
+  const boomSlowDur = Nh(ultDef, "boomSlowDur", lv);
+  const maxBonus = Nh(ultDef, "boomOverdriveMax", lv);
+  const stacks = am(mega, "doll_mega_overdrive");
+  const mult = 1 + Math.min(maxBonus, stacks * 0.06);
+  const dmg = (boomBase + (owner ? owner.stats.ap : 0) * boomAp) * mult;
+
+  if (owner) {
+    owner.h._dlMegaId = -1;
+    Ba(owner, "doll_mega_ready") && Va(sim, owner, "doll_mega_ready");
+    dlStartUltCd(owner);
+  }
+
+  ds(sim, "doll_mega_boom", pos, mega.team, { unitId: owner ? owner.id : mega.id, radius: boomRad });
+  const filter = ia(mega.team);
+  for (const foe of Pr(sim, pos, boomRad, filter)) {
+    if (owner) {
+      zh(sim, owner, foe, dmg, "magic", "ult");
+      foe.alive && tr(sim, foe, boomSlow, boomSlowDur, owner, "doll_mega_boom");
+    } else {
+      Bo(sim, mega, foe, dmg, "magic", "skill");
+    }
+  }
+
+  // 爆裂后向四周散射出 2~3 只满状态全新小木娃娃
+  if (owner && owner.alive) {
+    const spawnN = sm.absorbed >= 3 ? 3 : 2;
+    const baseAng = sim.rng.next() * Math.PI * 2;
+    for (let k = 0; k < spawnN; k++) {
+      const ang = baseAng + (k * Math.PI * 2) / spawnN;
+      const sp = { x: pos.x + Math.cos(ang) * 2.1, y: pos.y + Math.sin(ang) * 2.1 };
+      dlSpawnWooddoll(sim, owner, sp, { mega: !1, facing: ang });
+    }
+  }
+
+  if (mega.alive) {
+    sm.skipScrapOnDeath = !0;
+    nj(sim, mega, null);
+  }
+}
+
+function dlOnWooddollDeath(sim, u) {
+  const sm = u.summon;
+  if (!sm) return;
+  const owner = sim.byId.get(sm.ownerId);
+  if (sm.mega) {
+    if (!sm.detonated) {
+      dlDetonateMega(sim, u);
+    } else if (owner) {
+      owner.h._dlMegaId = -1;
+      Ba(owner, "doll_mega_ready") && Va(sim, owner, "doll_mega_ready");
+      dlStartUltCd(owner);
+    }
+  }
+  if (owner && !sm.skipScrapOnDeath) {
+    dlDropScrap(sim, owner, u.pos);
+  }
+}
+
+function dlPickTarget(sim, u, owner) {
+  const sm = u.summon;
+  const now = sim.state.time;
+  if (sm.focusTargetId >= 0 && now <= sm.focusUntil) {
+    const f = sim.byId.get(sm.focusTargetId);
+    if (f && f.alive && Ui(u, f) && Math.hypot(f.pos.x - u.pos.x, f.pos.y - u.pos.y) <= 13) return f;
+  }
+  if (owner && owner.alive && owner.targetId >= 0) {
+    const ot = sim.byId.get(owner.targetId);
+    if (ot && ot.alive && Ui(u, ot) && Math.hypot(ot.pos.x - u.pos.x, ot.pos.y - u.pos.y) <= 10.5) return ot;
+  }
+  const near = Pr(
+    sim,
+    u.pos,
+    sm.mega ? 10.5 : 8.8,
+    (v) =>
+      Ui(u, v) &&
+      (v.kind !== "monster" ||
+        (v.mon &&
+          v.mon.state !== 0 &&
+          (v.targetId === u.id || (owner && v.targetId === owner.id) || (owner && Math.hypot(v.pos.x - owner.pos.x, v.pos.y - owner.pos.y) <= 9.2)))),
+  );
+  let best = null,
+    bestScore = -1 / 0;
+  for (let i = 0; i < near.length; i++) {
+    const v = near[i];
+    const d = Math.hypot(v.pos.x - u.pos.x, v.pos.y - u.pos.y);
+    let score = -d;
+    if (v.kind === "hero") {
+      score += 8;
+      if (Ba(v, "doll_antenna_lock")) score += 10;
+      if (owner && v.targetId === owner.id) score += 5;
+    } else if (v.kind === "minion") {
+      score += 2;
+    } else if (v.kind === "monster") {
+      score += 3;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = v;
+    }
+  }
+  return best;
+}
+
+function dlStepCharge(sim, u, dt) {
+  const sm = u.summon;
+  const ch = sm.chargeObj;
+  if (!ch) return !1;
+  const owner = sim.byId.get(sm.ownerId);
+  if (ch.mode === "recall" && (!owner || !owner.alive)) {
+    sm.charging = !1;
+    sm.chargeObj = null;
+    return !1;
+  }
+  const tx = ch.mode === "recall" ? owner.pos.x : ch.toX;
+  const ty = ch.mode === "recall" ? owner.pos.y : ch.toY;
+  const dx = tx - u.pos.x;
+  const dy = ty - u.pos.y;
+  const dist = Math.hypot(dx, dy);
+  const step = Math.min(dist, ch.speed * dt);
+  if (dist > 0.05) {
+    const nx = dx / dist,
+      ny = dy / dist;
+    u.facing = Math.atan2(ny, nx);
+    const moved = sim.nav.moveStraight(u.pos, nx, ny, step, u.rt.navR);
+    u.rt.moved = !0;
+    const hitR = sm.mega ? 1.85 : 1.15;
+    const foes = Pr(sim, u.pos, hitR, ia(u.team, { structures: !1 }));
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      if (ch.hitSelf.has(f.id)) continue;
+      ch.hitSelf.add(f.id);
+      const prevCnt = ch.hitCounts.get(f.id) || 0;
+      const nextCnt = prevCnt + (sm.mega ? 2 : 1);
+      ch.hitCounts.set(f.id, nextCnt);
+      const dmg = prevCnt === 0 ? ch.damage : ch.damage * ch.extraMult;
+      if (owner) {
+        zh(sim, owner, f, dmg, "magic", "s2");
+        if (f.alive) {
+          tr(sim, f, ch.slow, ch.slowDur, owner, "doll_s2");
+          if (ch.mode === "recall") {
+            const kdx = f.pos.x - owner.pos.x,
+              kdy = f.pos.y - owner.pos.y,
+              kl = Math.hypot(kdx, kdy) || 1;
+            dW(sim, f, kdx / kl, kdy / kl, ch.knockback, 16);
+          } else if (nextCnt >= 2 && !ch.stunnedIds.has(f.id)) {
+            ch.stunnedIds.add(f.id);
+            Gj(sim, f, ch.stun, owner);
+            ds(sim, "doll_surround_stun", f.pos, u.team, { unitId: owner.id, targetId: f.id });
+          }
+        }
+      }
+      ds(sim, "doll_charge_hit", f.pos, u.team, { unitId: u.id, targetId: f.id });
+    }
+    ch.left -= Math.max(moved, step * 0.5);
+    if (moved < step * 0.25 && dist > 1.2) ch.stuckT += dt;
+    else ch.stuckT = 0;
+  }
+  const arrived = dist <= (ch.mode === "recall" ? 1.55 : 0.75) || ch.left <= 0 || ch.stuckT >= 0.22;
+  if (arrived) {
+    sm.charging = !1;
+    sm.chargeObj = null;
+    if (ch.mode === "recall" && owner && owner.alive) {
+      // 护主冲回脚下时撞开贴脸敌人并给主人叠盾提速
+      const closeFoes = Pr(sim, owner.pos, 2.7, ia(u.team, { structures: !1 }));
+      for (let i = 0; i < closeFoes.length; i++) {
+        const f = closeFoes[i];
+        if (!ch.hitSelf.has(f.id)) {
+          ch.hitSelf.add(f.id);
+          const prevCnt = ch.hitCounts.get(f.id) || 0;
+          ch.hitCounts.set(f.id, prevCnt + 1);
+          zh(sim, owner, f, prevCnt === 0 ? ch.damage : ch.damage * ch.extraMult, "magic", "s2");
+        }
+        if (f.alive) {
+          const kdx = f.pos.x - owner.pos.x,
+            kdy = f.pos.y - owner.pos.y,
+            kl = Math.hypot(kdx, kdy) || 1;
+          dW(sim, f, kdx / kl, kdy / kl, ch.knockback, 16);
+        }
+      }
+      const mult = sm.mega ? 1.5 : 1;
+      Wn(sim, owner, "shield", { duration: ch.shieldDur, value: ch.shield * mult, sourceId: owner.id });
+      Vj(sim, owner, ch.haste, ch.hasteDur, owner, "doll_s2_recall");
+      ds(sim, "doll_recall_shield", owner.pos, owner.team, { unitId: owner.id });
+    }
+  }
+  return !0;
+}
+
+function dlStepWooddoll(sim, u, dt) {
+  const sm = u.summon;
+  const now = sim.state.time;
+  const owner = sim.byId.get(sm.ownerId);
+
+  // 正在倒计时自爆（拧断发条）
+  if (sm.detonateAt > 0) {
+    Hl(u);
+    if (now >= sm.detonateAt) dlDetonateMega(sim, u);
+    return;
+  }
+
+  // 巨型木娃娃每秒叠一层发条过载
+  if (sm.mega && now >= sm.overdriveTick) {
+    sm.overdriveTick = now + 1.0;
+    Wn(sim, u, "doll_mega_overdrive", {
+      duration: Math.max(1.5, sm.expiresAt - now + 0.5),
+      stacks: 1,
+      maxStacks: 8,
+      sourceId: sm.ownerId,
+      key: "doll_overdrive",
+    });
+  }
+
+  // 持续时间耗尽
+  if (now >= sm.expiresAt) {
+    if (sm.mega) dlDetonateMega(sim, u);
+    else nj(sim, u, null);
+    return;
+  }
+
+  // 主人死亡且小木娃娃离得太远时照常打完残余发条，或继续守当前位置
+  $m(sim, u, dt);
+  if (u.rt.dash) {
+    py(sim, u, dt);
+    return;
+  }
+  if (u.rt.stunned || now < u.rt.lockUntil) return;
+
+  if (sm.chargeObj) {
+    dlStepCharge(sim, u, dt);
+    return;
+  }
+
+  // 距主人太远时自动瞬步拉回身边（避免卡死在另一条路）
+  if (owner && owner.alive) {
+    const od = Math.hypot(owner.pos.x - u.pos.x, owner.pos.y - u.pos.y);
+    if (od > 24) {
+      const ang = (u.id * 2.1) % (Math.PI * 2);
+      hy(sim, u, owner.pos.x + Math.cos(ang) * 2.2, owner.pos.y + Math.sin(ang) * 2.2);
+      return;
+    }
+  }
+
+  const tgt = dlPickTarget(sim, u, owner);
+  if (tgt) {
+    u.targetId = tgt.id;
+    Gm(sim, u, tgt, dt, !0);
+    return;
+  }
+
+  u.targetId = -1;
+  if (owner && owner.alive) {
+    const idx = owner.h?._dlDolls ? Math.max(0, owner.h._dlDolls.indexOf(u.id)) : 0;
+    const ang = owner.facing + Math.PI * 0.72 + idx * 1.15;
+    const gx = owner.pos.x + Math.cos(ang) * (sm.mega ? 2.7 : 2.3);
+    const gyPos = owner.pos.y + Math.sin(ang) * (sm.mega ? 2.7 : 2.3);
+    if (Math.hypot(gx - u.pos.x, gyPos - u.pos.y) > 1.25 && !u.rt.rooted) {
+      dy(sim, u, gx, gyPos, dt);
+    } else {
+      Hl(u);
+    }
+  }
+}
+
+function dlSpawnWooddoll(sim, owner, rawPos, opts = {}) {
+  const pos = Cs(rawPos);
+  const mega = !!opts.mega;
+  const absorbed = Math.max(1, opts.absorbed || 1);
+  const ultLv = Math.max(1, opts.ultLv || owner.skills?.ult?.level || 1);
+  const navR = mega ? 0.92 : 0.56;
+  sim.nav.nearestFree(pos.x, pos.y, navR, pos, 6);
+
+  if (!owner.h._dlDolls) owner.h._dlDolls = [];
+  if (!mega) {
+    const smalls = dlLiveDolls(sim, owner, { onlySmall: !0 });
+    while (smalls.length >= dlP.maxDolls) {
+      const oldest = smalls.shift();
+      if (oldest && oldest.alive) {
+        const s1Lv = Math.max(1, owner.skills?.s1?.level || 1);
+        const s1Def = Se.doll.skills.s1;
+        const popDmg = Nh(s1Def, "damage", s1Lv) + owner.stats.ap * Nh(s1Def, "apRatio", s1Lv);
+        ds(sim, "doll_assemble", oldest.pos, owner.team, { unitId: owner.id, radius: 2.1 });
+        for (const f of Pr(sim, oldest.pos, 2.1, ia(owner.team))) {
+          zh(sim, owner, f, popDmg, "magic", "s1");
+        }
+        nj(sim, oldest, null);
+      }
+    }
+  }
+
+  let maxHp, ad, armor, mr, attackSpeed, attackRange, moveSpeed, life, scale, cleaveRadius, bounty;
+  if (mega) {
+    const ultDef = Se.doll.skills.ult;
+    const extra = absorbed - 1;
+    const hpMult = 1 + extra * Nh(ultDef, "perDollHpPct", ultLv);
+    const dmgMult = 1 + extra * Nh(ultDef, "perDollDmgPct", ultLv);
+    maxHp = (Nh(ultDef, "megaHp", ultLv) + owner.stats.ap * Nh(ultDef, "megaHpApRatio", ultLv)) * hpMult;
+    ad = (Nh(ultDef, "megaDmg", ultLv) + owner.stats.ap * Nh(ultDef, "megaDmgApRatio", ultLv)) * dmgMult;
+    armor = 58 + owner.level * 5;
+    mr = 54 + owner.level * 4;
+    attackSpeed = 0.88;
+    attackRange = 2.45;
+    moveSpeed = 5.15;
+    life = Nh(ultDef, "megaDur", ultLv);
+    scale = 1.65 + extra * 0.24;
+    cleaveRadius = 2.9;
+    bounty = 45;
+  } else {
+    maxHp = dlP.dollBaseHp + dlP.dollHpPerLv * (owner.level - 1) + owner.stats.ap * dlP.dollHpApRatio;
+    ad = dlP.dollBaseDmg + dlP.dollDmgPerLv * (owner.level - 1) + owner.stats.ap * dlP.dollDmgApRatio;
+    armor = 26 + owner.level * 3;
+    mr = 26 + owner.level * 2.5;
+    attackSpeed = 0.96;
+    attackRange = 1.9;
+    moveSpeed = 5.2;
+    life = dlP.life;
+    scale = 0.74;
+    cleaveRadius = 0;
+    bounty = 15;
+  }
+
+  const u = createSummonUnit(sim, owner, pos, {
+    minionType: mega ? "wooddoll_mega" : "wooddoll",
+    radius: navR,
+    weight: mega ? 3.2 : 1.15,
+    maxHp,
+    ad,
+    armor,
+    mr,
+    attackSpeed,
+    attackRange,
+    moveSpeed,
+    facing: opts.facing ?? owner.facing,
+    dtype: "magic",
+    vsStructure: mega ? 0.85 : 0.72,
+    summon: {
+      ownerId: owner.id,
+      modelId: "wooddoll",
+      mega,
+      absorbed,
+      scale,
+      maxLife: life,
+      expiresAt: sim.state.time + life,
+      bounty,
+      cleaveRadius,
+      charging: !1,
+      chargeObj: null,
+      focusTargetId: -1,
+      focusUntil: 0,
+      detonateAt: 0,
+      detonated: !1,
+      skipScrapOnDeath: !1,
+      overdriveTick: sim.state.time + 1.0,
+      ultLv,
+      step: dlStepWooddoll,
+      onDeath: dlOnWooddollDeath,
+    },
+  });
+
+  sim.addUnit(u);
+  owner.h._dlDolls.push(u.id);
+  if (mega) owner.h._dlMegaId = u.id;
+  return u;
+}
+
+tu("doll", {
+  onSpawn(sim, owner) {
+    owner.h._dlDolls = [];
+    owner.h._dlMegaId = -1;
+    owner.h._dlUltCdMax = 0;
+    owner.h._dlFusingUntil = 0;
+    Ba(owner, "doll_mega_ready") && Va(sim, owner, "doll_mega_ready");
+  },
+  onTick(sim, owner) {
+    dlLiveDolls(sim, owner);
+    const mega = dlGetMega(sim, owner);
+    if (!mega && sim.state.time > (owner.h._dlFusingUntil || 0) && Ba(owner, "doll_mega_ready")) {
+      Va(sim, owner, "doll_mega_ready");
+      dlStartUltCd(owner);
+    }
+  },
+});
+
+Oi("doll", "s1", {
+  aimLead: 0.2,
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    const pos = Cs(n.targetPos);
+    const windupR = n.val("windupRadius");
+    const dolls = dlLiveDolls(t, e);
+    const nearby = dolls.filter((d) => Math.hypot(d.pos.x - pos.x, d.pos.y - pos.y) <= windupR + d.radius * 0.5);
+
+    if (nearby.length > 0) {
+      // 拧紧发条：范围内所有木娃娃回血、补满发条、进入超频并朝最近敌人头槌猛扑
+      const healPct = n.val("healPct");
+      const ocDur = n.val("overclockDur");
+      const bonkDmg = oa(n, "bonkDmg", { ap: "bonkApRatio" });
+      const slow = n.val("slow");
+      const slowDur = n.val("slowDur");
+      const filter = ia(e.team, { structures: !1 });
+      ds(t, "doll_windup", pos, e.team, { unitId: e.id, radius: windupR, from: Cs(e.pos) });
+      for (const d of nearby) {
+        if (!d.alive) continue;
+        xS(t, e, d, d.stats.maxHp * healPct, !0);
+        d.summon.expiresAt = t.state.time + d.summon.maxLife;
+        Wn(t, d, "doll_overclock", { duration: ocDur, sourceId: e.id, key: "doll_overclock", merge: "replace" });
+        const foes = Pr(t, d.pos, 4.8, filter);
+        let best = null,
+          bestD = 1 / 0;
+        for (const f of foes) {
+          const dist = Math.hypot(f.pos.x - d.pos.x, f.pos.y - d.pos.y);
+          const score = f.kind === "hero" ? dist - 1.5 : dist;
+          if (score < bestD) {
+            bestD = score;
+            best = f;
+          }
+        }
+        if (best) {
+          const dx = best.pos.x - d.pos.x,
+            dyPos = best.pos.y - d.pos.y,
+            dl = Math.hypot(dx, dyPos) || 1;
+          d.facing = Math.atan2(dyPos, dx);
+          const stepDist = Math.max(0, dl - (d.radius + best.radius + 0.35));
+          if (stepDist > 0.2) {
+            sim_moveDollLunge(t, d, dx / dl, dyPos / dl, Math.min(3.4, stepDist));
+          }
+          zh(t, e, best, bonkDmg, "magic", "s1");
+          best.alive && tr(t, best, slow, slowDur, e, "doll_s1_bonk");
+          ds(t, "doll_charge_hit", best.pos, e.team, { unitId: d.id, targetId: best.id });
+          d.summon.focusTargetId = best.id;
+          d.summon.focusUntil = t.state.time + 3.0;
+        }
+      }
+      return;
+    }
+
+    // 现拼一个：抛出一包木料零件呈抛物线飞往目标点，落地砸伤并拼出满发条小木娃娃
+    const dmg = oa(n, "damage", { ap: "apRatio" });
+    const rad = n.val("radius");
+    const dx = pos.x - e.pos.x,
+      dyPos = pos.y - e.pos.y,
+      dist = Math.hypot(dx, dyPos);
+    const flyT = dist < 0.8 ? 0.18 : Math.max(0.2, Math.min(0.46, dist / 20));
+    const flyRange = Math.max(0.45, dist);
+    const dir = dist > 1e-4 ? { x: dx / dist, y: dyPos / dist } : { x: Math.cos(e.facing), y: Math.sin(e.facing) };
+    Zo(t, { visual: "telegraph", owner: e, pos, radius: rad, duration: flyT });
+    my(t, {
+      owner: e,
+      visual: "doll_s1_pack",
+      from: Cs(e.pos),
+      dir,
+      speed: flyRange / flyT,
+      range: flyRange,
+      radius: 0.35,
+      filter: () => !1,
+      onEnd(s) {
+        if (!e.alive) return;
+        ds(s, "doll_assemble", pos, e.team, { unitId: e.id, radius: rad });
+        for (const f of Pr(s, pos, rad, ia(e.team))) {
+          zh(s, e, f, dmg, "magic", "s1");
+        }
+        dlSpawnWooddoll(s, e, pos, { mega: !1 });
+      },
+    });
+  },
+});
+
+function sim_moveDollLunge(sim, u, dx, dyPos, dist) {
+  sim.nav.moveStraight(u.pos, dx, dyPos, dist, u.rt.navR);
+  u.rt.moved = !0;
+}
+
+Oi("doll", "s2", {
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    const pos = Cs(n.targetPos);
+    const selfR = n.val("selfRadius");
+    const rad = n.val("radius");
+    const dmg = oa(n, "damage", { ap: "apRatio" });
+    const extraMult = n.val("extraHitMult");
+    const slow = n.val("slow");
+    const slowDur = n.val("slowDur");
+    const stun = n.val("stun");
+    const shield = oa(n, "shield", { ap: "shieldApRatio" });
+    const shieldDur = n.val("shieldDur");
+    const haste = n.val("haste");
+    const hasteDur = n.val("hasteDur");
+    const knockback = n.val("knockback");
+    const chargeSpeed = n.val("chargeSpeed");
+    const distToSelf = Math.hypot(pos.x - e.pos.x, pos.y - e.pos.y);
+    const isRecall = distToSelf <= selfR;
+    const dolls = dlLiveDolls(t, e);
+
+    ds(t, "doll_antenna_pulse", isRecall ? e.pos : pos, e.team, { unitId: e.id, radius: isRecall ? selfR : rad });
+
+    if (dolls.length === 0) {
+      // 场上暂无木娃娃时发出一圈微弱天线脉冲，避免完全空按
+      if (isRecall) {
+        Wn(t, e, "shield", { duration: shieldDur, value: shield * 0.65, sourceId: e.id });
+        Vj(t, e, haste * 0.7, hasteDur, e, "doll_s2_recall");
+        ds(t, "doll_recall_shield", e.pos, e.team, { unitId: e.id });
+      } else {
+        for (const f of Pr(t, pos, rad * 0.85, ia(e.team))) {
+          zh(t, e, f, dmg * 0.65, "magic", "s2");
+          f.alive && tr(t, f, slow, slowDur, e, "doll_s2");
+        }
+      }
+      return;
+    }
+
+    // 锁定目标区域内最靠近中心的敌方英雄
+    let focusHero = null;
+    if (!isRecall) {
+      let bestD = 1 / 0;
+      for (const f of Pr(t, pos, rad + 1.2, ia(e.team, { heroesOnly: !0 }))) {
+        const fd = Math.hypot(f.pos.x - pos.x, f.pos.y - pos.y);
+        if (fd < bestD) {
+          bestD = fd;
+          focusHero = f;
+        }
+      }
+      if (focusHero) {
+        Wn(t, focusHero, "doll_antenna_lock", { duration: 3.5, sourceId: e.id, key: "doll_antenna_lock", merge: "replace" });
+      }
+    }
+
+    const sharedHitCounts = new Map();
+    const sharedStunned = new Set();
+    for (let i = 0; i < dolls.length; i++) {
+      const d = dolls[i];
+      if (!d.alive) continue;
+      iu(t, d, "interrupted");
+      Hl(d);
+      const aimX = isRecall ? e.pos.x : focusHero ? focusHero.pos.x : pos.x;
+      const aimY = isRecall ? e.pos.y : focusHero ? focusHero.pos.y : pos.y;
+      const dist = Math.hypot(aimX - d.pos.x, aimY - d.pos.y);
+      d.summon.charging = !0;
+      d.summon.chargeObj = {
+        mode: isRecall ? "recall" : "attack",
+        toX: aimX,
+        toY: aimY,
+        speed: chargeSpeed,
+        left: Math.min(18, dist + 2.2),
+        stuckT: 0,
+        damage: dmg,
+        extraMult,
+        slow,
+        slowDur,
+        stun,
+        shield,
+        shieldDur,
+        haste,
+        hasteDur,
+        knockback,
+        hitSelf: new Set(),
+        hitCounts: sharedHitCounts,
+        stunnedIds: sharedStunned,
+      };
+      if (focusHero) {
+        d.summon.focusTargetId = focusHero.id;
+        d.summon.focusUntil = t.state.time + 4.0;
+      }
+    }
+  },
+});
+
+Oi("doll", "ult", {
+  aimLead: 0.25,
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    // 二段【拧断发条】：巨型木娃娃存活时立刻不耗蓝引爆
+    if (n.isRecast || Ba(e, "doll_mega_ready")) {
+      const mega = dlGetMega(t, e);
+      Va(t, e, "doll_mega_ready");
+      dlStartUltCd(e);
+      if (mega && mega.alive && !mega.summon.detonated) {
+        mega.summon.detonateAt = t.state.time + 0.3;
+        ds(t, "doll_windup", mega.pos, e.team, { unitId: e.id, radius: 3.4 });
+      }
+      return;
+    }
+
+    // 一段【合体大娃娃】：暂挂冷却，待巨型木娃娃引爆或死亡后再进入冷却
+    const prevMega = dlGetMega(t, e);
+    if (prevMega && prevMega.alive) dlDetonateMega(t, prevMega);
+
+    const pos = Cs(n.targetPos);
+    const rad = n.val("radius");
+    const slamDmg = oa(n, "slamDmg", { ap: "slamApRatio" });
+    const knockup = n.val("knockup");
+    const megaDur = n.val("megaDur");
+    const lv = n.level;
+
+    e.h._dlUltCdMax = e.skills.ult.cdMax;
+    e.h._dlFusingUntil = t.state.time + 0.36;
+    e.skills.ult.cd = 0;
+
+    // 吸收场上所有小木娃娃（不掉落废零件）
+    const smalls = dlLiveDolls(t, e, { onlySmall: !0 });
+    const absorbed = Math.max(1, smalls.length);
+    for (const s of smalls) {
+      ds(t, "doll_mega_fuse", pos, e.team, { unitId: e.id, from: Cs(s.pos), to: Cs(pos), radius: rad });
+      s.summon.skipScrapOnDeath = !0;
+      nj(t, s, null);
+    }
+    if (smalls.length === 0) {
+      ds(t, "doll_mega_fuse", pos, e.team, { unitId: e.id, from: Cs(e.pos), to: Cs(pos), radius: rad });
+    }
+
+    Zo(t, { visual: "doll_fuse_zone", owner: e, pos, radius: rad, duration: 0.34 });
+    Wn(t, e, "doll_mega_ready", { duration: megaDur + 0.65, sourceId: e.id, key: "doll_mega_ready", merge: "replace" });
+
+    Kj(t, 0.3, () => {
+      if (!e.alive) {
+        Ba(e, "doll_mega_ready") && Va(t, e, "doll_mega_ready");
+        dlStartUltCd(e);
+        return;
+      }
+      ds(t, "doll_assemble", pos, e.team, { unitId: e.id, radius: rad });
+      for (const f of Pr(t, pos, rad, ia(e.team))) {
+        zh(t, e, f, slamDmg, "magic", "ult");
+        f.alive && yS(t, f, knockup, e);
+      }
+      dlSpawnWooddoll(t, e, pos, { mega: !0, absorbed, ultLv: lv });
+    });
+  },
+});
+
+// ============================================================
+// 暴走骷髅 (skeleton) — 轻装复活刺客，四段血条 / 四种残躯 / 三技能闭环
+// ============================================================
+const skP = Se.skeleton.passive.values;
+const skS1 = Se.skeleton.skills.s1.values;
+const skS2 = Se.skeleton.skills.s2.values;
+const skUlt = Se.skeleton.skills.ult.values;
+
+function skRemnantLife(hero) {
+  const frac = Math.min(1, Math.max(0, ((hero.level || 1) - 1) / 14));
+  return skP.lifeMin + (skP.lifeMax - skP.lifeMin) * frac;
+}
+
+function skCaps(hero) {
+  const maxHp = hero.stats?.maxHp || Se.skeleton.base.hp;
+  const bonus = Math.min(skP.headBonusMax, skP.headBonusBase + Math.max(0, (hero.level || 1) - 1) * skP.headBonusPerLv);
+  const cap = Math.max(1, (maxHp - bonus) * 0.25);
+  return { cap, headCap: cap + bonus };
+}
+
+function skEnsure(hero) {
+  const { cap, headCap } = skCaps(hero);
+  if (!hero.skel) {
+    hero.skel = { head: headCap, body: cap, arm: cap, leg: cap, cap, headCap, state: 0 };
+  } else {
+    hero.skel.cap = cap;
+    hero.skel.headCap = headCap;
+  }
+  if (!hero.h._skRemnants) {
+    hero.h._skRemnants = { arm: [], leg: [], body: [], head: [] };
+  }
+  return hero.skel;
+}
+
+function skLiveRemnants(sim, hero, part = null) {
+  const map = hero.h._skRemnants;
+  if (!map) return [];
+  const parts = part ? [part] : ["arm", "leg", "body", "head"];
+  const out = [];
+  for (const pk of parts) {
+    const arr = map[pk];
+    if (!arr) continue;
+    const kept = [];
+    for (let i = 0; i < arr.length; i++) {
+      const u = sim.byId.get(arr[i]);
+      if (u && u.alive && u.summon && u.summon.skelPart === pk) {
+        kept.push(arr[i]);
+        out.push(u);
+      }
+    }
+    map[pk] = kept;
+  }
+  return out;
+}
+
+function skComputeVisualState(sk) {
+  const hasBody = sk.body > 0,
+    hasArm = sk.arm > 0,
+    hasLeg = sk.leg > 0;
+  if (!hasBody) return 4; // 胸腔没了必只剩头
+  if (!hasArm && !hasLeg) return 3; // 断手断腿有身子
+  if (!hasArm) return 1; // 只断一只手
+  if (!hasLeg) return 2; // 只断一条腿
+  return 0; // 健全
+}
+
+function skSyncState(sim, hero) {
+  const sk = skEnsure(hero);
+  const hasBody = sk.body > 0,
+    hasArm = sk.arm > 0,
+    hasLeg = sk.leg > 0,
+    hasArmBuff = Ba(hero, "skeleton_arm_buff");
+  const headOnly = !hasBody;
+  const prevState = sk.state;
+  sk.state = skComputeVisualState(sk);
+
+  let changed = prevState !== sk.state;
+  const setFlagBuff = (id, want) => {
+    const has = Ba(hero, id);
+    if (want && !has) {
+      Wn(sim, hero, id, { duration: 1 / 0, sourceId: hero.id, key: id, merge: "replace" });
+      changed = !0;
+    } else if (!want && has) {
+      Va(sim, hero, id);
+      changed = !0;
+    }
+  };
+  setFlagBuff("skeleton_head_roll", headOnly);
+  setFlagBuff("skeleton_no_arm", !headOnly && !hasArm && !hasArmBuff);
+  setFlagBuff("skeleton_no_leg", !headOnly && !hasLeg);
+  // 只剩脑袋形态：普通攻击切换为远程追踪火球，重新拼回胸腔则切回近战
+  if (hero.rt && hero.rt.atk) {
+    const wantVis = headOnly ? "skeleton_head_fireball" : null;
+    if (hero.rt.atk.visual !== wantVis) {
+      hero.rt.atk.visual = wantVis;
+      hero.rt.atk.projSpeed = headOnly ? skUlt.fireSpeed : 0;
+      hero.rt.atk.dtype = headOnly ? "magic" : "physical";
+    }
+  }
+  if (changed && hero.alive) _o(sim, hero);
+}
+
+function skStartS1Cd(hero, regrow = !1) {
+  const sk = hero.skills.s1;
+  const lv = Math.max(1, sk.level || 1);
+  const baseCd = regrow ? Nh(Se.skeleton.skills.s1, "regrowCd", lv) : Se.skeleton.skills.s1.cooldown[lv - 1];
+  sk.cdMax = baseCd * (1 - hero.stats.cdr);
+  sk.cd = sk.cdMax;
+}
+
+function skPickupRemnant(sim, owner, rem) {
+  if (!rem || !rem.alive || !owner || !owner.alive || !rem.summon) return !1;
+  // 所有残躯落地后至少 1.5 秒才能被捡起，防误拾也防无限秒捡不死
+  if (sim.state.time < (rem.summon.bornAt || 0) + skP.pickupDelay) return !1;
+  const part = rem.summon.skelPart;
+  const sk = skEnsure(owner);
+  if (part === "head") {
+    rem.summon.pickedUp = !0;
+    nj(sim, rem, null);
+    Wn(sim, owner, "skeleton_invuln", {
+      duration: skUlt.invulnDur,
+      sourceId: owner.id,
+      key: "skeleton_invuln",
+      merge: "replace",
+    });
+    ds(sim, "skeleton_invuln_burst", owner.pos, owner.team, { unitId: owner.id, radius: 2.2 });
+    return !0;
+  }
+  // 没胸腔时不能直接装手脚；拎着拆下来的手臂时不吞地上的手臂残躯
+  if ((part === "arm" || part === "leg") && sk.body <= 0) return !1;
+  if (part === "arm" && Ba(owner, "skeleton_arm_buff")) return !1;
+  if (sk[part] > 0) return !1;
+  const remHp = Math.max(1, rem.hp);
+  const remShield = Math.max(0, rem.shield || 0);
+  rem.summon.pickedUp = !0;
+  nj(sim, rem, null);
+
+  const cap = sk.cap;
+  const toPart = Math.min(cap, remHp);
+  const overflowHp = Math.max(0, remHp - cap);
+  sk[part] = toPart;
+  owner.hp = sk.head + sk.body + sk.arm + sk.leg;
+  toPart >= 1 && sim.emit({ type: "heal", targetId: owner.id, amount: toPart, pos: Cs(owner.pos) });
+
+  const totalShield = remShield + overflowHp;
+  if (totalShield > 1) {
+    Wn(sim, owner, "shield", {
+      duration: skP.overflowShieldDur,
+      value: totalShield,
+      sourceId: owner.id,
+      key: "skeleton_bone_shield",
+      merge: "replace",
+    });
+    Wn(sim, owner, "skeleton_bone_shield", {
+      duration: skP.overflowShieldDur,
+      sourceId: owner.id,
+      key: "skeleton_bone_shield",
+      merge: "replace",
+    });
+  }
+  ds(sim, "skeleton_pickup", owner.pos, owner.team, { unitId: owner.id, from: Cs(rem.pos) });
+  skSyncState(sim, owner);
+  return !0;
+}
+
+function skStepRemnant(sim, u, dt) {
+  const sm = u.summon;
+  const now = sim.state.time;
+  if (now >= sm.expiresAt) {
+    nj(sim, u, null);
+    return;
+  }
+  // 必须推进攻击前摇与攻速冷却，否则断臂起手第一下就会卡死不动
+  $m(sim, u, dt);
+
+  const owner = sim.byId.get(sm.ownerId);
+  const part = sm.skelPart;
+
+  if (part === "leg") {
+    u.rt.untargetable = !0;
+  }
+
+  // 走近自动捡起（所有残躯落地后至少 1.5 秒才能被捡起）
+  if (owner && owner.alive && !owner.rt.dash && now >= (sm.bornAt || 0) + skP.pickupDelay) {
+    const canPick =
+      part === "head" ||
+      (owner.skel &&
+        owner.skel[part] <= 0 &&
+        (part === "body" || owner.skel.body > 0) &&
+        !(part === "arm" && Ba(owner, "skeleton_arm_buff")));
+    if (canPick) {
+      const distToOwner = Math.hypot(owner.pos.x - u.pos.x, owner.pos.y - u.pos.y);
+      if (distToOwner <= skP.pickupRadius) {
+        if (skPickupRemnant(sim, owner, u)) return;
+      }
+    }
+  }
+
+  if (u.rt.stunned) return;
+
+  if (part === "arm") {
+    // 断臂残躯：原地高频猛抽并大范围横扫，脆但输出堪比本体拆手狂挥
+    const foes = Pr(sim, u.pos, skP.armRange + 0.8, ia(u.team, { structures: !0 }));
+    let best = null,
+      bestScore = 1 / 0;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      if (!f.visible[u.team]) continue;
+      const d = Math.hypot(f.pos.x - u.pos.x, f.pos.y - u.pos.y) - f.radius;
+      if (d > skP.armRange) continue;
+      const score = f.kind === "hero" ? d - 2.4 : d;
+      if (score < bestScore) {
+        bestScore = score;
+        best = f;
+      }
+    }
+    if (best) {
+      u.targetId = best.id;
+      Gm(sim, u, best, dt, !1);
+    } else {
+      u.targetId = -1;
+    }
+    return;
+  }
+
+  if (part === "leg") {
+    // 断腿残躯：无法选中，一直蹦跳跟随附近最近的敌人（优先敌方英雄）
+    const foes = Pr(sim, u.pos, 15.0, ia(u.team, { structures: !1 }));
+    let best = null,
+      bestScore = 1 / 0;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      if (!f.visible[u.team]) continue;
+      const d = Math.hypot(f.pos.x - u.pos.x, f.pos.y - u.pos.y);
+      const score = f.kind === "hero" ? d * 0.72 : d + 3.0;
+      if (score < bestScore) {
+        bestScore = score;
+        best = f;
+      }
+    }
+    if (best) {
+      const d = Math.hypot(best.pos.x - u.pos.x, best.pos.y - u.pos.y);
+      if (d > best.radius + 0.85) {
+        dy(sim, u, best.pos.x, best.pos.y, dt);
+      } else {
+        u.facing = Math.atan2(best.pos.y - u.pos.y, best.pos.x - u.pos.x);
+      }
+    }
+    return;
+  }
+
+  if (part === "body") {
+    // 胸腔残躯：原地持续回血叠盾，同时给周围范围内的本体持续回血
+    if (now >= (sm.mendAt || 0)) {
+      sm.mendAt = now + 0.5;
+      const healAmt = u.stats.maxHp * skP.bodyHealPct * 0.5;
+      if (u.hp < u.stats.maxHp) gy(sim, u, u, healAmt, !0);
+      const shieldCap = u.stats.maxHp * skP.bodyShieldCapPct;
+      const curBf = Dh(u, "shield", "skel_body_self");
+      const nextShield = Math.min(shieldCap, (curBf ? curBf.value : 0) + u.stats.maxHp * skP.bodyShieldPct * 0.5);
+      Wn(sim, u, "shield", {
+        duration: 12,
+        value: nextShield,
+        sourceId: u.id,
+        key: "skel_body_self",
+        merge: "replace",
+      });
+      let healedOwner = !1;
+      if (owner && owner.alive) {
+        const dOwner = Math.hypot(owner.pos.x - u.pos.x, owner.pos.y - u.pos.y);
+        if (dOwner <= skP.bodyHealRange) {
+          const got = gy(sim, u, owner, owner.stats.maxHp * skP.bodyOwnerHealPct * 0.5);
+          if (got > 0.5) healedOwner = !0;
+        }
+      }
+      if (now >= (sm.fxAt || 0)) {
+        sm.fxAt = now + (healedOwner ? 0.9 : 1.4);
+        ds(sim, "skeleton_body_mend", u.pos, u.team, {
+          unitId: u.id,
+          radius: 1.2,
+          to: healedOwner && owner ? Cs(owner.pos) : null,
+        });
+      }
+    }
+    return;
+  }
+
+  if (part === "head") {
+    // 头残躯：英雄单位分身，原地持续朝附近敌人发射追踪火球
+    if (now >= (sm.fxAt || 0)) {
+      sm.fxAt = now + 1.6;
+      ds(sim, "skeleton_head_beacon", u.pos, u.team, { unitId: u.id, radius: 1.25 });
+    }
+    const foes = Pr(sim, u.pos, skUlt.fireRange, ia(u.team, { structures: !0 }));
+    let best = null,
+      bestScore = 1 / 0;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      if (!f.visible[u.team]) continue;
+      const d = Math.hypot(f.pos.x - u.pos.x, f.pos.y - u.pos.y);
+      const score = f.kind === "hero" ? d - 4.0 : d;
+      if (score < bestScore) {
+        bestScore = score;
+        best = f;
+      }
+    }
+    if (best) {
+      u.facing = Math.atan2(best.pos.y - u.pos.y, best.pos.x - u.pos.x);
+      if (now >= (sm.fireAt || 0)) {
+        sm.fireAt = now + skUlt.fireInterval;
+        const lv = owner ? owner.level : 1;
+        const ad = owner ? owner.stats.ad : 160;
+        const ap = owner ? owner.stats.ap : 0;
+        const dmg = skUlt.fireBaseDmg + skUlt.fireDmgPerLv * lv + ad * skUlt.fireAdRatio + ap * skUlt.fireApRatio;
+        FW(sim, {
+          visual: "skeleton_head_fireball",
+          owner: u,
+          from: Cs(u.pos),
+          target: best,
+          speed: skUlt.fireSpeed,
+          radius: 0.34,
+          onHit(s, proj, tgt) {
+            if (!tgt || !tgt.alive) return;
+            const src = owner || u;
+            zh(s, src, tgt, dmg, "magic", "ult");
+            ds(s, "skeleton_fireball_hit", tgt.pos, u.team, { unitId: u.id, targetId: tgt.id, radius: 1.35 });
+          },
+        });
+      }
+    }
+  }
+}
+
+function skOnRemnantDeath(sim, u) {
+  const sm = u.summon;
+  if (!sm) return;
+  if (!sm.pickedUp) {
+    ds(sim, "skeleton_limb_break", u.pos, u.team, { unitId: u.id });
+  }
+  const owner = sim.byId.get(sm.ownerId);
+  if (owner && owner.h && owner.h._skRemnants && owner.h._skRemnants[sm.skelPart]) {
+    owner.h._skRemnants[sm.skelPart] = owner.h._skRemnants[sm.skelPart].filter((id) => id !== u.id);
+  }
+}
+
+function skSpawnRemnant(sim, owner, part, pos) {
+  skEnsure(owner);
+  const existing = skLiveRemnants(sim, owner, part);
+  while (existing.length >= skP.maxPerPart) {
+    const oldest = existing.shift();
+    if (oldest && oldest.alive) {
+      nj(sim, oldest, null);
+    }
+  }
+
+  const life = skRemnantLife(owner);
+  const hpPct = part === "arm" ? skP.armRemHpPct : skP.remHpPct;
+  const maxHp = Math.max(120, Math.round(owner.stats.maxHp * hpPct));
+  const ad = part === "arm" ? skP.armBaseDmg + skP.armDmgPerLv * owner.level + owner.stats.ad * skP.armAdRatio : 0;
+  const navR = part === "body" ? 0.56 : part === "head" ? 0.52 : 0.46;
+  const clamped = { x: pos.x, y: pos.y };
+  sim.nav.nearestFree(clamped.x, clamped.y, navR, clamped, 6);
+
+  const u = createSummonUnit(sim, owner, clamped, {
+    minionType: `skel_${part}`,
+    radius: navR,
+    weight: part === "leg" ? 0.4 : 1.4,
+    maxHp,
+    ad,
+    armor: part === "arm" ? Math.max(16, owner.stats.armor * 0.42) : Math.max(24, owner.stats.armor * 0.65),
+    mr: part === "arm" ? Math.max(16, owner.stats.mr * 0.42) : Math.max(24, owner.stats.mr * 0.65),
+    windup: part === "arm" ? 0.22 : 0.3,
+    attackSpeed: part === "arm" ? 1 / skP.armInterval : 0.1,
+    attackRange: part === "arm" ? skP.armRange : 0,
+    moveSpeed: part === "leg" ? skP.legSpeed : 0,
+    facing: owner.facing,
+    dtype: "physical",
+    vsStructure: 1.0,
+    summon: {
+      ownerId: owner.id,
+      modelId: "skeleton",
+      skelPart: part,
+      scale: 0.96,
+      maxLife: life,
+      bornAt: sim.state.time,
+      expiresAt: sim.state.time + life,
+      mendAt: sim.state.time + 0.5,
+      fxAt: sim.state.time + 0.6,
+      fireAt: sim.state.time + 0.45,
+      cleaveRadius: part === "arm" ? skP.armCleaveRadius : 0,
+      cleaveMult: 0.85,
+      vsNonHero: part === "arm" ? skP.armNonHeroMult : 1,
+      onHit:
+        part === "arm"
+          ? (s, remU, tgt) => {
+              const dx = tgt.pos.x - remU.pos.x,
+                dy0 = tgt.pos.y - remU.pos.y,
+                dl = Math.hypot(dx, dy0) || 1;
+              ds(s, "skeleton_arm_cleave", remU.pos, remU.team, {
+                unitId: remU.id,
+                radius: 2.55,
+                dir: { x: dx / dl, y: dy0 / dl },
+              });
+            }
+          : null,
+      bounty: part === "head" ? 35 : 15,
+      pickedUp: !1,
+      step: skStepRemnant,
+      onDeath: skOnRemnantDeath,
+    },
+  });
+
+  if (part === "head") {
+    u.isHeroClone = !0;
+  }
+  if (part === "leg") {
+    u.rt.untargetable = !0;
+    Wn(sim, u, "untargetable", { duration: life + 2, sourceId: owner.id, key: "skel_leg_untargetable" });
+  }
+
+  sim.addUnit(u);
+  owner.h._skRemnants[part].push(u.id);
+  ds(sim, "skeleton_remnant_land", clamped, owner.team, { unitId: u.id, radius: 1.2 });
+  return u;
+}
+
+function skDropLimb(sim, owner, part) {
+  const angle = sim.rng.next() * Math.PI * 2;
+  const dist = 2.2 + sim.rng.next() * 1.9;
+  const rawX = owner.pos.x + Math.cos(angle) * dist;
+  const rawY = owner.pos.y + Math.sin(angle) * dist;
+  const land = { x: rawX, y: rawY };
+  sim.nav.nearestFree(land.x, land.y, 0.55, land, 6);
+  const dx = land.x - owner.pos.x,
+    dyPos = land.y - owner.pos.y,
+    d = Math.hypot(dx, dyPos);
+  const flyT = skP.dropFlight; // 精确 1 秒落地
+  const dir = d > 1e-4 ? { x: dx / d, y: dyPos / d } : { x: Math.cos(owner.facing), y: Math.sin(owner.facing) };
+  const range = Math.max(0.4, d);
+
+  ds(sim, "skeleton_limb_break", owner.pos, owner.team, { unitId: owner.id });
+  Zo(sim, { visual: "telegraph", owner, pos: land, radius: 0.95, duration: flyT });
+  my(sim, {
+    owner,
+    visual: "skeleton_limb_drop",
+    from: Cs(owner.pos),
+    dir,
+    speed: range / flyT,
+    range,
+    radius: 0.25,
+    filter: () => !1,
+    onEnd(s) {
+      skSpawnRemnant(s, owner, part, land);
+    },
+  });
+}
+
+function skApplyDamage(sim, hero, dmg, attacker) {
+  const sk = skEnsure(hero);
+  let rem = dmg;
+  const broken = new Set();
+  let guard = 0;
+
+  while (rem > 1e-5 && sk.head > 0 && guard++ < 8) {
+    const hasArm = sk.arm > 0,
+      hasLeg = sk.leg > 0,
+      hasBody = sk.body > 0;
+    const weights = {};
+    if (hasArm && hasLeg) {
+      weights.arm = 0.35;
+      weights.leg = 0.35;
+      if (hasBody) {
+        weights.body = 0.25;
+        weights.head = 0.05;
+      } else {
+        weights.head = 0.3;
+      }
+    } else if (hasArm) {
+      weights.arm = 0.7;
+      if (hasBody) {
+        weights.body = 0.25;
+        weights.head = 0.05;
+      } else {
+        weights.head = 0.3;
+      }
+    } else if (hasLeg) {
+      weights.leg = 0.7;
+      if (hasBody) {
+        weights.body = 0.25;
+        weights.head = 0.05;
+      } else {
+        weights.head = 0.3;
+      }
+    } else if (hasBody) {
+      weights.body = 0.7;
+      weights.head = 0.3;
+    } else {
+      weights.head = 1.0;
+    }
+
+    const keys = Object.keys(weights);
+    let minK = 1;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const share = rem * weights[k];
+      if (share > 1e-6 && sk[k] < share) {
+        const ratio = sk[k] / share;
+        if (ratio < minK) minK = ratio;
+      }
+    }
+
+    const applied = rem * minK;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      sk[k] = Math.max(0, sk[k] - applied * weights[k]);
+      if (sk[k] <= 1e-4) {
+        sk[k] = 0;
+        if (k !== "head") broken.add(k);
+      }
+    }
+    // 胸腔一断，身上还留着的手脚一并掉落，不存在没胸腔还有手脚的情况
+    if (broken.has("body")) {
+      if (sk.arm > 0) {
+        sk.arm = 0;
+        broken.add("arm");
+      } else if (Ba(hero, "skeleton_arm_buff")) {
+        Va(sim, hero, "skeleton_arm_buff");
+        skStartS1Cd(hero, !1);
+        broken.add("arm");
+      }
+      if (sk.leg > 0) {
+        sk.leg = 0;
+        broken.add("leg");
+      }
+    }
+    rem -= applied;
+    if (sk.head <= 0) {
+      rem = 0;
+      break;
+    }
+  }
+
+  hero.hp = sk.head <= 0 ? 0 : sk.head + sk.body + sk.arm + sk.leg;
+
+  if (broken.size > 0) {
+    for (const part of broken) {
+      if (part === "arm" && Ba(hero, "skeleton_arm_buff")) {
+        Va(sim, hero, "skeleton_arm_buff");
+        skStartS1Cd(hero, !1);
+      }
+      skDropLimb(sim, hero, part);
+    }
+    skSyncState(sim, hero);
+  }
+}
+
+tu("skeleton", {
+  onSpawn(sim, owner) {
+    const { cap, headCap } = skCaps(owner);
+    owner.skel = { head: headCap, body: cap, arm: cap, leg: cap, cap, headCap, state: 0 };
+    owner.hp = owner.stats.maxHp;
+    owner.h._skApplyDamage = skApplyDamage;
+    owner.h._skSyncState = skSyncState;
+    if (!owner.h._skRemnants) owner.h._skRemnants = { arm: [], leg: [], body: [], head: [] };
+    Ba(owner, "skeleton_arm_buff") && Va(sim, owner, "skeleton_arm_buff");
+    Ba(owner, "skeleton_invuln") && Va(sim, owner, "skeleton_invuln");
+    skSyncState(sim, owner);
+  },
+  statMods(sim, owner, mods) {
+    const sk = owner.skel;
+    if (!sk) return;
+    const armBuff = Ba(owner, "skeleton_arm_buff");
+    const headOnly = sk.body <= 0;
+    if (headOnly) {
+      mods.movePct += skP.headRollMsBonus;
+      mods.attackRange += skP.headAtkRangeBonus;
+    } else {
+      if (sk.arm <= 0 && !armBuff) mods.attackRange -= skP.noArmRangePen;
+      if (sk.leg <= 0) mods.movePct -= skP.noLegMsPen;
+    }
+    if (armBuff) {
+      const lv = Math.max(1, owner.skills.s1.level || 1);
+      mods.asPct += Nh(Se.skeleton.skills.s1, "asPct", lv);
+      mods.attackRange += 0.85;
+    }
+  },
+  modifyBasicAttack(sim, owner, target, atk) {
+    const bf = Dh(owner, "skeleton_arm_buff");
+    if (bf) {
+      const ratio = Math.max(0, Math.min(1, bf.value ?? 1));
+      atk.bonusPhysical += owner.stats.ad * (skS1.cleaveBaseAd + skS1.cleaveHpAd * ratio);
+    } else if (owner.skel && owner.skel.body <= 0) {
+      atk.bonusMagic += owner.stats.ap * skP.headAtkApRatio;
+    } else if (owner.skel && owner.skel.arm <= 0) {
+      atk.mult *= 1 - skP.noArmDmgPen;
+    }
+  },
+  onBasicAttackHit(sim, owner, target) {
+    if (owner.skel && owner.skel.body <= 0) {
+      ds(sim, "skeleton_fireball_hit", target.pos, owner.team, {
+        unitId: owner.id,
+        targetId: target.id,
+        radius: 1.15,
+      });
+      return;
+    }
+    const bf = Dh(owner, "skeleton_arm_buff");
+    if (!bf) return;
+    const ratio = Math.max(0, Math.min(1, bf.value ?? 1));
+    const cleaveR = skS1.cleaveRange;
+    const cleaveDmg = owner.stats.ad * (0.72 + skS1.cleaveHpAd * ratio * 0.65);
+    const dirX = Math.cos(owner.facing),
+      dirY = Math.sin(owner.facing);
+    ds(sim, "skeleton_arm_cleave", owner.pos, owner.team, {
+      unitId: owner.id,
+      radius: cleaveR,
+      dir: { x: dirX, y: dirY },
+    });
+    const foes = Pr(sim, owner.pos, cleaveR, ia(owner.team, { structures: !1 }));
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      if (f.id === target.id) continue;
+      const dx = f.pos.x - owner.pos.x,
+        dyPos = f.pos.y - owner.pos.y,
+        dl = Math.hypot(dx, dyPos) || 1;
+      // 前方约 200 度大弧横扫（贴身目标必中）
+      if (dl <= 1.65 || (dx * dirX + dyPos * dirY) / dl >= -0.18) {
+        zh(sim, owner, f, cleaveDmg, "physical", "s1");
+      }
+    }
+  },
+  onLethal(sim, owner) {
+    const heads = skLiveRemnants(sim, owner, "head");
+    if (heads.length === 0) return !1;
+    let best = heads[0],
+      bestD = Math.hypot(heads[0].pos.x - owner.pos.x, heads[0].pos.y - owner.pos.y);
+    for (let i = 1; i < heads.length; i++) {
+      const d = Math.hypot(heads[i].pos.x - owner.pos.x, heads[i].pos.y - owner.pos.y);
+      if (d < bestD) {
+        bestD = d;
+        best = heads[i];
+      }
+    }
+    const revTarget = Cs(best.pos);
+    best.summon.pickedUp = !0;
+    nj(sim, best, null);
+
+    // 异地借头还魂
+    Hl(owner);
+    owner.rt.dash = null;
+    owner.rt.act = null;
+    owner.h.pendingCast = null;
+    Ba(owner, "skeleton_arm_buff") && Va(sim, owner, "skeleton_arm_buff");
+    for (let i = owner.buffs.length - 1; i >= 0; i--) {
+      const b = owner.buffs[i].id;
+      if (b === "stun" || b === "root" || b === "silence" || b === "airborne" || b === "slow" || b === "burn" || b === "grievous") {
+        owner.buffs.splice(i, 1);
+      }
+    }
+    Vf(owner);
+
+    const revPos = Cs(hy(sim, owner, revTarget.x, revTarget.y));
+
+    const sk = skEnsure(owner);
+    const hCap = sk.headCap || sk.cap;
+    sk.head = Math.min(hCap, owner.stats.maxHp * skUlt.reviveHeadPct);
+    sk.body = Math.min(sk.cap, owner.stats.maxHp * skUlt.reviveBodyPct);
+    sk.arm = 0;
+    sk.leg = 0;
+    owner.hp = sk.head + sk.body;
+
+    Wn(sim, owner, "respawn_guard", { duration: skUlt.reviveProtectDur, sourceId: owner.id });
+    eu(sim, owner, "revive", 0.75, !0);
+    ds(sim, "skeleton_revive", revPos, owner.team, { unitId: owner.id, radius: 2.6 });
+    skSyncState(sim, owner);
+    return !0;
+  },
+  onTick(sim, owner) {
+    skEnsure(owner);
+    skSyncState(sim, owner);
+  },
+});
+
+Oi("skeleton", "s1", {
+  aimLead: 0.16,
+  canCast() {
+    return null;
+  },
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    const sk = skEnsure(e);
+
+    // 二段：拆手 4 秒内主动把断臂砸向落点，造成大量伤害并生成断臂残躯
+    if (n.isRecast || Ba(e, "skeleton_arm_buff")) {
+      const bf = Dh(e, "skeleton_arm_buff");
+      const ratio = Math.max(0, Math.min(1, bf?.value ?? 1));
+      Va(t, e, "skeleton_arm_buff");
+      skStartS1Cd(e, !1);
+
+      sk.arm = 0;
+      e.hp = sk.head + sk.body + sk.arm + sk.leg;
+      skSyncState(t, e);
+
+      const pos = Cs(n.targetPos);
+      const rad = n.val("throwRadius");
+      const dmg =
+        n.val("throwDmg") +
+        e.stats.ad * (n.val("throwAdRatio") + n.val("throwHpAdRatio") * ratio);
+      const dx = pos.x - e.pos.x,
+        dyPos = pos.y - e.pos.y,
+        dist = Math.hypot(dx, dyPos);
+      const flyT = dist < 0.8 ? 0.16 : Math.max(0.18, Math.min(0.42, dist / 22));
+      const flyRange = Math.max(0.4, dist);
+      const dir = dist > 1e-4 ? { x: dx / dist, y: dyPos / dist } : { x: Math.cos(e.facing), y: Math.sin(e.facing) };
+
+      Zo(t, { visual: "telegraph", owner: e, pos, radius: rad, duration: flyT });
+      my(t, {
+        owner: e,
+        visual: "skeleton_arm_throw",
+        from: Cs(e.pos),
+        dir,
+        speed: flyRange / flyT,
+        range: flyRange,
+        radius: 0.38,
+        filter: () => !1,
+        onEnd(s) {
+          ds(s, "skeleton_arm_smash", pos, e.team, { unitId: e.id, radius: rad });
+          for (const f of Pr(s, pos, rad, ia(e.team))) {
+            zh(s, e, f, dmg, "physical", "s1");
+          }
+          skSpawnRemnant(s, e, "arm", pos);
+        },
+      });
+      return;
+    }
+
+    // 分支零：只剩脑袋形态（没胸腔）→ 朝目标方向连续吐出多发火球（吃法术强度加成）
+    if (sk.body <= 0) {
+      const count = n.val("fireCount"),
+        interval = n.val("fireInterval"),
+        speed = n.val("fireSpeed"),
+        range = n.val("fireRange"),
+        rad = n.val("fireRadius"),
+        splash = n.val("fireSplash");
+      const baseDir =
+        n.dir && (Math.abs(n.dir.x) > 1e-4 || Math.abs(n.dir.y) > 1e-4)
+          ? { x: n.dir.x, y: n.dir.y }
+          : { x: Math.cos(e.facing), y: Math.sin(e.facing) };
+      const aimPt = { x: e.pos.x + baseDir.x * range, y: e.pos.y + baseDir.y * range };
+      const spreads = [0, -0.055, 0.055, -0.03, 0.03];
+      for (let i = 0; i < count; i++) {
+        t.schedule(i * interval, () => {
+          if (!e.alive || !e.skel || e.skel.body > 0) return;
+          const dx = aimPt.x - e.pos.x,
+            dy0 = aimPt.y - e.pos.y,
+            dl = Math.hypot(dx, dy0);
+          const bx = dl > 1.2 ? dx / dl : baseDir.x,
+            by = dl > 1.2 ? dy0 / dl : baseDir.y;
+          const ang = Math.atan2(by, bx) + (spreads[i % spreads.length] || 0);
+          const dir = { x: Math.cos(ang), y: Math.sin(ang) };
+          e.facing = ang;
+          const dmg = n.val("fireDmg") + e.stats.ap * n.val("fireApRatio");
+          my(t, {
+            owner: e,
+            visual: "skeleton_head_fireball",
+            from: Cs(e.pos),
+            dir,
+            speed,
+            range,
+            radius: rad,
+            onHit(s, proj, tgt) {
+              zh(s, e, tgt, dmg, "magic", "s1");
+              ds(s, "skeleton_fireball_hit", tgt.pos, e.team, { unitId: e.id, targetId: tgt.id, radius: splash });
+              for (const f of Pr(s, tgt.pos, splash, ia(e.team))) {
+                if (f.id === tgt.id) continue;
+                zh(s, e, f, dmg * 0.5, "magic", "s1");
+              }
+            },
+          });
+        });
+      }
+      return;
+    }
+
+    // 分支一：缺手或缺腿 → 自扣 5% 最大生命值长出断肢并回复等额血量
+    const hasArm = sk.arm > 0,
+      hasLeg = sk.leg > 0;
+    const costAmt = e.stats.maxHp * n.val("regrowCostPct");
+    const payFromBody = () => {
+      let paid = Math.min(costAmt, Math.max(0, sk.body - 1));
+      sk.body = Math.max(1, sk.body - paid);
+      if (paid < costAmt && sk.head > 1) {
+        const extra = Math.min(costAmt - paid, sk.head - 1);
+        sk.head = Math.max(1, sk.head - extra);
+        paid += extra;
+      }
+      return Math.max(1, paid);
+    };
+
+    if (!hasArm) {
+      const pay = payFromBody();
+      sk.arm = Math.min(sk.cap, pay);
+      e.hp = sk.head + sk.body + sk.arm + sk.leg;
+      skStartS1Cd(e, !0);
+      ds(t, "skeleton_pickup", e.pos, e.team, { unitId: e.id });
+      skSyncState(t, e);
+      return;
+    }
+    if (!hasLeg) {
+      const pay = payFromBody();
+      sk.leg = Math.min(sk.cap, pay);
+      e.hp = sk.head + sk.body + sk.arm + sk.leg;
+      skStartS1Cd(e, !0);
+      ds(t, "skeleton_pickup", e.pos, e.team, { unitId: e.id });
+      skSyncState(t, e);
+      return;
+    }
+
+    // 分支二：全身健全 → 立刻拆下手臂清空手臂血条，握在右手狂挥 4 秒（超时自动装回原血量）
+    const savedArmHp = sk.arm;
+    const armHpRatio = sk.cap > 0 ? Math.max(0, Math.min(1, savedArmHp / sk.cap)) : 1;
+    sk.arm = 0;
+    e.hp = sk.head + sk.body + sk.arm + sk.leg;
+    e.skills.s1.cd = 0; // 暂挂冷却以允许 4 秒内二次释放
+    Wn(t, e, "skeleton_arm_buff", {
+      duration: n.val("buffDur"),
+      value: armHpRatio,
+      sourceId: e.id,
+      key: "skeleton_arm_buff",
+      merge: "replace",
+      onExpire(sim, u) {
+        if (u.alive) {
+          const s0 = skEnsure(u);
+          if (s0.body > 0 && s0.arm <= 0) {
+            s0.arm = Math.min(s0.cap, Math.max(1, savedArmHp));
+            u.hp = s0.head + s0.body + s0.arm + s0.leg;
+          }
+          skStartS1Cd(u, !1);
+          ds(sim, "skeleton_pickup", u.pos, u.team, { unitId: u.id });
+          skSyncState(sim, u);
+        }
+      },
+    });
+    ds(t, "skeleton_arm_detach", e.pos, e.team, { unitId: e.id, radius: 1.8 });
+    skSyncState(t, e);
+    _o(t, e);
+  },
+});
+
+function skPickLeapRemnant(sim, caster, aimPos) {
+  const hasLeg = !!(caster.skel && caster.skel.leg > 0);
+  const maxR = hasLeg ? skS2.fullRange : skS2.baseRange;
+  const all = skLiveRemnants(sim, caster);
+  let best = null,
+    bestDist = 1 / 0;
+  for (let i = 0; i < all.length; i++) {
+    const r = all[i];
+    const fromCaster = Math.hypot(r.pos.x - caster.pos.x, r.pos.y - caster.pos.y);
+    if (fromCaster > maxR + 0.6) continue;
+    const fromAim = aimPos ? Math.hypot(r.pos.x - aimPos.x, r.pos.y - aimPos.y) : fromCaster;
+    if (fromAim < bestDist) {
+      bestDist = fromAim;
+      best = r;
+    }
+  }
+  return best;
+}
+
+Oi("skeleton", "s2", {
+  movement: !0,
+  canCast(sim, caster) {
+    return skPickLeapRemnant(sim, caster, null) ? null : "no_target";
+  },
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    const rem = skPickLeapRemnant(t, e, n.targetPos);
+    if (!rem) return;
+
+    const toX = rem.pos.x,
+      toY = rem.pos.y;
+    const dx = toX - e.pos.x,
+      dyPos = toY - e.pos.y,
+      dist = Math.hypot(dx, dyPos);
+    const dir = dist > 1e-4 ? { x: dx / dist, y: dyPos / dist } : { x: Math.cos(e.facing), y: Math.sin(e.facing) };
+    const stompR = n.val("stompRadius");
+    const stompDmg = oa(n, "stompDmg", { ad: "stompAdRatio" });
+
+    const dashDur = Math.max(0.18, dist / 25);
+    e.facing = Math.atan2(dir.y, dir.x);
+    ds(t, "skeleton_s2_leap", e.pos, e.team, { unitId: e.id, from: Cs(e.pos), to: Cs(rem.pos) });
+    eu(t, e, "leap", Math.max(0.24, Math.min(0.55, dist / 24)), !0);
+
+    const onArrive = () => {
+      Ba(e, "skeleton_s2_dash") && Va(t, e, "skeleton_s2_dash");
+      if (!e.alive) return;
+      ds(t, "skeleton_s2_land", e.pos, e.team, { unitId: e.id, radius: stompR });
+      for (const f of Pr(t, e.pos, stompR, ia(e.team))) {
+        zh(t, e, f, stompDmg, "physical", "s2");
+      }
+      if (rem.alive) {
+        const part = rem.summon.skelPart;
+        if (part === "head" || (e.skel && e.skel[part] <= 0)) {
+          skPickupRemnant(t, e, rem);
+        }
+      }
+    };
+
+    if (dist < 0.45) {
+      onArrive();
+      return;
+    }
+
+    Wn(t, e, "skeleton_s2_dash", {
+      duration: dashDur + 0.14,
+      sourceId: e.id,
+      key: "skeleton_s2_dash",
+      merge: "replace",
+    });
+
+    Hm(t, e, {
+      dir,
+      distance: dist,
+      speed: 25,
+      ignoreUnits: !0,
+      ignoreWalls: !0,
+      onEnd() {
+        onArrive();
+      },
+    });
+  },
+});
+
+Oi("skeleton", "ult", {
+  aimLead: 0.2,
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    const sk = skEnsure(e);
+    const pos = Cs(n.targetPos);
+    const rad = n.val("radius");
+    const headDmg = Math.max(1, sk.head * n.val("headDmgMult"));
+    const slow = n.val("slow");
+    const slowDur = n.val("slowDur");
+    const dx = pos.x - e.pos.x,
+      dyPos = pos.y - e.pos.y,
+      dist = Math.hypot(dx, dyPos);
+    const flyT = dist < 0.8 ? 0.22 : Math.max(0.24, Math.min(0.48, dist / 21));
+    const flyRange = Math.max(0.45, dist);
+    const dir = dist > 1e-4 ? { x: dx / dist, y: dyPos / dist } : { x: Math.cos(e.facing), y: Math.sin(e.facing) };
+
+    Zo(t, { visual: "telegraph", owner: e, pos, radius: rad, duration: flyT });
+    my(t, {
+      owner: e,
+      visual: "skeleton_head_throw",
+      from: Cs(e.pos),
+      dir,
+      speed: flyRange / flyT,
+      range: flyRange,
+      radius: 0.42,
+      filter: () => !1,
+      onEnd(s) {
+        ds(s, "skeleton_head_boom", pos, e.team, { unitId: e.id, radius: rad });
+        for (const f of Pr(s, pos, rad, ia(e.team))) {
+          zh(s, e, f, headDmg, "physical", "ult");
+          f.alive && tr(s, f, slow, slowDur, e, "skeleton_ult");
+        }
+        skSpawnRemnant(s, e, "head", pos);
+      },
+    });
+  },
+});
+
+const dbP = Se.dungbeetle.passive.values;
+
+function dbTierThresholds(owner) {
+  const maxHp = Math.max(200, owner?.stats?.maxHp || 3650),
+    t1 = Math.round(maxHp * dbP.t1HpPct),
+    t2 = Math.round(t1 * dbP.t2HpMult),
+    t3 = Math.round(t2 * dbP.t3HpMult),
+    t4 = Math.round(t3 * dbP.t4HpMult);
+  return [0, t1, t2, t3, t4];
+}
+
+function dbRadiusForTier(tier) {
+  return tier >= 4 ? 1.68 : tier === 3 ? 1.34 : tier === 2 ? 1.04 : 0.78;
+}
+
+function dbMsForTier(tier) {
+  return tier >= 4 ? dbP.t4Ms : tier === 3 ? dbP.t3Ms : tier === 2 ? dbP.t2Ms : tier === 1 ? dbP.t1Ms : 0;
+}
+
+function dbTurnForTier(tier) {
+  return tier >= 4 ? dbP.t4TurnRate : tier === 3 ? dbP.t3TurnRate : tier === 2 ? dbP.t2TurnRate : 0;
+}
+
+function dbScaleForHp(owner, hp) {
+  const th = dbTierThresholds(owner),
+    sc = [0.72, 0.88, 1.18, 1.54, 2.02],
+    v = Math.max(0, hp);
+  for (let i = 1; i <= 4; i++) {
+    if (v <= th[i]) {
+      const span = Math.max(1, th[i] - th[i - 1]),
+        f = Math.max(0, Math.min(1, (v - th[i - 1]) / span));
+      return sc[i - 1] + (sc[i] - sc[i - 1]) * f;
+    }
+  }
+  return sc[4];
+}
+
+function dbPushBall(sim, owner) {
+  const id = owner?.h?._dbPushBallId;
+  if (!(id >= 0)) return null;
+  const u = sim.byId.get(id);
+  return u && u.alive && u.summon?.dbBall && u.summon.dbPhase === "pushed" ? u : null;
+}
+
+function dbOwnerBalls(sim, ownerId) {
+  const out = [];
+  for (let i = 0; i < sim.units.length; i++) {
+    const u = sim.units[i];
+    if (u.alive && u.summon?.dbBall && u.summon.ownerId === ownerId) out.push(u);
+  }
+  return out;
+}
+
+function dbSetObstacle(sim, u, on) {
+  const sm = u?.summon;
+  if (!sm) return;
+  if (sm.obsId) {
+    sim.nav.removeObstacle(sm.obsId);
+    sm.obsId = null;
+  }
+  if (on && u.alive) {
+    const obsId = `db_ball_${u.id}`;
+    sim.nav.addObstacle(obsId, u.pos.x, u.pos.y, Math.max(0.65, u.radius * 0.9), "poop");
+    sm.obsId = obsId;
+  }
+}
+
+function dbSpawnFreshPoop(sim, owner, pos, skipSec = 0.6) {
+  const p = { x: pos.x, y: pos.y };
+  sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(pos.x, pos.y, 0.45, p, 4));
+  const rec = maggotSpawnPoop(sim, owner, p, 1);
+  if (rec) rec.dbSkipUntil = sim.state.time + skipSec;
+  return rec;
+}
+
+function dbDropPoops(sim, owner, pos, count) {
+  const n = Math.max(0, Math.min(4, count | 0));
+  if (!owner || n <= 0) return;
+  const baseAng = owner.facing || 0;
+  for (let k = 0; k < n; k++) {
+    const ang = baseAng + (k * Math.PI * 2) / n,
+      r = n === 1 ? 0.65 : 1.55,
+      pPos = { x: pos.x + Math.cos(ang) * r, y: pos.y + Math.sin(ang) * r };
+    dbSpawnFreshPoop(sim, owner, pPos, 0.55);
+  }
+}
+
+function dbEnforceBallCap(sim, owner, reserve = 1) {
+  const maxBalls = dbP.maxBalls || 4,
+    limit = Math.max(0, maxBalls - reserve),
+    balls = dbOwnerBalls(sim, owner.id);
+  while (balls.length > limit) {
+    let idx = -1,
+      oldestAt = Infinity;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      if (b.summon.dbPhase === "parked" && b.summon.bornAt < oldestAt) {
+        oldestAt = b.summon.bornAt;
+        idx = i;
+      }
+    }
+    if (idx < 0) {
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.summon.dbPhase !== "pushed" && b.summon.bornAt < oldestAt) {
+          oldestAt = b.summon.bornAt;
+          idx = i;
+        }
+      }
+    }
+    if (idx < 0) break;
+    const victim = balls.splice(idx, 1)[0];
+    victim.summon.evicted = !0;
+    dbSetObstacle(sim, victim, !1);
+    nj(sim, victim, null);
+  }
+}
+
+function dbSetBallTierBuff(sim, owner, tier) {
+  if (!owner) return;
+  const t = Math.max(0, Math.min(4, tier | 0));
+  if (t > 0) {
+    const bf = Wn(sim, owner, "dungbeetle_ball_size", {
+      duration: 9999,
+      stacks: t,
+      maxStacks: 4,
+      sourceId: owner.id,
+      key: "dungbeetle_ball_size",
+      merge: "replace",
+    });
+    if (bf) bf.stacks = t;
+  } else if (Ba(owner, "dungbeetle_ball_size")) {
+    Va(sim, owner, "dungbeetle_ball_size");
+  }
+}
+
+function dbClearPushingState(sim, owner, keepTierBuff = !1) {
+  if (!owner) return;
+  owner.h._dbPushBallId = -1;
+  Ba(owner, "dungbeetle_pushing") && Va(sim, owner, "dungbeetle_pushing");
+  if (!keepTierBuff) dbSetBallTierBuff(sim, owner, 0);
+  if (!Ba(owner, "dungbeetle_ult")) owner.rt.dbTurnRate = 0;
+  _o(sim, owner);
+}
+
+function dbApplyPushingBuffs(sim, owner, tier) {
+  if (!owner || !owner.alive) return;
+  const ms = dbMsForTier(tier),
+    ex = Dh(owner, "dungbeetle_pushing");
+  if (ex) {
+    ex.timeLeft = 9999;
+    ex.value = ms;
+  } else {
+    Wn(sim, owner, "dungbeetle_pushing", {
+      duration: 9999,
+      value: ms,
+      sourceId: owner.id,
+      key: "dungbeetle_pushing",
+      merge: "replace",
+    });
+  }
+  dbSetBallTierBuff(sim, owner, tier);
+  owner.rt.dbTurnRate = dbTurnForTier(tier);
+  _o(sim, owner);
+}
+
+function dbSyncTierFromHp(sim, owner, u) {
+  const sm = u.summon;
+  if (!sm || !owner) return;
+  const th = dbTierThresholds(owner);
+  let tier = sm.dbTier || 1;
+  while (tier < 4 && u.hp >= th[tier + 1] * 0.998) tier++;
+  let dropped = 0;
+  while (tier > 1 && u.hp <= th[tier - 1]) {
+    tier--;
+    dropped++;
+  }
+  if (dropped > 0) {
+    u.stats.maxHp = Math.max(u.hp, th[tier]);
+    dbDropPoops(sim, owner, u.pos, dropped);
+    ds(sim, "dungbeetle_ball_hit", u.pos, u.team, { unitId: owner.id, radius: 1.5 });
+  }
+  const changed = tier !== sm.dbTier;
+  sm.dbTier = tier;
+  sm.dbSize = tier;
+  sm.dbTargetScale = dbScaleForHp(owner, u.hp);
+  u.radius = dbRadiusForTier(tier);
+  if (changed) {
+    if (sm.dbPhase === "pushed" && owner.h._dbPushBallId === u.id) {
+      dbApplyPushingBuffs(sim, owner, tier);
+      if (dropped === 0) ds(sim, "dungbeetle_ball_catch", u.pos, owner.team, { unitId: owner.id });
+    } else if (sm.dbPhase === "parked") {
+      dbSetObstacle(sim, u, !0);
+    }
+  }
+}
+
+function dbAdoptBall(sim, owner, ball) {
+  if (!owner || !owner.alive || !ball || !ball.alive || !ball.summon?.dbBall) return;
+  const sm = ball.summon;
+  dbSetObstacle(sim, ball, !1);
+  sm.dbPhase = "pushed";
+  sm.dbMoving = !1;
+  sm.growAcc = 0;
+  owner.h._dbPushBallId = ball.id;
+  if (Ba(owner, "dungbeetle_dig")) {
+    Va(sim, owner, "dungbeetle_dig");
+    owner.h._dbDig = null;
+  }
+  dbSyncTierFromHp(sim, owner, ball);
+  dbApplyPushingBuffs(sim, owner, sm.dbTier);
+  if (owner.skills?.s1) owner.skills.s1.cd = Math.min(owner.skills.s1.cd, 0.35);
+}
+
+function dbParkBall(sim, owner, ball) {
+  if (!ball || !ball.alive || !ball.summon?.dbBall) return;
+  const sm = ball.summon;
+  sm.dbPhase = "parked";
+  sm.dbMoving = !1;
+  sm.pickupAfter = sim.state.time + 0.45;
+  sm.expiresAt = 1e9;
+  dbSetObstacle(sim, ball, !0);
+  if (owner && owner.h._dbPushBallId === ball.id) {
+    dbClearPushingState(sim, owner, !1);
+  }
+}
+
+function dbDamageUnit(sim, owner, foe, dmg, slot) {
+  if (!foe || !foe.alive || dmg <= 0) return 0;
+  const wasUntargetable = foe.rt.untargetable;
+  if (wasUntargetable && Ba(foe, "dungbeetle_swallowed")) foe.rt.untargetable = !1;
+  const dealt = zh(sim, owner, foe, dmg, "physical", slot);
+  if (foe.alive && wasUntargetable && Ba(foe, "dungbeetle_swallowed")) foe.rt.untargetable = !0;
+  return dealt;
+}
+
+function dbSwallowUnit(sim, owner, carrierPos, swallowedSet, foe) {
+  if (!foe || !foe.alive || swallowedSet.has(foe.id) || Ss(foe) || foe.rt.weight === 0) return !1;
+  if (foe.rt.unstoppable) return !1;
+  foe.rt.dash && iu(sim, foe, "interrupted");
+  if (foe.rt.windupLeft > 0) {
+    foe.rt.windupLeft = 0;
+    foe.rt.windupTarget = -1;
+    foe.rt.atkCd = 0;
+    if (foe.rt.act === "attack") foe.rt.act = null;
+  }
+  foe.rt.path = null;
+  swallowedSet.add(foe.id);
+  Wn(sim, foe, "dungbeetle_swallowed", {
+    duration: 0.55,
+    sourceId: owner.id,
+    key: `db_swallow_${owner.id}`,
+    merge: "replace",
+  });
+  _o(sim, foe);
+  foe.pos.x = carrierPos.x;
+  foe.pos.y = carrierPos.y;
+  return !0;
+}
+
+function dbCarrySwallowed(sim, owner, carrierPos, swallowedSet, dt, crushHolder, crushDmg, slot) {
+  if (!swallowedSet || swallowedSet.size === 0) return;
+  crushHolder.crushAcc = (crushHolder.crushAcc || 0) + dt;
+  const doCrush = crushHolder.crushAcc >= 0.35;
+  if (doCrush) crushHolder.crushAcc -= 0.35;
+  for (const vid of Array.from(swallowedSet)) {
+    const v = sim.byId.get(vid);
+    if (!v || !v.alive) {
+      swallowedSet.delete(vid);
+      continue;
+    }
+    const bf = Dh(v, "dungbeetle_swallowed");
+    if (bf) bf.timeLeft = 0.55;
+    else {
+      Wn(sim, v, "dungbeetle_swallowed", {
+        duration: 0.55,
+        sourceId: owner.id,
+        key: `db_swallow_${owner.id}`,
+        merge: "replace",
+      });
+      _o(sim, v);
+    }
+    v.rt.dash && iu(sim, v, "interrupted");
+    v.rt.path = null;
+    v.pos.x = carrierPos.x;
+    v.pos.y = carrierPos.y;
+    if (doCrush && crushDmg > 0) {
+      dbDamageUnit(sim, owner, v, crushDmg, slot);
+      if (!v.alive) swallowedSet.delete(vid);
+    }
+  }
+}
+
+function dbReleaseSwallowed(sim, swallowedSet, pos) {
+  const released = [];
+  if (!swallowedSet || swallowedSet.size === 0) return released;
+  const ids = Array.from(swallowedSet);
+  swallowedSet.clear();
+  for (let i = 0; i < ids.length; i++) {
+    const v = sim.byId.get(ids[i]);
+    if (!v) continue;
+    Ba(v, "dungbeetle_swallowed") && Va(sim, v, "dungbeetle_swallowed");
+    _o(sim, v);
+    if (v.alive) {
+      const ang = (i * Math.PI * 2) / Math.max(1, ids.length),
+        r = ids.length === 1 ? 0.5 : 1.15,
+        dst = { x: pos.x + Math.cos(ang) * r, y: pos.y + Math.sin(ang) * r };
+      sim.nav.nearestFree(dst.x, dst.y, v.rt.navR, dst, 6);
+      v.pos.x = dst.x;
+      v.pos.y = dst.y;
+      released.push(v);
+    }
+  }
+  return released;
+}
+
+function dbExplodeBall(sim, owner, pos, tier, ballHp, lv, slot, swallowedSet) {
+  const released = dbReleaseSwallowed(sim, swallowedSet, pos);
+  if (!owner) return;
+  const def = slot === "ult" ? Se.dungbeetle.skills.ult : Se.dungbeetle.skills.s1,
+    safeLv = Math.max(1, lv || 1),
+    base = Nh(def, "damage", safeLv),
+    adR = Nh(def, "adRatio", safeLv),
+    hpR = Nh(def, "hpRatio", safeLv),
+    ballR = Nh(def, "ballHpRatio", safeLv),
+    tierMult = slot === "ult" ? 0.85 + tier * 0.12 : 0.78 + tier * 0.14,
+    dmg = (base + owner.stats.ad * adR + owner.stats.maxHp * hpR + ballHp * ballR) * tierMult,
+    rad = Nh(def, "boomRadius", safeLv) + (tier - 1) * 0.45,
+    knockDur = Nh(def, "knockDur", safeLv) + (tier - 1) * 0.14;
+  ds(sim, tier >= 4 || slot === "ult" ? "dungbeetle_ult_boom" : "dungbeetle_ball_slam", pos, owner.team, {
+    unitId: owner.id,
+    radius: rad,
+  });
+  const hitSet = new Set(),
+    targets = Pr(sim, pos, rad, ia(owner.team));
+  for (let i = 0; i < released.length; i++) targets.push(released[i]);
+  for (let i = 0; i < targets.length; i++) {
+    const foe = targets[i];
+    if (!foe || !foe.alive || hitSet.has(foe.id)) continue;
+    hitSet.add(foe.id);
+    zh(sim, owner, foe, dmg, "physical", slot);
+    foe.alive && yS(sim, foe, knockDur, owner);
+  }
+  dbDropPoops(sim, owner, pos, tier);
+}
+
+function dbStartS1Cd(owner) {
+  if (!owner?.skills?.s1) return;
+  const s1 = owner.skills.s1,
+    def = Se.dungbeetle.skills.s1,
+    cdMax = owner.h._dbS1CdMax || Nh(def, "cooldown", Math.max(1, s1.level || 1)) || 8.4;
+  s1.cdMax = cdMax;
+  s1.cd = cdMax;
+  owner.h._dbS1CdMax = 0;
+}
+
+function dbStartUltCd(owner) {
+  if (!owner?.skills?.ult) return;
+  const u = owner.skills.ult,
+    def = Se.dungbeetle.skills.ult,
+    cdMax = owner.h._dbUltCdMax || Nh(def, "cooldown", Math.max(1, u.level || 1)) || 45;
+  u.cdMax = cdMax;
+  u.cd = cdMax;
+  owner.h._dbUltCdMax = 0;
+}
+
+function dbOnBallDeath(sim, u) {
+  const sm = u.summon;
+  if (!sm) return;
+  dbSetObstacle(sim, u, !1);
+  if (sm.swallowed && sm.swallowed.size > 0) dbReleaseSwallowed(sim, sm.swallowed, u.pos);
+  const owner = sim.byId.get(sm.ownerId);
+  if (owner && owner.h._dbPushBallId === u.id) {
+    dbClearPushingState(sim, owner, !1);
+    dbStartS1Cd(owner);
+  }
+  if (!sm.consumed && !sm.exploded && !sm.evicted) {
+    ds(sim, "dungbeetle_ball_hit", u.pos, u.team, { unitId: owner ? owner.id : u.id, radius: 1.9 });
+    owner && dbDropPoops(sim, owner, u.pos, Math.max(1, sm.dbTier || 1));
+  }
+}
+
+function dbStepBall(sim, u, dt) {
+  const sm = u.summon;
+  if (!sm || !u.alive) return;
+  const owner = sim.byId.get(sm.ownerId),
+    now = sim.state.time;
+  if (!owner) {
+    nj(sim, u, null);
+    return;
+  }
+
+  if (sm.dbPhase === "pushed") {
+    if (!owner.alive || owner.h._dbPushBallId !== u.id) {
+      dbParkBall(sim, owner, u);
+      return;
+    }
+    const s1v = Se.dungbeetle.skills.s1.values,
+      th = dbTierThresholds(owner),
+      frontDist = owner.radius + u.radius * 0.72,
+      tx = owner.pos.x + Math.cos(owner.facing) * frontDist,
+      ty = owner.pos.y + Math.sin(owner.facing) * frontDist,
+      outPos = { x: tx, y: ty };
+    sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(tx, ty, 0.45, outPos, 3));
+    const moved = Math.hypot(outPos.x - u.pos.x, outPos.y - u.pos.y);
+    u.pos.x = outPos.x;
+    u.pos.y = outPos.y;
+    u.facing = owner.facing;
+    sm.dbMoving = moved > 0.015;
+    if (sm.dbMoving) sm.dbRoll += moved * (2.5 / Math.max(0.75, sm.dbTargetScale || 1));
+
+    // 每 0.5 秒成长粪球生命值（移速越快涨得越多）
+    sm.growAcc = (sm.growAcc || 0) + dt;
+    if (sm.growAcc >= s1v.growInterval) {
+      sm.growAcc -= s1v.growInterval;
+      const spd = owner.h._dbMoveSpeed || 0,
+        gainPct = s1v.growBasePct + spd * s1v.growSpeedPct,
+        addHp = owner.stats.maxHp * gainPct;
+      if (u.hp < th[4]) {
+        u.stats.maxHp = Math.min(th[4], Math.max(u.stats.maxHp + addHp, u.hp + addHp));
+        u.hp = Math.min(th[4], u.hp + addHp);
+      }
+    }
+
+    // 推球撞到敌方单位：造成小额伤害和击退，同时扣除粪球生命值
+    const bumpR = u.radius + 0.32;
+    for (const foe of Pr(sim, u.pos, bumpR, ia(owner.team))) {
+      if (foe.id === u.id || foe.summon?.dbBall) continue;
+      const lastBump = sm.bumpCds.get(foe.id) || -999;
+      if (now - lastBump < 0.65) continue;
+      sm.bumpCds.set(foe.id, now);
+      const bDmg = s1v.bumpDmgBase + u.hp * s1v.bumpBallHpPct;
+      zh(sim, owner, foe, bDmg, "physical", "s1");
+      if (foe.alive) {
+        const kx = foe.pos.x - u.pos.x || Math.cos(owner.facing),
+          ky = foe.pos.y - u.pos.y || Math.sin(owner.facing);
+        dW(sim, foe, kx, ky, s1v.bumpKnock, 12.5);
+      }
+      ds(sim, "dungbeetle_ball_hit", foe.pos, owner.team, { unitId: owner.id, targetId: foe.id, radius: 1.3 });
+      const selfLoss = Math.max(25, u.stats.maxHp * s1v.bumpLossPct);
+      u.hp = Math.max(0, u.hp - selfLoss);
+      if (u.hp <= 0) {
+        nj(sim, u, null);
+        return;
+      }
+    }
+
+    dbSyncTierFromHp(sim, owner, u);
+    return;
+  }
+
+  if (sm.dbPhase === "rolling") {
+    const step = Math.min(sm.left, sm.speed * dt),
+      moved = sim.nav.withNoPoop(!0, () => sim.nav.moveStraight(u.pos, sm.dirX, sm.dirY, step, Math.min(1.1, u.radius * 0.72)));
+    sm.left -= moved;
+    sm.dbRoll += moved * (2.6 / Math.max(0.75, sm.dbTargetScale || 1));
+    sm.dbMoving = !0;
+    u.facing = Math.atan2(sm.dirY, sm.dirX);
+    const s1v = Se.dungbeetle.skills.s1.values,
+      crushDmg = Math.max(20, u.hp * s1v.crushTickDmgPct * 0.42);
+    dbCarrySwallowed(sim, owner, u.pos, sm.swallowed, dt, sm, crushDmg, "s1");
+
+    const hitR = u.radius + 0.62;
+    for (const foe of Pr(sim, u.pos, hitR, ia(owner.team))) {
+      if (sm.swallowed.has(foe.id) || foe.summon?.dbBall) continue;
+      if (sm.dbTier < 4) {
+        if (foe.kind === "hero") {
+          sm.exploded = !0;
+          dbExplodeBall(sim, owner, Cs(u.pos), sm.dbTier, u.hp, sm.s1Lv, "s1", sm.swallowed);
+          nj(sim, u, null);
+          return;
+        }
+        if (!sm.hitIds.has(foe.id)) {
+          sm.hitIds.add(foe.id);
+          zh(sim, owner, foe, 35 + u.hp * 0.16, "physical", "s1");
+          foe.alive && dbSwallowUnit(sim, owner, u.pos, sm.swallowed, foe);
+        }
+      } else {
+        if (!sm.hitIds.has(foe.id)) {
+          sm.hitIds.add(foe.id);
+          zh(sim, owner, foe, 45 + u.hp * 0.1, "physical", "s1");
+          foe.alive && dbSwallowUnit(sim, owner, u.pos, sm.swallowed, foe);
+          ds(sim, "dungbeetle_ball_hit", foe.pos, owner.team, { unitId: owner.id, targetId: foe.id, radius: hitR });
+        }
+      }
+    }
+
+    if (moved < step - 1e-3 || sm.left <= 0.02) {
+      sm.exploded = !0;
+      dbExplodeBall(sim, owner, Cs(u.pos), sm.dbTier, u.hp, sm.s1Lv, "s1", sm.swallowed);
+      nj(sim, u, null);
+    }
+    return;
+  }
+
+  // parked: 一直停在原地阻挡飞行道具与地形，挨打会掉血降层，史太郎走近可立刻回收
+  sm.dbMoving = !1;
+  dbSyncTierFromHp(sim, owner, u);
+  if (!sm.obsId) dbSetObstacle(sim, u, !0);
+  if (
+    owner.alive &&
+    owner.h._dbPushBallId < 0 &&
+    !Ba(owner, "dungbeetle_ult") &&
+    !Ba(owner, "dungbeetle_dig") &&
+    !owner.rt.dash &&
+    now >= sm.pickupAfter
+  ) {
+    if (Math.hypot(owner.pos.x - u.pos.x, owner.pos.y - u.pos.y) <= owner.radius + u.radius + 0.85) {
+      dbAdoptBall(sim, owner, u);
+      ds(sim, "dungbeetle_ball_catch", owner.pos, owner.team, { unitId: owner.id });
+    }
+  }
+}
+
+function dbSpawnBall(sim, owner, tier, pos = null) {
+  dbEnforceBallCap(sim, owner, 1);
+  const safeTier = Math.max(1, Math.min(4, tier | 0)),
+    th = dbTierThresholds(owner),
+    hp = th[safeTier],
+    rad = dbRadiusForTier(safeTier),
+    frontDist = owner.radius + rad * 0.72,
+    start = pos ? { x: pos.x, y: pos.y } : { x: owner.pos.x + Math.cos(owner.facing) * frontDist, y: owner.pos.y + Math.sin(owner.facing) * frontDist };
+  sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(start.x, start.y, 0.5, start, 4));
+  const now = sim.state.time,
+    u = createSummonUnit(sim, owner, start, {
+      minionType: "db_ball",
+      radius: rad,
+      weight: 3.0,
+      maxHp: hp,
+      ad: 0,
+      armor: Math.round(owner.stats.armor * 0.75),
+      mr: Math.round(owner.stats.mr * 0.75),
+      windup: 0.3,
+      attackSpeed: 0.05,
+      attackRange: 0,
+      moveSpeed: 0,
+      facing: owner.facing,
+      dtype: "physical",
+      vsStructure: 0,
+      summon: {
+        ownerId: owner.id,
+        modelId: "dungbeetle",
+        dbBall: !0,
+        dbTier: safeTier,
+        dbSize: safeTier,
+        dbTargetScale: dbScaleForHp(owner, hp),
+        dbRoll: 0,
+        dbMoving: !1,
+        dbPhase: "pushed",
+        dirX: Math.cos(owner.facing),
+        dirY: Math.sin(owner.facing),
+        speed: 16.5,
+        left: 0,
+        s1Lv: Math.max(1, owner.skills?.s1?.level || 1),
+        growAcc: 0,
+        crushAcc: 0,
+        hitIds: new Set(),
+        swallowed: new Set(),
+        bumpCds: new Map(),
+        obsId: null,
+        bornAt: now,
+        pickupAfter: now + 0.45,
+        expiresAt: 1e9,
+        bounty: 25,
+        consumed: !1,
+        exploded: !1,
+        evicted: !1,
+        step: dbStepBall,
+        onDeath: dbOnBallDeath,
+      },
+    });
+  u.rt.sight = 5.0;
+  sim.addUnit(u);
+  dbAdoptBall(sim, owner, u);
+  return u;
+}
+
+function dbUltExplode(sim, owner) {
+  if (!owner || !owner.h._dbUlt || owner.h._dbUlt.exploded) return;
+  const st = owner.h._dbUlt;
+  st.exploded = !0;
+  owner.h._dbUlt = null;
+  Ba(owner, "dungbeetle_ult") && Va(sim, owner, "dungbeetle_ult");
+  dbSetBallTierBuff(sim, owner, 0);
+  owner.rt.dbTurnRate = 0;
+  _o(sim, owner);
+  dbStartUltCd(owner);
+  if (!owner.alive) {
+    dbReleaseSwallowed(sim, st.swallowed, owner.pos);
+    return;
+  }
+  dbExplodeBall(sim, owner, Cs(owner.pos), st.tier, st.ballHp, st.lv, "ult", st.swallowed);
+}
+
+tu("dungbeetle", {
+  onConsumeItem(n, t) {
+    if (!t.alive) return;
+    Kj(n, 2.2, () => {
+      if (!t.alive) return;
+      ds(n, "maggot_fart", t.pos, t.team, { unitId: t.id });
+      dbSpawnFreshPoop(n, t, t.pos, 0.55);
+    });
+  },
+  onDeath(n, t) {
+    if (t.h._dbUlt) dbUltExplode(n, t);
+    const pb = dbPushBall(n, t);
+    if (pb) dbParkBall(n, t, pb);
+    t.h._dbDig = null;
+    Ba(t, "dungbeetle_dig") && Va(n, t, "dungbeetle_dig");
+    dbClearPushingState(n, t, !1);
+  },
+  onTick(n, t, e) {
+    const dt = e || 0.05;
+    maggotUpdatePoops(n, dt);
+    if (!t.alive) return;
+    const lx = t.h._dbPrevX ?? t.pos.x,
+      ly = t.h._dbPrevY ?? t.pos.y,
+      stepDist = Math.hypot(t.pos.x - lx, t.pos.y - ly);
+    t.h._dbPrevX = t.pos.x;
+    t.h._dbPrevY = t.pos.y;
+    t.h._dbMoveSpeed = dt > 1e-4 ? stepDist / dt : 0;
+
+    // 校验推球状态与独立粪球单位同步
+    if (Ba(t, "dungbeetle_pushing") && !dbPushBall(n, t)) {
+      dbClearPushingState(n, t, !1);
+    }
+
+    // 校验原地刨粪引导：被硬控或打断则取消
+    if (t.h._dbDig) {
+      if (t.rt.stunned || t.rt.silenced || t.rt.dash || !Ba(t, "dungbeetle_dig")) {
+        Ba(t, "dungbeetle_dig") && Va(n, t, "dungbeetle_dig");
+        t.h._dbDig = null;
+        if (t.skills?.s1) t.skills.s1.cd = Math.min(t.skills.s1.cd || 0, 2.5);
+        _o(n, t);
+      }
+    }
+
+    // 大招人球合一持续撞击与卷人
+    if (Ba(t, "dungbeetle_ult") && t.h._dbUlt) {
+      const st = t.h._dbUlt,
+        uv = Se.dungbeetle.skills.ult.values;
+      st.roll += stepDist * (2.6 / Math.max(0.8, st.ballScale || 1));
+      const crushDmg = Math.max(24, st.ballHp * uv.crushTickDmgPct * 0.42);
+      dbCarrySwallowed(n, t, t.pos, st.swallowed, dt, st, crushDmg, "ult");
+      const hitR = (st.ballRadius || 1.2) + 0.65;
+      for (const foe of Pr(n, t.pos, hitR, ia(t.team))) {
+        if (st.swallowed.has(foe.id) || foe.summon?.dbBall) continue;
+        if (st.tier < 4) {
+          if (foe.kind === "hero") {
+            dbUltExplode(n, t);
+            return;
+          }
+          zh(n, t, foe, 45 + st.ballHp * 0.16, "physical", "ult");
+          foe.alive && dbSwallowUnit(n, t, t.pos, st.swallowed, foe);
+        } else {
+          zh(n, t, foe, 55 + st.ballHp * 0.11, "physical", "ult");
+          foe.alive && dbSwallowUnit(n, t, t.pos, st.swallowed, foe);
+          ds(n, "dungbeetle_ball_hit", foe.pos, t.team, { unitId: t.id, targetId: foe.id, radius: hitR });
+        }
+      }
+    }
+  },
+});
+
+Oi("dungbeetle", "s1", {
+  canCast(sim, caster) {
+    if (Ba(caster, "dungbeetle_dig") || Ba(caster, "dungbeetle_ult")) return "disabled";
+    return null;
+  },
+  cast(n) {
+    const { sim: t, caster: e } = n,
+      pb = dbPushBall(t, e);
+    // 主动 2：推球状态下沿屎壳郎当前朝向猛顶出去
+    if (pb && pb.summon) {
+      const sm = pb.summon,
+        fx = Math.cos(e.facing),
+        fy0 = Math.sin(e.facing);
+      sm.dbPhase = "rolling";
+      sm.dirX = fx;
+      sm.dirY = fy0;
+      sm.left = n.val("rollDist");
+      sm.speed = n.val("rollSpeed") + (sm.dbTier >= 4 ? 1.5 : sm.dbTier * 0.4);
+      sm.s1Lv = n.level;
+      sm.hitIds.clear();
+      sm.swallowed.clear();
+      sm.crushAcc = 0;
+      sm.dbMoving = !0;
+      dbClearPushingState(t, e, !1);
+      dbStartS1Cd(e);
+      ds(t, "dungbeetle_ball_push", e.pos, e.team, { unitId: e.id, dir: { x: fx, y: fy0 } });
+      return;
+    }
+
+    // 主动 1：原地刨粪 2 秒起 1 层球；贴着粪污每高一层多刨 2 秒消耗粪污直出对应层数球
+    const detectR = n.val("poopDetectR"),
+      list = maggotPoopList(t);
+    let bestPoop = null,
+      bestScore = -1;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p.removed || p.state === "merging") continue;
+      const dist = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
+      if (dist > detectR + p.radius) continue;
+      const score = (p.tier | 0) * 100 - dist;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPoop = p;
+      }
+    }
+    let poopTier = 0;
+    if (bestPoop) {
+      poopTier = Math.max(1, Math.min(3, bestPoop.tier | 0));
+      const pPos = Cs(bestPoop.pos);
+      maggotRemovePoop(t, bestPoop);
+      gy(t, e, e, e.stats.maxHp * 0.045 * poopTier, !1);
+      ds(t, "dungbeetle_poop_eat", pPos, e.team, { unitId: e.id, to: Cs(e.pos), tier: poopTier });
+    }
+    const targetTier = Math.min(4, 1 + poopTier),
+      digDur = n.val("digBaseSec") + poopTier * n.val("digPerTierSec");
+    e.h._dbS1CdMax = e.skills.s1.cdMax;
+    e.skills.s1.cd = digDur + 0.1;
+    e.rt.path = null;
+    e.h._dbDig = { targetTier, lv: n.level };
+    ds(t, "dungbeetle_dig_dash", e.pos, e.team, { unitId: e.id, dir: { x: Math.cos(e.facing), y: Math.sin(e.facing) } });
+    Wn(t, e, "dungbeetle_dig", {
+      duration: digDur,
+      sourceId: e.id,
+      key: "dungbeetle_dig",
+      merge: "replace",
+      onExpire(s, u) {
+        const dg = u.h._dbDig;
+        u.h._dbDig = null;
+        if (!u.alive || !dg) return;
+        dbSpawnBall(s, u, dg.targetTier);
+        if (u.skills?.s1) u.skills.s1.cd = 0.35;
+        ds(s, "dungbeetle_ball_catch", u.pos, u.team, { unitId: u.id });
+      },
+    });
+    _o(t, e);
+  },
+});
+
+Oi("dungbeetle", "s2", {
+  movement: !0,
+  noAnim: !0,
+  canCast(sim, caster) {
+    if (Ba(caster, "dungbeetle_ult")) return "disabled";
+    return null;
+  },
+  cast(n) {
+    const { sim: t, caster: e } = n,
+      pb = dbPushBall(t, e),
+      wasPushing = !!pb,
+      leftBallId = pb ? pb.id : -1;
+    if (Ba(e, "dungbeetle_dig")) {
+      Va(t, e, "dungbeetle_dig");
+      e.h._dbDig = null;
+    }
+    if (pb) {
+      dbParkBall(t, e, pb);
+    }
+    const maxDist = wasPushing ? n.val("pushLeapRange") : n.val("bareLeapRange"),
+      tp = n.targetPos,
+      aimDist = tp ? Math.hypot(tp.x - e.pos.x, tp.y - e.pos.y) : maxDist,
+      leapDist = Math.max(1.8, Math.min(maxDist, aimDist)),
+      dst = { x: e.pos.x + n.dir.x * leapDist, y: e.pos.y + n.dir.y * leapDist },
+      dur = Math.max(0.22, Math.min(0.62, leapDist / n.val("leapSpeed"))),
+      dmg = oa(n, "damage", { ad: "adRatio", hp: "hpRatio" }),
+      landR = n.val("landRadius"),
+      slowVal = n.val("slow"),
+      slowDur = n.val("slowDur");
+
+    e.facing = Math.atan2(n.dir.y, n.dir.x);
+    vS(t, e, "leap", dur, !0);
+    ds(t, "dungbeetle_wing_leap", e.pos, e.team, { unitId: e.id, to: dst });
+    fW(t, e, dst.x, dst.y, dur, () => {
+      if (!e.alive) return;
+      ds(t, "dungbeetle_ball_slam", e.pos, e.team, { unitId: e.id, radius: landR });
+      for (const foe of Pr(t, e.pos, landR, ia(e.team))) {
+        zh(t, e, foe, dmg, "physical", "s2");
+        foe.alive && tr(t, foe, slowVal, slowDur, e, "dungbeetle_s2");
+      }
+      // 落点跳到另一颗己方粪球上：立刻刷新二技能冷却并接手推球
+      const balls = dbOwnerBalls(t, e.id);
+      let hitBall = null,
+        bestD = Infinity;
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.id === leftBallId || b.summon.dbPhase !== "parked") continue;
+        const d = Math.hypot(b.pos.x - e.pos.x, b.pos.y - e.pos.y);
+        if (d <= b.radius + 1.9 && d < bestD) {
+          bestD = d;
+          hitBall = b;
+        }
+      }
+      if (hitBall) {
+        if (e.skills?.s2) e.skills.s2.cd = 0;
+        dbAdoptBall(t, e, hitBall);
+        ds(t, "dungbeetle_ball_catch", e.pos, e.team, { unitId: e.id });
+      }
+    });
+  },
+});
+
+Oi("dungbeetle", "ult", {
+  canCast(sim, caster) {
+    if (Ba(caster, "dungbeetle_ult")) return null;
+    return dbPushBall(sim, caster) ? null : "no_target";
+  },
+  cast(n) {
+    const { sim: t, caster: e } = n;
+    if (Ba(e, "dungbeetle_ult")) {
+      dbUltExplode(t, e);
+      return;
+    }
+    const pb = dbPushBall(t, e);
+    if (!pb || !pb.summon) return;
+    const sm = pb.summon,
+      tier = Math.max(1, sm.dbTier || 1),
+      ballHp = Math.max(1, pb.hp),
+      ballRadius = pb.radius,
+      ballScale = sm.dbTargetScale || dbScaleForHp(e, ballHp),
+      dur = n.val("duration"),
+      msBonus = n.val("msBonus"),
+      shieldVal = ballHp * n.val("shieldBallHpRatio");
+
+    sm.consumed = !0;
+    dbSetObstacle(t, pb, !1);
+    nj(t, pb, null);
+
+    dbClearPushingState(t, e, !0);
+    dbSetBallTierBuff(t, e, tier);
+    e.h._dbUltCdMax = e.skills.ult.cdMax;
+    e.skills.ult.cd = 0.3;
+    e.rt.dbTurnRate = n.val("turnRate");
+    e.h._dbUlt = {
+      tier,
+      ballHp,
+      ballRadius,
+      ballScale,
+      lv: n.level,
+      roll: sm.dbRoll || 0,
+      crushAcc: 0,
+      swallowed: new Set(),
+      exploded: !1,
+    };
+
+    jj(t, e, shieldVal, dur, e, "dungbeetle_ult_shield");
+    Wn(t, e, "dungbeetle_ult", {
+      duration: dur,
+      value: msBonus,
+      sourceId: e.id,
+      key: "dungbeetle_ult",
+      merge: "replace",
+      onExpire(s, u) {
+        dbUltExplode(s, u);
+      },
+    });
+    _o(t, e);
+    ds(t, "dungbeetle_ult_start", e.pos, e.team, { unitId: e.id, radius: ballRadius + 1.4 });
+  },
+});
+
 
 const Ic = Se.xingli.passive.values,
   H6 = E0("xingli", "s1"),
@@ -4443,7 +8040,7 @@ ql("thorns", (n) => ({
 
 ql("spell_slow", (n) => ({
   onSkillHit(t, e, s) {
-    s.alive && tr(t, s, Xl(n), jm(n), e, "item_frost");
+    s.alive && Wn(t, s, "slow", { duration: jm(n), value: Xl(n), sourceId: e.id, key: "item_frost", _fromItem: !0 });
   },
 }));
 
@@ -4484,6 +8081,409 @@ ql("mana_battery", (n) => ({
   },
   onManaSpent(t, e, s) {
     s > 0 && e.alive && e.hp < e.stats.maxHp && xS(t, e, e, s * jm(n));
+  },
+}));
+
+// ── 新增实用市井装备被动 ──
+ql("grievous_phys", (n) => ({
+  onBasicAttackHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    Wn(t, s, "grievous", { duration: jm(n) || 3, value: Xl(n) || 0.4, sourceId: e.id, key: "item_grievous" });
+    if (n.tier >= 3) gS(t, e, s, 18, "physical");
+  },
+  onSkillHit(t, e, s, i, a) {
+    if (!s || !s.alive || Ss(s) || a?.dtype !== "physical") return;
+    Wn(t, s, "grievous", { duration: jm(n) || 3, value: Xl(n) || 0.4, sourceId: e.id, key: "item_grievous" });
+  },
+}));
+
+ql("grievous_mag", (n) => ({
+  onSkillHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    Wn(t, s, "grievous", { duration: jm(n) || 3, value: Xl(n) || 0.4, sourceId: e.id, key: "item_grievous" });
+  },
+}));
+
+ql("spellblade", (n) => ({
+  onSkillCast(t, e) {
+    const cd = n.tier >= 3 ? 1.8 : 2.0;
+    eq(t, e, "item_spellblade_cd", cd) &&
+      Wn(t, e, "item_spellblade", { duration: 5, value: Xl(n), sourceId: e.id, key: "item_sb", merge: "replace" });
+  },
+  modifyBasicAttack(t, e, s, i) {
+    if (!Ba(e, "item_spellblade")) return;
+    Va(t, e, "item_spellblade");
+    const baseAd = e.rt?.base?.ad ?? e.stats.ad;
+    i.bonusPhysical += baseAd * Xl(n);
+    const ms = jm(n);
+    if (ms > 0) Wn(t, e, "haste", { duration: 2, value: ms, sourceId: e.id, key: "item_sb_ms", merge: "replace" });
+  },
+}));
+
+ql("maxhp_burn", (n) => ({
+  onSkillHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    const rate = Xl(n) || 0.02,
+      dur = jm(n) || 3;
+    Wn(t, s, "item_burn", {
+      duration: dur,
+      value: rate,
+      sourceId: e.id,
+      key: "item_burn",
+      merge: "replace",
+      tickInterval: 0.5,
+      onTick(sim, unit, bf) {
+        if (!unit.alive) return;
+        const src = sim.byId.get(bf.sourceId) ?? e;
+        const cap = unit.kind === "monster" ? 60 : 9999;
+        const dmg = Math.min(cap, unit.stats.maxHp * rate * 0.5);
+        dmg > 0 && gS(sim, src, unit, dmg, "magic", !0);
+      },
+    });
+  },
+}));
+
+const isMeleeHero = (u) => (u.rt?.base?.attackRange ?? u.stats.attackRange) <= 3.5;
+const bonusAdOf = (u) => Math.max(0, u.stats.ad - (u.rt?.base?.ad ?? u.stats.ad));
+
+ql("onhit_hp_pct", (n) => ({
+  modifyBasicAttack(t, e, s, i) {
+    if (!s || !s.alive || Ss(s)) return;
+    const basePct = Xl(n) || 0.06;
+    const pct = isMeleeHero(e) ? basePct : basePct * (2 / 3);
+    const raw = s.hp * pct;
+    i.bonusPhysical += s.kind === "monster" ? Math.min(60, raw) : raw;
+  },
+  onBasicAttackHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    if (!eq(t, e, "item_washer_ms_cd", 3)) return;
+    const ms = jm(n) || 0.1;
+    Wn(t, e, "haste", { duration: 1.5, value: ms, sourceId: e.id, key: "item_washer_ms", merge: "replace" });
+  },
+}));
+
+ql("lifeline_ad", (n) => ({
+  onDamageTaken(t, e) {
+    if (!e.alive || e.hp >= e.stats.maxHp * 0.35) return;
+    if (eq(t, e, "item_lifeline_ad", 55)) {
+      jj(t, e, Xl(n) + jm(n) * e.level, 4, e, "item_lifeline_ad");
+      Wn(t, e, "haste", { duration: 4, value: 0.25, sourceId: e.id, key: "item_lifeline_ms", merge: "replace" });
+    }
+  },
+}));
+
+ql("revive", (n) => ({
+  onLethal(t, e) {
+    if (!eq(t, e, "item_revive", 180)) return !1;
+    const dur = jm(n) || 2.5,
+      healRatio = Xl(n) || 0.45;
+    e.hp = 1;
+    qj(t, e, ["stun", "root", "silence", "slow", "airborne", "magnet_ult_victim"]);
+    Wn(t, e, "stasis", { duration: dur, sourceId: e.id, key: "item_revive_stasis", merge: "replace" });
+    Wn(t, e, "item_revive", {
+      duration: dur,
+      sourceId: e.id,
+      key: "item_revive",
+      merge: "replace",
+      onExpire(sim, unit) {
+        if (!unit.alive) return;
+        const targetHp = Math.max(unit.hp, unit.stats.maxHp * healRatio);
+        unit.hp = Math.min(unit.stats.maxHp, targetHp);
+        sim.emit({ type: "heal", targetId: unit.id, amount: Math.round(unit.hp), pos: { x: unit.pos.x, y: unit.pos.y } });
+        sim.fx("buff_gain", unit.pos, unit.team, { unitId: unit.id });
+      },
+    });
+    t.fx("buff_gain", e.pos, e.team, { unitId: e.id });
+    return !0;
+  },
+}));
+
+// ── 大件全覆盖唯一被动（小件可升级至大件）──
+// 1. 大喇叭 / 收音机：缩短大招冷却，收音机施放大招后获得短时加速
+ql("ult_cdr", (n) => ({
+  statMods(t, e, s) {
+    s.ultCdr += Xl(n);
+  },
+  onSkillCast(t, e, slot) {
+    const ms = jm(n);
+    slot === "ult" && ms > 0 && Wn(t, e, "haste", { duration: 2, value: ms, sourceId: e.id, key: "item_ult_ms", merge: "replace" });
+  },
+}));
+
+// 2. 打火机 / 煤气喷枪：普攻点燃目标（远程伤害 60%，按额外物攻加成）
+ql("aa_burn", (n) => ({
+  modifyBasicAttack(t, e, s, i) {
+    if (n.tier >= 3 && s && !Ss(s) && Ba(s, "item_aa_burn")) {
+      i.mult *= isMeleeHero(e) ? 1.06 : 1.03;
+    }
+  },
+  onBasicAttackHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    const scale = isMeleeHero(e) ? 1 : 0.6;
+    const dps = (Xl(n) + bonusAdOf(e) * jm(n)) * scale;
+    const dur = n.tier >= 3 ? 3 : 2.5;
+    Wn(t, s, "item_aa_burn", {
+      duration: dur,
+      value: dps,
+      sourceId: e.id,
+      key: `item_aa_burn_${e.id}`,
+      merge: "replace",
+      tickInterval: 0.5,
+      onTick(sim, unit, bf) {
+        if (!unit.alive) return;
+        const src = sim.byId.get(bf.sourceId) ?? e;
+        const dmg = Math.min(unit.kind === "monster" ? 60 : 9999, (bf.value || dps) * 0.5);
+        dmg > 0 && gS(sim, src, unit, dmg, "magic", !0);
+      },
+    });
+  },
+}));
+
+// 2b. 拆迁大锤：仅限近战英雄生效，拆塔加伤 + 每第 3 下普攻触发重砸与范围溅射
+ql("demolish_smash", (n) => ({
+  modifyBasicAttack(t, e, s, i) {
+    if (!isMeleeHero(e)) return;
+    if (Ss(s)) i.mult *= 1.2;
+  },
+  onBasicAttackHit(t, e, s) {
+    if (!isMeleeHero(e) || !s || !s.alive || Ss(s)) return;
+    if (Ba(e, "item_smash_ready")) {
+      Va(t, e, "item_smash_ready");
+      e.h.itemSmashCnt = 0;
+      if (!eq(t, e, "item_demolish_smash", 2.5)) return;
+      const bonus = Xl(n) + bonusAdOf(e) * jm(n),
+        enemyTeam = ia(e.team);
+      gS(t, e, s, bonus, "physical");
+      for (const u of Pr(t, s.pos, 2.6, (v) => v.alive && v.id !== s.id && v.team === enemyTeam && !Ss(v))) {
+        gS(t, e, u, bonus * 0.5, "physical");
+      }
+      t.fx("item_smash_hit", s.pos, e.team, { unitId: e.id, targetId: s.id, radius: 2.6 });
+      return;
+    }
+    e.h.itemSmashCnt = (e.h.itemSmashCnt || 0) + 1;
+    if (e.h.itemSmashCnt >= 2) {
+      e.h.itemSmashCnt = 2;
+      Wn(t, e, "item_smash_ready", { duration: 6, sourceId: e.id, key: "item_smash_ready", merge: "replace" });
+    }
+  },
+}));
+
+// 3. 防暴盾牌 / 水泥墩：仅硬控敌方英雄时触发额外法术伤害（水泥墩附带回血）
+const hardCCSet = new Set(["stun", "airborne", "root", "silence", "xuesong_lifted", "magnet_ult_victim"]);
+ql("cc_bonus", (n) => ({
+  onApplyCC(t, e, s, ccId) {
+    if (!s || !s.alive || s.kind !== "hero" || !hardCCSet.has(ccId)) return;
+    const icd = n.tier >= 3 ? 6 : 8;
+    if (!eq(t, e, `item_cc_bonus_${s.id}`, icd)) return;
+    const dmg = Xl(n) + e.stats.maxHp * jm(n);
+    gS(t, e, s, dmg, "magic");
+    t.fx("item_cc_proc", s.pos, e.team, { unitId: e.id, targetId: s.id });
+    if (n.tier >= 3 && e.alive) xS(t, e, e, e.stats.maxHp * 0.03, !0);
+  },
+}));
+
+// 4. 唢呐：技能命中处于硬控或致盲状态的敌人时触发额外法术伤害（普通减速不触发）
+const suonaCCIds = ["stun", "airborne", "root", "silence", "blind", "xuesong_lifted", "magnet_ult_victim"];
+ql("cc_amplify", (n) => ({
+  onSkillHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    let isCC = !1;
+    for (let k = 0; k < suonaCCIds.length; k++) {
+      if (Ba(s, suonaCCIds[k])) {
+        isCC = !0;
+        break;
+      }
+    }
+    if (!isCC || !eq(t, e, `item_cc_amp_${s.id}`, 6)) return;
+    const dmg = Xl(n) + e.stats.ap * jm(n);
+    gS(t, e, s, dmg, "magic");
+    t.fx("item_suona_burst", s.pos, e.team, { unitId: e.id, targetId: s.id });
+  },
+}));
+
+// 5. 大扳手 / 撬棍：普攻或物理技能叠层降低目标护甲
+ql("armor_shred", (n) => ({
+  onBasicAttackHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    Wn(t, s, "item_armor_shred", {
+      duration: 3.5,
+      value: Xl(n),
+      stacks: 1,
+      maxStacks: jm(n) || 3,
+      sourceId: e.id,
+      key: "item_armor_shred",
+    });
+  },
+  onSkillHit(t, e, s, i, a) {
+    if (!s || !s.alive || Ss(s) || a?.dtype !== "physical") return;
+    Wn(t, s, "item_armor_shred", {
+      duration: 3.5,
+      value: Xl(n),
+      stacks: 1,
+      maxStacks: jm(n) || 3,
+      sourceId: e.id,
+      key: "item_armor_shred",
+    });
+  },
+}));
+
+// 6. 六罐装红牛 / 红牛整箱：普攻吸血溢出转护盾，整箱持盾期间加物攻
+ql("overheal_shield", (n) => ({
+  statMods(t, e, s) {
+    n.tier >= 3 && Dh(e, "shield", "item_overheal_shield") && (s.ad += 12);
+  },
+  onLifestealOverheal(t, e, over) {
+    if (!e.alive || !(over > 0)) return;
+    const cap = e.stats.maxHp * Xl(n);
+    const cur = Dh(e, "shield", "item_overheal_shield");
+    const nextVal = Math.min(cap, (cur ? cur.value : 0) + over);
+    nextVal > 0 &&
+      Wn(t, e, "shield", {
+        duration: jm(n) || 5,
+        value: nextVal,
+        sourceId: e.id,
+        key: "item_overheal_shield",
+        merge: "replace",
+        _fromItem: !0,
+      });
+  },
+}));
+
+// 7. 板砖：对敌方英雄暴击时附加真实伤害并短时提速（冷却 4 秒）
+ql("crit_burst", (n) => ({
+  onBasicAttackHit(t, e, s, h, crit) {
+    if (!crit || !s || !s.alive || s.kind !== "hero") return;
+    if (!eq(t, e, "item_crit_burst", 4)) return;
+    Wn(t, e, "haste", { duration: 1.5, value: Xl(n) || 0.15, sourceId: e.id, key: "item_brick_ms", merge: "replace" });
+    gS(t, e, s, (jm(n) || 25) + bonusAdOf(e) * 0.15, "true");
+    t.fx("item_brick_crit", s.pos, e.team, { unitId: e.id, targetId: s.id });
+  },
+}));
+
+// 8. 浓敌敌畏：技能降低目标魔抗并提高后续技能伤害（目标环绕绿色毒气）
+ql("magic_shred", (n) => ({
+  modifyDamageDealt(t, e, s, i) {
+    if (i.kind !== "skill" || !s || Ss(s)) return;
+    const bf = Dh(s, "item_mr_shred", `mr_${e.id}`);
+    bf && (i.amount *= 1 + (jm(n) || 0.06));
+  },
+  onSkillHit(t, e, s) {
+    if (!s || !s.alive || Ss(s)) return;
+    Wn(t, s, "item_mr_shred", {
+      duration: 3.5,
+      value: Xl(n) || 0.15,
+      sourceId: e.id,
+      key: `mr_${e.id}`,
+      merge: "replace",
+    });
+  },
+}));
+
+// 9. 二锅头：技能命中敌方英雄在周围 3.2 米爆开范围法术伤害
+ql("ap_echo", (n) => ({
+  onSkillHit(t, e, s) {
+    if (!s || !s.alive || s.kind !== "hero") return;
+    if (!eq(t, e, "item_ap_echo", 8)) return;
+    const dmg = Xl(n) + e.stats.ap * jm(n),
+      enemyTeam = ia(e.team);
+    for (const u of Pr(t, s.pos, 3.2, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+      gS(t, e, u, dmg, "magic");
+    }
+    t.fx("item_baijiu_boom", s.pos, e.team, { unitId: e.id, radius: 3.2 });
+  },
+}));
+
+// 10. 煤气罐：战斗状态下周围 4 米持续灼烧 + 生命值跌破 30% 爆裂
+ql("immolate_aura", (n) => ({
+  onTick(t, e, dt) {
+    if (!e.alive || !e.inCombat) {
+      e.h.itemImmolateT = 0;
+      return;
+    }
+    e.h.itemImmolateT = (e.h.itemImmolateT || 0) + dt;
+    if (e.h.itemImmolateT < 0.5) return;
+    e.h.itemImmolateT -= 0.5;
+    const dmg = (Xl(n) + e.stats.maxHp * jm(n)) * 0.5,
+      enemyTeam = ia(e.team);
+    for (const u of Pr(t, e.pos, 4, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+      const cap = u.kind === "monster" || u.kind === "minion" ? 30 : 9999;
+      gS(t, e, u, Math.min(cap, dmg), "magic", !0);
+    }
+  },
+  onDamageTaken(t, e) {
+    if (!e.alive || e.hp >= e.stats.maxHp * 0.3) return;
+    if (!eq(t, e, "item_gas_boom", 45)) return;
+    const boom = 140 + e.stats.maxHp * 0.05,
+      enemyTeam = ia(e.team);
+    for (const u of Pr(t, e.pos, 5, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+      gS(t, e, u, boom, "magic");
+    }
+    t.fx("item_gas_boom", e.pos, e.team, { unitId: e.id, radius: 5 });
+  },
+}));
+
+// 11. 消防栓：套盾提供双抗与移速（单目标 6 秒冷却），破盾时向周围喷水减速并造成法术伤害
+ql("shield_burst", (n) => ({
+  onShieldGiven(t, e, s, shieldBuff) {
+    if (!s || !s.alive) return;
+    if (eq(t, e, `item_shield_buff_${s.id}`, 6)) {
+      Wn(t, s, "item_shield_buff", {
+        duration: 2.5,
+        value: Xl(n) || 30,
+        sourceId: e.id,
+        key: "item_shield_buff",
+        merge: "replace",
+        _fromItem: !0,
+      });
+      Wn(t, s, "haste", {
+        duration: 2.5,
+        value: jm(n) || 0.12,
+        sourceId: e.id,
+        key: "item_shield_ms",
+        merge: "replace",
+        _fromItem: !0,
+      });
+    }
+    if (shieldBuff && !shieldBuff._onBreak) {
+      const casterId = e.id;
+      shieldBuff._onBreak = (sim, holder) => {
+        if (!holder.alive) return;
+        const caster = sim.byId.get(casterId) ?? holder;
+        const dmg = 80 + caster.stats.maxHp * 0.03,
+          enemyTeam = ia(holder.team);
+        for (const u of Pr(sim, holder.pos, 3.5, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+          gS(sim, caster, u, dmg, "magic");
+          Wn(sim, u, "slow", { duration: 1.5, value: 0.25, sourceId: caster.id, key: "item_hydrant_slow", _fromItem: !0 });
+        }
+        sim.fx("item_hydrant_splash", holder.pos, holder.team, { unitId: holder.id, radius: 3.5 });
+      };
+    }
+  },
+}));
+
+// 12. 红糖姜茶：治疗自己或友方英雄时提供移速、攻速与额外生命回复（单目标 6 秒冷却）
+ql("heal_haste", (n) => ({
+  onHealGiven(t, e, s) {
+    if (!s || !s.alive || s.kind !== "hero") return;
+    if (!eq(t, e, `item_heal_haste_${s.id}`, 6)) return;
+    Wn(t, s, "haste", { duration: 2.5, value: Xl(n) || 0.15, sourceId: e.id, key: "item_tea_ms", merge: "replace" });
+    Wn(t, s, "attack_speed", { duration: 2.5, value: jm(n) || 0.18, sourceId: e.id, key: "item_tea_as", merge: "replace" });
+    xS(t, e, s, 60 + e.stats.ap * 0.18, !0);
+  },
+}));
+
+// 13. 拔罐器 / 大号火罐：技能命中敌方英雄叠加法强与技能吸血
+ql("vamp_surge", (n) => ({
+  onSkillHit(t, e, s) {
+    if (!s || s.kind !== "hero") return;
+    Wn(t, e, "item_vamp_stack", {
+      duration: 4,
+      value: Xl(n) || 6,
+      stacks: 1,
+      maxStacks: jm(n) || 3,
+      sourceId: e.id,
+      key: "item_vamp_stack",
+    });
   },
 }));
 
@@ -4624,6 +8624,7 @@ class wq {
       (this.opts = e),
       (this.map = u8()),
       (this.nav = new NV(this.map)),
+      (this.fog = createFogState(this.map, this.nav)),
       (this.rng = new om(t.seed)),
       (this.lanes = {
         top: new rf(this.map.lanes.top),
@@ -4635,6 +8636,7 @@ class wq {
         tick: 0,
         config: this.config,
         map: this.map,
+        fog: this.fog,
         units: this.units,
         heroes: this.heroes,
         projectiles: this.projectiles,
@@ -5401,6 +9403,8 @@ async function Uq(n, t, e, s) {
     document.addEventListener("visibilitychange", N);
     const J = n.onSettings((lt) => {
       (lt.autoBuy !== void 0 && !v.over && y.command(v.playerId, { type: "autoBuy", enabled: lt.autoBuy }),
+        (lt.inputMode !== void 0 || lt.touchScale !== void 0 || lt.extraAttackBtns !== void 0) &&
+          rt.applySettings?.(n.getSettings()),
         d &&
           (lt.quality !== void 0 && d.setQuality(lt.quality),
           lt.cameraShake !== void 0 && d.setCameraShake?.(lt.cameraShake)));
@@ -5577,7 +9581,7 @@ function Hq(n, t = "") {
     skipMenu: C1(i("skipmenu")),
     auto: C1(i("auto")),
     speed: f,
-    quality: r === "low" || r === "medium" || r === "high" ? r : null,
+    quality: r === "eco" || r === "low" || r === "medium" || r === "high" ? r : null,
     showFps: C1(i("fps")),
     autoBuy: l5(i("autobuy")),
     tutorial: l5(i("tutorial")),
@@ -5863,10 +9867,11 @@ function Xq() {
   const _ = y.current,
     k = () => v.setVolumes({ master: _.masterVolume, sfx: _.sfxVolume, music: _.musicVolume });
   k();
+  initMobilePwa(_);
   const M = new Set(),
     S = () => _,
     b = (L) => {
-      (y.update(L), k());
+      (y.update(L), k(), L.landscapeHint !== void 0 && setLandscapeHintEnabled(L.landscapeHint));
       for (const B of M) B(L);
     },
     w = new Map(),

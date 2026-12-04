@@ -25,32 +25,33 @@ export const KART_SPECS = [
   { id: 'boxman', name: '多脚纸箱', kit: 'panyue' },
   { id: 'scallion', name: '葱仔仔', kit: 'scallion', native: true },
   { id: 'maggot', name: '活蛆', kit: 'maggot', native: true },
+  { id: 'slime', name: '黄色史莱姆', kit: 'slime', native: true },
   { id: 'monkey', name: '轮椅大圣', kit: 'monkey', native: true },
   { id: 'mushroom', name: '杯杯菇', kit: 'mushroom' },
   { id: 'cow', name: '大脚牛', kit: 'cow', native: true },
   { id: 'stone', name: '小肥石', kit: 'stone', native: true },
   { id: 'kangaroo', name: '袋鼠单王', kit: 'yeque' },
-  { id: 'magnet', name: '智慧磁铁', kit: 'xingli' },
+  { id: 'magnet', name: '智慧磁铁', kit: 'magnet', native: true },
   { id: 'boxtree', name: '雪松老师', kit: 'xuesong', native: true },
   { id: 'bighead', name: '漂浮大脑袋', kit: 'fengling' },
   { id: 'girlhead', name: '漂浮女脑袋', kit: 'fengling' },
   { id: 'horseman', name: '半马人', kit: 'horseman', native: true },
-  { id: 'skeleton', name: '暴走骷髅', kit: 'yeque' },
+  { id: 'skeleton', name: '暴走骷髅', kit: 'skeleton', native: true },
   { id: 'coconut', name: '椰子保龄球', kit: 'panyue' },
   { id: 'paperboy', name: '纸札人', kit: 'paperboy', native: true },
   { id: 'panda', name: '熊猫警察', kit: 'niumo' },
   { id: 'bear', name: '狗熊警官', kit: 'niumo' },
   // 编辑器第二批新增（模型/头像由同一个 glbExporter + kartportrait 流程产出）
-  { id: 'doll', name: '娃娃组装员', kit: 'chijin' },
-  { id: 'blackcat', name: '心狠手辣喵', kit: 'yeque' },
-  { id: 'stagbeetle', name: '巨锹神', kit: 'panyue' },
-  { id: 'dungbeetle', name: '史太郎', kit: 'stone' },
-  { id: 'tiandongbao', name: '天冬宝', kit: 'xuesong' },
-  { id: 'wooddoll', name: '木娃娃', kit: 'paperboy' },
+  { id: 'doll', name: '娃娃组装员', kit: 'doll', native: true },
+  { id: 'blackcat', name: '心狠手辣喵', kit: 'yeque', native: true },
+  { id: 'stagbeetle', name: '巨锹神', kit: 'panyue', native: true },
+  { id: 'dungbeetle', name: '史太郎', kit: 'dungbeetle', native: true },
+  { id: 'tiandongbao', name: '天冬宝', kit: 'xingli', native: true },
+  { id: 'wooddoll', name: '木娃娃', kit: 'doll', summonOnly: true },
   { id: 'thunderdragon', name: '电光独龙', kit: 'mushroom' },
 ];
 
-export const KART_IDS = KART_SPECS.map((s) => s.id);
+export const KART_IDS = KART_SPECS.filter((s) => !s.summonOnly).map((s) => s.id);
 const BY_ID = new Map(KART_SPECS.map((s) => [s.id, s]));
 const NATIVE_KART = new Map();
 for (const s of KART_SPECS) {
@@ -169,7 +170,9 @@ function kartDef(id) {
   const rawH = Math.max(0.2, maxY - minY),
     rawW = Math.max(0.2, Math.max(maxX - minX, maxZ - minZ));
   // k = 几何最终缩放；height 声明成 3.05/k，渲染器算出来就是 k
-  const k = Math.min(MAX_H / rawH, MAX_W / rawW, MAX_K);
+  // 史莱姆尾部拖尾占了大部分深度（rawW=4.87），放宽横向限宽让本体大眼睛与大嘴清晰可辨
+  const maxW = id === 'slime' ? 3.55 : MAX_W;
+  const k = Math.min(MAX_H / rawH, maxW / rawW, MAX_K);
 
   // 纯节点动画的模型：顶点从"绑定世界空间"搬到各自骨骼的局部空间
   // v_local = R(bindQW[j])⁻¹ · (v_bind − bindWorld[j])。
@@ -251,11 +254,33 @@ function kartDef(id) {
   const t = new Ls();
   t.crease = 42;
   t.bone(rootJ);
-  // 顶点色只放 baseColorFactor，颜色细节由贴图图集给（.bin 同目录的 .png）。
-  // gloss 必须给 0：它是 aFx.x，片元里会乘上 uSpec.x 变成高光强度（默认 0.9），
-  // 而材质类别 cloth 的 mp.x 是 0 → 走 `hard = 0.08` 的硬边高光。两者叠起来就是
-  // 一块又圆又亮的白斑，整只模型看着像打了蜡 —— 原版是平涂，这里要哑光。
-  t.rawMesh(mesh, { mat: K.cloth, gloss: GLOSSY ? 0.34 : 0, ao: 1, line: 1 });
+  // 黄色史莱姆：外层果冻穹顶（骨 2）与中层凝胶（骨 3）是半透明果冻壳，必须拆到 shellGeometry 走半透明渲染，
+  // 否则不透明渲染会盖住里面的黑亮大眼、大嘴牙齿、内部发光核心和悬浮气泡。
+  let shellGeometry = null,
+    shellAlpha = void 0;
+  if (id === 'slime') {
+    const innerIdx = [],
+      shellIdx = [],
+      srcIdx = mesh.idx;
+    for (let i = 0; i < srcIdx.length; i += 3) {
+      const b0 = mesh.skin[srcIdx[i] * 3];
+      if (b0 === 2 || b0 === 3) shellIdx.push(srcIdx[i], srcIdx[i + 1], srcIdx[i + 2]);
+      else innerIdx.push(srcIdx[i], srcIdx[i + 1], srcIdx[i + 2]);
+    }
+    t.rawMesh({ ...mesh, idx: new Uint32Array(innerIdx) }, { mat: K.cloth, gloss: 0.24, ao: 1, line: 1 });
+    const ts = new Ls();
+    ts.crease = 50;
+    ts.bone(rootJ);
+    ts.rawMesh({ ...mesh, idx: new Uint32Array(shellIdx) }, { mat: K.crystal, gloss: 0.72, ao: 0.9, line: 1 });
+    shellGeometry = ts.build();
+    shellAlpha = 0.34;
+  } else {
+    // 顶点色只放 baseColorFactor，颜色细节由贴图图集给（.bin 同目录的 .png）。
+    // gloss 必须给 0：它是 aFx.x，片元里会乘上 uSpec.x 变成高光强度（默认 0.9），
+    // 而材质类别 cloth 的 mp.x 是 0 → 走 `hard = 0.08` 的硬边高光。两者叠起来就是
+    // 一块又圆又亮的白斑，整只模型看着像打了蜡 —— 原版是平涂，这里要哑光。
+    t.rawMesh(mesh, { mat: K.cloth, gloss: GLOSSY ? 0.34 : 0, ao: 1, line: 1 });
+  }
   const geometry = t.build();
 
   // 贴图：占位图必须和真实图集同尺寸（three 的 texStorage2D 是不可变存储，
@@ -505,9 +530,43 @@ function kartDef(id) {
     finish();
   };
 
-  // 挂点：attach 的偏移在关节局部空间（会被关节世界缩放放大），根骨局部空间 = 模型空间，
-  // 所以直接写模型原始尺寸的比例即可，缩放由 scale 统一吃。
-  const at = (y, z = 0) => ({ joint: rootJ, x: 0, y: rawH * y, z: rawH * z });
+  // 28 个角色模型的人体部位挂点标定（绑定到真实骨骼索引，随动作实时摆动）：
+  // head: 头部；handL / handR: 左/右手掌（或前爪/钳口/磁极）；legL / legR: 左/右腿脚（或滚轮）
+  const KART_JOINTS = {
+    bear: { head: 47, handL: 55, handR: 68, legL: 159, legR: 157 },
+    bighead: { head: 25, handL: 68, handR: 72, legL: 64, legR: 65 },
+    blackcat: { head: 7, handL: 12, handR: 20, legL: 27, legR: 30 },
+    boxman: { head: 32, handL: 292, handR: 166, legL: 233, legR: 107 },
+    boxtree: { head: 156, handL: 57, handR: 162, legL: 12, legR: 7 },
+    coconut: { head: 54, handL: 68, handR: 69, legL: 77, legR: 78 },
+    cow: { head: 137, handL: 127, handR: 135, legL: 14, legR: 50 },
+    doll: { head: 29, handL: 141, handR: 107, legL: 186, legR: 163 },
+    dungbeetle: { head: 45, handL: 97, handR: 112, legL: 127, legR: 142 },
+    frog: { head: 19, handL: 45, handR: 27, legL: 94, legR: 70 },
+    girlhead: { head: 19, handL: 109, handR: 116, legL: 101, legR: 102 },
+    horseman: { head: 45, handL: 61, handR: 130, legL: 201, legR: 249 },
+    kangaroo: { head: 45, handL: 55, handR: 80, legL: 19, legR: 12 },
+    maggot: { head: 22, handL: 18, handR: 16, legL: 12, legR: 9 },
+    magnet: { head: 70, handL: 86, handR: 91, legL: 14, legR: 18 },
+    mannequin: { head: 12, handL: 24, handR: 17, legL: 61, legR: 40 },
+    monkey: { head: 99, handL: 127, handR: 144, legL: 32, legR: 48 },
+    mushroom: { head: 9, handL: 34, handR: 37, legL: 39, legR: 44 },
+    panda: { head: 49, handL: 55, handR: 68, legL: 159, legR: 157 },
+    paperboy: { head: 54, handL: 43, handR: 51, legL: 8, legR: 17 },
+    scallion: { head: 34, handL: 30, handR: 33, legL: 89, legR: 87 },
+    skeleton: { head: 79, handL: 103, handR: 87, legL: 139, legR: 117 },
+    slime: { head: 14, handL: 18, handR: 23, legL: 28, legR: 25 },
+    stagbeetle: { head: 33, handL: 62, handR: 69, legL: 114, legR: 131 },
+    stone: { head: 8, handL: 47, handR: 116, legL: 180, legR: 186 },
+    thunderdragon: { head: 122, handL: 35, handR: 45, legL: 69, legR: 79 },
+    tiandongbao: { head: 42, handL: 53, handR: 55, legL: 5, legR: 70 },
+    wooddoll: { head: 36, handL: 68, handR: 60, legL: 90, legR: 79 },
+  };
+  // 挂点：优先绑到对应真实骨骼；若骨骼越界则回退到根骨比例坐标
+  const at = (y, z = 0, x = 0) => ({ joint: rootJ, x: rawW * x, y: rawH * y, z: rawH * z });
+  const kj = KART_JOINTS[id];
+  const atJ = (j, fbY, fbZ = 0, fbX = 0, oy = 0) =>
+    j !== void 0 && j >= 0 && j < N ? { joint: j, x: 0, y: oy, z: 0 } : at(fbY, fbZ, fbX);
   // 立绘取景：正式英雄那套 fB 是按人形身高调的（bust 特写），套到这些奇形怪状的角色上
   // 会直接怼到脸上。这里改成"整只入画"：相机距离按模型自己的最大尺寸算，视点压在腰/胸。
   // fov 24° → 距离 D 处可见高度 ≈ 0.425D，留 10% 余量就是 2.6×最大尺寸。
@@ -517,22 +576,28 @@ function kartDef(id) {
     wide = Math.min(1, Math.max(0, ww / Math.max(0.01, wh) - 1));
   const portrait = {
     dist: 2.63 * Math.max(wh, ww),
-    drop: wh * (0.45 + 0.12 * wide), // head 挂点在 0.95×wh
+    drop: wh * (0.45 + 0.12 * wide), // head 挂点在头顶附近
     yaw: -16,
     x: 0,
     anim: 'idle',
     p: 0,
   };
+  const handR = atJ(kj?.handR, 0.5, 0.18, -0.32),
+    handL = atJ(kj?.handL, 0.5, 0.18, 0.32),
+    legR = atJ(kj?.legR, 0.14, 0, -0.22),
+    legL = atJ(kj?.legL, 0.14, 0, 0.22);
   return {
     key: `hero:${id}`,
     geometry,
+    shellGeometry,
+    shellAlpha,
     rig,
     map,
     // 图集是 sRGB 编码的（glTF baseColorTexture 就是这么定义的），顶点色是线性的，
     // 所以片元里要把贴图转一次线性，否则会比以前的顶点色版亮一截
     mapSRGB: map ? 1 : 0,
     // 原版这批是平涂卡通，不要硬边高光（见上面 rawMesh 的注释）
-    specular: GLOSSY ? void 0 : 0,
+    specular: id === 'slime' ? 0.45 : GLOSSY ? void 0 : 0,
     height: 3.05 / k,
     radius: Math.min(rawW * 0.42, 1.15),
     scale: 1,
@@ -540,12 +605,14 @@ function kartDef(id) {
     triangles: t.triangleCount,
     portrait,
     attach: {
-      head: at(0.95),
-      chest: at(0.62),
-      handR: at(0.5, 0.18),
-      handL: at(0.5, 0.18),
-      weapon: at(0.5, 0.28),
-      muzzle: at(0.5, 0.34),
+      head: atJ(kj?.head, 0.92, 0, 0, id === 'slime' ? 0.22 : 0.08),
+      chest: at(0.58),
+      handR,
+      handL,
+      legR,
+      legL,
+      weapon: handR.joint !== rootJ ? { joint: handR.joint, x: 0, y: 0, z: 0.1 } : at(0.5, 0.28),
+      muzzle: handR.joint !== rootJ ? { joint: handR.joint, x: 0, y: 0, z: 0.16 } : at(0.5, 0.34),
     },
     blend: () => 0.14,
     animate,
@@ -563,7 +630,10 @@ export function kartAnimDur(id, name) {
 // 加载并登记。返回 true 表示现在就能用。
 export async function preloadKart(id) {
   if (!id || !BY_ID.has(id)) return false;
-  if (DATA.has(id)) return true;
+  if (DATA.has(id)) {
+    if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
+    return true;
+  }
   // dist/ 下是 kart/xxx.bin；modular/ 开发入口下要往上一级找。
   for (const p of [`kart/${id}.bin`, `../kart/${id}.bin`, `../dist/kart/${id}.bin`]) {
     try {
@@ -574,6 +644,8 @@ export async function preloadKart(id) {
       if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, '.png');
       DATA.set(id, d);
       registerModel(`hero:${id}`, () => kartDef(id));
+      // 娃娃组装员的召唤物使用木娃娃模型，进对局/预览时同步预加载木娃娃
+      if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
       return true;
     } catch {}
   }

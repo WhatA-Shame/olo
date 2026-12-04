@@ -33,9 +33,11 @@ export const KART_ART = {
   thunderdragon: 'images/portrait/thunderdragon.webp?v=3',
   tiandongbao: 'images/portrait/tiandongbao.webp?v=3',
   wooddoll: 'images/portrait/wooddoll.webp?v=3',
-  // 原生英雄改用的新皮：让选将台也走风格化头像，不再现场渲染 3D 白模。
-  // 牛伟 / 牛魔 / 转转光标（李广）没有对应模型，继续用 3D 渲染。
+  // 全部原生英雄走预烘焙风格化头像/立绘，免去运行时离屏 3D 渲染开销
   panyue: 'images/portrait/stagbeetle.webp?v=3',
   xingli: 'images/portrait/tiandongbao.webp?v=3',
   yeque: 'images/portrait/blackcat.webp?v=3',
+  chijin: 'images/hero/chijin.webp?v=3',
+  fengling: 'images/hero/fengling.webp?v=3',
+  niumo: 'images/hero/niumo.webp?v=3',
 };

@@ -58,5 +58,23 @@ const syncDir = (srcDir, dstDir) => {
 };
 syncDir(path.join(root, 'kart'), path.join(root, 'dist', 'kart'));
 syncDir(path.join(root, 'images', 'portrait'), path.join(root, 'dist', 'images', 'portrait'));
+syncDir(path.join(root, 'images', 'hero'), path.join(root, 'dist', 'images', 'hero'));
+
+for (const pwaFile of [
+  'manifest.webmanifest',
+  'sw.js',
+  'icon.svg',
+  'apple-touch-icon.png',
+  'pwa-192x192.png',
+  'pwa-512x512.png',
+  'pwa-maskable-512x512.png',
+]) {
+  const srcFile = path.join(root, 'public', pwaFile);
+  const dstFile = path.join(root, 'dist', pwaFile);
+  if (fs.existsSync(srcFile)) {
+    drop(dstFile);
+    fs.copyFileSync(srcFile, dstFile);
+  }
+}
 
 console.log(`完成: dist/index.html (${(html.length / 1024 / 1024).toFixed(2)} MB)`);

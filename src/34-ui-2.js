@@ -13,6 +13,8 @@ import { Se, kr, z0 } from './02-data.js';
 import { kartSpec } from './47-kart.js';
 import { $8, EB, G8, Hf, Jn, V8, Wx, X8, Zn, _e, j8, po, z } from './32-ui.js';
 import { B0, C2, Hn, Ia, K1, KB, Kh, Ln, Mi, Mr, Pe, Vo, We, Wo, _4, ak, dn, ek, fn, hn, ik, je, ln, ok, sk, w3, w4, xe } from './33-data-2.js';
+import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
+import { renderItemArt } from './48-item-art.js';
 
 // 装备图标的轮廓：本色压暗 45% 的软边，不是黑线。
 // 全局原语 Pe() 画的是 #070b16 黑描边，装备这边一律不用它——深色背景上一圈黑边最显廉价；
@@ -840,6 +842,8 @@ const tHx = {
   fire_hydrant: ['can', 5],
   ginger_tea: ['can', 6],
   power_bank: ['can', 7],
+  lighter: ['can', 0],
+  blowtorch: ['can', 4],
 
   // ── 块状 ──
   brick: ['brick', 0],
@@ -898,13 +902,7 @@ const tHx = {
 };
 
 function Po(n) {
-  // tHx 的值可以是 'blunt'，也可以是 ['blunt', 3]：后者是同一形制下的变体
-  // （同一根杆画成警棍/钢管/撬棍/球棒……），不然一页商店里会排出一列一模一样的东西。
-  const e = tHx[n],
-    k = Array.isArray(e) ? e[0] : e,
-    v = Array.isArray(e) ? e[1] : 0,
-    f = tH[n] ?? tH[k] ?? tH.box;
-  return f(ln[n].color, v);
+  return renderItemArt(n);
 }
 
 const Ye = 'fill="currentColor"',
@@ -985,6 +983,7 @@ const M3 = `<path d="M21.2 2.8l-1 5.6-8.9 8.9-3.6-3.6 8.9-8.9z" ${Ye}/><path d="
     star: `<path d="${Mr(12, 12.6, 5, 10.2, 4.3)}" ${Ye}/>`,
     star_empty: `<path d="${Mr(12, 12.6, 5, 9.4, 4.1)}" ${Ne(1.7)}/>`,
     spark: `<path d="${hn(12, 12, 10.5, 0.18)}" ${Ye}/>`,
+    codex: `<path d="M3.500 5.200C6.500 4.200 9.600 4.600 12 6.400c2.400-1.800 5.500-2.200 8.500-1.200V18.800c-3-1-6.100-.600-8.500 1.200-2.400-1.800-5.500-2.200-8.500-1.200V5.200z" ${Ne(2)}/><path d="M12 6.400V20" ${Ne(1.9)}/><path d="M6.400 9.400h2.800M6.400 12.800h2.800M14.800 9.400h2.800M14.800 12.800h2.800" ${Ne(1.6)}/>`,
   },
   M4 = (n) => Zx[n],
   nH = Ye,
@@ -1057,8 +1056,8 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     frost_insight: { name: "蓝buff", kind: "buff" },
     ember_might: { name: "红buff", kind: "buff" },
     star_blessing: { name: "巨灵buff", kind: "buff" },
-    panyue_passive: { name: "覆盾震地", kind: "buff" },
-    panyue_bulwark: { name: "拥盾怒目", kind: "buff" },
+    panyue_passive: { name: "覆土震地", kind: "buff" },
+    panyue_bulwark: { name: "竖锹怒目", kind: "buff" },
     mushroom_passive: { name: "菌丝缠缚", kind: "buff" },
     chijin_ember: { name: "越砍越勇", kind: "buff" },
     chijin_blaze: { name: "半路杀出 · 攻速", kind: "buff" },
@@ -1066,7 +1065,7 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     niumo_flame: { name: "磨砂火焰", kind: "debuff" },
     niumo_march: { name: "烈焰行军", kind: "buff" },
     niumo_ult: { name: "烈焰牛魔", kind: "buff" },
-    xingli_mark: { name: "余音", kind: "debuff" },
+    xingli_mark: { name: "药性", kind: "debuff" },
     fengling_gale: { name: "连射", kind: "buff" },
     fengling_crit: { name: "下一箭必暴", kind: "buff" },
     yeque_shadow: { name: "得手", kind: "buff" },
@@ -1126,6 +1125,29 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     slime_ball_dash: { name: "弹球冲撞", kind: "buff" },
     slime_puddle: { name: "化整为零", kind: "buff" },
     slime_absorbed: { name: "被果冻吸住", kind: "debuff" },
+    magnet_red_mark: { name: "永动红磁铁", kind: "debuff" },
+    magnet_s1_spin: { name: "扭矩甩臂", kind: "buff" },
+    magnet_sticks_out: { name: "磁力棒就绪", kind: "buff" },
+    magnet_stick_debuff: { name: "磁力棒黏附", kind: "debuff" },
+    magnet_s2_pull: { name: "磁力回收", kind: "buff" },
+    magnet_ult: { name: "牛顿升天", kind: "buff" },
+    magnet_ult_sky: { name: "高空充能", kind: "buff" },
+    magnet_ult_victim: { name: "磁力俘获", kind: "debuff" },
+    doll_overclock: { name: "拧紧发条", kind: "buff" },
+    doll_mega_overdrive: { name: "发条过载", kind: "buff" },
+    doll_mega_ready: { name: "拧断发条就绪", kind: "buff" },
+    doll_antenna_lock: { name: "天线锁敌", kind: "debuff" },
+    skeleton_arm_buff: { name: "拆手狂挥", kind: "buff" },
+    skeleton_invuln: { name: "捡头无敌", kind: "buff" },
+    skeleton_head_roll: { name: "滚头狂飙", kind: "buff" },
+    skeleton_no_arm: { name: "断了一只手", kind: "debuff" },
+    skeleton_no_leg: { name: "断了一条腿", kind: "debuff" },
+    skeleton_bone_shield: { name: "拼骨护盾", kind: "buff" },
+    dungbeetle_ball_size: { name: "粪球层数", kind: "buff" },
+    dungbeetle_pushing: { name: "推球状态", kind: "buff" },
+    dungbeetle_dig: { name: "原地刨粪", kind: "buff" },
+    dungbeetle_ult: { name: "人球合一", kind: "buff" },
+    dungbeetle_swallowed: { name: "卷进粪球", kind: "debuff" },
     tower_focus: { name: "防御塔锁定", kind: "debuff" },
     // 消耗品带来的持续增益。id 必须和 _o() 里的 case 完全一致，
     // 漏登记一个就会让 HUD 状态行读 T3[id].kind 时炸掉（lH 有兜底但不解决图标错）。
@@ -1135,6 +1157,19 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     mr_up: { name: "魔抗提升", kind: "buff" },
     hp_regen: { name: "持续回血", kind: "buff" },
     mana_regen: { name: "持续回蓝", kind: "buff" },
+    jungle_floral: { name: "花露水护体", kind: "buff" },
+    skate_rush: { name: "直线溜冰", kind: "buff" },
+    cleat_anchor: { name: "钉鞋扎地", kind: "buff" },
+    grievous: { name: "重伤减疗", kind: "debuff" },
+    item_spellblade: { name: "带电上膛", kind: "buff" },
+    item_burn: { name: "红油灼烧", kind: "debuff" },
+    item_revive: { name: "抢救复活", kind: "buff" },
+    item_aa_burn: { name: "点燃", kind: "debuff" },
+    item_armor_shred: { name: "护甲破损", kind: "debuff" },
+    item_mr_shred: { name: "毒气腐蚀", kind: "debuff" },
+    item_vamp_stack: { name: "拔罐叠层", kind: "buff" },
+    item_shield_buff: { name: "水压护身", kind: "buff" },
+    item_smash_ready: { name: "重砸就绪", kind: "buff" },
   },
   Ys = nH,
   Eo = sH;
@@ -1300,6 +1335,29 @@ const k4 =
     slime_ball_dash: () => Ia("slime", "s2"),
     slime_puddle: () => Ia("slime", "ult"),
     slime_absorbed: () => Ia("slime", "s1"),
+    magnet_red_mark: () => Ia("magnet", "passive"),
+    magnet_s1_spin: () => Ia("magnet", "s1"),
+    magnet_sticks_out: () => Ia("magnet", "s2"),
+    magnet_stick_debuff: () => Ia("magnet", "s2"),
+    magnet_s2_pull: () => Ia("magnet", "s2"),
+    magnet_ult: () => Ia("magnet", "ult"),
+    magnet_ult_sky: () => Ia("magnet", "ult"),
+    magnet_ult_victim: () => Ia("magnet", "ult"),
+    doll_overclock: () => Ia("doll", "s1"),
+    doll_mega_overdrive: () => Ia("doll", "ult"),
+    doll_mega_ready: () => Ia("doll", "ult"),
+    doll_antenna_lock: () => Ia("doll", "s2"),
+    skeleton_arm_buff: () => Ia("skeleton", "s1"),
+    skeleton_invuln: () => Ia("skeleton", "ult"),
+    skeleton_head_roll: () => Ia("skeleton", "passive"),
+    skeleton_no_arm: () => Ia("skeleton", "passive"),
+    skeleton_no_leg: () => Ia("skeleton", "passive"),
+    skeleton_bone_shield: () => Ia("skeleton", "passive"),
+    dungbeetle_ball_size: () => Ia("dungbeetle", "passive"),
+    dungbeetle_pushing: () => Ia("dungbeetle", "s1"),
+    dungbeetle_dig: () => Ia("dungbeetle", "s2"),
+    dungbeetle_ult: () => Ia("dungbeetle", "ult"),
+    dungbeetle_swallowed: () => Ia("dungbeetle", "ult_boom"),
     tower_focus: () => Hs("#c8303a", M4("target")),
     // 装备主动带来的状态（金身护符）
     stasis: () => Hs("#ffd76a", M4("shield")),
@@ -1311,6 +1369,19 @@ const k4 =
     mr_up: () => Hs("#8fc7ff", M4("shield")),
     hp_regen: () => Hs("#56c7a0", M4("heart")),
     mana_regen: () => Hs("#5b9bff", M4("mana")),
+    jungle_floral: () => Hs("#43d893", M4("heart")),
+    skate_rush: () => Hs("#69d2ff", `<path d="M4 5.500l7 6.500-7 6.500M12.500 5.500l7 6.500-7 6.500" ${Eo(3)}/>`),
+    cleat_anchor: () => Hs("#d49b54", `<path d="${Mr(12, 12, 8, 10.6, 5.2)}" ${Ys}/>`),
+    grievous: () => Hs("#c93b4b", `${M4("heart")}<path d="M5 19L19 5" ${Eo(2.6)}/>`),
+    item_spellblade: () => Hs("#43b7f5", M4("spark")),
+    item_burn: () => Hs("#e64a2e", `<path d="${k4}" ${Ys}/>`),
+    item_revive: () => Hs("#3ec99e", M4("crown")),
+    item_aa_burn: () => Hs("#ff7a2e", `<path d="${k4}" ${Ys}/>`),
+    item_armor_shred: () => Hs("#9fb4c9", `${M4("shield")}<path d="M5 19L19 5" ${Eo(2.4)}/>`),
+    item_mr_shred: () => Hs("#38c958", `${M4("shield")}<path d="M5 19L19 5" ${Eo(2.4)}/>`),
+    item_vamp_stack: () => Hs("#c93b5e", `<path d="${k4}" ${Ys}/>`),
+    item_shield_buff: () => Hs("#2ea8e6", M4("shield")),
+    item_smash_ready: () => Hs("#ff9436", M4("spark")),
   };
 
 function lH(n) {
@@ -1355,6 +1426,10 @@ const Ml = kr,
     cow: { survive: 9.6, damage: 7.4, control: 9.0, mobility: 8.2, ease: 9.2 },
     monkey: { survive: 8.2, damage: 8.6, control: 9.2, mobility: 6.4, ease: 7.6 },
     slime: { survive: 9.7, damage: 6.4, control: 9.6, mobility: 7.4, ease: 8.8 },
+    magnet: { survive: 7.4, damage: 8.8, control: 9.2, mobility: 6.8, ease: 6.4 },
+    doll: { survive: 5.8, damage: 8.9, control: 8.8, mobility: 5.6, ease: 6.2 },
+    skeleton: { survive: 8.0, damage: 9.4, control: 4.5, mobility: 9.5, ease: 1.8 },
+    dungbeetle: { survive: 9.4, damage: 6.8, control: 8.6, mobility: 9.3, ease: 7.4 },
   },
   hh = {
     easy: { label: "简单", desc: "敌人反应慢、技能不准、很少越线；队友也不强，输赢看你。适合第一次玩。" },
@@ -1552,10 +1627,16 @@ const dk = {
     autoBuy: !0,
     tutorial: !0,
     objectiveHints: !0,
+    inputMode: "auto",
+    touchScale: "normal",
+    extraAttackBtns: !0,
+    landscapeHint: !0,
   },
   hk = "starfall.settings.v1",
   L2 = (n, t) => (typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : t),
-  xH = (n) => n === "low" || n === "medium" || n === "high";
+  xH = (n) => n === "eco" || n === "low" || n === "medium" || n === "high",
+  xM = (n) => n === "auto" || n === "touch" || n === "kbm",
+  xS = (n) => n === "compact" || n === "normal" || n === "large";
 
 function yH(n) {
   const t = { ...dk, ...n },
@@ -1571,7 +1652,11 @@ function yH(n) {
       typeof e.cameraShake == "boolean" && (t.cameraShake = e.cameraShake),
       typeof e.autoBuy == "boolean" && (t.autoBuy = e.autoBuy),
       typeof e.tutorial == "boolean" && (t.tutorial = e.tutorial),
-      typeof e.objectiveHints == "boolean" && (t.objectiveHints = e.objectiveHints)),
+      typeof e.objectiveHints == "boolean" && (t.objectiveHints = e.objectiveHints),
+      xM(e.inputMode) && (t.inputMode = e.inputMode),
+      xS(e.touchScale) && (t.touchScale = e.touchScale),
+      typeof e.extraAttackBtns == "boolean" && (t.extraAttackBtns = e.extraAttackBtns),
+      typeof e.landscapeHint == "boolean" && (t.landscapeHint = e.landscapeHint)),
     t
   );
 }
@@ -1582,7 +1667,8 @@ function vH(n) {
 
 const bH = 700,
   E4 = {
-    low: "关闭阴影与后期特效，帧率最高，适合低端设备或省电。",
+    eco: "极限降分辨率与特效密度，关闭阴影/后期/描边，专为老旧手机提帧。",
+    low: "关闭阴影与后期特效，保持清晰度与高帧率，适合大多数手机。",
     medium: "中等精度阴影与轻量泛光，画面与流畅度均衡。",
     high: "高精度阴影、泛光、调色与抗锯齿，画面最佳。",
   },
@@ -1621,6 +1707,7 @@ function wH(n) {
     s = z("p", "sf-field__hint"),
     i = V8({
       options: [
+        { value: "eco", label: "极速" },
         { value: "low", label: "低" },
         { value: "medium", label: "中" },
         { value: "high", label: "高" },
@@ -1713,6 +1800,31 @@ function wH(n) {
     g = p("主音量", Vt("volume"), "masterVolume"),
     y = p("音效", Vt("sfx"), "sfxVolume"),
     v = p("音乐", Vt("music"), "musicVolume"),
+    inModeSeg = V8({
+      options: [
+        { value: "auto", label: "自动" },
+        { value: "touch", label: "触控" },
+        { value: "kbm", label: "键鼠" },
+      ],
+      value: n.get().inputMode ?? "auto",
+      label: "操作模式",
+      onChange: (w) => n.update({ inputMode: w }),
+    }),
+    skScaleSeg = V8({
+      options: [
+        { value: "compact", label: "紧凑" },
+        { value: "normal", label: "标准" },
+        { value: "large", label: "大号" },
+      ],
+      value: n.get().touchScale ?? "normal",
+      label: "轮盘缩放",
+      onChange: (w) => n.update({ touchScale: w }),
+    }),
+    exAtkRow = r("补兵 / 推塔键", Vt("tower"), "extraAttackBtns", "触控轮盘旁显示独立的「补兵」「推塔」辅助攻击键。"),
+    landHintRow = r("横屏游玩提示", Vt("info"), "landscapeHint", "手机竖屏打开时提醒切换为横屏全屏。"),
+    fsBtn = createFullscreenActionButton({ cls: "sf-settings__mobbtn" }),
+    pwaBtn = createInstallActionButton({ cls: "sf-settings__mobbtn is-pwa", compactLabel: !0 }),
+    mobActions = z("div", "sf-settings__mobactions", fsBtn.el, pwaBtn.el),
     _ = z(
       "div",
       "sf-settings",
@@ -1726,6 +1838,28 @@ function wH(n) {
         m.hint,
         x.row,
         x.hint,
+      ),
+      z(
+        "section",
+        "sf-settings__group",
+        z("h3", "sf-heading", "移动端与触控"),
+        z(
+          "div",
+          "sf-field",
+          z("span", "sf-field__label", _e(Vt("keyboard")), "操作模式"),
+          z("span", "sf-field__ctl sf-settings__quality", inModeSeg.el),
+        ),
+        z(
+          "div",
+          "sf-field",
+          z("span", "sf-field__label", _e(Vt("target")), "轮盘尺寸"),
+          z("span", "sf-field__ctl sf-settings__quality", skScaleSeg.el),
+        ),
+        exAtkRow.row,
+        exAtkRow.hint,
+        landHintRow.row,
+        landHintRow.hint,
+        mobActions,
       ),
       z(
         "section",
@@ -1753,6 +1887,10 @@ function wH(n) {
         u(),
         m.toggle.set(w.objectiveHints),
         x.toggle.set(w.tutorial || a !== 0),
+        inModeSeg.set(w.inputMode ?? "auto"),
+        skScaleSeg.set(w.touchScale ?? "normal"),
+        exAtkRow.toggle.set(w.extraAttackBtns !== !1),
+        landHintRow.toggle.set(w.landscapeHint !== !1),
         g.slider.set(w.masterVolume),
         (g.val.textContent = e(w.masterVolume)),
         y.slider.set(w.sfxVolume),
@@ -1801,7 +1939,14 @@ function wH(n) {
         }),
       ));
   } else S.append(po({ label: "完成", variant: "primary", sound: "confirm", onClick: () => n.onResume?.() }));
-  return { el: _, footer: S, refresh: k, dispose: () => window.clearTimeout(b) };
+  return {
+    el: _,
+    footer: S,
+    refresh: k,
+    dispose: () => {
+      (window.clearTimeout(b), fsBtn.dispose(), pwaBtn.dispose());
+    },
+  };
 }
 
 function ny(n, t) {

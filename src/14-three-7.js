@@ -1732,6 +1732,17 @@ const Yt = {
       n
     );
   })(),
+  HM_FOW = (() => {
+    const n = new zr(new Uint8Array([255, 255, 255, 255]), 1, 1, Gs, mi);
+    return (
+      (n.name = "moba.fow.neutral"),
+      (n.colorSpace = Ki),
+      (n.minFilter = n.magFilter = ti),
+      (n.generateMipmaps = !1),
+      (n.needsUpdate = !0),
+      n
+    );
+  })(),
   fs = {
     uTime: { value: 0 },
     uWind: { value: new kn(0.82, -0.57, 1, 1) },
@@ -1740,10 +1751,15 @@ const Yt = {
     uKickDir: { value: new Ee(0.78, 0.62).normalize() },
     uKickColor: { value: new Ut(Yt.env.kickCool).multiplyScalar(1.15) },
     tLightTint: { value: HM },
+    tFow: { value: HM_FOW },
   };
 
 function nb(n) {
   fs.tLightTint.value = n ?? HM;
+}
+
+function nbFow(n) {
+  fs.tFow.value = n ?? HM_FOW;
 }
 
 function oL(n) {
@@ -1881,4 +1897,4 @@ function nh(n, t, e, s, i) {
       r + s < 0 || r - s > n || l + s < 0 || l - s > n || i(r, l);
     }
 }
-export { cx, Yt, aL, yl, BM, fs, nb, oL, rL, k0, $M, ke, nn, u1, un, GM, fx, nh };
+export { cx, Yt, aL, yl, BM, fs, nb, nbFow, oL, rL, k0, $M, ke, nn, u1, un, GM, fx, nh };
