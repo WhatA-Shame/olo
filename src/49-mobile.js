@@ -22,7 +22,7 @@ const MOBILE_CSS = Jn(`
   display: flex; align-items: center; justify-content: center; gap: 8u; margin-top: 2u; flex-wrap: wrap;
 }
 .sf-home__mobbtn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6u;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6u; flex: none; white-space: nowrap;
   min-height: max(32px, 34u); padding: 0 13u; border: 0; border-radius: 99px; cursor: pointer;
   font-family: var(--sf-font); font-size: var(--sf-fs-xs); font-weight: 700; letter-spacing: 0.06em;
   color: var(--sf-c-text-2); background: rgba(12, 22, 54, 0.72);
@@ -375,13 +375,14 @@ function initMobilePwa(initialSettings) {
 }
 
 function createInstallActionButton({ cls = 'sf-home__mobbtn is-pwa', root = null, compactLabel = false } = {}) {
-  const btn = z('button', cls, _e(ICON_INSTALL), z('span', null, compactLabel ? '安装应用' : '安装到桌面'));
+  // 文字单独给个类：按钮里第一个 <span> 是图标槽，用 querySelector('span') 会把图标覆盖成文字
+  const btn = z('button', cls, _e(ICON_INSTALL), z('span', 'sf-mobbtn-label', compactLabel ? '安装应用' : '安装到桌面'));
   btn.type = 'button';
   btn.dataset.sfSnd = 'confirm';
   const sync = (st) => {
     const show = !st.isInstalled && (st.isInstallable || st.isIOS);
     btn.hidden = !show;
-    const span = btn.querySelector('span');
+    const span = btn.querySelector('.sf-mobbtn-label');
     if (span) span.textContent = st.isIOS ? (compactLabel ? '添加到主屏' : '添加到主屏幕') : compactLabel ? '安装应用' : '安装到桌面';
   };
   btn.addEventListener('click', () => {

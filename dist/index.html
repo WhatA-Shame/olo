@@ -61131,7 +61131,7 @@ var MOBILE_CSS = Jn(`
   display: flex; align-items: center; justify-content: center; gap: 8u; margin-top: 2u; flex-wrap: wrap;
 }
 .sf-home__mobbtn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6u;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6u; flex: none; white-space: nowrap;
   min-height: max(32px, 34u); padding: 0 13u; border: 0; border-radius: 99px; cursor: pointer;
   font-family: var(--sf-font); font-size: var(--sf-fs-xs); font-weight: 700; letter-spacing: 0.06em;
   color: var(--sf-c-text-2); background: rgba(12, 22, 54, 0.72);
@@ -61458,13 +61458,13 @@ function initMobilePwa(initialSettings) {
   syncLandscapeOverlay();
 }
 function createInstallActionButton({ cls = "sf-home__mobbtn is-pwa", root = null, compactLabel = false } = {}) {
-  const btn = z("button", cls, _e(ICON_INSTALL), z("span", null, compactLabel ? "\u5B89\u88C5\u5E94\u7528" : "\u5B89\u88C5\u5230\u684C\u9762"));
+  const btn = z("button", cls, _e(ICON_INSTALL), z("span", "sf-mobbtn-label", compactLabel ? "\u5B89\u88C5\u5E94\u7528" : "\u5B89\u88C5\u5230\u684C\u9762"));
   btn.type = "button";
   btn.dataset.sfSnd = "confirm";
   const sync = (st) => {
     const show = !st.isInstalled && (st.isInstallable || st.isIOS);
     btn.hidden = !show;
-    const span = btn.querySelector("span");
+    const span = btn.querySelector(".sf-mobbtn-label");
     if (span) span.textContent = st.isIOS ? compactLabel ? "\u6DFB\u52A0\u5230\u4E3B\u5C4F" : "\u6DFB\u52A0\u5230\u4E3B\u5C4F\u5E55" : compactLabel ? "\u5B89\u88C5\u5E94\u7528" : "\u5B89\u88C5\u5230\u684C\u9762";
   };
   btn.addEventListener("click", () => {
@@ -89496,6 +89496,241 @@ ${err && err.stack || ""}`;
   F();
 }
 Xq();
+
+// src/50-ui3d.js
+var CSS = `
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u539A\u5EA6\u53D8\u91CF \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root {
+  --u3-w: max(3px, 3.5u);          /* \u6807\u51C6\u4FA7\u58C1 */
+  --u3-w-sm: max(2px, 2.5u);       /* \u5C0F\u4EF6\u4FA7\u58C1 */
+  --u3-wall: #050a18;              /* \u51B7\u4FA7\u58C1\uFF08\u6DF1\u6D77\u519B\u84DD\uFF0C\u538B\u5230\u8FD1\u9ED1\uFF09 */
+  --u3-wall-warm: #5d3c11;         /* \u6696\u4FA7\u58C1\uFF08\u91D1\u94AE\u4E13\u7528\uFF09 */
+  --u3-drop: rgba(2, 4, 12, 0.5);  /* \u843D\u5730\u6295\u5F71 */
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u4E00\u3001\u6309\u94AE\uFF1A\u5207\u89D2\u91D1\u5C5E\u5757 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+/* clip-path \u5207\u89D2\u4F1A\u628A box-shadow \u4E00\u8D77\u88C1\u6389\uFF0C\u6240\u4EE5\u4FA7\u58C1\u53EA\u80FD\u8D70 filter\u3002
+   drop-shadow(0 N 0) \u5C31\u662F\u4E00\u6761\u786C\u8FB9\u5B9E\u8272\uFF0C\u4E24\u5C42\u53E0\u8D77\u6765 = \u4FA7\u58C1 + \u843D\u5730\u3002 */
+.sf-root .sf-btn {
+  transition: transform 0.09s var(--sf-ease-out), filter 0.09s linear;
+  filter: drop-shadow(0 var(--u3-w) 0 var(--u3-wall))
+          drop-shadow(0 calc(var(--u3-w) + 2u) 5u var(--u3-drop));
+}
+@media (hover: hover) {
+  .sf-root .sf-btn:hover:not(:disabled):not(.is-disabled) {
+    transform: translateY(-2u);
+    filter: brightness(1.08)
+            drop-shadow(0 calc(var(--u3-w) + 1.5u) 0 var(--u3-wall))
+            drop-shadow(0 calc(var(--u3-w) + 5u) 8u var(--u3-drop));
+  }
+}
+.sf-root .sf-btn:active:not(:disabled):not(.is-disabled) {
+  transform: translateY(3u);
+  filter: brightness(0.94)
+          drop-shadow(0 max(1px, 1u) 0 var(--u3-wall))
+          drop-shadow(0 2u 3u var(--u3-drop));
+}
+.sf-root .sf-btn:disabled,
+.sf-root .sf-btn.is-disabled {
+  filter: grayscale(0.9) brightness(0.72) drop-shadow(0 var(--u3-w) 0 rgba(5, 9, 20, 0.6));
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u4E8C\u3001\u56FE\u6807\u952E\uFF1A\u6709\u952E\u7A0B\u7684\u65B9\u94AE \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-iconbtn:not(.sf-iconbtn--quiet) {
+  transition: transform 0.09s var(--sf-ease-out), filter 0.12s linear, box-shadow 0.12s linear;
+  box-shadow:
+    inset 0 0 0 1px var(--sf-c-gold-line),
+    inset 0 1px 0 1px rgba(143, 233, 255, 0.18),
+    inset 0 -2u 4u rgba(0, 0, 0, 0.3),
+    0 var(--u3-w-sm) 0 #060c1c,
+    0 calc(var(--u3-w-sm) + 3u) 7u rgba(2, 4, 12, 0.45);
+}
+.sf-root .sf-iconbtn:not(.sf-iconbtn--quiet):active {
+  transform: translateY(2u);
+  box-shadow:
+    inset 0 0 0 1px var(--sf-c-gold-line),
+    inset 0 2u 5u rgba(0, 0, 0, 0.5),
+    0 1px 0 #060c1c,
+    0 2u 4u rgba(2, 4, 12, 0.4);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u4E09\u3001\u9762\u677F\uFF1A\u6574\u5757\u677F\u5B50\u4ECE\u80CC\u666F\u91CC\u62AC\u8D77\u6765 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+/* \u6218\u51B5\u9762\u677F\u3001\u7ED3\u7B97\u9762\u677F\u3001\u5546\u5E97\u3001\u56FE\u9274\u3001\u8BBE\u7F6E\u5F39\u7A97\u90FD\u662F .sf-panel\uFF0C\u6539\u8FD9\u4E00\u5904\u5168\u8986\u76D6\u3002 */
+.sf-root .sf-panel {
+  background:
+    linear-gradient(180deg, rgba(150, 190, 255, 0.1), rgba(150, 190, 255, 0) 24%),
+    var(--sf-bg-panel);
+  box-shadow:
+    0 var(--u3-w) 0 var(--u3-wall),
+    0 calc(var(--u3-w) * 2) 16u rgba(0, 0, 0, 0.55),
+    var(--sf-shadow-2),
+    inset 0 1px 0 rgba(143, 233, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+}
+/* \u9762\u677F\u91CC\u5D4C\u7684\u5C0F\u9762\u677F\u4FDD\u6301\u6241\u5E73\uFF0C\u4E0D\u7136\u4E00\u5C42\u5957\u4E00\u5C42\u4F1A\u50CF\u53E0\u7816 */
+.sf-root .sf-panel .sf-panel,
+.sf-root .sf-panel--flat,
+.sf-root .sf-panel--plain {
+  box-shadow: inset 0 1px 0 rgba(143, 233, 255, 0.14);
+}
+.sf-root .sf-panel--flat { background: var(--sf-bg-panel); }
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u56DB\u3001\u9876\u90E8\u6BD4\u5206\u724C \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__score-plate { filter: drop-shadow(0 3u 0 #04070f); }
+.sf-root .sf-hud__clock {
+  filter: drop-shadow(0 4u 0 #04070f) drop-shadow(0 7u 6u rgba(2, 4, 12, 0.45));
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u4E94\u3001\u53F3\u4E0A\u89D2\u4FE1\u606F\u7247\uFF08\u91D1\u5E01 / KDA\uFF09 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__chip {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 46%),
+    var(--hud-plate);
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 199, 122, 0.34),
+    inset 0 1px 0 1px rgba(143, 233, 255, 0.16),
+    0 var(--u3-w-sm) 0 rgba(4, 8, 18, 0.92),
+    0 calc(var(--u3-w-sm) + 3u) 9u rgba(2, 4, 12, 0.45);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u516D\u3001\u6280\u80FD\u952E / \u7269\u54C1\u952E\uFF1A\u5706\u94AE\u7684\u539A\u5EA6 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__sk {
+  filter: drop-shadow(0 calc(var(--d) * 0.05) 0 rgba(4, 8, 20, 0.95));
+}
+.sf-root .sf-hud__sk:active {
+  filter: drop-shadow(0 max(1px, calc(var(--d) * 0.012)) 0 rgba(4, 8, 20, 0.95)) brightness(0.94);
+}
+.sf-root .sf-hud__actitem {
+  filter: drop-shadow(0 max(2px, 2.5u) 0 rgba(4, 8, 20, 0.9));
+}
+.sf-root .sf-hud__actitem:active { filter: brightness(0.94) drop-shadow(0 1px 0 rgba(4, 8, 20, 0.9)); }
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u4E03\u3001\u5546\u5E97\u91D1\u94AE\uFF1A\u6696\u8272\u4FA7\u58C1 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__shopbtn {
+  filter: drop-shadow(0 max(2px, 3u) 0 var(--u3-wall-warm))
+          drop-shadow(0 max(4px, 6u) 6u var(--u3-drop));
+  transition: transform 0.1s var(--sf-ease-out), filter 0.12s linear;
+}
+.sf-root .sf-hud__shopbtn:active {
+  transform: translateY(3u) scale(0.96);
+  filter: brightness(0.95) drop-shadow(0 1px 0 var(--u3-wall-warm));
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u516B\u3001\u5FEB\u6377\u8D2D\u4E70 / \u81EA\u52A8\u51FA\u88C5\u63D0\u793A\u6761 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__quick {
+  box-shadow:
+    inset 0 0 0 1px #f3cf85,
+    inset 0 1px 0 1px rgba(255, 255, 255, 0.26),
+    0 0 0 1px rgba(8, 13, 31, 0.9),
+    0 0 16u rgba(255, 214, 130, 0.5),
+    0 var(--u3-w) 0 #2a1a04,
+    0 calc(var(--u3-w) + 5u) 12u rgba(2, 4, 12, 0.5);
+}
+.sf-root .sf-hud__quick:active { transform: translateY(3u) scale(0.97); }
+.sf-root .sf-hud__autobuy {
+  box-shadow:
+    inset 0 0 0 1px rgba(243, 207, 133, 0.7),
+    inset 0 1px 0 1px rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(8, 13, 31, 0.9),
+    0 var(--u3-w) 0 #2a1a04,
+    0 calc(var(--u3-w) + 4u) 10u rgba(2, 4, 12, 0.45);
+}
+.sf-root .sf-hud__autobuy.is-warn {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 184, 77, 0.8),
+    0 0 0 1px rgba(8, 13, 31, 0.9),
+    0 var(--u3-w) 0 #2a1a04,
+    0 calc(var(--u3-w) + 4u) 10u rgba(2, 4, 12, 0.45);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u4E5D\u3001\u51FB\u6740\u64AD\u62A5\uFF1A\u6761\u72B6\uFF0C\u53EA\u8865\u4E00\u6761\u5E95\u6CBF \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__kf {
+  box-shadow: inset -3px 0 0 rgba(var(--tone), 0.95), 0 2u 0 rgba(4, 8, 18, 0.5);
+}
+.sf-root .sf-hud__kf.is-me {
+  box-shadow: inset -3px 0 0 var(--sf-c-me), 0 2u 0 rgba(4, 8, 18, 0.5);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u5341\u3001\u5546\u5E97\u8D27\u67B6\u5361 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 42%),
+    linear-gradient(180deg, rgba(34, 54, 110, 0.5), rgba(10, 17, 40, 0.6));
+  box-shadow:
+    inset 0 0 0 1px var(--sf-c-line-strong),
+    inset 0 1px 0 1px rgba(143, 233, 255, 0.12),
+    0 var(--u3-w-sm) 0 rgba(4, 8, 18, 0.85);
+}
+@media (hover: hover) {
+  .sf-root .sf-hud__card:hover {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 42%),
+      linear-gradient(180deg, rgba(48, 74, 146, 0.6), rgba(14, 24, 54, 0.7));
+    box-shadow:
+      inset 0 0 0 1px rgba(232, 199, 122, 0.5),
+      inset 0 1px 0 1px rgba(143, 233, 255, 0.18),
+      0 var(--u3-w-sm) 0 rgba(4, 8, 18, 0.85),
+      0 0 14u rgba(255, 214, 130, 0.25);
+  }
+}
+.sf-root .sf-hud__card:active {
+  transform: translateY(2u);
+  box-shadow: inset 0 0 0 1px rgba(232, 199, 122, 0.5), 0 1px 0 rgba(4, 8, 18, 0.85);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u5341\u4E00\u3001\u7ED3\u7B97\u6218\u7EE9\u8868\uFF1A\u4E00\u884C\u4E00\u884C\u538B\u51FA\u539A\u5EA6 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-rt__row {
+  box-shadow:
+    inset 0 0 0 1px rgba(150, 178, 235, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 2u 0 rgba(4, 8, 18, 0.45);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u5341\u4E8C\u3001\u98D8\u5B57\u63D0\u793A \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__toast {
+  box-shadow: inset 0 0 0 1px rgba(255, 120, 120, 0.6), 0 2u 0 rgba(4, 8, 18, 0.55), 0 6u 14u rgba(0, 0, 0, 0.4);
+}
+.sf-root .sf-hud__toast.is-info {
+  box-shadow: inset 0 0 0 1px rgba(92, 214, 247, 0.55), 0 2u 0 rgba(4, 8, 18, 0.55), 0 6u 14u rgba(0, 0, 0, 0.4);
+}
+.sf-root .sf-hud__toast.is-good {
+  box-shadow: inset 0 0 0 1px rgba(243, 207, 133, 0.7), 0 2u 0 rgba(4, 8, 18, 0.55), 0 6u 14u rgba(0, 0, 0, 0.4);
+}
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u5341\u4E09\u3001\u6218\u51B5\u9762\u677F\u7684\u9875\u7B7E\uFF1A\u9009\u4E2D\u90A3\u4E2A\u62AC\u8D77\u6765 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-tab.is-active { filter: drop-shadow(0 2u 0 rgba(5, 9, 20, 0.7)); }
+
+/* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u5341\u56DB\u3001\u6D6E\u5728\u753B\u9762\u4E0A\u7684\u5C0F\u6761\uFF08\u76EE\u6807 / \u64CD\u4F5C\u63D0\u793A / \u5C0F\u5730\u56FE / \u52A0\u8F7D\u5361\uFF09 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.sf-root .sf-hud__obj {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, rgba(20, 33, 72, 0.7), rgba(7, 12, 30, 0.74));
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--tone), 0.42),
+    inset 0 1px 0 1px rgba(255, 255, 255, 0.08),
+    0 var(--u3-w-sm) 0 rgba(4, 8, 18, 0.9),
+    0 calc(var(--u3-w-sm) + 3u) 9u rgba(2, 4, 12, 0.4);
+}
+.sf-root .sf-hud__tips {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%),
+    var(--hud-plate);
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 199, 122, 0.45),
+    inset 0 1px 0 1px rgba(143, 233, 255, 0.14),
+    0 var(--u3-w) 0 rgba(4, 8, 18, 0.92),
+    0 calc(var(--u3-w) + 5u) 16u rgba(2, 4, 12, 0.5);
+}
+.sf-root .sf-hud__mini { filter: drop-shadow(0 max(2px, 3u) 0 rgba(4, 8, 18, 0.75)); }
+.sf-root .sf-hud__death-count { filter: drop-shadow(0 3u 0 rgba(4, 8, 18, 0.8)); }
+/* \u52A0\u8F7D\u9875\u7684\u5341\u5F20\u82F1\u96C4\u5361\uFF1A\u6574\u6392\u7ACB\u8D77\u6765\uFF0C\u522B\u50CF\u8D34\u7EB8 */
+.sf-root .sf-lcard { filter: drop-shadow(0 var(--u3-w-sm) 0 rgba(4, 8, 18, 0.8)); }
+
+/* \u79FB\u52A8\u7AEF\u628A\u539A\u5EA6\u6536\u4E00\u6863\uFF1A\u5C0F\u5C4F\u4E0A 3.5u \u4F1A\u663E\u5F97\u7B28\u91CD */
+@media (max-width: 560px), (max-height: 460px) {
+  .sf-root { --u3-w: max(2px, 2.5u); --u3-w-sm: max(1.5px, 1.8u); }
+}
+`;
+Zn("sf-ui3d", Jn(CSS));
 
 // src/entry.js
 if (typeof window !== "undefined") {
