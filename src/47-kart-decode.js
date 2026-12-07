@@ -3,7 +3,7 @@
 //
 // 格式（小端）：
 //   u32 magic 'KART' | u32 nV | u32 nI | u32 nJ | u32 nameLen | names(utf8, \0 分隔)
-//   u32 texW | u32 texH   ← 贴图图集尺寸（0 = 没贴图；图集是同目录下的同名 .png）
+//   u32 texW | u32 texH   ← 贴图图集尺寸（0 = 没贴图；图集是同目录下的同名 .webp）
 //   u32 flags             ← bit0 = 有蒙皮顶点（顶点留在绑定世界空间）
 //   i32 parent[nJ]
 //   顶点：i16 pos*2000 ×3 | i8 nor*127 ×3 | u8 col*255 ×3 | u16 uv ×2

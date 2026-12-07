@@ -57517,7 +57517,7 @@ async function loadKartData(id2) {
       const r = await fetch(p);
       if (!r.ok) continue;
       const d = kartDecode(await r.arrayBuffer());
-      if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, ".png");
+      if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, ".webp");
       DATA.set(id2, d);
       return d;
     } catch {

@@ -295,7 +295,7 @@ function kartDef(id, opts = {}) {
     shellGeometry = ts.build();
     shellAlpha = 0.34;
   } else {
-    // 顶点色只放 baseColorFactor，颜色细节由贴图图集给（.bin 同目录的 .png）。
+    // 顶点色只放 baseColorFactor，颜色细节由贴图图集给（.bin 同目录的 .webp）。
     // gloss 必须给 0：它是 aFx.x，片元里会乘上 uSpec.x 变成高光强度（默认 0.9），
     // 而材质类别 cloth 的 mp.x 是 0 → 走 `hard = 0.08` 的硬边高光。两者叠起来就是
     // 一块又圆又亮的白斑，整只模型看着像打了蜡 —— 原版是平涂，这里要哑光。
@@ -662,8 +662,9 @@ async function loadKartData(id) {
       const r = await fetch(p);
       if (!r.ok) continue;
       const d = kartDecode(await r.arrayBuffer());
-      // 贴图图集是同目录的同名 .png，和 .bin 一起按需拉
-      if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, '.png');
+      // 贴图图集是同目录的同名 .webp（原来是 .png，转 webp 后省掉八成体积；
+      // 尺寸必须和 .bin 里记的 texW/texH 一致，否则 texStorage2D 那张图永远上不去）
+      if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, '.webp');
       DATA.set(id, d);
       return d;
     } catch {}
