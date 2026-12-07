@@ -1,0 +1,31 @@
+{
+  "note": "TQS 曲库里打了 olo 标记的曲子，先取这三首。文件名保持曲库原名，方便对回去；游戏里怎么用以后再定。",
+  "source": "G:\\github\\niumo audio\\TQS\\suno_aac",
+  "pickedAt": "2026-12-08",
+  "tracks": [
+    {
+      "file": "Pleuroptya balteata（25）.m4a",
+      "title": "Pleuroptya balteata（25）",
+      "dur": 224.1,
+      "size": 5672864,
+      "md5": "7cfd26f20fc0f72fcb696fcca950de28",
+      "tags": ["olo"]
+    },
+    {
+      "file": "Stenopelmatus fuscus（1）.m4a",
+      "title": "Stenopelmatus fuscus（1）",
+      "dur": 227.4,
+      "size": 5742209,
+      "md5": "6be019d4d78dc81e4dd25a0b7e425281",
+      "tags": ["olo"]
+    },
+    {
+      "file": "Grifola frondosa Gray（42）.m4a",
+      "title": "Grifola frondosa Gray（42）",
+      "dur": 453.2,
+      "size": 7586732,
+      "md5": "9022a34ff7f7b2bb26983526ef4155de",
+      "tags": ["olo"]
+    }
+  ]
+}
