@@ -54,7 +54,7 @@ olo/
 │  └─ build.mjs                用 esbuild 把 src/ 重新打包成 dist/index.html
 ├─ docs/
 │  ├─ ADD-HERO.md              新增英雄手册（单文件英雄架子 + 接入点清单 + 坑）
-│  ├─ hero-design.html         英雄设计表（28 名英雄的定位矩阵 / 技能预设 / Buff / 属性公式，可直接编辑）
+│  ├─ hero-design.html         英雄设计表（29 名英雄的定位矩阵 / 技能预设 / Buff / 属性公式，可直接编辑）
 │  ├─ hero-codex-text.html     英雄图鉴纯文本版：全部英雄的属性、成长、技能与数值，供外部评审
 │  ├─ ui-kit.html              UI 快照（菜单 4 页 / 图鉴 6 页 / 对局内 4 页 / 3D 参考），供外部美化后回灌
 │  ├─ ui-kit-prompt.md         交给外部设计 AI 的改版提示词（3D 立体规格 + 回灌约束）
