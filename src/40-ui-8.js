@@ -333,7 +333,7 @@ function AG(n) {
       presetBar.appendChild(btn);
     });
   }
-  const CONS_GROUPS = ["零食补给", "提神烟草", "酒水猛灌", "猛药针剂", "野区专用"],
+  const CONS_GROUPS = ["零食补给", "提神烟草", "酒水猛灌", "猛药针剂", "野区专用", "致幻野菌"],
     CONS_TIERS = { 1: "小件", 2: "中件", 3: "大件" };
   function ft() {
     const Tt = n.me;

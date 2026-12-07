@@ -1171,6 +1171,8 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     item_vamp_stack: { name: "拔罐叠层", kind: "buff" },
     item_shield_buff: { name: "水压护身", kind: "buff" },
     item_smash_ready: { name: "重砸就绪", kind: "buff" },
+    // 迷幻菇：没有数值，只是"画面正在扭"这件事本身的状态标记
+    psychedelic: { name: "迷幻", kind: "debuff" },
   },
   Ys = nH,
   Eo = sH;
@@ -1384,6 +1386,9 @@ const k4 =
     item_vamp_stack: () => Hs("#c93b5e", `<path d="${k4}" ${Ys}/>`),
     item_shield_buff: () => Hs("#2ea8e6", M4("shield")),
     item_smash_ready: () => Hs("#ff9436", M4("spark")),
+    // 迷幻：用一圈螺旋代替普通符号，一眼能和"护盾/回复"那批区分开
+    psychedelic: () =>
+      Hs("#b06cf0", `<path d="M12 12a4 4 0 0 1 4-4 6 6 0 0 1 6 6 8 8 0 0 1-8 8 10 10 0 0 1-10-10" ${Eo(2.4)}/>`),
   };
 
 function lH(n) {

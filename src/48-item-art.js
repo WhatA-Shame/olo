@@ -1284,6 +1284,22 @@ const DRAW = {
       `<circle cx="32" cy="39" r="2" fill="#fff2a8"/>` +
       `<path d="M44 10l6-3M46 15l7 0M44 20l6 3" stroke="#b5ffc4" stroke-width="2.2" stroke-linecap="round"/>` +
     `</g>`,
+
+  // 迷幻菇：歪头的紫伞盖 + 盖上的青绿斑点 + 一圈往外飘的孢子，
+  // 斑点用青绿是为了让「致幻」这一层在商店里一眼看得出来
+  psychedelic_mushroom: () =>
+    `<g transform="rotate(-8 32 34)">` +
+      `<path d="M25 34c0-2 2-4 5-4h6c3 0 5 2 5 4v12c0 4-3 7-8 7s-8-3-8-7z" fill="url(#gCream)" ${O(2.3)}/>` +
+      `<path d="M27 38h10M27 44h8" stroke="#b9a6d6" stroke-width="2" stroke-linecap="round" opacity=".8"/>` +
+      `<path d="M13 33c0-11 8-19 19-19s19 8 19 19c0 2.6-1.6 4-4 4H17c-2.4 0-4-1.4-4-4z" fill="url(#gPurple)" ${O(2.6)}/>` +
+      `<ellipse cx="24" cy="25" rx="4.2" ry="3.2" fill="#7ef0d8" ${O(1.5)}/>` +
+      `<ellipse cx="38" cy="23" rx="3.2" ry="2.6" fill="#7ef0d8" ${O(1.4)}/>` +
+      `<ellipse cx="32" cy="31" rx="3.6" ry="2.6" fill="#7ef0d8" ${O(1.4)}/>` +
+      `<circle cx="18" cy="30" r="2.2" fill="#7ef0d8"/>` +
+      `<path d="M17 17c3-4 8-6 12-6" ${RIM} stroke-width="2.6"/>` +
+      `<path d="M47 12a5 5 0 0 1 5 5 4 4 0 0 1-4 4" stroke="#d9a8ff" stroke-width="2.2" fill="none" stroke-linecap="round"/>` +
+      `<circle cx="47" cy="9" r="1.6" fill="#d9a8ff"/><circle cx="52" cy="17" r="1.3" fill="#8ef0dc"/>` +
+    `</g>`,
 };
 
 // 兜底图形

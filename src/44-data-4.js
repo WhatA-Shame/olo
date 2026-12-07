@@ -25,6 +25,7 @@ import { Hl, JV, Jh, KV, NV, Oi, QV, RV, Ss, Ui, XV, Xk, Zo, createFogState, cre
 import { heroKartId, kartSpec, preloadKart } from './47-kart.js';
 import { preloadMobModels } from './51-mob-models.js';
 import { preloadMonsterModels } from './52-monster-models.js';
+import { screenFx } from './54-screen-fx.js';
 import { initMobilePwa, setLandscapeHintEnabled } from './49-mobile.js';
 import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
 
@@ -719,7 +720,9 @@ Oi("xuesong", "s1", {
           if (!u.alive) continue;
           (wo(n, u, dmg, "magic"),
             Wn(t, u, "blind", { duration: blindDur, sourceId: e.id }),
-            Wn(t, u, "slow", { duration: slowDur, value: slowVal, sourceId: e.id, key: "xuesong_s1_slow", merge: "replace" }));
+            Wn(t, u, "slow", { duration: slowDur, value: slowVal, sourceId: e.id, key: "xuesong_s1_slow", merge: "replace" }),
+            // 被沙子糊脸的本人：整个画面盖一层沙（跟着致盲走，退得比致盲慢半拍）
+            u.id === t.state.playerId && screenFx.add("sand", { dur: blindDur + 0.35, intensity: 1 }));
         }
       });
       return;
@@ -9663,7 +9666,12 @@ async function Uq(n, t, e, s) {
           },
           frame(lt) {
             const O = to();
-            (it && ((it = !1), d?.resize()), q(lt.dt), d?.render(v, lt.alpha, lt.dt));
+            (it && ((it = !1), d?.resize()),
+              // 屏幕滤镜（沙子 / 迷幻扭曲）要在 render 之前推，它写的是这一帧的 uniform
+              screenFx.tick(lt.dt, d?.engine),
+              v.over && screenFx.clear(),
+              q(lt.dt),
+              d?.render(v, lt.alpha, lt.dt));
             const Y = to();
             u || rt.update(v, lt.dt);
             const gt = to();

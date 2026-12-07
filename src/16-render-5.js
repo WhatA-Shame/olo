@@ -196,6 +196,9 @@ uniform float uHaze;
 uniform vec3 uHazeColor;
 uniform float uDesaturate;
 uniform float uDim;
+// 屏幕滤镜（src/54-screen-fx.js 每帧写这两个）：迷幻菇那种"画面在扭"的效果
+uniform float uSfxWarp;
+uniform float uSfxTime;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 varying vec2 vUv;
@@ -205,8 +208,35 @@ float hash(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 void main() {
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
-  c += texture2D(tBloom, vUv).rgb * uBloom;
+  // 迷幻扭曲：采样前先把 uv 拧一遍。放在色调映射**之前**，所以亮度和后面
+  // 所有调色仍然一致，不会因为重采样一次就整体变亮。
+  vec2 suv = vUv;
+  float ca = 0.0;
+  if (uSfxWarp > 0.002) {
+    vec2 p = vUv - 0.5;
+    float r = length(p);
+    float amp = uSfxWarp * 0.062;
+    // 呼吸式胀缩（约 0.38Hz）+ 沿半径外推的同心波纹
+    float breathe = sin(uSfxTime * 2.4);
+    float ripple = sin(r * 15.0 - uSfxTime * 6.2);
+    suv = 0.5 + p * (1.0 + amp * (breathe * 0.55 + ripple * 0.4));
+    // 慢速流体扭动：让画面"流动"，而不是单纯一胀一缩
+    suv.x += sin(suv.y * 7.5 + uSfxTime * 2.3) * amp * 0.55;
+    suv.y += cos(suv.x * 6.5 - uSfxTime * 1.9) * amp * 0.55;
+    // 色散：越靠画面边缘错得越开，中心还能看清
+    ca = uSfxWarp * 0.016 * (0.35 + r * 1.7);
+  }
+  vec3 c;
+  if (ca > 0.0002) {
+    c = vec3(
+      texture2D(tDiffuse, suv + vec2(ca, 0.0)).r,
+      texture2D(tDiffuse, suv).g,
+      texture2D(tDiffuse, suv - vec2(ca, 0.0)).b
+    );
+  } else {
+    c = texture2D(tDiffuse, suv).rgb;
+  }
+  c += texture2D(tBloom, suv).rgb * uBloom;
   c = CustomToneMapping(c);
   #ifdef GRADE
   // 对比：幂函数式，围绕支点(线性值)拉开；纯黑不动，暗部不会被整体减掉一截
@@ -230,6 +260,13 @@ void main() {
   float g = dot(max(c, 0.0), vec3(0.2126, 0.7152, 0.0722));
   c = mix(c, vec3(g) * vec3(0.92, 0.97, 1.08), uDesaturate);
   c *= 1.0 - uDim;
+  // 迷幻色偏：紫 ↔ 青绿之间慢慢摆。只在扭曲生效时出现，
+  // 和上面的 uv 拧动共用同一个强度，所以滤镜退场时两者一起消失。
+  if (uSfxWarp > 0.002) {
+    float ph = sin(uSfxTime * 1.7) * 0.5 + 0.5;
+    vec3 tint = mix(vec3(1.10, 0.90, 1.18), vec3(0.88, 1.12, 0.98), ph);
+    c *= mix(vec3(1.0), tint, uSfxWarp * 0.9);
+  }
   gl_FragColor = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0));
   // 抖动：消除大面积渐变(雾/暗角/云海)的色带
   gl_FragColor.rgb += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
@@ -275,6 +312,8 @@ class vI extends Uf {
           uHazeColor: { value: e.hazeColor },
           uDesaturate: { value: 0 },
           uDim: { value: 0 },
+          uSfxWarp: { value: 0 },
+          uSfxTime: { value: 0 },
         },
         defines: { GRADE: "" },
         depthTest: !1,

@@ -1397,6 +1397,31 @@ const ln = {
     },
     color: "#43d893",
   },
+  // ⑥ 致幻野菌：一口换一大截攻击力，代价是十五秒看不清东西
+  // screenFx 是给渲染层的信号（src/54-screen-fx.js），只对吃的人生效。
+  psychedelic_mushroom: {
+    id: "psychedelic_mushroom",
+    name: "迷幻菇",
+    category: "consumable",
+    group: "致幻野菌",
+    tier: 2,
+    cost: 820,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "一口闷",
+      cd: 1,
+      kind: "consume",
+      desc: "15 秒内物攻提高 120 点、法强提高 80 点；代价是这 15 秒画面会一直扭曲、色散，看人看路都变形。",
+      screenFx: { type: "warp", dur: 15, intensity: 1 },
+      buffs: [
+        { id: "psychedelic", value: 0, duration: 15 },
+        { id: "ad_up", value: 120, duration: 15 },
+        { id: "ap_up", value: 80, duration: 15 },
+      ],
+    },
+    color: "#b06cf0",
+  },
   // ── 新增实用市井装备（韧性鞋 / 重伤减疗 / 咒刃电击 / 灼烧火锅 / 技能吸血火罐 / 破肉水枪 / 保命气囊 / 复活除颤仪 / 冲锋大铁哨）──
   rain_boots: {
     id: "rain_boots",
@@ -1917,6 +1942,8 @@ const NB = {
         : "持续回蓝：持续恢复法力值。",
     jungle_floral: (n) =>
       `花露水护体：打野怪伤害提高 ${Ps(n.value || 0.35)}，待在野区里每秒持续回复 2.4% 最大生命和 1.8% 最大法力。`,
+    psychedelic: () =>
+      "迷幻：眼前的世界在呼吸、在扭、边缘还泛着紫青色的光。物攻与法强大幅提升，但看清人和技能只能靠提前预判。",
     skate_rush: () => "直线溜冰：正沿着一条直线越滑越快，撞墙、放技能或再按一次溜冰鞋就停下。",
     cleat_anchor: () => "钉鞋扎地：原地没法动，但免疫一切控制。",
     grievous: (n) => `重伤减疗：受到的所有治疗与回血效果降低 ${Ps(n.value || 0.4)}。`,

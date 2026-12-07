@@ -26207,6 +26207,9 @@ uniform float uHaze;
 uniform vec3 uHazeColor;
 uniform float uDesaturate;
 uniform float uDim;
+// \u5C4F\u5E55\u6EE4\u955C\uFF08src/54-screen-fx.js \u6BCF\u5E27\u5199\u8FD9\u4E24\u4E2A\uFF09\uFF1A\u8FF7\u5E7B\u83C7\u90A3\u79CD"\u753B\u9762\u5728\u626D"\u7684\u6548\u679C
+uniform float uSfxWarp;
+uniform float uSfxTime;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 varying vec2 vUv;
@@ -26216,8 +26219,35 @@ float hash(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 void main() {
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
-  c += texture2D(tBloom, vUv).rgb * uBloom;
+  // \u8FF7\u5E7B\u626D\u66F2\uFF1A\u91C7\u6837\u524D\u5148\u628A uv \u62E7\u4E00\u904D\u3002\u653E\u5728\u8272\u8C03\u6620\u5C04**\u4E4B\u524D**\uFF0C\u6240\u4EE5\u4EAE\u5EA6\u548C\u540E\u9762
+  // \u6240\u6709\u8C03\u8272\u4ECD\u7136\u4E00\u81F4\uFF0C\u4E0D\u4F1A\u56E0\u4E3A\u91CD\u91C7\u6837\u4E00\u6B21\u5C31\u6574\u4F53\u53D8\u4EAE\u3002
+  vec2 suv = vUv;
+  float ca = 0.0;
+  if (uSfxWarp > 0.002) {
+    vec2 p = vUv - 0.5;
+    float r = length(p);
+    float amp = uSfxWarp * 0.062;
+    // \u547C\u5438\u5F0F\u80C0\u7F29\uFF08\u7EA6 0.38Hz\uFF09+ \u6CBF\u534A\u5F84\u5916\u63A8\u7684\u540C\u5FC3\u6CE2\u7EB9
+    float breathe = sin(uSfxTime * 2.4);
+    float ripple = sin(r * 15.0 - uSfxTime * 6.2);
+    suv = 0.5 + p * (1.0 + amp * (breathe * 0.55 + ripple * 0.4));
+    // \u6162\u901F\u6D41\u4F53\u626D\u52A8\uFF1A\u8BA9\u753B\u9762"\u6D41\u52A8"\uFF0C\u800C\u4E0D\u662F\u5355\u7EAF\u4E00\u80C0\u4E00\u7F29
+    suv.x += sin(suv.y * 7.5 + uSfxTime * 2.3) * amp * 0.55;
+    suv.y += cos(suv.x * 6.5 - uSfxTime * 1.9) * amp * 0.55;
+    // \u8272\u6563\uFF1A\u8D8A\u9760\u753B\u9762\u8FB9\u7F18\u9519\u5F97\u8D8A\u5F00\uFF0C\u4E2D\u5FC3\u8FD8\u80FD\u770B\u6E05
+    ca = uSfxWarp * 0.016 * (0.35 + r * 1.7);
+  }
+  vec3 c;
+  if (ca > 0.0002) {
+    c = vec3(
+      texture2D(tDiffuse, suv + vec2(ca, 0.0)).r,
+      texture2D(tDiffuse, suv).g,
+      texture2D(tDiffuse, suv - vec2(ca, 0.0)).b
+    );
+  } else {
+    c = texture2D(tDiffuse, suv).rgb;
+  }
+  c += texture2D(tBloom, suv).rgb * uBloom;
   c = CustomToneMapping(c);
   #ifdef GRADE
   // \u5BF9\u6BD4\uFF1A\u5E42\u51FD\u6570\u5F0F\uFF0C\u56F4\u7ED5\u652F\u70B9(\u7EBF\u6027\u503C)\u62C9\u5F00\uFF1B\u7EAF\u9ED1\u4E0D\u52A8\uFF0C\u6697\u90E8\u4E0D\u4F1A\u88AB\u6574\u4F53\u51CF\u6389\u4E00\u622A
@@ -26241,6 +26271,13 @@ void main() {
   float g = dot(max(c, 0.0), vec3(0.2126, 0.7152, 0.0722));
   c = mix(c, vec3(g) * vec3(0.92, 0.97, 1.08), uDesaturate);
   c *= 1.0 - uDim;
+  // \u8FF7\u5E7B\u8272\u504F\uFF1A\u7D2B \u2194 \u9752\u7EFF\u4E4B\u95F4\u6162\u6162\u6446\u3002\u53EA\u5728\u626D\u66F2\u751F\u6548\u65F6\u51FA\u73B0\uFF0C
+  // \u548C\u4E0A\u9762\u7684 uv \u62E7\u52A8\u5171\u7528\u540C\u4E00\u4E2A\u5F3A\u5EA6\uFF0C\u6240\u4EE5\u6EE4\u955C\u9000\u573A\u65F6\u4E24\u8005\u4E00\u8D77\u6D88\u5931\u3002
+  if (uSfxWarp > 0.002) {
+    float ph = sin(uSfxTime * 1.7) * 0.5 + 0.5;
+    vec3 tint = mix(vec3(1.10, 0.90, 1.18), vec3(0.88, 1.12, 0.98), ph);
+    c *= mix(vec3(1.0), tint, uSfxWarp * 0.9);
+  }
   gl_FragColor = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0));
   // \u6296\u52A8\uFF1A\u6D88\u9664\u5927\u9762\u79EF\u6E10\u53D8(\u96FE/\u6697\u89D2/\u4E91\u6D77)\u7684\u8272\u5E26
   gl_FragColor.rgb += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
@@ -26281,7 +26318,9 @@ var vI = class extends Uf {
         uHaze: { value: 0 },
         uHazeColor: { value: e.hazeColor },
         uDesaturate: { value: 0 },
-        uDim: { value: 0 }
+        uDim: { value: 0 },
+        uSfxWarp: { value: 0 },
+        uSfxTime: { value: 0 }
       },
       defines: { GRADE: "" },
       depthTest: false,
@@ -31229,22 +31268,22 @@ var Pb = {
       Ha(n, t.x, t.z, 12, 0.6, 2.6, W.sand, W.dustDark, 0.6, 0.45);
     },
     update(n, t, e) {
-      const u = Math.min(1, t.age / 0.38), ease = 1 - Math.pow(1 - u, 3), pulse = 1 + 0.12 * Math.sin(t.age * 5);
+      const u = Math.min(1, t.age / 0.38), ease2 = 1 - Math.pow(1 - u, 3), pulse = 1 + 0.12 * Math.sin(t.age * 5);
       n.decals.at(t.slots[0]).at(t.x, t.z).radius(t.radius * pulse);
       n.decals.at(t.slots[1]).at(t.x, t.z).radius(t.radius * 1.45);
       const h = t.meshes[0];
-      h.at(t.x, 0.25 + (1.05 + Math.sin(t.age * 4) * 0.14) * ease, t.z).scale(t.radius * (0.45 + 0.5 * ease)), h.rot(0, t.age * 2.6, 0);
+      h.at(t.x, 0.25 + (1.05 + Math.sin(t.age * 4) * 0.14) * ease2, t.z).scale(t.radius * (0.45 + 0.5 * ease2)), h.rot(0, t.age * 2.6, 0);
       if (t._xsPoleMesh) {
-        const sway = ease >= 0.99 ? Math.sin(t.age * 3.2) * 0.028 : 0;
+        const sway = ease2 >= 0.99 ? Math.sin(t.age * 3.2) * 0.028 : 0;
         t._xsPoleMesh.position.set(t.x, 0, t.z);
-        t._xsPoleMesh.scale.set(0.85 + 0.15 * ease, 0.42 + 0.58 * ease, 0.85 + 0.15 * ease);
-        t._xsPoleMesh.rotation.set(-0.55 * (1 - ease) + sway, t.phase, sway * 0.7);
+        t._xsPoleMesh.scale.set(0.85 + 0.15 * ease2, 0.42 + 0.58 * ease2, 0.85 + 0.15 * ease2);
+        t._xsPoleMesh.rotation.set(-0.55 * (1 - ease2) + sway, t.phase, sway * 0.7);
       }
       for (let i = xc(n, t, e, 8); i > 0; i--) {
         const a = n.rnd, o = a.next() * oe;
         n.particles.use(Mt.mote).tint(xS.glow, xS.accent).spawn(
           t.x + Math.cos(o) * t.radius * 0.7,
-          a.range(0.3, 2.6 * ease + 0.2),
+          a.range(0.3, 2.6 * ease2 + 0.2),
           t.z + Math.sin(o) * t.radius * 0.7,
           Math.cos(o) * 0.6,
           a.range(0.6, 1.4),
@@ -31584,7 +31623,7 @@ var Pb = {
       t._mkPillarMesh = mesh;
     },
     update(n, t, e) {
-      const growU = Math.min(1, t.age / 0.28), fadeU = Math.max(0, Math.min(1, (t.duration - t.age) / 0.25)), overshoot = growU < 1 ? 1 + Math.sin(growU * Math.PI) * 0.18 : 1, ease = (1 - Math.pow(1 - growU, 3)) * overshoot * fadeU, xz2 = Math.max(0.08, t.radius * 0.78 * (0.28 + 0.72 * ease)), yh2 = Math.max(0.1, 0.35 + 0.65 * ease);
+      const growU = Math.min(1, t.age / 0.28), fadeU = Math.max(0, Math.min(1, (t.duration - t.age) / 0.25)), overshoot = growU < 1 ? 1 + Math.sin(growU * Math.PI) * 0.18 : 1, ease2 = (1 - Math.pow(1 - growU, 3)) * overshoot * fadeU, xz2 = Math.max(0.08, t.radius * 0.78 * (0.28 + 0.72 * ease2)), yh2 = Math.max(0.1, 0.35 + 0.65 * ease2);
       n.decals.at(t.slots[0]).at(t.x, t.z).radius(t.radius * (0.96 + 0.04 * Math.sin(t.age * 7)));
       n.decals.at(t.slots[1]).at(t.x, t.z).radius(t.radius * 1.18);
       if (t._mkPillarMesh) {
@@ -33699,10 +33738,10 @@ function NU(n, t, e) {
   n.decals.at(ring).follow(uid).radius(2.05).params(0, 0).color(nc2.hot, 2.4).under(nc2.dark, 0.45);
   const sw2 = n.decals.hold(Xt.swirl, 0.18);
   n.decals.at(sw2).follow(uid).radius(1.85).params(3, -1.5).color(nc2.hot, 1.9).under(nc2.dark, 0.2);
-  let active = true;
+  let active2 = true;
   const stop = () => {
-    if (!active) return;
-    active = false;
+    if (!active2) return;
+    active2 = false;
     byUid.get(uid)?.stop === stop && byUid.delete(uid);
     n.decals.release(pool, 0.4), n.decals.release(ring, 0.4), n.decals.release(sw2, 0.4);
   };
@@ -33711,7 +33750,7 @@ function NU(n, t, e) {
   const spark = n.particles.use(Mt.ember).tint(nc2.hot, nc2.deep);
   let left = dur, n22 = 0;
   const burn = () => {
-    if (!active || !n.anchor(uid)) return;
+    if (!active2 || !n.anchor(uid)) return;
     const cx2 = n.a.x, cy2 = n.a.y, cz2 = n.a.z;
     n22++ % 2 === 0 && n.light(cx2, cz2, 1.3, nc2.glow, 4.5, 3.4, 0.4);
     for (let k = 0; k < 4; k++) {
@@ -33739,7 +33778,7 @@ function NU(n, t, e) {
         0.05
       );
     }
-    left -= 0.15, left > 1e-6 && active && n.after(0.15, burn);
+    left -= 0.15, left > 1e-6 && active2 && n.after(0.15, burn);
   };
   burn();
 }
@@ -56105,7 +56144,7 @@ function monkeyBasicAttackPose(R, I, out, rig, resetPose) {
     const u = (p - 0.66) / 0.34;
     chop = 1 - u * u * (3 - 2 * u);
   }
-  const rest = Math.max(0, 1 - lift - chop), active = Math.sin(p * Math.PI);
+  const rest = Math.max(0, 1 - lift - chop), active2 = Math.sin(p * Math.PI);
   addEuler(R, MK_B.chair, -0.05 * lift + 0.08 * chop, 0, 0);
   addEuler(R, MK_B.torso, -0.14 * lift + 0.28 * chop, -0.22 * lift + (alt ? 0.34 : 0.16) * chop, 0);
   addEuler(R, MK_B.head, 0.08 * lift - 0.14 * chop, 0.12 * lift - 0.12 * chop, 0);
@@ -56114,10 +56153,10 @@ function monkeyBasicAttackPose(R, I, out, rig, resetPose) {
   setEuler(R, MK_B.rElb, 0.26 * lift + 0.08 * chop + 0.12 * rest, 0, 0);
   setEuler(R, MK_B.rHand, 0, 0, 0);
   setEuler(R, MK_B.rStick, 0.18 * lift + 0.36 * chop + 0.25 * rest, 0, 0);
-  addEuler(R, MK_B.lSh, -0.22 * active, 0, 0.28 * active);
-  addEuler(R, MK_B.lElb, -0.35 * active, 0, 0);
+  addEuler(R, MK_B.lSh, -0.22 * active2, 0, 0.28 * active2);
+  addEuler(R, MK_B.lElb, -0.35 * active2, 0, 0);
   addEuler(R, MK_B.tail0, 0.22 * chop - 0.12 * lift, 0, 0);
-  out.glow = Math.max(out.glow, 1 + 1.1 * active);
+  out.glow = Math.max(out.glow, 1 + 1.1 * active2);
   I.clip = "attack";
   return true;
 }
@@ -56139,21 +56178,21 @@ function monkeyUltSweepPose(R, I, out, rig, resetPose) {
     yaw = dir * 1.2 * (1 - e);
     fwd = 0.06 * (1 - e);
   }
-  const active = Math.sin(Math.min(1, p) * Math.PI);
+  const active2 = Math.sin(Math.min(1, p) * Math.PI);
   addEuler(R, MK_B.chair, 0.1 * Math.max(0, fwd), 0, 0);
   addEuler(R, MK_B.wheelL, 0.85 * p, 0, 0);
   addEuler(R, MK_B.wheelR, 0.85 * p, 0, 0);
-  addEuler(R, MK_B.torso, 0.2 * active + fwd * 0.3, yaw * 0.72, -dir * 0.08 * active);
-  addEuler(R, MK_B.head, -0.12 * active, -yaw * 0.3, 0);
-  setEuler(R, MK_B.rSh, 1.48, yaw * 0.55, -0.15 * active);
+  addEuler(R, MK_B.torso, 0.2 * active2 + fwd * 0.3, yaw * 0.72, -dir * 0.08 * active2);
+  addEuler(R, MK_B.head, -0.12 * active2, -yaw * 0.3, 0);
+  setEuler(R, MK_B.rSh, 1.48, yaw * 0.55, -0.15 * active2);
   setEuler(R, MK_B.rElb, 0.12, 0, 0);
   setEuler(R, MK_B.rHand, 0, 0, 0);
   setEuler(R, MK_B.rStick, 0.15, 0, yaw * 0.22);
-  addEuler(R, MK_B.lSh, -0.35 * active, -yaw * 0.25, 0.42 * active);
-  addEuler(R, MK_B.lElb, -0.55 * active, 0, 0);
-  addEuler(R, MK_B.tail0, 0.25 * active, -yaw * 0.45, 0);
-  out.glow = Math.max(out.glow, 1.9 + 1.15 * active);
-  out.tint = Math.max(out.tint, 0.24 * active);
+  addEuler(R, MK_B.lSh, -0.35 * active2, -yaw * 0.25, 0.42 * active2);
+  addEuler(R, MK_B.lElb, -0.55 * active2, 0, 0);
+  addEuler(R, MK_B.tail0, 0.25 * active2, -yaw * 0.45, 0);
+  out.glow = Math.max(out.glow, 1.9 + 1.15 * active2);
+  out.tint = Math.max(out.tint, 0.24 * active2);
   out.tintColor = 16762424;
   I.clip = "attack";
   return true;
@@ -60499,6 +60538,31 @@ var ln = {
     },
     color: "#43d893"
   },
+  // ⑥ 致幻野菌：一口换一大截攻击力，代价是十五秒看不清东西
+  // screenFx 是给渲染层的信号（src/54-screen-fx.js），只对吃的人生效。
+  psychedelic_mushroom: {
+    id: "psychedelic_mushroom",
+    name: "\u8FF7\u5E7B\u83C7",
+    category: "consumable",
+    group: "\u81F4\u5E7B\u91CE\u83CC",
+    tier: 2,
+    cost: 820,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "\u4E00\u53E3\u95F7",
+      cd: 1,
+      kind: "consume",
+      desc: "15 \u79D2\u5185\u7269\u653B\u63D0\u9AD8 120 \u70B9\u3001\u6CD5\u5F3A\u63D0\u9AD8 80 \u70B9\uFF1B\u4EE3\u4EF7\u662F\u8FD9 15 \u79D2\u753B\u9762\u4F1A\u4E00\u76F4\u626D\u66F2\u3001\u8272\u6563\uFF0C\u770B\u4EBA\u770B\u8DEF\u90FD\u53D8\u5F62\u3002",
+      screenFx: { type: "warp", dur: 15, intensity: 1 },
+      buffs: [
+        { id: "psychedelic", value: 0, duration: 15 },
+        { id: "ad_up", value: 120, duration: 15 },
+        { id: "ap_up", value: 80, duration: 15 }
+      ]
+    },
+    color: "#b06cf0"
+  },
   // ── 新增实用市井装备（韧性鞋 / 重伤减疗 / 咒刃电击 / 灼烧火锅 / 技能吸血火罐 / 破肉水枪 / 保命气囊 / 复活除颤仪 / 冲锋大铁哨）──
   rain_boots: {
     id: "rain_boots",
@@ -60984,6 +61048,7 @@ var FB = {
   hp_regen: (n) => n.value > 0 ? `\u6301\u7EED\u56DE\u8840\uFF1A\u6BCF\u79D2\u56DE\u590D ${(n.value * 100).toFixed(1).replace(/\.0$/, "")}% \u6700\u5927\u751F\u547D\u3002` : "\u6301\u7EED\u56DE\u8840\uFF1A\u6301\u7EED\u6062\u590D\u751F\u547D\u503C\u3002",
   mana_regen: (n) => n.value > 0 ? `\u6301\u7EED\u56DE\u84DD\uFF1A\u6BCF\u79D2\u56DE\u590D ${(n.value * 100).toFixed(1).replace(/\.0$/, "")}% \u6700\u5927\u6CD5\u529B\u3002` : "\u6301\u7EED\u56DE\u84DD\uFF1A\u6301\u7EED\u6062\u590D\u6CD5\u529B\u503C\u3002",
   jungle_floral: (n) => `\u82B1\u9732\u6C34\u62A4\u4F53\uFF1A\u6253\u91CE\u602A\u4F24\u5BB3\u63D0\u9AD8 ${Ps(n.value || 0.35)}\uFF0C\u5F85\u5728\u91CE\u533A\u91CC\u6BCF\u79D2\u6301\u7EED\u56DE\u590D 2.4% \u6700\u5927\u751F\u547D\u548C 1.8% \u6700\u5927\u6CD5\u529B\u3002`,
+  psychedelic: () => "\u8FF7\u5E7B\uFF1A\u773C\u524D\u7684\u4E16\u754C\u5728\u547C\u5438\u3001\u5728\u626D\u3001\u8FB9\u7F18\u8FD8\u6CDB\u7740\u7D2B\u9752\u8272\u7684\u5149\u3002\u7269\u653B\u4E0E\u6CD5\u5F3A\u5927\u5E45\u63D0\u5347\uFF0C\u4F46\u770B\u6E05\u4EBA\u548C\u6280\u80FD\u53EA\u80FD\u9760\u63D0\u524D\u9884\u5224\u3002",
   skate_rush: () => "\u76F4\u7EBF\u6E9C\u51B0\uFF1A\u6B63\u6CBF\u7740\u4E00\u6761\u76F4\u7EBF\u8D8A\u6ED1\u8D8A\u5FEB\uFF0C\u649E\u5899\u3001\u653E\u6280\u80FD\u6216\u518D\u6309\u4E00\u6B21\u6E9C\u51B0\u978B\u5C31\u505C\u4E0B\u3002",
   cleat_anchor: () => "\u9489\u978B\u624E\u5730\uFF1A\u539F\u5730\u6CA1\u6CD5\u52A8\uFF0C\u4F46\u514D\u75AB\u4E00\u5207\u63A7\u5236\u3002",
   grievous: (n) => `\u91CD\u4F24\u51CF\u7597\uFF1A\u53D7\u5230\u7684\u6240\u6709\u6CBB\u7597\u4E0E\u56DE\u8840\u6548\u679C\u964D\u4F4E ${Ps(n.value || 0.4)}\u3002`,
@@ -62167,7 +62232,7 @@ function onFullscreenChange(fn2) {
   return () => fsListeners.delete(fn2);
 }
 function showIosInstallGuide(hostRoot) {
-  const root = hostRoot || document.getElementById("app") || document.body;
+  const root2 = hostRoot || document.getElementById("app") || document.body;
   const body = z(
     "div",
     "sf-ios-guide",
@@ -62197,7 +62262,7 @@ function showIosInstallGuide(hostRoot) {
     sound: "confirm",
     onClick: () => dlg?.close()
   });
-  dlg = X8(root, {
+  dlg = X8(root2, {
     title: "\u6DFB\u52A0\u5230\u4E3B\u5C4F\u5E55\uFF08iPhone / iPad\uFF09",
     content: body,
     footer: foot,
@@ -62312,7 +62377,7 @@ function initMobilePwa(initialSettings) {
   });
   syncLandscapeOverlay();
 }
-function createInstallActionButton({ cls = "sf-home__mobbtn is-pwa", root = null, compactLabel = false } = {}) {
+function createInstallActionButton({ cls = "sf-home__mobbtn is-pwa", root: root2 = null, compactLabel = false } = {}) {
   const btn = z("button", cls, _e(ICON_INSTALL), z("span", "sf-mobbtn-label", compactLabel ? "\u5B89\u88C5\u5E94\u7528" : "\u5B89\u88C5\u5230\u684C\u9762"));
   btn.type = "button";
   btn.dataset.sfSnd = "confirm";
@@ -62323,7 +62388,7 @@ function createInstallActionButton({ cls = "sf-home__mobbtn is-pwa", root = null
     if (span) span.textContent = st.isIOS ? compactLabel ? "\u6DFB\u52A0\u5230\u4E3B\u5C4F" : "\u6DFB\u52A0\u5230\u4E3B\u5C4F\u5E55" : compactLabel ? "\u5B89\u88C5\u5E94\u7528" : "\u5B89\u88C5\u5230\u684C\u9762";
   };
   btn.addEventListener("click", () => {
-    promptPwaInstall(root);
+    promptPwaInstall(root2);
   });
   sync(getPwaState());
   const off = onPwaChange(sync);
@@ -62503,7 +62568,10 @@ var DRAW = {
   big_cigar: () => `<g transform="rotate(-35 32 32)"><path d="M51 27c4-3 6-2 7-6M53 33c5-1 7 2 8-2" fill="none" stroke="#e6f2ff" stroke-width="2.2" stroke-linecap="round"/><rect x="10" y="24" width="38" height="16" rx="7" fill="url(#gBrown)" ${O(2.4)}/><rect x="24" y="24" width="9" height="16" fill="url(#gGold)" ${O(1.8)}/><ellipse cx="47" cy="32" rx="4" ry="7.5" fill="url(#gOrange)" ${O(1.9)}/><ellipse cx="48" cy="32" rx="2" ry="4.5" fill="#fff2a8"/><path d="M14 28h28" ${RIM} stroke-width="2"/></g>`,
   vodka: () => `<g><rect x="26" y="6" width="12" height="6" rx="1.8" fill="url(#gBlue)" ${O(2)}/><path d="M27 12h10v8l9 8v24c0 3-2.5 5-5.5 5h-17c-3 0-5.5-2-5.5-5V28l9-8z" fill="url(#gGlass)" ${O(2.4)}/><rect x="20" y="32" width="24" height="14" rx="2" fill="url(#gCream)" ${O(1.8)}/><path d="M24 37h16M26 42h12" stroke="#1e5fc4" stroke-width="2.4" stroke-linecap="round"/><rect x="21" y="26" width="3.2" height="24" rx="1.5" ${HI2}/></g>`,
   white_liquor_jar: () => `<g><path d="M22 10h20l4 7H18z" fill="url(#gRed)" ${O(2.2)}/><path d="M22 17h20c9 5 11 16 8 28-2 7-7 11-18 11s-16-4-18-11c-3-12-1-23 8-28z" fill="url(#gBrown)" ${O(2.5)}/><path d="M20 22h24" stroke="url(#gGold)" stroke-width="3.2" stroke-linecap="round"/><path d="M32 27l10 10-10 10-10-10z" fill="url(#gRed)" ${O(1.8)}/><path d="M29 37h6M32 34v6" stroke="#fff2a8" stroke-width="2.2" stroke-linecap="round"/></g>`,
-  floral_water: () => `<g><rect x="27" y="7" width="10" height="6" rx="2" fill="url(#gGold)" ${O(2)}/><path d="M27 13h10v6l9 8v23c0 3.5-2.5 6-6 6H24c-3.5 0-6-2.5-6-6V27l9-8z" fill="url(#gGreen)" ${O(2.4)}/><rect x="21" y="31" width="22" height="16" rx="3" fill="url(#gCream)" ${O(1.8)}/><circle cx="32" cy="39" r="5" fill="url(#gGreen)" ${O(1.4)}/><circle cx="32" cy="39" r="2" fill="#fff2a8"/><path d="M44 10l6-3M46 15l7 0M44 20l6 3" stroke="#b5ffc4" stroke-width="2.2" stroke-linecap="round"/></g>`
+  floral_water: () => `<g><rect x="27" y="7" width="10" height="6" rx="2" fill="url(#gGold)" ${O(2)}/><path d="M27 13h10v6l9 8v23c0 3.5-2.5 6-6 6H24c-3.5 0-6-2.5-6-6V27l9-8z" fill="url(#gGreen)" ${O(2.4)}/><rect x="21" y="31" width="22" height="16" rx="3" fill="url(#gCream)" ${O(1.8)}/><circle cx="32" cy="39" r="5" fill="url(#gGreen)" ${O(1.4)}/><circle cx="32" cy="39" r="2" fill="#fff2a8"/><path d="M44 10l6-3M46 15l7 0M44 20l6 3" stroke="#b5ffc4" stroke-width="2.2" stroke-linecap="round"/></g>`,
+  // 迷幻菇：歪头的紫伞盖 + 盖上的青绿斑点 + 一圈往外飘的孢子，
+  // 斑点用青绿是为了让「致幻」这一层在商店里一眼看得出来
+  psychedelic_mushroom: () => `<g transform="rotate(-8 32 34)"><path d="M25 34c0-2 2-4 5-4h6c3 0 5 2 5 4v12c0 4-3 7-8 7s-8-3-8-7z" fill="url(#gCream)" ${O(2.3)}/><path d="M27 38h10M27 44h8" stroke="#b9a6d6" stroke-width="2" stroke-linecap="round" opacity=".8"/><path d="M13 33c0-11 8-19 19-19s19 8 19 19c0 2.6-1.6 4-4 4H17c-2.4 0-4-1.4-4-4z" fill="url(#gPurple)" ${O(2.6)}/><ellipse cx="24" cy="25" rx="4.2" ry="3.2" fill="#7ef0d8" ${O(1.5)}/><ellipse cx="38" cy="23" rx="3.2" ry="2.6" fill="#7ef0d8" ${O(1.4)}/><ellipse cx="32" cy="31" rx="3.6" ry="2.6" fill="#7ef0d8" ${O(1.4)}/><circle cx="18" cy="30" r="2.2" fill="#7ef0d8"/><path d="M17 17c3-4 8-6 12-6" ${RIM} stroke-width="2.6"/><path d="M47 12a5 5 0 0 1 5 5 4 4 0 0 1-4 4" stroke="#d9a8ff" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="47" cy="9" r="1.6" fill="#d9a8ff"/><circle cx="52" cy="17" r="1.3" fill="#8ef0dc"/></g>`
 };
 function drawFallback(color) {
   return `<rect x="14" y="14" width="36" height="36" rx="8" fill="${color || "url(#gGold)"}" ${O(2.4)}/><path d="M32 21l3.5 7.5 8 1-6 5.5 1.6 8-7.1-4-7.1 4 1.6-8-6-5.5 8-1z" fill="#fff7cf" ${O(1.8)}/>`;
@@ -62773,7 +62841,9 @@ var T3 = {
   item_mr_shred: { name: "\u6BD2\u6C14\u8150\u8680", kind: "debuff" },
   item_vamp_stack: { name: "\u62D4\u7F50\u53E0\u5C42", kind: "buff" },
   item_shield_buff: { name: "\u6C34\u538B\u62A4\u8EAB", kind: "buff" },
-  item_smash_ready: { name: "\u91CD\u7838\u5C31\u7EEA", kind: "buff" }
+  item_smash_ready: { name: "\u91CD\u7838\u5C31\u7EEA", kind: "buff" },
+  // 迷幻菇：没有数值，只是"画面正在扭"这件事本身的状态标记
+  psychedelic: { name: "\u8FF7\u5E7B", kind: "debuff" }
 };
 var Ys = nH;
 var Eo = sH;
@@ -62967,7 +63037,9 @@ var rH = {
   item_mr_shred: () => Hs("#38c958", `${M4("shield")}<path d="M5 19L19 5" ${Eo(2.4)}/>`),
   item_vamp_stack: () => Hs("#c93b5e", `<path d="${k4}" ${Ys}/>`),
   item_shield_buff: () => Hs("#2ea8e6", M4("shield")),
-  item_smash_ready: () => Hs("#ff9436", M4("spark"))
+  item_smash_ready: () => Hs("#ff9436", M4("spark")),
+  // 迷幻：用一圈螺旋代替普通符号，一眼能和"护盾/回复"那批区分开
+  psychedelic: () => Hs("#b06cf0", `<path d="M12 12a4 4 0 0 1 4-4 6 6 0 0 1 6 6 8 8 0 0 1-8 8 10 10 0 0 1-10-10" ${Eo(2.4)}/>`)
 };
 function lH(n) {
   const t = rH[n];
@@ -69950,7 +70022,7 @@ function makeAvatar(host, entry, picCls, phCls) {
   }
   return z("span", phCls, entry.name.slice(0, 1));
 }
-function openCodex(root, opts = {}) {
+function openCodex(root2, opts = {}) {
   Zn("sf-codex", CODEX_CSS);
   Zn("sf-hud-shop", _G);
   Jx();
@@ -70299,8 +70371,8 @@ function openCodex(root, opts = {}) {
     const roleChips = z("div", "sf-cdx__chips");
     const viewBtns = z("div", "sf-cdx__viewbtn");
     const bodyWrap = z("div", "sf-cdx__pane");
-    const makeChip = (label, active, onClick) => {
-      const b = z("button", `sf-cdx__chip${active ? " is-on" : ""}`, label);
+    const makeChip = (label, active2, onClick) => {
+      const b = z("button", `sf-cdx__chip${active2 ? " is-on" : ""}`, label);
       b.type = "button";
       b.dataset.sfSnd = "click";
       b.addEventListener("click", onClick);
@@ -70493,8 +70565,8 @@ function openCodex(root, opts = {}) {
     const catChips = z("div", "sf-cdx__chips");
     const tierChips = z("div", "sf-cdx__chips");
     const bodyWrap = z("div", "sf-cdx__pane");
-    const makeChip = (label, active, onClick) => {
-      const b = z("button", `sf-cdx__chip${active ? " is-on" : ""}`, label);
+    const makeChip = (label, active2, onClick) => {
+      const b = z("button", `sf-cdx__chip${active2 ? " is-on" : ""}`, label);
       b.type = "button";
       b.dataset.sfSnd = "click";
       b.addEventListener("click", onClick);
@@ -70984,7 +71056,7 @@ function openCodex(root, opts = {}) {
     else renderChangelogTab();
   }
   renderPane();
-  return X8(root, {
+  return X8(root2, {
     title: "\u56FE\u9274",
     content: shell,
     width: G8(1160),
@@ -72368,7 +72440,7 @@ function AG(n) {
       presetBar.appendChild(btn);
     });
   }
-  const CONS_GROUPS = ["\u96F6\u98DF\u8865\u7ED9", "\u63D0\u795E\u70DF\u8349", "\u9152\u6C34\u731B\u704C", "\u731B\u836F\u9488\u5242", "\u91CE\u533A\u4E13\u7528"], CONS_TIERS = { 1: "\u5C0F\u4EF6", 2: "\u4E2D\u4EF6", 3: "\u5927\u4EF6" };
+  const CONS_GROUPS = ["\u96F6\u98DF\u8865\u7ED9", "\u63D0\u795E\u70DF\u8349", "\u9152\u6C34\u731B\u704C", "\u731B\u836F\u9488\u5242", "\u91CE\u533A\u4E13\u7528", "\u81F4\u5E7B\u91CE\u83CC"], CONS_TIERS = { 1: "\u5C0F\u4EF6", 2: "\u4E2D\u4EF6", 3: "\u5927\u4EF6" };
   function ft() {
     const Tt = n.me;
     if (ot.textContent = "", r = [], O10 = null, syncPresetBar(Tt), i === "recommend") {
@@ -76751,12 +76823,12 @@ function monkeyOwnPeels(n) {
   return out;
 }
 function monkeyPeelCount(n) {
-  const e = n.me, active = monkeyOwnPeels(n).length, recList = e.h?._mkPeels;
+  const e = n.me, active2 = monkeyOwnPeels(n).length, recList = e.h?._mkPeels;
   let recActive = 0;
   if (recList) {
     for (let i = 0; i < recList.length; i++) if (recList[i].active) recActive++;
   }
-  return Math.max(active, recActive) + (e.h?._mkPeelsInFlight || 0);
+  return Math.max(active2, recActive) + (e.h?._mkPeelsInFlight || 0);
 }
 function monkeyOwnTowerBlocked(n, pt2) {
   const v = n.v;
@@ -78367,8 +78439,8 @@ var NV = class {
       f.tag !== "poop" && this.stamp(f, o, l, r, c, this.clearNoPoop);
     }
   }
-  withNoPoop(active, fn2) {
-    if (!active) return fn2();
+  withNoPoop(active2, fn2) {
+    if (!active2) return fn2();
     const prev = this.clear;
     this.clear = this.clearNoPoop;
     try {
@@ -79715,6 +79787,259 @@ function gW() {
   pe.hp = 0, pe.mana = 0, pe.ad = 0, pe.ap = 0, pe.apPct = 0, pe.armor = 0, pe.mr = 0, pe.asPct = 0, pe.moveFlat = 0, pe.movePct = 0, pe.slow = 0, pe.slowResist = 0, pe.cdr = 0, pe.lifesteal = 0, pe.crit = 0, pe.critDmg = 0, pe.armorPen = 0, pe.magicPen = 0, pe.hpRegen = 0, pe.manaRegen = 0, // 按最大生命/法力的百分比回复（消耗品的"每秒回 X%"走这里，和定值回复分开累加）
   pe.hpRegenPct = 0, pe.manaRegenPct = 0, pe.adPct = 0, pe.hpPct = 0, pe.hpToAdPct = 0, pe.shieldPower = 0, pe.healPower = 0, pe.spellVamp = 0, pe.tenacity = 0, pe.attackRange = 0, pe.armorShred = 0, pe.mrShred = 0, pe.ultCdr = 0;
 }
+
+// src/54-screen-fx.js
+function mulberry32(a) {
+  return function() {
+    a = a + 1831565813 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var ease = (x) => x * x * (3 - 2 * x);
+var SAND_STYLES = {
+  sand: {
+    fadeIn: 0.12,
+    // 沙子是一把糊上来的，退的时候稍微拖一点，像被风吹散
+    fadeOut: 0.9,
+    // 两层叠加后的总不透明度上限。1.0 会把画面彻底糊死（看不清自己在哪），
+    // 0.55 / 0.34 叠起来峰值约 0.70，是"看得见轮廓、但细节全没了"的档位
+    peakA: 0.55,
+    peakB: 0.34
+  },
+  warp: { fadeIn: 0.55, fadeOut: 1.3 }
+};
+var active = /* @__PURE__ */ new Map();
+var clock = 0;
+var root = null;
+var sandA = null;
+var sandB = null;
+var warpEl = null;
+var lastSandA = -1;
+var lastSandB = -1;
+var lastWarpOp = -1;
+var TEX_W5 = 880;
+var TEX_H5 = 560;
+var textures = [];
+function makeSandTexture(seed) {
+  const cv2 = document.createElement("canvas");
+  cv2.width = TEX_W5;
+  cv2.height = TEX_H5;
+  const g = cv2.getContext("2d");
+  if (!g) return null;
+  const rnd = mulberry32(seed);
+  g.fillStyle = "rgba(198,160,104,0.06)";
+  g.fillRect(0, 0, TEX_W5, TEX_H5);
+  const blobs = 20;
+  for (let i = 0; i < blobs; i++) {
+    const cx2 = rnd() * TEX_W5;
+    const cy2 = rnd() * TEX_H5;
+    const r = (0.1 + rnd() * 0.26) * TEX_W5;
+    const a = 0.1 + rnd() * 0.22;
+    const grd = g.createRadialGradient(cx2, cy2, 0, cx2, cy2, r);
+    grd.addColorStop(0, `rgba(232,199,140,${a.toFixed(3)})`);
+    grd.addColorStop(0.52, `rgba(199,158,99,${(a * 0.66).toFixed(3)})`);
+    grd.addColorStop(1, "rgba(146,108,60,0)");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(cx2, cy2, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 6200; i++) {
+    const x = rnd() * TEX_W5;
+    const y = rnd() * TEX_H5;
+    const s = 0.7 + rnd() * 2.3;
+    const l = 148 + rnd() * 96;
+    g.fillStyle = `rgba(${l + 44 | 0},${l + 8 | 0},${l - 46 | 0},${(0.16 + rnd() * 0.5).toFixed(3)})`;
+    g.fillRect(x, y, s, s);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * TEX_W5;
+    const y = rnd() * TEX_H5;
+    const len = (0.05 + rnd() * 0.22) * TEX_W5;
+    const ang = rnd() * Math.PI;
+    g.strokeStyle = `rgba(244,219,166,${(0.04 + rnd() * 0.12).toFixed(3)})`;
+    g.lineWidth = 1 + rnd() * 8;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    g.stroke();
+  }
+  try {
+    return cv2.toDataURL("image/webp", 0.86);
+  } catch {
+    return cv2.toDataURL("image/png");
+  }
+}
+function texture(i) {
+  if (!textures[i]) textures[i] = makeSandTexture(23063 + i * 977);
+  return textures[i];
+}
+var CSS = `
+.sf-sfx { position: fixed; inset: 0; z-index: 900; pointer-events: none; overflow: hidden; }
+.sf-sfx__sand {
+  position: absolute; inset: -18%;
+  background-repeat: no-repeat; background-position: 50% 50%; background-size: cover;
+  opacity: 0; will-change: opacity, transform;
+}
+.sf-sfx__sand--a { animation: sf-sand-a 13s ease-in-out infinite alternate; }
+.sf-sfx__sand--b { animation: sf-sand-b 19s ease-in-out infinite alternate; }
+@keyframes sf-sand-a {
+  from { transform: translate3d(-1.6%, 1%, 0) rotate(-1.3deg) scale(1.02); }
+  to   { transform: translate3d(2.1%, -1.6%, 0) rotate(1.5deg) scale(1.1); }
+}
+@keyframes sf-sand-b {
+  from { transform: translate3d(2%, 1.6%, 0) rotate(1.7deg) scale(1.08); }
+  to   { transform: translate3d(-2.2%, -1%, 0) rotate(-1.1deg) scale(1.02); }
+}
+.sf-sfx__warp {
+  position: absolute; inset: -30%;
+  opacity: 0; will-change: opacity, transform;
+  background: conic-gradient(from 0deg,
+    rgba(158,70,232,0.34), rgba(56,204,192,0.30), rgba(240,92,160,0.34),
+    rgba(120,86,240,0.30), rgba(158,70,232,0.34));
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 26%, #000 76%);
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 26%, #000 76%);
+  animation: sf-warp-spin 9s linear infinite;
+}
+@keyframes sf-warp-spin {
+  from { transform: rotate(0deg) scale(1.35); }
+  to   { transform: rotate(360deg) scale(1.35); }
+}
+`;
+function ensureDom() {
+  if (root || typeof document === "undefined" || !document.body) return root;
+  const style = document.createElement("style");
+  style.id = "sf-sfx-style";
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  root = document.createElement("div");
+  root.className = "sf-sfx";
+  root.setAttribute("aria-hidden", "true");
+  sandA = document.createElement("div");
+  sandA.className = "sf-sfx__sand sf-sfx__sand--a";
+  sandB = document.createElement("div");
+  sandB.className = "sf-sfx__sand sf-sfx__sand--b";
+  warpEl = document.createElement("div");
+  warpEl.className = "sf-sfx__warp";
+  root.append(sandA, sandB, warpEl);
+  document.body.appendChild(root);
+  return root;
+}
+function shuffleSand(seed) {
+  const rnd = mulberry32(seed);
+  const pick = (i) => texture(i);
+  if (sandA) {
+    const t = pick(rnd() < 0.5 ? 0 : 1);
+    if (t) sandA.style.backgroundImage = `url(${t})`;
+    sandA.style.backgroundSize = `${(104 + rnd() * 22).toFixed(1)}% auto`;
+    sandA.style.backgroundPosition = `${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%`;
+  }
+  if (sandB) {
+    const t = pick(rnd() < 0.5 ? 0 : 1);
+    if (t) sandB.style.backgroundImage = `url(${t})`;
+    sandB.style.backgroundSize = `${(112 + rnd() * 26).toFixed(1)}% auto`;
+    sandB.style.backgroundPosition = `${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%`;
+  }
+}
+var matRef = null;
+var uniRef = null;
+function uniforms(engine) {
+  const m = engine?.postPipeline?.finalPass?.material;
+  if (!m) {
+    matRef = null;
+    uniRef = null;
+    return null;
+  }
+  if (m !== matRef) {
+    matRef = m;
+    uniRef = m.uniforms || null;
+  }
+  return uniRef && uniRef.uSfxWarp ? uniRef : null;
+}
+function strength(rec) {
+  const fin = rec.fadeIn > 0 ? Math.min(1, rec.t / rec.fadeIn) : 1;
+  const left = rec.dur - rec.t;
+  const fout = rec.fadeOut > 0 ? Math.min(1, Math.max(0, left) / rec.fadeOut) : 1;
+  return rec.intensity * ease(Math.min(fin, fout));
+}
+function add(type, opts = {}) {
+  const style = SAND_STYLES[type];
+  if (!style) return;
+  const dur = Math.max(0.12, opts.dur ?? 1);
+  const rec = {
+    type,
+    dur,
+    t: 0,
+    intensity: Math.max(0, Math.min(1.5, opts.intensity ?? 1)),
+    fadeIn: opts.fadeIn ?? Math.min(style.fadeIn, dur * 0.4),
+    fadeOut: opts.fadeOut ?? Math.min(style.fadeOut, dur * 0.6)
+  };
+  active.set(type, rec);
+  ensureDom();
+  if (type === "sand") shuffleSand(Math.random() * 1e9 | 0);
+}
+function clear(type) {
+  if (type) active.delete(type);
+  else active.clear();
+}
+function tick(dt2, engine) {
+  const step = Math.min(0.1, Math.max(0, dt2 || 0));
+  clock += step;
+  let sand = 0;
+  let warp = 0;
+  for (const rec of [...active.values()]) {
+    rec.t += step;
+    if (rec.t >= rec.dur) {
+      active.delete(rec.type);
+      continue;
+    }
+    const s = strength(rec);
+    if (rec.type === "sand") sand = Math.max(sand, s);
+    else if (rec.type === "warp") warp = Math.max(warp, s);
+  }
+  if (sandA) {
+    const a = +(sand * SAND_STYLES.sand.peakA).toFixed(3);
+    const b = +(sand * SAND_STYLES.sand.peakB).toFixed(3);
+    if (a !== lastSandA) {
+      sandA.style.opacity = a;
+      lastSandA = a;
+    }
+    if (b !== lastSandB) {
+      sandB.style.opacity = b;
+      lastSandB = b;
+    }
+  }
+  if (warpEl) {
+    const w = +(warp * 0.85).toFixed(3);
+    if (w !== lastWarpOp) {
+      warpEl.style.opacity = w;
+      lastWarpOp = w;
+    }
+  }
+  const u = uniforms(engine);
+  if (u) {
+    u.uSfxWarp.value = warp;
+    u.uSfxTime.value = clock;
+  }
+  const canvas = engine?.canvas;
+  if (canvas) {
+    const fallback = warp > 4e-3 && engine.postEnabled !== true;
+    if (fallback) {
+      const rot = Math.sin(clock * 2.1) * 0.95 * warp;
+      const skew = Math.sin(clock * 1.63 + 1.1) * 2.4 * warp;
+      const scale = 1.045 + Math.sin(clock * 2.4) * 0.02 * warp;
+      canvas.style.transformOrigin = "50% 50%";
+      canvas.style.transform = `scale(${scale.toFixed(4)}) rotate(${rot.toFixed(3)}deg) skewX(${skew.toFixed(2)}deg)`;
+    } else if (canvas.style.transform) {
+      canvas.style.transform = "";
+    }
+  }
+}
+var screenFx = { add, clear, tick };
+if (typeof window !== "undefined") window.__sfx = screenFx;
 
 // src/43-data-3.js
 function Hm(n, t, e) {
@@ -81437,6 +81762,8 @@ function useItemActive(n, t, e) {
       if (act.costHpPct > 0) t.hp = Math.max(1, t.hp - t.hp * act.costHpPct);
       for (const b of act.buffs ?? [])
         Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id2}` });
+      if (act.screenFx && t.id === n.state.playerId)
+        screenFx.add(act.screenFx.type, { dur: act.screenFx.dur, intensity: act.screenFx.intensity ?? 1 });
       n.fx("buff_gain", here, t.team, { unitId: t.id });
       const left = (t.rt.itemN[s] ?? 1) - 1;
       if (left > 0) t.rt.itemN[s] = left;
@@ -84507,8 +84834,8 @@ var READY = /* @__PURE__ */ new Set();
 var started = null;
 function structureDeath(def) {
   const base = def.animate;
-  const root = Math.max(0, def.rig.parent.indexOf(-1));
-  const p32 = root * 3, p42 = root * 4;
+  const root2 = Math.max(0, def.rig.parent.indexOf(-1));
+  const p32 = root2 * 3, p42 = root2 * 4;
   def.deathDur = 2.4;
   def.animate = (R, I, out) => {
     base(R, I, out);
@@ -84680,7 +85007,7 @@ Oi("mushroom", "s1", {
       }
     }), vS(t, e, "roll", s, false);
     const f02 = t.state.time;
-    let resetAt = 0, tick = 0;
+    let resetAt = 0, tick2 = 0;
     const f = () => {
       const d = e.rt.dash;
       if (!e.alive || !d || d.anim !== "roll") return void settle();
@@ -84695,7 +85022,7 @@ Oi("mushroom", "s1", {
       if (h >= resetAt) {
         d.hitIds.length = 0, resetAt = h + c;
       }
-      tick++ % 2 === 0 && ds(t, "mushroom_s1_trail", e.pos, e.team, { unitId: e.id }), t.schedule(0.08, f);
+      tick2++ % 2 === 0 && ds(t, "mushroom_s1_trail", e.pos, e.team, { unitId: e.id }), t.schedule(0.08, f);
     };
     t.schedule(0.08, f);
   }
@@ -84902,7 +85229,7 @@ function nmLine(sim, from, dir, range, halfW, filter) {
   }
   return out;
 }
-function nmTrail(sim, owner, from, dir, range, halfW, dps, dur, tick, fdps) {
+function nmTrail(sim, owner, from, dir, range, halfW, dps, dur, tick2, fdps) {
   for (let i = 0; i < 4; i++) {
     const k = (i + 0.5) / 4 * range;
     Zo(sim, {
@@ -84919,7 +85246,7 @@ function nmTrail(sim, owner, from, dir, range, halfW, dps, dur, tick, fdps) {
     pos: { x: from.x + dir.x * range * 0.5, y: from.y + dir.y * range * 0.5 },
     radius: halfW * 0.6,
     duration: dur,
-    tickInterval: tick,
+    tickInterval: tick2,
     firstTick: 0.06,
     onTick(s) {
       for (const u of nmLine(s, from, dir, range, halfW, ia(owner.team)))
@@ -84998,12 +85325,12 @@ Oi("niumo", "s2", {
   noAnim: true,
   lockTime: 0,
   cast(n) {
-    const { sim: t, caster: e } = n, dir = Cs(n.dir), dur = n.val("duration"), len = n.range, hw = n.width * 0.5, fdps = nmFlameDps(e), segs = Math.max(1, n.val("segments")), tick = dur / segs, dmg = (n.val("sprayDmg") + n.val("sprayAd") * e.stats.ad) * (8 / segs), stackEvery = segs / 8, march = e.stats.moveSpeed * 0.45, coneEvery = Math.max(1, Math.round(0.2 / tick)), lockFacing = Math.atan2(dir.y, dir.x);
+    const { sim: t, caster: e } = n, dir = Cs(n.dir), dur = n.val("duration"), len = n.range, hw = n.width * 0.5, fdps = nmFlameDps(e), segs = Math.max(1, n.val("segments")), tick2 = dur / segs, dmg = (n.val("sprayDmg") + n.val("sprayAd") * e.stats.ad) * (8 / segs), stackEvery = segs / 8, march = e.stats.moveSpeed * 0.45, coneEvery = Math.max(1, Math.round(0.2 / tick2)), lockFacing = Math.atan2(dir.y, dir.x);
     e.rt.moveMode = 0, e.h.atkOrder = false, e.targetId = -1, Zj(t, e, dur), Wn(t, e, "niumo_march", { duration: dur, sourceId: e.id, key: "niumo_march", merge: "replace" }), e.rt.noSteerUntil = t.state.time + dur, e.facing = lockFacing, vS(t, e, "cast_s2", dur, true);
     let left = dur, i = 0;
     const step = () => {
       if (!e.alive) return;
-      const nx2 = e.pos.x + dir.x * march * tick, ny2 = e.pos.y + dir.y * march * tick;
+      const nx2 = e.pos.x + dir.x * march * tick2, ny2 = e.pos.y + dir.y * march * tick2;
       t.nav.isFree(nx2, ny2, e.rt.navR) && (e.pos.x = nx2, e.pos.y = ny2);
       const from = Cs(e.pos), idx = i++, stack = idx % stackEvery === 0, cone = idx % coneEvery === 0;
       e.facing = lockFacing, ds(t, "niumo_s2_spray", from, e.team, {
@@ -85015,7 +85342,7 @@ Oi("niumo", "s2", {
         duration: 0.32,
         // 视觉角度有个下限：太窄的锥形 decal / 弧光在俯视角度下几乎看不见
         angle: Math.max(0.5, Math.atan2(hw, len) * 2)
-      }), left -= tick, left > 1e-6 && t.schedule(tick, step);
+      }), left -= tick2, left > 1e-6 && t.schedule(tick2, step);
       for (const u of nmLine(t, from, dir, len, hw, ia(e.team))) {
         if (!u.alive) continue;
         zh(t, e, u, dmg, "magic", "s2"), stack && nmFlame(t, e, u, fdps);
@@ -85029,7 +85356,7 @@ Oi("niumo", "ult", {
   lockTime: 0,
   movement: true,
   cast(n) {
-    const { sim: t, caster: e } = n, dur = n.val("duration"), tick = n.val("trailTick"), tdur = n.val("trailDur"), tdps = n.val("trailDps"), fdps = nmFlameDps(e), gen = e.h._nmUltGen = (e.h._nmUltGen || 0) + 1;
+    const { sim: t, caster: e } = n, dur = n.val("duration"), tick2 = n.val("trailTick"), tdur = n.val("trailDur"), tdps = n.val("trailDps"), fdps = nmFlameDps(e), gen = e.h._nmUltGen = (e.h._nmUltGen || 0) + 1;
     e.h._nmUltDur = dur, ds(t, "niumo_ult_start", e.pos, e.team, { unitId: e.id, duration: dur }), Wn(t, e, "niumo_ult", { duration: dur, sourceId: e.id, merge: "replace" }), Wn(t, e, "unstoppable", { duration: dur, sourceId: e.id, key: "niumo_ult", merge: "replace" });
     const step = () => {
       if (!e.alive || e.h._nmUltGen !== gen || !Ba(e, "niumo_ult")) return;
@@ -85046,7 +85373,7 @@ Oi("niumo", "ult", {
           for (const u of Pr(s, p, 1.55 + 1.5, ia(e.team)))
             u.alive && Math.hypot(u.pos.x - p.x, u.pos.y - p.y) <= 1.55 + u.radius && (zh(s, e, u, tdps, "magic", "ult"), nmFlame(s, e, u, fdps));
         }
-      }), t.schedule(tick, step);
+      }), t.schedule(tick2, step);
     };
     step();
   }
@@ -85088,7 +85415,8 @@ Oi("xuesong", "s1", {
         ds(t, "xuesong_sand_burst", dst, e.team, { unitId: e.id, radius: rad });
         for (const u of Pr(t, dst, rad, ia(e.team))) {
           if (!u.alive) continue;
-          wo(n, u, dmg, "magic"), Wn(t, u, "blind", { duration: blindDur, sourceId: e.id }), Wn(t, u, "slow", { duration: slowDur, value: slowVal, sourceId: e.id, key: "xuesong_s1_slow", merge: "replace" });
+          wo(n, u, dmg, "magic"), Wn(t, u, "blind", { duration: blindDur, sourceId: e.id }), Wn(t, u, "slow", { duration: slowDur, value: slowVal, sourceId: e.id, key: "xuesong_s1_slow", merge: "replace" }), // 被沙子糊脸的本人：整个画面盖一层沙（跟着致盲走，退得比致盲慢半拍）
+          u.id === t.state.playerId && screenFx.add("sand", { dur: blindDur + 0.35, intensity: 1 });
         }
       });
       return;
@@ -86085,13 +86413,13 @@ function maggotPushUnitsOut(sim, pos, obsR) {
     }
   }
 }
-function maggotSetObs(sim, rec, active) {
+function maggotSetObs(sim, rec, active2) {
   if (rec.removed) return;
-  if (active && !rec.hasObs) {
+  if (active2 && !rec.hasObs) {
     sim.nav.addObstacle(rec.obsId, rec.pos.x, rec.pos.y, rec.obsR, "poop");
     rec.hasObs = true;
     maggotPushUnitsOut(sim, rec.pos, rec.obsR);
-  } else if (!active && rec.hasObs) {
+  } else if (!active2 && rec.hasObs) {
     sim.nav.removeObstacle(rec.obsId);
     rec.hasObs = false;
   }
@@ -87744,7 +88072,7 @@ tu("slime", {
 });
 Oi("slime", "s1", {
   cast(n) {
-    const { sim: t, caster: e } = n, dur = n.val("duration"), tick = n.val("tick"), baseTick = n.val("tickDmg"), apR = n.val("apRatio"), hpR = n.val("hpRatio");
+    const { sim: t, caster: e } = n, dur = n.val("duration"), tick2 = n.val("tick"), baseTick = n.val("tickDmg"), apR = n.val("apRatio"), hpR = n.val("hpRatio");
     if (Ba(e, "slime_puddle")) {
       const pb3 = Dh(e, "slime_puddle"), remDur = Math.max(0.35, Math.min(dur, pb3 ? pb3.timeLeft : dur)), rad = n.val("absorbRadius"), list = [];
       const cnt = t.grid.query(e.pos.x, e.pos.y, rad + 1.5, list);
@@ -87775,7 +88103,7 @@ Oi("slime", "s1", {
           sourceId: e.id,
           key: `slime_absorbed_${e.id}`,
           merge: "replace",
-          tickInterval: tick,
+          tickInterval: tick2,
           onTick(sim, victim) {
             if (!e.alive || !Ba(e, "slime_puddle") || !victim.alive) {
               Va(sim, victim, "slime_absorbed");
@@ -87832,7 +88160,7 @@ Oi("slime", "s1", {
       targetId: tgt.id,
       cdMax,
       dur,
-      tick,
+      tick: tick2,
       baseTick,
       apR,
       hpR,
@@ -87926,7 +88254,7 @@ Oi("slime", "s2", {
 Oi("slime", "ult", {
   lockTime: 0.08,
   cast(n) {
-    const { sim: t, caster: e } = n, dur = n.val("duration"), rad = n.val("radius"), tick = n.val("tick"), totalHeal = n.val("healBase") + e.stats.maxHp * n.val("healHp"), healPerTick = totalHeal / Math.max(1, dur / tick), baseTick = n.val("tickDmg"), apR = n.val("apRatio"), hpR = n.val("hpRatio");
+    const { sim: t, caster: e } = n, dur = n.val("duration"), rad = n.val("radius"), tick2 = n.val("tick"), totalHeal = n.val("healBase") + e.stats.maxHp * n.val("healHp"), healPerTick = totalHeal / Math.max(1, dur / tick2), baseTick = n.val("tickDmg"), apR = n.val("apRatio"), hpR = n.val("hpRatio");
     e.h._slLatch = null;
     if (Ba(e, "slime_cling")) {
       e.h._slClingId = -1;
@@ -87952,7 +88280,7 @@ Oi("slime", "ult", {
       sourceId: e.id,
       key: "slime_puddle",
       merge: "replace",
-      tickInterval: tick,
+      tickInterval: tick2,
       onTick(sim, unit) {
         if (!unit.alive) return;
         xS3(sim, unit, unit, healPerTick);
@@ -92530,7 +92858,8 @@ async function Uq(n, t, e, s) {
         },
         frame(lt) {
           const O10 = to();
-          it && (it = false, d?.resize()), q(lt.dt), d?.render(v, lt.alpha, lt.dt);
+          it && (it = false, d?.resize()), // 屏幕滤镜（沙子 / 迷幻扭曲）要在 render 之前推，它写的是这一帧的 uniform
+          screenFx.tick(lt.dt, d?.engine), v.over && screenFx.clear(), q(lt.dt), d?.render(v, lt.alpha, lt.dt);
           const Y = to();
           u || rt.update(v, lt.dt);
           const gt = to();
@@ -93059,7 +93388,7 @@ ${err && err.stack || ""}`;
 Xq();
 
 // src/50-ui3d.js
-var CSS = `
+var CSS2 = `
 /* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u539A\u5EA6\u53D8\u91CF \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
 .sf-root {
   --u3-w: max(3px, 3.5u);          /* \u6807\u51C6\u4FA7\u58C1 */
@@ -93291,10 +93620,10 @@ var CSS = `
   .sf-root { --u3-w: max(2px, 2.5u); --u3-w-sm: max(1.5px, 1.8u); }
 }
 `;
-Zn("sf-ui3d", Jn(CSS));
+Zn("sf-ui3d", Jn(CSS2));
 
 // src/53-ui-kit.js
-var CSS2 = `/* === ui-sf-3d-tactile === */
+var CSS3 = `/* === ui-sf-3d-tactile === */
 /* \u661F\u9668\u6218\u7EAA Starfall \xB7 \u6668\u66E6\u767D\u74F7 \xD7 \u661F\u8F89\u7D2B\u66DC\uFF083D \u7ACB\u4F53\u6539\u7248\u53E0\u52A0\u5C42\uFF09
    \u8BBE\u8BA1\u4F53\u7CFB\uFF1A
    - \u5F7B\u5E95\u8131\u79BB\u6DF1\u84DD\u6697\u91D1\uFF0C\u8F6C\u5411\u9AD8\u660E\u5EA6\u300C\u767D\u74F7\u96FE\u7C89\u5929\u7A7A + \u66DC\u77F3\u975B\u84DD\u5B57\u4F53 + \u7687\u5BA4\u7D2B\u66DC\u4E3B\u6309\u94AE + \u94B4\u84DD\u4FE1\u606F\u951A\u70B9\u300D
@@ -99139,7 +99468,7 @@ var CSS2 = `/* === ui-sf-3d-tactile === */
 if (typeof document !== "undefined") {
   const el2 = document.createElement("style");
   el2.id = "sf-ui-kit";
-  el2.textContent = CSS2;
+  el2.textContent = CSS3;
   document.head.appendChild(el2);
 }
 

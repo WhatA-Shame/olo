@@ -17,6 +17,7 @@ import { $f, Gf, Sk, Tk, zm, getHeroItemCost } from './39-ui-7.js';
 import { $a, Ck } from './40-ui-8.js';
 import { Fk, iy } from './41-ai.js';
 import { BV, Bm, CV, F3, G0, HV, Hl, Jh, Kk, LV, M6, N3, Oi, Ok, Qh, Ss, Ui, Wk, Xk, ZV, Zo, aW, cW, cy, dy, em, eu, fy, gW, h6, hy, iu, jk, ly, mW, oW, pW, pe, py, ry, tW, tu, uW, uy } from './42-ai-2.js';
+import { screenFx } from './54-screen-fx.js';
 
 function Hm(n, t, e) {
   if (!t.alive) return !1;
@@ -2444,6 +2445,10 @@ function useItemActive(n, t, e) {
       if (act.costHpPct > 0) t.hp = Math.max(1, t.hp - t.hp * act.costHpPct);
       for (const b of act.buffs ?? [])
         Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id}` });
+      // 会糊自己眼睛的消耗品（迷幻菇）：数据里写 screenFx，这里只负责推给渲染层。
+      // 只对吃的人生效 —— 别人屏幕不该跟着扭。
+      if (act.screenFx && t.id === n.state.playerId)
+        screenFx.add(act.screenFx.type, { dur: act.screenFx.dur, intensity: act.screenFx.intensity ?? 1 });
       n.fx("buff_gain", here, t.team, { unitId: t.id });
       const left = (t.rt.itemN[s] ?? 1) - 1;
       if (left > 0) t.rt.itemN[s] = left;
