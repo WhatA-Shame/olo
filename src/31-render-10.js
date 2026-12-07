@@ -1590,6 +1590,52 @@ function lB(n) {
         D.yawRate = $.dt > 1e-4 ? ft / $.dt : 0;
         D.prevYaw = D.yaw;
       }
+      if (Q.kind === "hero" && Q.heroId === "dungbeetle") {
+        const pushing = Q.alive && Q.buffs.some((bf) => bf.id === "dungbeetle_pushing"),
+          perched = pushing && !!Q.h?._dbPerched,
+          tgtSc = pushing ? (Q.h?._dbPushScale || 0.88) : 0.88,
+          tgtOff = pushing ? (Q.h?._dbRearOff ?? 1.14) : 0,
+          dtDb = Math.min(0.1, Math.max(0.001, $.dt || 0.016)),
+          kS = 1 - Math.exp(-8 * dtDb);
+        if (pushing !== !!D.dbWasPushing) {
+          D.dbWasPushing = pushing;
+          D.dbRearSmooth = tgtOff;
+          D.dbPushScSmooth = tgtSc;
+          D.dbPerchT = perched ? 1 : 0;
+        } else if (pushing) {
+          D.dbRearSmooth = (D.dbRearSmooth ?? tgtOff) + (tgtOff - (D.dbRearSmooth ?? tgtOff)) * kS;
+          D.dbPushScSmooth = (D.dbPushScSmooth ?? tgtSc) + (tgtSc - (D.dbPushScSmooth ?? tgtSc)) * kS;
+          // 飞上球顶稍慢更舒展（0.68s），移动起身跳回球后利落跟手（0.38s）
+          D.dbPerchT = perched
+            ? Math.min(1, (D.dbPerchT ?? 0) + dtDb / 0.68)
+            : Math.max(0, (D.dbPerchT ?? 0) - dtDb / 0.38);
+        } else {
+          D.dbRearSmooth = 0;
+          D.dbPerchT = 0;
+        }
+        const pt = D.dbPerchT || 0,
+          pb = pt * pt * (3 - 2 * pt),
+          effOff = (D.dbRearSmooth || 0) * (1 - pb);
+        D.dbPerchBlend = pb;
+        D.dbRearRaw = effOff / 1.372549;
+        if (effOff > 0.005) {
+          D.x = J - Math.sin(D.yaw) * effOff;
+          D.z = Z - Math.cos(D.yaw) * effOff;
+        }
+        const baseGround = n.terrain.heightAt(D.x, D.z) * 0.6;
+        if (pb > 0.002) {
+          const ballSc = D.dbPushScSmooth || tgtSc,
+            uSc = Math.max(0, Math.min(1, (ballSc - 0.88) / 3.16)),
+            perchBodyY = 0.752 * ballSc + 0.24 + uSc * 0.1,
+            hopArcRaw = Math.sin(pb * Math.PI) * (0.68 + 0.1 * ballSc),
+            liftRaw = pb * (perchBodyY - 0.52) + hopArcRaw;
+          D.dbLiftRaw = liftRaw;
+          D.y = baseGround + liftRaw * 1.372549;
+        } else {
+          D.dbLiftRaw = 0;
+          if (effOff > 0.005) D.y = baseGround;
+        }
+      }
       const Rt = Q.team === $.playerTeam || f0[Q.kind] || Q.visible[$.playerTeam];
       let kt = Rt ? 1 : 0;
       if (Rt) {
@@ -1900,20 +1946,41 @@ function lB(n) {
             inUlt = Q.buffs.some((bf) => bf.id === "dungbeetle_ult"),
             pushing = Q.buffs.some((bf) => bf.id === "dungbeetle_pushing"),
             digging = Q.buffs.some((bf) => bf.id === "dungbeetle_dig"),
-            ultSt = Q.h?._dbUlt;
+            ultSt = Q.h?._dbUlt,
+            stepMoved = Math.hypot(Q.pos.x - Q.prevPos.x, Q.pos.y - Q.prevPos.y),
+            pb = pushing ? D.dbPerchBlend || 0 : 0,
+            turningPush = pushing && pb < 0.05 && Math.abs(D.yawRate || 0) > 0.25,
+            movingNow = Q.anim === "move" || Q.anim === "run" || stepMoved > 0.01 || turningPush;
+          D.dbMoveMix = (D.dbMoveMix ?? 0) + ((movingNow ? 1 : 0) - (D.dbMoveMix ?? 0)) * (1 - Math.exp(-10 * dtPole));
+          const phaseInc = stepMoved > 0.004 ? stepMoved * 2.55 : turningPush ? Math.abs(D.yawRate) * dtPole * 3.2 : movingNow ? dtPole * 9.5 : 0;
+          D.dbStridePhase = ((D.dbStridePhase ?? 0) + phaseInc) % (Math.PI * 200);
+          D.dbPoseTag = (pushing ? 1 : 0) + (digging ? 2 : 0) + (inUlt ? 4 : 0) + (Q.anim === "leap" ? 8 : 0);
           O.dbPushing = pushing;
+          O.dbPerched = pushing && pb > 0.5;
+          O.dbPerchBlend = pb;
+          O.dbLiftRaw = pushing ? D.dbLiftRaw || 0 : 0;
+          O.dbRearRaw = pushing ? D.dbRearRaw || 0 : 0;
+          O.dbMoveMix = D.dbMoveMix || 0;
+          O.dbStridePhase = D.dbStridePhase || 0;
           O.dbDigging = digging;
           O.dbUltMode = inUlt;
           O.dbLeaping = Q.anim === "leap";
-          O.dbMoving = Q.anim === "move" || Q.anim === "run" || Math.hypot(Q.pos.x - Q.prevPos.x, Q.pos.y - Q.prevPos.y) > 0.01;
+          O.dbMoving = movingNow;
           O.dbBallTier = inUlt && ultSt ? ultSt.tier : szBuf ? szBuf.stacks : 0;
           O.dbBallRoll = inUlt && ultSt ? ultSt.roll : 0;
-          O.dbBallMoving = inUlt && O.dbMoving;
-          const ultSc = inUlt && ultSt ? ultSt.ballScale : 1.0;
-          D.dbScaleSmooth = D.dbScaleSmooth == null ? ultSc : D.dbScaleSmooth + (ultSc - D.dbScaleSmooth) * (1 - Math.exp(-8.5 * Math.min(0.1, dtPole || 0.016)));
+          O.dbBallMoving = inUlt && movingNow;
+          const tgtSc = inUlt && ultSt ? ultSt.ballScale : pushing ? (Q.h?._dbPushScale || 0.88) : 1.0;
+          D.dbScaleSmooth = D.dbScaleSmooth == null ? tgtSc : D.dbScaleSmooth + (tgtSc - D.dbScaleSmooth) * (1 - Math.exp(-8.5 * Math.min(0.1, dtPole || 0.016)));
           O.dbBallScale = D.dbScaleSmooth;
         } else {
+          D.dbPoseTag = 0;
           O.dbPushing = !1;
+          O.dbPerched = !1;
+          O.dbPerchBlend = 0;
+          O.dbLiftRaw = 0;
+          O.dbRearRaw = 0;
+          O.dbMoveMix = 0;
+          O.dbStridePhase = 0;
           O.dbDigging = !1;
           O.dbUltMode = !1;
           O.dbLeaping = !1;
@@ -1923,6 +1990,32 @@ function lB(n) {
           O.dbBallMoving = !1;
           O.dbBallScale = 1;
         }
+        if (Q.heroId === "bighead") {
+          const heS1 = Q.buffs.find((bf) => bf.id === "bighead_he_s1"),
+            heUlt = Q.buffs.find((bf) => bf.id === "bighead_he_ult"),
+            heatBf = Q.buffs.find((bf) => bf.id === "bighead_heat");
+          O.bhHeat = heatBf ? heatBf.stacks : 0;
+          O.bhRapid = Q.buffs.some((bf) => bf.id === "bighead_rapid");
+          O.bhRecoil = Q.h?._bhSpitRecoil || 0;
+          if (heUlt) {
+            O.bhHeMode = 2;
+            O.bhHeProg = Math.max(0, Math.min(1, 1 - heUlt.timeLeft / Math.max(0.1, heUlt.duration || 0.7)));
+          } else if (heS1) {
+            O.bhHeMode = 1;
+            O.bhHeProg = Math.max(0, Math.min(1, 1 - heS1.timeLeft / Math.max(0.1, heS1.duration || 0.5)));
+          } else {
+            O.bhHeMode = 0;
+            O.bhHeProg = 0;
+          }
+        } else {
+          O.bhHeat = 0;
+          O.bhRapid = !1;
+          O.bhRecoil = 0;
+          O.bhHeMode = 0;
+          O.bhHeProg = 0;
+        }
+        const _rs = HERO_RENDER_SYNC.get(Q.heroId);
+        if (_rs) _rs(Q, D, O, dtPole);
         D.scaleMul = Q.buffs && Q.buffs.some((bf) => bf.id === "dungbeetle_swallowed") ? 0.52 : 1;
       }
       mgLift > 0.001
@@ -1996,7 +2089,7 @@ function lB(n) {
         (D.culled = !1),
         (D.fresh = !1),
         D.puppet.update(
-          D.lastStart + D.mode * 1e-4 + (ot.spawnT >= 0 ? 5e-4 : 0),
+          D.lastStart + D.mode * 1e-4 + (ot.spawnT >= 0 ? 5e-4 : 0) + (D.dbPoseTag || 0) * 1e-3,
           $,
           D.x,
           D.y + D.lift,
@@ -2596,4 +2689,8 @@ function mB(n, t) {
     }
   );
 }
-export { of, qc, Zw, Vx, lB, cB, Ac, a4, fB, v3, hB, uB, I8, P8, pB, D8, mB, registerModel, registerHeroAlias };
+const HERO_RENDER_SYNC = new Map();
+function registerHeroRenderSync(heroId, fn) {
+  HERO_RENDER_SYNC.set(heroId, fn);
+}
+export { of, qc, Zw, Vx, lB, cB, Ac, a4, fB, v3, hB, uB, I8, P8, pB, D8, mB, registerModel, registerHeroAlias, registerHeroRenderSync };

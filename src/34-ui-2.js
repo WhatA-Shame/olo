@@ -1148,6 +1148,7 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     dungbeetle_dig: { name: "原地刨粪", kind: "buff" },
     dungbeetle_ult: { name: "人球合一", kind: "buff" },
     dungbeetle_swallowed: { name: "卷进粪球", kind: "debuff" },
+    dungbeetle_pickup_slow: { name: "起步沉重", kind: "debuff" },
     tower_focus: { name: "防御塔锁定", kind: "debuff" },
     // 消耗品带来的持续增益。id 必须和 _o() 里的 case 完全一致，
     // 漏登记一个就会让 HUD 状态行读 T3[id].kind 时炸掉（lH 有兜底但不解决图标错）。
@@ -1358,6 +1359,7 @@ const k4 =
     dungbeetle_dig: () => Ia("dungbeetle", "s2"),
     dungbeetle_ult: () => Ia("dungbeetle", "ult"),
     dungbeetle_swallowed: () => Ia("dungbeetle", "ult_boom"),
+    dungbeetle_pickup_slow: () => Hs("#c28a3a", M4("slow")),
     tower_focus: () => Hs("#c8303a", M4("target")),
     // 装备主动带来的状态（金身护符）
     stasis: () => Hs("#ffd76a", M4("shield")),
@@ -1972,4 +1974,4 @@ function ny(n, t) {
     });
   return ((e.dialog = i), i);
 }
-export { Po, Vt, Ar, k3, S3, T3, lH, cH, Ml, Tf, fH, Ad, dH, hH, hh, uH, Zh, pH, T4, rk, kl, ks, Qx, Jx, lk, ty, ck, fk, ey, yH, vH, ny };
+export { Po, Vt, Ar, k3, S3, T3, rH, lH, cH, Ml, Tf, fH, Ad, dH, hH, hh, uH, Zh, pH, T4, rk, kl, ks, Qx, Jx, lk, ty, ck, fk, ey, yH, vH, ny };

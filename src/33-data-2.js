@@ -271,7 +271,7 @@ const ln = {
       cd: 28,
       kind: "spring_jump",
       range: 5.5,
-      desc: "向鼠标位置猛蹦出一个闪现的距离，可以直接翻过墙。",
+      desc: "脱战状态下向鼠标位置猛蹦出一个闪现的距离，可以直接翻过墙。",
     },
     color: "#6be87a",
   },
@@ -291,7 +291,7 @@ const ln = {
       kind: "skate_rush",
       maxSpeedPct: 0.95,
       rampSec: 3.5,
-      desc: "只能朝一个方向一条直线往前溜，速度越来越快，直到撞墙、放技能或再按一次停下来。",
+      desc: "脱战状态下朝一个方向一条直线往前溜，速度越来越快，直到撞墙、放技能或再按一次停下来。",
     },
     color: "#69d2ff",
   },
@@ -1741,6 +1741,7 @@ const ln = {
     full: "装备栏已满",
     fountain: "回泉水才能买消耗品",
     no_stacks: "碗里还没攒够钱",
+    combat: "打架的时候用不了",
   },
   Ps = (n) => `${Math.round(n * 100)}%`,
   v1 = { top: "上路", mid: "中路", bot: "下路" },
@@ -1898,6 +1899,7 @@ const NB = {
     dungbeetle_dig: () => "原地刨粪：正在卖力搓球，读条结束立刻获得对应层数的粪球进入推球状态。",
     dungbeetle_ult: () => "人球合一：已钻进粪球里顶着巨额护盾自由转向冲撞，再次按大招或时间结束轰然炸裂。",
     dungbeetle_swallowed: () => "被卷进粪球：被巨球吞进肚里压制并持续受到挤压伤害，期间无法被选中。",
+    dungbeetle_pickup_slow: (n) => `起步沉重：刚捡起粪球使不上劲，当前减速 ${Math.round((n.value || 0) * 100)}%，三秒内逐渐恢复。`,
     tower_focus: (n) =>
       `塔在打你：塔的伤害越打越疼，现在 +${Ps(Math.min(yr.rampMax, n.stacks * yr.rampPerHit))}。塔下没有小兵就先退出来。`,
     stasis: () => "金身凝滞：不可被选中且免疫一切伤害，期间无法移动、攻击或施放技能。",
@@ -3506,4 +3508,4 @@ function C2(n, t, e, s) {
       s,
   );
 }
-export { ln, IB, Yh, PB, v1, Pl, _3, zB, NB, UB, OB, X1, Y1, J8, ek, BB, w3, u4, p4, E2, B0, Hn, Ln, fn, Vo, Kh, dn, hn, Mr, Wo, je, We, xe, Ia, K1, Mi, sk, ik, ak, _4, KB, w4, ok, Pe, C2 };
+export { ln, IB, Yh, PB, v1, Pl, _3, zB, NB, UB, OB, X1, Y1, J8, ek, XB, Rs, BB, w3, u4, p4, E2, B0, Hn, Ln, fn, Vo, Kh, dn, hn, Mr, Wo, je, We, xe, Ia, K1, Mi, sk, ik, ak, _4, KB, w4, ok, Pe, C2 };

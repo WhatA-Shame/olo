@@ -14,7 +14,7 @@ import { Se, ea, f5, lm } from './02-data.js';
 import { p8, yo } from './21-core-4.js';
 import { kartSpec } from './47-kart.js';
 import { BG, S1, t6 } from './40-ui-8.js';
-import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, hV, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
+import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, getHeroAi, hV, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
 
 class TV {
   interval;
@@ -136,9 +136,11 @@ class TV {
         if (this.heroId === "slime" && e5(e, "slime_puddle") && slimeHandlePuddle(this)) return;
         // 智慧磁铁大招升空不可选取期间优先操控落点砸向敌方核心/人堆
         if (this.heroId === "magnet" && e5(e, "magnet_ult_sky") && magnetHandleSky(this)) return;
+        const _ai = getHeroAi(this.heroId);
         this.dodge() ||
           this.survive() ||
           this.stompPeel() ||
+          (_ai?.preAct && _ai.preAct(this)) ||
           (this.finish(), !this.sustain() && (this.combat() || this.assist() || this.doTask()));
       }
     }
@@ -827,10 +829,15 @@ class TV {
         kickR = Math.max(4.0, Math.min(13.0, 5.5 + (ms - 4.5) * 0.95));
       return e.stats.attackRange + t.radius + 2.5 + (this.v.skillReady("s2") || ultReady ? kickR : 0);
     }
-    if (this.ranged) return e.stats.attackRange + t.radius + 2.5;
-    const s = f6[this.heroId],
-      i = s && this.v.skillReady(s.slot) ? s.reach : 0;
-    return e.stats.attackRange + t.radius + 3.5 + i;
+    const _ai = getHeroAi(this.heroId);
+    let baseD;
+    if (this.ranged) baseD = e.stats.attackRange + t.radius + 2.5;
+    else {
+      const s = f6[this.heroId],
+        i = s && this.v.skillReady(s.slot) ? s.reach : 0;
+      baseD = e.stats.attackRange + t.radius + 3.5 + i;
+    }
+    return _ai?.engageDist ? _ai.engageDist(this, t, baseD) : baseD;
   }
   diveOk(t, e, s) {
     if (!this.prof.dive || e.kind === "core") return !1;
@@ -957,6 +964,8 @@ class TV {
         if (hasHead) l *= 0.84;
       }
     }
+    const _ai = getHeroAi(this.heroId);
+    if (_ai?.combatAggro) l = _ai.combatAggro(this, t, l);
     // 队友配合雪松大招抓回来的目标：果断集火跟上输出
     const xsCaught = e5(t, "xuesong_lifted") || (t.id === this.brain.xsTargetId && i < this.brain.xsTargetUntil);
     xsCaught && (l *= 0.6);
@@ -1156,6 +1165,8 @@ class TV {
       i.attack(t.id);
       return;
     }
+    const _ai = getHeroAi(this.heroId);
+    if (_ai?.kite && _ai.kite(this, t)) return;
     if (!this.prof.orbwalk) {
       i.attack(t.id);
       return;
@@ -3079,6 +3090,7 @@ const _6 = [];
 
 function w6(n) {
   if (!n.alive || n.kind === "tower" || n.kind === "core" || n.rt.dash !== null) return !1;
+  if (n.summon?.dbBall && n.summon.dbPhase !== "parked") return !1;
   for (let i = 0; i < n.buffs.length; i++) {
     const id = n.buffs[i].id;
     if (
@@ -3137,7 +3149,8 @@ function hW(n) {
       l = o.pushY;
     if (((o.pushX = 0), (o.pushY = 0), !a.alive)) continue;
     const c = Math.hypot(r, l);
-    (c > s5 && ((r = (r / c) * s5), (l = (l / c) * s5)), s.moveWithCollision(a.pos, r, l, o.navR));
+    (c > s5 && ((r = (r / c) * s5), (l = (l / c) * s5)),
+      s.withNoPoop(noPoopUnit(a), () => s.moveWithCollision(a.pos, r, l, o.navR)));
   }
 }
 

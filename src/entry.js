@@ -3,6 +3,7 @@
 
 import './01-audio.js';
 import './02-data.js';
+import './hero-balance.js';
 import './03-vfx.js';
 import './04-audio-2.js';
 import './05-three.js';
@@ -45,8 +46,9 @@ import './41-ai.js';
 import './42-ai-2.js';
 import './43-data-3.js';
 import './49-mobile.js';
+import './heroes/index.js';
 import './44-data-4.js';
-// 立体皮肤层放最后：<style> 最后插入，同特异度下压过上面所有模块的样式
+// 立体质感皮肤层：只覆盖样式，删掉这一行即整层撤销
 import './50-ui3d.js';
 
 // 未捕获异常留一份完整栈，出问题时可在控制台执行 __lastErr 直接取到

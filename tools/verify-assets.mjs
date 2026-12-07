@@ -275,10 +275,26 @@ function checkUndefinedIdentifiers(filePath, relName) {
   visit(ast);
 }
 
-const srcFiles = fs.readdirSync(srcDir).filter((f) => f.endsWith('.js')).sort();
-for (const f of srcFiles) {
-  checkUndefinedIdentifiers(path.join(srcDir, f), `src/${f}`);
+function collectJsFiles(dir, prefix = 'src') {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = path.join(dir, ent.name);
+    const rel = `${prefix}/${ent.name}`;
+    if (ent.isDirectory()) out.push(...collectJsFiles(full, rel));
+    else if (ent.isFile() && ent.name.endsWith('.js')) out.push({ full, rel, name: ent.name });
+  }
+  return out;
 }
+
+const allSrcFiles = collectJsFiles(srcDir);
+for (const f of allSrcFiles) {
+  checkUndefinedIdentifiers(f.full, f.rel);
+}
+const heroModuleFiles = collectJsFiles(path.join(srcDir, 'heroes'), 'src/heroes').filter(
+  (f) => f.name !== 'index.js' && !f.name.startsWith('_'),
+);
+const heroModuleSources = heroModuleFiles.map((f) => [f.rel, fs.readFileSync(f.full, 'utf8')]);
 
 // ── 2. 图形枚举校验（qe / sn / Xt / Mt / Ft / $n） ──
 function extractObjKeys(src, name) {
@@ -295,7 +311,7 @@ const ftKeys = extractObjKeys(s17, 'Ft');
 const ribKeys = extractObjKeys(s17, '\\$n');
 
 const s20libPre = fs.existsSync(path.join(srcDir, '20-fx-lib.js')) ? fs.readFileSync(path.join(srcDir, '20-fx-lib.js'), 'utf8') : '';
-for (const [fname, src] of [['src/19-core-2.js', s19], ['src/20-core-3.js', s20], ['src/20-fx-lib.js', s20libPre], ['src/21-core-4.js', s21]]) {
+for (const [fname, src] of [['src/19-core-2.js', s19], ['src/20-core-3.js', s20], ['src/20-fx-lib.js', s20libPre], ['src/21-core-4.js', s21], ...heroModuleSources]) {
   for (const [label, set, re] of [
     ['qe', qeKeys, /\bqe\.([A-Za-z0-9_$]+)/g],
     ['sn', snKeys, /\bsn\.([A-Za-z0-9_$]+)/g],
@@ -317,7 +333,7 @@ for (const [fname, src] of [['src/19-core-2.js', s19], ['src/20-core-3.js', s20]
 // ── 3. 寻路与空间网格接口校验 ──
 const navMethods = new Set(['nearestFree', 'isFree', 'moveStraight', 'addObstacle', 'removeObstacle', 'withNoPoop', 'sample', 'clear', 'findPath', 'raycast']);
 const gridMethods = new Set(['query', 'insert', 'rebuild', 'clear']);
-for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44]]) {
+for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44], ...heroModuleSources]) {
   for (const m of src.matchAll(/\b(?:sim|n|t)\.nav\.([A-Za-z0-9_$]+)\s*\(/g)) {
     if (!navMethods.has(m[1])) {
       const line = src.slice(0, m.index).split('\n').length;
@@ -355,7 +371,7 @@ const wsEnd = s17.indexOf('W = {', wsStart);
 const wsBlock = s17.slice(wsStart, wsEnd);
 const wsHeroes = new Set([...wsBlock.matchAll(/^\s{4}([a-z0-9_]+)\s*:\s*\{/gm)].map((m) => m[1]));
 
-const etBlock = s04.slice(s04.indexOf('const ET = {'), s04.indexOf('AT = {'));
+const etBlock = s04.slice(s04.indexOf('ET = {'), s04.indexOf('AT = {'));
 const etMap = new Map([...etBlock.matchAll(/([a-z0-9_]+)\s*:\s*["']([^"']+)["']/g)].map((m) => [m[1], m[2]]));
 
 const atBlock = s04.slice(s04.indexOf('AT = {'), s04.indexOf('RT = {'));
@@ -420,7 +436,7 @@ for (const line of onFxBlock.split('\n')) {
 }
 
 const emittedFx = new Map();
-for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44]]) {
+for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44], ...heroModuleSources]) {
   for (const m of src.matchAll(/\b(?:ds\([^,]+,|(?:sim|n|t)\.fx\()\s*["']([a-z0-9_]+)["']/g)) {
     const key = m[1];
     if (!emittedFx.has(key)) {
@@ -430,38 +446,20 @@ for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44]
   }
 }
 
-for (const [key, loc] of emittedFx) {
-  if (!fxDefKeys.has(key)) {
-    err('特效缺失', `${loc} 触发了特效 "${key}"，但在特效库里没定义`);
-  }
-  const sfxName = onFxMapped.get(key) || `fx_${key}`;
-  if (!sfxKeys.has(sfxName)) {
-    err('特效缺音效', `${loc} 特效 "${key}" 缺少配套音效 "${sfxName}"`);
-  }
-}
-
-// ── 6. 弹道外观与发射音效 ──
+// ── 6. 弹道外观与发射音效（先收集发射点，待第 8 步连同单文件英雄一起按运行时表校验） ──
 const projBlockStart = s20.indexOf('const Bb = {');
 const projBlockEnd = s20.indexOf('class QD', projBlockStart);
 const projSrc = projBlockStart > 0 && projBlockEnd > projBlockStart ? s20.slice(projBlockStart, projBlockEnd) : s20;
 const projKeys = new Set([...projSrc.matchAll(/^\s{2,4}([a-z][a-z0-9_]*)\s*:\s*To\(/gm)].map((m) => m[1]));
 
 const emittedProj = new Map();
-for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44]]) {
+for (const [fname, src] of [['src/43-data-3.js', s43], ['src/44-data-4.js', s44], ...heroModuleSources]) {
   for (const m of src.matchAll(/\b(?:my|FW)\([^)]*\{[\s\S]{0,280}?visual\s*:\s*["']([a-z0-9_]+)["']/g)) {
     const key = m[1];
     if (!emittedProj.has(key)) {
       const line = src.slice(0, m.index).split('\n').length;
       emittedProj.set(key, `${fname}:${line}`);
     }
-  }
-}
-for (const [key, loc] of emittedProj) {
-  if (!projKeys.has(key)) {
-    err('弹道特效缺失', `${loc} 发射了弹道 "${key}"，但在特效库里没定义`);
-  }
-  if (!rtMap.has(key)) {
-    err('弹道缺发射音效', `${loc} 弹道 "${key}" 未配发射音效`);
   }
 }
 
@@ -479,7 +477,9 @@ try {
   err('打包失败', e.message);
 }
 
-// ── 8. 英雄技能数值表与 AI 伤害评估全量体检（防 Nh 查不到字段 / NaN） ──
+// ── 8. 全英雄（含单文件解耦英雄 + 数值微调表）运行时资产与技能伤害全量体检 ──
+let runtimeHeroCount = heroIds.length;
+let runtimeSfxCount = sfxKeys.size;
 try {
   const noop = () => {};
   const noopCtx = new Proxy({}, { get: () => noop });
@@ -500,11 +500,74 @@ try {
   globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || (() => 0);
 
   const { Se, kr } = await import(path.join(root, 'src', '02-data.js'));
-  const { Oa, Pk, Nm } = await import(path.join(root, 'src', '40-ui-8.js'));
+  await import(path.join(root, 'src', 'hero-balance.js'));
+  const { r1 } = await import(path.join(root, 'src', '03-vfx.js'));
+  const { ET, AT, RT, CT, FX_SFX_MAP } = await import(path.join(root, 'src', '04-audio-2.js'));
+  const { ws } = await import(path.join(root, 'src', '17-three-8.js'));
+  const { $D, Bb } = await import(path.join(root, 'src', '20-core-3.js'));
+  const { XB } = await import(path.join(root, 'src', '33-data-2.js'));
+  const { hH } = await import(path.join(root, 'src', '34-ui-2.js'));
+  const { Oa, OG, Pk, Nm } = await import(path.join(root, 'src', '40-ui-8.js'));
+  const { jG, pV } = await import(path.join(root, 'src', '41-ai.js'));
+  await import(path.join(root, 'src', 'heroes', 'index.js'));
+
+  runtimeHeroCount = kr.length;
+  runtimeSfxCount = Object.keys(r1).length;
+
+  // 校验所有发射点特效与弹道（覆盖老文件 + src/heroes/*.js）
+  for (const [key, loc] of emittedFx) {
+    if (!fxDefKeys.has(key) && !$D[key]) {
+      err('特效缺失', `${loc} 触发了特效 "${key}"，但在特效库里没定义`);
+    }
+    const mapped = Object.prototype.hasOwnProperty.call(FX_SFX_MAP, key) ? FX_SFX_MAP[key] : onFxMapped.get(key);
+    if (mapped !== false) {
+      const sfxName = mapped || `fx_${key}`;
+      if (!sfxKeys.has(sfxName) && !r1[sfxName]) {
+        err('特效缺音效', `${loc} 特效 "${key}" 缺少配套音效 "${sfxName}"`);
+      }
+    }
+  }
+  for (const [key, loc] of emittedProj) {
+    if (!projKeys.has(key) && !Bb[key]) {
+      err('弹道特效缺失', `${loc} 发射了弹道 "${key}"，但在特效库里没定义`);
+    }
+    if (!rtMap.has(key) && !RT[key]) {
+      err('弹道缺发射音效', `${loc} 弹道 "${key}" 未配发射音效`);
+    }
+  }
+
   const dummyTarget = { kind: 'hero', hp: 500, shield: 0, stats: { maxHp: 1000, armor: 50, mr: 50, ad: 100, ap: 100 }, buffs: [] };
 
   for (const hid of kr) {
+    if (!ws[hid]) err('英雄配色', `ws 缺少英雄 ${hid}`);
+    if (!ET[hid]) err('英雄普攻音效', `ET 缺少英雄 ${hid}`);
+    else if (!r1[ET[hid]]) err('英雄普攻音效', `ET.${hid} -> ${ET[hid]} 在音效库不存在`);
+    if (AT[hid] && !r1[AT[hid]]) err('英雄命中音效', `AT.${hid} -> ${AT[hid]} 在音效库不存在`);
+    if (!XB[hid]) err('英雄图标', `XB 缺少英雄 ${hid} 的技能图标表`);
+    else {
+      for (const ik of ['passive', 's1', 's2', 'ult']) {
+        if (typeof XB[hid][ik] !== 'function') err('英雄图标', `XB.${hid} 缺少 ${ik} 图标`);
+      }
+    }
+    if (!hH[hid]) err('英雄雷达图缺失', `hH 缺少英雄 ${hid} 的五维数据`);
+    else {
+      for (const rk of ['survive', 'damage', 'control', 'mobility', 'ease']) {
+        if (!Number.isFinite(hH[hid][rk])) err('英雄雷达图缺失', `hH.${hid} 缺少数值字段 ${rk}`);
+      }
+    }
+    if (!jG[hid]) err('电脑性格缺失', `jG 缺少英雄 ${hid}`);
+    if (!pV[hid]) err('电脑施法映射缺失', `pV 缺少英雄 ${hid}`);
+    if (!OG[hid]) err('加点顺位缺失', `OG 缺少英雄 ${hid}`);
+
+    const basicVis = Se[hid]?.basicAttack?.visual;
+    if (basicVis) {
+      if (!Bb[basicVis]) err('普攻弹道缺失', `${hid} 的普攻弹道 "${basicVis}" 未在 Bb 定义`);
+      if (!RT[basicVis]) err('普攻弹道缺音效', `${hid} 的普攻弹道 "${basicVis}" 未在 RT 配置发射音效`);
+    }
+
     for (const slot of ['s1', 's2', 'ult']) {
+      const ck = `cast_${hid}_${slot}`;
+      if (!r1[ck]) err('英雄施法音效', `音效库缺少 ${ck}`);
       const spec = Oa[hid]?.[slot];
       const skDef = Se[hid]?.skills?.[slot];
       if (!spec) { err('技能配置缺失', `Oa 缺少 ${hid}.${slot}`); continue; }
@@ -548,7 +611,7 @@ try {
 }
 
 console.log(`=== 全量资产与代码体检 ===`);
-console.log(`英雄: ${heroIds.length} | 特效发射点: ${emittedFx.size} | 弹道: ${emittedProj.size} | 音效库词条: ${sfxKeys.size}`);
+console.log(`英雄: ${runtimeHeroCount} (单文件模块: ${heroModuleFiles.length}) | 特效发射点: ${emittedFx.size} | 弹道: ${emittedProj.size} | 音效库词条: ${runtimeSfxCount}`);
 console.log(`致命错误: ${errors.length} | 音效/缺漏提醒: ${warnings.length}`);
 if (errors.length) {
   console.log('\n【致命错误】');

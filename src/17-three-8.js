@@ -1370,6 +1370,7 @@ const qe = {
     breath: 10,
     dagger: 11,
     shield: 12,
+    glob: 13,
   },
   Gg = new Set([qe.spike, qe.rock]),
   sn = {
@@ -1384,10 +1385,12 @@ const qe = {
     hoop: 8,
     breath: 9,
     plate: 10,
+    slime: 11,
   },
-  kb = { 0: 48, 1: 96, 2: 64, 3: 96, 4: 48, 5: 24, 6: 32, 7: 64, 8: 96, 9: 64, 10: 4, 11: 24, 12: 24 },
+  kb = { 0: 48, 1: 96, 2: 64, 3: 96, 4: 48, 5: 24, 6: 32, 7: 64, 8: 96, 9: 64, 10: 4, 11: 24, 12: 24, 13: 80 },
   GI = 420,
   VI = `
+uniform float uNow;
 attribute vec4 aTint;
 attribute vec4 aFxp;
 varying vec2 vUv;
@@ -1402,8 +1405,16 @@ void main() {
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     return;
   }
+  vec3 pos = position;
+  if (floor(aFxp.x + 0.001) > 10.5) {
+    float sd = aFxp.y * 23.0;
+    float w1 = sin(uNow * 11.5 + pos.x * 5.2 + sd) * 0.085;
+    float w2 = cos(uNow * 8.4 + pos.y * 6.4 - pos.z * 5.1 + sd * 0.7) * 0.065;
+    pos += normal * (w1 + w2);
+    pos.y -= (1.0 - smoothstep(-0.2, 0.9, pos.x)) * 0.08 * sin(uNow * 9.0 + sd);
+  }
   vUv = uv;
-  vObj = position;
+  vObj = pos;
   vColor = color;
   vTint = aTint;
   vFxp = aFxp;
@@ -1411,7 +1422,7 @@ void main() {
   // 非均匀缩放下的法线：按各轴缩放平方修正
   vec3 s2 = vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
   vNormal = normalize(mat3(viewMatrix) * (m * (normal / max(s2, vec3(1e-8)))));
-  vec4 mv = viewMatrix * (instanceMatrix * vec4(position, 1.0));
+  vec4 mv = viewMatrix * (instanceMatrix * vec4(pos, 1.0));
   vView = -mv.xyz;
   gl_Position = projectionMatrix * mv;
 }
@@ -1496,24 +1507,7 @@ void main() {
     float prof = sin(vUv.y * PI);
     a *= min(1.0, prof * prof * 2.0);
     hot = pow(prof, 6.0) * 0.5;
-  } else if (mode > 9.5) {
-    // 盾影：uv.x 横跨盾面、uv.y 沿长轴，四条边就是 0 / 1；包边亮、盾面淡，中央一枚盾鼻
-    float ex = abs(vUv.x * 2.0 - 1.0);
-    float ey = abs(vUv.y * 2.0 - 1.0);
-    float rim = max(smoothstep(0.7, 0.8, ex), smoothstep(0.85, 0.9, ey));
-    float inner = max(1.0 - smoothstep(0.0, 0.06, abs(ex - 0.5)), 1.0 - smoothstep(0.0, 0.035, abs(ey - 0.7))) * step(ex, 0.56) * step(ey, 0.74);
-    float bd = length(vec2((vUv.x - 0.5) * 0.62, vUv.y - 0.5));
-    float boss = (1.0 - smoothstep(0.0, 0.028, abs(bd - 0.1))) + (1.0 - smoothstep(0.035, 0.055, bd));
-    float sheen = pr >= 0.0 ? (1.0 - smoothstep(0.0, 0.16, abs(vUv.y + ex * 0.25 - mix(-0.25, 1.35, pr)))) : 0.0;
-    float fill = k * (0.6 + 0.4 * max(ex, ey)) + sheen * 0.3;
-    float line = min(1.0, rim + inner * 0.55 + boss * 0.85);
-    a *= min(1.0, line + fill);
-    // 盾面比包边暗一档：线是亮铜色，面是半透明的深铜；最外沿再压一道深色的轮廓线，亮地面上才托得住
-    c *= mix(0.45, 1.0, min(1.0, line + sheen));
-    float outl = max(smoothstep(0.93, 0.975, ex), smoothstep(0.965, 0.99, ey));
-    c *= 1.0 - outl * 0.85;
-    hot = (rim * 0.5 + boss * 0.35 + sheen * 0.4) * (1.0 - outl);
-  } else {
+  } else if (mode < 9.5) {
     // 吐息：两层反向滚动的噪声沿锥体流出；越往外越稀、边缘被侵蚀，收尾时整体由根部向外溶解
     float u = vUv.x;
     float w = vUv.y;
@@ -1532,13 +1526,48 @@ void main() {
     float m0 = max(c.r, max(c.g, c.b));
     c = mix(c, vec3(0.82, 1.0, 1.0) * m0 * 1.25, root * 0.85);
     hot = root * root * body * 0.6;
+  } else if (mode < 10.5) {
+    // 盾影：uv.x 横跨盾面、uv.y 沿长轴，四条边就是 0 / 1；包边亮、盾面淡，中央一枚盾鼻
+    float ex = abs(vUv.x * 2.0 - 1.0);
+    float ey = abs(vUv.y * 2.0 - 1.0);
+    float rim = max(smoothstep(0.7, 0.8, ex), smoothstep(0.85, 0.9, ey));
+    float inner = max(1.0 - smoothstep(0.0, 0.06, abs(ex - 0.5)), 1.0 - smoothstep(0.0, 0.035, abs(ey - 0.7))) * step(ex, 0.56) * step(ey, 0.74);
+    float bd = length(vec2((vUv.x - 0.5) * 0.62, vUv.y - 0.5));
+    float boss = (1.0 - smoothstep(0.0, 0.028, abs(bd - 0.1))) + (1.0 - smoothstep(0.035, 0.055, bd));
+    float sheen = pr >= 0.0 ? (1.0 - smoothstep(0.0, 0.16, abs(vUv.y + ex * 0.25 - mix(-0.25, 1.35, pr)))) : 0.0;
+    float fill = k * (0.6 + 0.4 * max(ex, ey)) + sheen * 0.3;
+    float line = min(1.0, rim + inner * 0.55 + boss * 0.85);
+    a *= min(1.0, line + fill);
+    // 盾面比包边暗一档：线是亮铜色，面是半透明的深铜；最外沿再压一道深色的轮廓线，亮地面上才托得住
+    c *= mix(0.45, 1.0, min(1.0, line + sheen));
+    float outl = max(smoothstep(0.93, 0.975, ex), smoothstep(0.965, 0.99, ey));
+    c *= 1.0 - outl * 0.85;
+    hot = (rim * 0.5 + boss * 0.35 + sheen * 0.4) * (1.0 - outl);
+  } else {
+    // 粘稠湿滑痰液：浑浊絮状粘液 + 泡泡鼓包 + 油亮湿反光，不走水晶发光感
+    vec3 L = normalize(vec3(-0.35, 0.85, 0.45));
+    vec3 H = normalize(L + V);
+    float diff = 0.42 + 0.58 * max(0.0, dot(N, L));
+    float spec = pow(max(0.0, dot(N, H)), 24.0);
+    float fres = pow(1.0 - ndv, 2.2);
+    float m1 = fbm(vec2(vObj.x * 3.4 - uNow * 2.2 + seed * 11.0, vObj.y * 4.2 + vObj.z * 3.6));
+    float m2 = fbm(vec2(vObj.z * 5.8 + uNow * 1.4, vObj.x * 4.8 - vObj.y * 3.8 + seed * 7.0));
+    float curd = smoothstep(0.32, 0.72, m1 * 0.65 + m2 * 0.5);
+    float bub = smoothstep(0.68, 0.84, m2);
+    vec3 deepMucus = c * vec3(0.42, 0.48, 0.24);
+    vec3 palePus = mix(c * 1.28, vec3(0.95, 0.96, 0.62), 0.36);
+    c = mix(deepMucus, palePus, curd) * diff;
+    c += vec3(0.92, 0.98, 0.78) * (spec * 0.85 + bub * 0.24 + fres * 0.22);
+    // 中心浑浊实心、薄边缘半透粘膜
+    a *= mix(0.68, 0.98, smoothstep(0.05, 0.55, ndv + curd * 0.35));
+    hot = spec * 0.32;
   }
   float fxA = min(1.0, a);
   if (fxA < 0.004) discard;
   vec3 fxC = c * (1.0 + hot * 0.7) + vec3(hot * 0.3 * max(c.r, max(c.g, c.b)));
   // §7.1 亮度上限：大面积的壳 / 柱 / 罩 / 漩涡 / 吐息主体 ≤0.9(白热部分放宽到 1.6)，线状的斩弧 / 环箍 / 盾影 ≤1.6，
   // 小弹体与实体交给输出段的全局上限(3.2)
-  float capL = (mode > 0.5 && mode < 1.5) || (mode > 2.5 && mode < 3.5) || (mode > 4.5 && mode < 6.5) || (mode > 8.5 && mode < 9.5) ? 0.9 + 0.7 * min(1.0, hot * 2.0) : (mode > 3.5 && mode < 4.5) || (mode > 7.5 && mode < 8.5) || mode > 9.5 ? 1.6 : 8.0;
+  float capL = mode > 10.5 ? 2.4 : (mode > 0.5 && mode < 1.5) || (mode > 2.5 && mode < 3.5) || (mode > 4.5 && mode < 6.5) || (mode > 8.5 && mode < 9.5) ? 0.9 + 0.7 * min(1.0, hot * 2.0) : (mode > 3.5 && mode < 4.5) || (mode > 7.5 && mode < 8.5) || mode > 9.5 ? 1.6 : 8.0;
   float capM = max(fxC.r, max(fxC.g, fxC.b));
   float capK = capL * 0.7;
   if (capM > capK) fxC *= (capK + (capM - capK) / (1.0 + (capM - capK) / (capL - capK))) / capM;
@@ -1963,6 +1992,43 @@ const Eb = new Ri(),
   Cb = new Ke(),
   Lb = new Ut();
 
+function gGlob() {
+  // 不规则粘稠拉丝痰团：前粗后细拉长黏丝 + 凹凸不平的恶心肉瘤鼓包 + 下坠肚皮
+  const g = new xm(1, 22, 16);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const lump =
+      1 +
+      0.22 * Math.sin(x * 5.2 + z * 4.7) +
+      0.16 * Math.cos(y * 6.3 - x * 4.1) +
+      0.1 * Math.sin(z * 8.1 + y * 7.2) +
+      0.08 * Math.cos((x + y + z) * 9.5);
+    // 沿飞行正方向(+X)前半段敦实鼓胀，后半段(-X)拉出细长粘液丝
+    if (x < 0) {
+      const t = Math.min(1, -x);
+      const pinch = Math.max(0.14, 1 - t * 0.82);
+      x = x * (1.55 + 0.35 * t);
+      y = y * pinch * lump - t * 0.14;
+      z = z * pinch * lump + Math.sin(t * 7.5) * 0.08;
+    } else {
+      x = x * 0.96 * lump;
+      y = y * 0.84 * lump - (y < 0 ? 0.1 : 0);
+      z = z * 0.88 * lump;
+    }
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  Ll(g, (x, y, z) => {
+    const m = 0.72 + 0.28 * Math.sin(x * 4.3 + y * 5.1) * Math.cos(z * 4.7);
+    const tail = x < -0.3 ? 0.85 : 1.05;
+    return [m * tail * 1.04, m * tail * 1.0, m * tail * 0.78];
+  });
+  return g;
+}
+
 class aP {
   group = new Ji();
   now = 0;
@@ -2007,6 +2073,7 @@ class aP {
         KI(),
         QI(),
         eP(),
+        gGlob(),
       ].forEach((i, a) => {
         const o = kb[a],
           r = Gg.has(a),

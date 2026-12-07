@@ -3056,6 +3056,190 @@ const Bb = {
         a.spawn(e, s, i, n.rnd.signed() * 2.5, n.rnd.range(-0.5, 2), n.rnd.signed() * 2.5, 0.5, 0.2, 0.05);
     },
   }),
+  bighead_basic: To({
+    shape: qe.glob,
+    mode: sn.slime,
+    scale: [0.54, 0.38, 0.4],
+    colors: () => ({ glow: Lt(0xd4d97a), hot: Lt(0xf3f5c4), deep: Lt(0x6d7828), tail: Lt(0xd8e09e), tail2: Lt(0x7d8a32) }),
+    intensity: 1.18,
+    add: 0.05,
+    ribbon: $n.smoke,
+    ribbonWidth: 0.42,
+    halo: 0.24,
+    rate: 22,
+    arc: 1.55,
+    emit(n, t, e, s, i) {
+      const r = n.rnd;
+      n.particles
+        .use(Mt.debris)
+        .tint(t.hot, t.deep)
+        .spawn(
+          e + r.signed() * 0.14,
+          s + r.signed() * 0.12,
+          i + r.signed() * 0.14,
+          r.signed() * 1.1,
+          r.range(-2.2, -0.3),
+          r.signed() * 1.1,
+          0.3,
+          0.14,
+          0.04,
+        );
+      if (r.chance(0.45)) {
+        n.particles
+          .use(Mt.mote)
+          .tint(t.hot, t.glow)
+          .spawn(e + r.signed() * 0.12, s, i + r.signed() * 0.12, r.signed() * 0.8, r.range(-1.2, 0.3), r.signed() * 0.8, 0.24, 0.12, 0.03);
+      }
+    },
+    hit(n, t, e, s, i, a, o, r) {
+      vs(n, e, s, i, 0.82, t.hot, t.glow, o, r, 5, le.flashBasic, 6);
+      n.decals
+        .add(Xt.ink, e, i, 0.72, 1.05)
+        .rot(n.rnd.next() * oe)
+        .params(0.88, 0.34)
+        .color(t.glow, 1.15, 0.82)
+        .under(t.deep, 0.5);
+      const deb = n.particles.use(Mt.debris).tint(t.hot, t.deep);
+      for (let k = 0; k < n.n(7); k++) {
+        const ang = n.rnd.next() * oe;
+        deb.spawn(e, Math.max(0.35, s), i, Math.cos(ang) * n.rnd.range(1.4, 3.4), n.rnd.range(1.2, 3.0), Math.sin(ang) * n.rnd.range(1.4, 3.4), 0.34, 0.16, 0.05);
+      }
+    },
+  }),
+  bighead_saliva_clear: To({
+    shape: qe.glob,
+    mode: sn.slime,
+    scale: [0.74, 0.25, 0.28],
+    colors: () => ({ glow: Lt(0xcce6ea), hot: Lt(0xf5fbfc), deep: Lt(0x7ca2ab), tail: Lt(0xdcf2f5), tail2: Lt(0x95bcc4) }),
+    intensity: 1.14,
+    add: 0.08,
+    ribbon: $n.thin,
+    ribbonWidth: 0.34,
+    halo: 0.2,
+    rate: 24,
+    emit(n, t, e, s, i) {
+      const r = n.rnd;
+      n.particles
+        .use(Mt.mote)
+        .tint(t.hot, t.glow)
+        .spawn(e + r.signed() * 0.16, s + r.signed() * 0.12, i + r.signed() * 0.16, r.signed() * 1.1, r.range(-1.6, 0.4), r.signed() * 1.1, 0.24, 0.14, 0.03);
+    },
+    hit(n, t, e, s, i, a, o, r) {
+      vs(n, e, s, i, 0.78, t.hot, t.glow, o, r, 5, le.flashBasic, 6);
+      n.decals
+        .add(Xt.ink, e, i, 0.65, 0.85)
+        .rot(n.rnd.next() * oe)
+        .params(0.84, 0.38)
+        .color(t.glow, 1.0, 0.65);
+    },
+  }),
+  bighead_phlegm_light: To({
+    shape: qe.glob,
+    mode: sn.slime,
+    scale: [1.02, 0.44, 0.48],
+    colors: () => ({ glow: Lt(0xd8db70), hot: Lt(0xf2f2b0), deep: Lt(0x747d2a), tail: Lt(0xcfd46a), tail2: Lt(0x6f7826) }),
+    intensity: 1.18,
+    add: 0.05,
+    echo: 1,
+    echoGap: 0.42,
+    ribbon: $n.smoke,
+    ribbonWidth: 0.62,
+    halo: 0.28,
+    ground: 0.55,
+    rate: 30,
+    emit(n, t, e, s, i) {
+      const r = n.rnd;
+      n.particles
+        .use(Mt.debris)
+        .tint(t.hot, t.deep)
+        .spawn(e + r.signed() * 0.22, s + r.signed() * 0.16, i + r.signed() * 0.22, r.signed() * 1.4, r.range(-2.3, 0.4), r.signed() * 1.4, 0.34, 0.18, 0.05);
+      if (r.chance(0.45)) {
+        n.particles
+          .use(Mt.puff)
+          .tint(t.glow, t.deep)
+          .spawn(e + r.signed() * 0.16, s, i + r.signed() * 0.16, r.signed() * 0.8, r.range(-0.2, 0.6), r.signed() * 0.8, 0.34, 0.18, 0.36);
+      }
+    },
+    hit(n, t, e, s, i, a, o, r) {
+      (vs(n, e, s, i, 0.95, t.hot, t.glow, o, r, 6, le.flashSkill, 7),
+        n.decals
+          .add(Xt.ink, e, i, 1.15, 1.6)
+          .rot(n.rnd.next() * oe)
+          .params(0.92, 0.34)
+          .color(t.glow, 1.2, 0.86)
+          .under(t.deep, 0.55));
+    },
+  }),
+  bighead_phlegm_thick: To({
+    shape: qe.glob,
+    mode: sn.slime,
+    scale: [1.4, 0.72, 0.78],
+    colors: () => ({ glow: Lt(0x95a322), hot: Lt(0xdde368), deep: Lt(0x414a0c), tail: Lt(0x8c9b1e), tail2: Lt(0x3f470b) }),
+    intensity: 1.24,
+    add: 0.04,
+    roll: 3.5,
+    echo: 2,
+    echoGap: 0.58,
+    ribbon: $n.smoke,
+    ribbonWidth: 1.05,
+    halo: 0.34,
+    rate: 40,
+    ground: 1.05,
+    emit(n, t, e, s, i) {
+      const r = n.rnd;
+      n.particles
+        .use(Mt.debris)
+        .tint(t.hot, t.deep)
+        .spawn(e + r.signed() * 0.32, s + r.signed() * 0.22, i + r.signed() * 0.32, r.signed() * 1.9, r.range(-2.6, 0.6), r.signed() * 1.9, 0.42, 0.22, 0.07);
+      if (r.chance(0.55)) {
+        n.particles
+          .use(Mt.puff)
+          .tint(t.glow, t.deep)
+          .spawn(e + r.signed() * 0.24, s, i + r.signed() * 0.24, r.signed() * 1.0, r.range(-0.3, 0.8), r.signed() * 1.0, 0.45, 0.24, 0.52);
+      }
+    },
+    hit(n, t, e, s, i, a) {
+      (n.particles.use(Mt.hitFlash).tint(t.hot, t.glow).spawn(e, s, i, 0, 0, 0, le.flashSkill, 1.15, 1.75),
+        a && n.shake(0.12, e, i));
+    },
+  }),
+  bighead_ult_phlegm: To({
+    shape: qe.glob,
+    mode: sn.slime,
+    scale: [2.25, 1.25, 1.38],
+    colors: () => ({ glow: Lt(0xa4b526), hot: Lt(0xfff070), deep: Lt(0x3d470a), tail: Lt(0xd4de4a), tail2: Lt(0x4c5910) }),
+    intensity: 1.48,
+    add: 0.08,
+    roll: 5,
+    echo: 2,
+    echoGap: 1.1,
+    ribbon: $n.bolt,
+    ribbonWidth: 2.05,
+    halo: 0.9,
+    rate: 56,
+    ground: 1.85,
+    emit(n, t, e, s, i) {
+      const r = n.rnd;
+      n.particles
+        .use(Mt.spark)
+        .tint(W.white, t.hot)
+        .spawn(e + r.signed() * 0.55, s + r.signed() * 0.4, i + r.signed() * 0.55, r.signed() * 4.6, r.range(-1.0, 3.8), r.signed() * 4.6, 0.3, 0.22, 0.04);
+      n.particles
+        .use(Mt.debris)
+        .tint(t.glow, t.deep)
+        .spawn(e + r.signed() * 0.45, s + r.signed() * 0.3, i + r.signed() * 0.45, r.signed() * 2.5, r.range(-2.8, 1.2), r.signed() * 2.5, 0.48, 0.28, 0.08);
+      if (r.chance(0.6)) {
+        n.particles
+          .use(Mt.puff)
+          .tint(t.glow, t.deep)
+          .spawn(e + r.signed() * 0.35, s, i + r.signed() * 0.35, r.signed() * 1.5, r.range(-0.2, 1.2), r.signed() * 1.5, 0.54, 0.34, 0.74);
+      }
+    },
+    hit(n, t, e, s, i, a) {
+      (n.particles.use(Mt.hitFlash).tint(W.white, t.hot).spawn(e, s, i, 0, 0, 0, le.flashSkill, 1.9, 2.95),
+        a && n.shake(0.36, e, i));
+    },
+  }),
   fengling_basic: To({
     shape: qe.arrow,
     mode: sn.solid,
@@ -5396,6 +5580,170 @@ const d8 = {
         }
       },
     },
+    // 漂浮大脑袋 · 淡痰破甲专属特效：裂甲腐蚀纹 + 贴身滴落黄绿淡痰 + 酸雾滋滋冒气
+    bighead_shred: {
+      create(n, t) {
+        const s0 = Ks(n, t, Xt.cracks, 0.14);
+        n.decals.at(s0).params(0.95, 0.25).color(Lt(0xd9de54), 1.35, 0.85).under(Lt(0x4c5412), 0.55);
+        const ring = n.glow.hold(qe.hoop, sn.hoop);
+        (ring.color(Lt(0xffe14d), 1.65, 0.85), (ring.add = 0.45), t.meshes.push(ring));
+        for (let k = 0; k < 2; k++) {
+          const g = n.glow.hold(qe.glob, sn.slime);
+          (g.color(Lt(0xd4d952), 1.18, 0.92), (g.add = 0.05), t.meshes.push(g));
+        }
+      },
+      update(n, t, e, s, i) {
+        const rad = e.radius + 0.55,
+          pulse = 0.88 + 0.14 * Math.sin(t.age * 9);
+        n.decals
+          .at(t.slots[0])
+          .at(e.x, e.z)
+          .radius(rad)
+          .rot(t.age * 0.4)
+          .alpha(0.75 * pulse);
+        const ring = t.meshes[0];
+        ring
+          .at(e.x, e.y + e.height * (0.48 + 0.12 * Math.sin(t.age * 4.5)), e.z)
+          .scale(e.radius + 0.38)
+          .rot(Math.sin(t.age * 3) * 0.18, t.age * 2.2, 0);
+        for (let k = 0; k < 2; k++) {
+          const ang = t.age * 2.6 + k * Math.PI,
+            rr = e.radius + 0.18;
+          t.meshes[k + 1]
+            .at(e.x + Math.cos(ang) * rr, e.y + e.height * (0.45 + 0.16 * Math.sin(t.age * 5 + k * 2)), e.z + Math.sin(ang) * rr)
+            .scale3(0.32, 0.22, 0.24)
+            .rot(0.4, -ang, -0.5);
+        }
+        const hot = Lt(0xf5f59c),
+          slime = Lt(0xb8c234),
+          deep = Lt(0x4c5412);
+        for (let c = oi(n, t, i, 11); c > 0; c--) {
+          const r = n.rnd,
+            ang = r.next() * oe,
+            rr = e.radius * r.range(0.55, 1.05);
+          n.particles
+            .use(Mt.debris)
+            .tint(hot, deep)
+            .spawn(e.x + Math.cos(ang) * rr, e.y + r.range(0.45, e.height * 0.85), e.z + Math.sin(ang) * rr, r.signed() * 0.5, r.range(-2.2, -0.8), r.signed() * 0.5, 0.36, 0.15, 0.05);
+          if (r.chance(0.4)) {
+            n.particles
+              .use(Mt.puff)
+              .tint(slime, deep)
+              .spawn(e.x + Math.cos(ang) * rr, e.y + r.range(0.35, e.height * 0.7), e.z + Math.sin(ang) * rr, r.signed() * 0.45, r.range(0.4, 1.2), r.signed() * 0.45, 0.45, 0.2, 0.44);
+          }
+        }
+      },
+    },
+    // 漂浮大脑袋 · 浓痰粘脚减速专属特效：脚底黏糊大痰滩 + 扒脚拉丝浓痰块 + 咕嘟冒粘泡
+    bighead_thick_slow: {
+      create(n, t) {
+        const ink = Ks(n, t, Xt.ink, 0.16);
+        n.decals.at(ink).params(0.95, 0.32).color(Lt(0x8d9c1f), 1.25, 0.92).under(Lt(0x3a420a), 0.65);
+        const rng = Ks(n, t, Xt.rings, 0.16);
+        n.decals.at(rng).params(2, 0.26).color(Lt(0xc7d14b), 1.15, 0.68);
+        for (let k = 0; k < 3; k++) {
+          const g = n.glow.hold(qe.glob, sn.slime);
+          (g.color(Lt(0x95a322), 1.2, 0.95), (g.add = 0.04), t.meshes.push(g));
+        }
+      },
+      update(n, t, e, s, i) {
+        const st = Math.max(1, Math.min(4, s.stacks || 1)),
+          rad = e.radius + 0.52 + st * 0.22;
+        n.decals
+          .at(t.slots[0])
+          .at(e.x, e.z)
+          .radius(rad)
+          .rot(t.phase)
+          .alpha(0.78 + st * 0.05);
+        n.decals
+          .at(t.slots[1])
+          .at(e.x, e.z)
+          .radius(rad * (0.9 + 0.08 * Math.sin(t.age * 5.5)));
+        for (let k = 0; k < 3; k++) {
+          const ang = t.phase + (k * oe) / 3 + Math.sin(t.age * 2.2 + k) * 0.12,
+            rr = e.radius * 0.72 + 0.14,
+            sc = 0.26 + st * 0.055;
+          t.meshes[k]
+            .at(e.x + Math.cos(ang) * rr, 0.14 + Math.abs(Math.sin(t.age * 4 + k * 2)) * 0.06, e.z + Math.sin(ang) * rr)
+            .scale3(sc * 1.25, sc * 0.75, sc * 0.95)
+            .rot(0.2, -ang + 0.6, 0.15);
+        }
+        const hot = Lt(0xdde368),
+          deep = Lt(0x414a0c);
+        for (let c = oi(n, t, i, 7 + st * 3.5); c > 0; c--) {
+          const r = n.rnd,
+            ang = r.next() * oe,
+            rr = rad * r.range(0.2, 0.82);
+          n.particles
+            .use(Mt.debris)
+            .tint(hot, deep)
+            .spawn(e.x + Math.cos(ang) * rr, 0.16, e.z + Math.sin(ang) * rr, r.signed() * 0.65, r.range(0.9, 2.2), r.signed() * 0.65, 0.38, 0.16 + st * 0.02, 0.06);
+        }
+      },
+    },
+    // 漂浮大脑袋 · 2技能漂浮加速专属特效：脚下气垫风环 + 升腾浮空双光圈 + 青金疾风拉丝
+    bighead_float_haste: {
+      create(n, t) {
+        const sw = Ks(n, t, Xt.swirl, 0.15);
+        n.decals.at(sw).params(3, -3.2).color(Lt(0x78e8ff), 1.35, 0.78).under(Lt(0xffe14d), 0.26);
+        for (let k = 0; k < 2; k++) {
+          const h = n.glow.hold(qe.hoop, sn.hoop);
+          (h.color(k === 0 ? Lt(0x88f0ff) : Lt(0xffe14d), 1.85, 0.86), (h.add = 0.55), t.meshes.push(h));
+        }
+      },
+      update(n, t, e, s, i) {
+        const u = e.unit;
+        if (!u) return;
+        const frac = s.duration > 0 ? Math.max(0.25, Math.min(1, s.timeLeft / s.duration)) : 1,
+          vx = (u.pos.x - u.prevPos.x) / xo,
+          vz = (u.pos.y - u.prevPos.y) / xo,
+          spd = Math.hypot(vx, vz);
+        n.decals
+          .at(t.slots[0])
+          .at(e.x, e.z)
+          .radius(e.radius + 0.85 * frac)
+          .alpha(0.55 * frac + 0.2);
+        for (let k = 0; k < 2; k++) {
+          const ph = (t.age * 2.8 + k * 0.5) % 1,
+            hy = 0.15 + ph * 0.85,
+            sc = (e.radius + 0.3 + ph * 0.55) * (0.7 + 0.3 * frac);
+          t.meshes[k]
+            .at(e.x, e.y + hy, e.z)
+            .scale(sc)
+            .rot(0, t.age * (k === 0 ? 4 : -3), 0);
+          t.meshes[k].a = Math.sin(ph * Math.PI) * 0.9 * frac;
+        }
+        const cyan = Lt(0x88f0ff),
+          gold = Lt(0xffe14d);
+        for (let c = oi(n, t, i, spd > 0.4 ? 26 : 14); c > 0; c--) {
+          const r = n.rnd,
+            ang = r.next() * oe,
+            rr = e.radius + 0.3;
+          if (spd > 0.4) {
+            n.particles
+              .use(Mt.streak)
+              .tint(r.chance(0.55) ? cyan : gold, W.white)
+              .spawn(
+                e.x + r.signed() * rr - (vx / spd) * 0.45,
+                e.y + r.range(0.2, 1.3),
+                e.z + r.signed() * rr - (vz / spd) * 0.45,
+                -vx * 0.72,
+                r.range(0.2, 1.1),
+                -vz * 0.72,
+                0.32,
+                0.22,
+                0.06,
+              );
+          }
+          if (r.chance(0.45)) {
+            n.particles
+              .use(Mt.mote)
+              .tint(gold, cyan)
+              .spawn(e.x + Math.cos(ang) * rr * 0.7, 0.12, e.z + Math.sin(ang) * rr * 0.7, r.signed() * 0.5, r.range(1.6, 3.4), r.signed() * 0.5, 0.36, 0.16, 0.04);
+          }
+        }
+      },
+    },
   },
   az = Object.keys(d8),
   oz = new Map(az.map((n, t) => [n, t]));
@@ -5603,4 +5951,4 @@ function lz(n, t) {
 }
 
 const Jr = 46;
-export { $D, l8, QD, rz, Jr };
+export { $D, l8, QD, rz, Jr, Bb, To };

@@ -274,6 +274,15 @@ function p$(n) {
                 S.tagEl && S.tagEl.textContent !== txt && (S.tagEl.textContent = txt);
               }
             })(),
+          HERO_HUD_HOOKS.has(g.heroId) &&
+            (() => {
+              const _hh = HERO_HUD_HOOKS.get(g.heroId);
+              if (!_hh?.skillButton) return;
+              const res = _hh.skillButton(g, M, b);
+              if (!res) return;
+              res.iconKey && S.iconKey !== res.iconKey && ((S.iconKey = res.iconKey), (S.faceEl.innerHTML = Ia(g.heroId, res.iconKey)));
+              res.tag != null && S.tagEl && S.tagEl.textContent !== res.tag && (S.tagEl.textContent = res.tag);
+            })(),
           b.level !== S.level)
         ) {
           for (let E = 0; E < S.pips.length; E++) S.pips[E].classList.toggle("is-on", E < b.level);
@@ -385,6 +394,11 @@ function Cd(n, t) {
       const pushing = !!(n.buffs && n.buffs.some((b) => b.id === "dungbeetle_pushing"));
       return { type: "direction", range: pushing ? s.values.pushLeapRange : s.values.bareLeapRange, width: 2.2 };
     }
+    const _hh = HERO_HUD_HOOKS.get(n.heroId);
+    if (_hh?.aimCast) {
+      const custom = _hh.aimCast(n, t, s);
+      if (custom) return custom;
+    }
     return s.cast;
   }
   return J8[t];
@@ -454,7 +468,11 @@ function bk(n, t, e, s, i) {
       return { indicator: { kind: "cone", dir: o, range: t.range, angle: t.angle }, dir: o };
     case "position": {
       const r = t.range * Math.max(0, Math.min(1, i)),
-        l = { x: a.pos.x + e * r, y: a.pos.y + s * r };
+        bd = n.state.map.bound,
+        l = {
+          x: Math.max(-bd, Math.min(bd, a.pos.x + e * r)),
+          y: Math.max(-bd, Math.min(bd, a.pos.y + s * r)),
+        };
       return { indicator: { kind: "position", pos: l, range: t.range, radius: t.radius }, pos: l };
     }
     case "target": {
@@ -588,7 +606,7 @@ function E$(n) {
 function A$(n, t) {
   Zn("sf-hud-input", y$);
   const { host: e, root: s } = n,
-    { field: i, skills: a } = t,
+    { field: i, skills: a, minimap } = t,
     o = () => performance.now() / 1e3,
     r = [],
     l = (O, Y, gt, ft) => {
@@ -685,12 +703,25 @@ function A$(n, t) {
     return Y.height >= Y.width ? gt < 0.56 && ft > 0.45 : gt < 0.5 && ft > 0.3;
   }
   let R = null,
-    I = null;
+    I = null,
+    aimPeekOn = !1,
+    aimPanX = 0,
+    aimPanY = 0,
+    aimPanInit = !1,
+    aimPanLast = 0;
+  function clearAimPeek() {
+    aimPanInit = !1;
+    aimPanLast = 0;
+    if (aimPeekOn) {
+      aimPeekOn = !1;
+      e.setCameraPeek(null);
+    }
+  }
   const P = (O) => {
-    T$(O, I) || ((I = O), e.setAim(O));
+    T$(O, I) || ((I = O), e.setAim(O), minimap?.setAim(O));
   };
   function F(O) {
-    O === null || R !== O || ((R = null), P(null), a.setAiming(null, !1));
+    O === null || R !== O || ((R = null), P(null), clearAimPeek(), a.setAiming(null, !1));
   }
   function L(O, Y) {
     if (n.inputBlocked()) return;
@@ -739,7 +770,7 @@ function A$(n, t) {
   // 传送要落点，所以把鼠标在场景里的地面投影一起带过去（拿不到就由引擎退化成朝正前方）。
   function itemActive(ix) {
     if (n.inputBlocked()) return;
-    const gp = it.known ? e.screenToGround(it.x, it.y) : null;
+    const gp = it.known ? (minimap?.screenToWorld(it.x, it.y) ?? e.screenToGround(it.x, it.y)) : null;
     f({ type: "item", index: ix, pos: gp ? { x: gp.x, y: gp.y } : null });
   }
   const B = new Map();
@@ -951,11 +982,12 @@ function A$(n, t) {
   let tt = null,
     chargeAimOn = !1;
   const it = { x: 0, y: 0, known: !1 };
-  function solveAimForSlot(slot) {
+  function solveAimForSlot(slot, overrideWorld = null) {
     const O = Cd(n.me, slot),
-      Y = it.known ? e.screenToGround(it.x, it.y) : null;
+      mm = overrideWorld ?? (it.known && minimap ? minimap.screenToWorld(it.x, it.y) : null),
+      Y = mm ?? (it.known ? e.screenToGround(it.x, it.y) : null);
     if (Y) {
-      const gt = O.type === "target" ? e.pickUnit(it.x, it.y) : -1;
+      const gt = !mm && O.type === "target" ? e.pickUnit(it.x, it.y) : -1;
       return g$(n, O, Y, gt);
     }
     if (O.type === "direction" || O.type === "cone") {
@@ -964,6 +996,60 @@ function A$(n, t) {
     }
     return null;
   }
+  function updateGlobalAimCamera(slot) {
+    const O = Cd(n.me, slot);
+    if (!O || O.range < 24) {
+      clearAimPeek();
+      return;
+    }
+    const mm = it.known && minimap ? minimap.screenToWorld(it.x, it.y) : null;
+    if (mm && O.type === "position") {
+      aimPanX = mm.x;
+      aimPanY = mm.y;
+      aimPanInit = !0;
+      aimPanLast = o();
+      aimPeekOn = !0;
+      e.setCameraPeek(mm);
+      return;
+    }
+    if (!mm && O.type === "position" && it.known) {
+      const now = o(),
+        dt = aimPanLast > 0 ? Math.min(0.05, Math.max(0, now - aimPanLast)) : 0.016;
+      aimPanLast = now;
+      const W = Math.max(1, window.innerWidth),
+        Hh = Math.max(1, window.innerHeight),
+        nx = it.x / W,
+        ny = it.y / Hh,
+        edge = 0.13;
+      let vx = 0,
+        vy = 0;
+      if (nx < edge) vx = -((edge - nx) / edge);
+      else if (nx > 1 - edge) vx = (nx - (1 - edge)) / edge;
+      if (ny < edge) vy = -((edge - ny) / edge);
+      else if (ny > 1 - edge) vy = (ny - (1 - edge)) / edge;
+      if (vx !== 0 || vy !== 0) {
+        if (!aimPanInit) {
+          aimPanX = n.me.pos.x;
+          aimPanY = n.me.pos.y;
+          aimPanInit = !0;
+        }
+        const bd = n.state.map.bound,
+          spd = 72;
+        aimPanX = Math.max(-bd, Math.min(bd, aimPanX + vx * spd * dt));
+        aimPanY = Math.max(-bd, Math.min(bd, aimPanY + vy * spd * dt));
+        aimPeekOn = !0;
+        e.setCameraPeek({ x: aimPanX, y: aimPanY });
+      }
+    }
+  }
+  minimap?.setAimClick((worldPos) => {
+    if (!tt || n.inputBlocked() || activeChargeSlot()) return !1;
+    const slot = tt.slot,
+      sol = solveAimForSlot(slot, worldPos);
+    $();
+    L(slot, sol);
+    return !0;
+  });
   function D() {
     if (!tt) return null;
     return solveAimForSlot(tt.slot);
@@ -1098,6 +1184,13 @@ function A$(n, t) {
           } catch {}
         } else if (O.button === 0) {
           if (n.inputBlocked() || activeChargeSlot()) return;
+          if (tt) {
+            const slot = tt.slot,
+              sol = D();
+            $();
+            L(slot, sol);
+            return;
+          }
           const Y = e.pickUnit(O.clientX, O.clientY);
           j(Y) && (f({ type: "attack", targetId: Y }), z2(s, O.clientX, O.clientY, !0));
         }
@@ -1291,7 +1384,7 @@ function A$(n, t) {
       const Y = O.inputBlocked();
       if ((Y !== lt && ((lt = Y), Y && (N(), (v = _ = 0))), !Y)) {
         const cs = activeChargeSlot();
-        if ((b(), B.size > 0 && o() - G >= _$ && q(), tt)) Q();
+        if ((b(), B.size > 0 && o() - G >= _$ && q(), tt)) (updateGlobalAimCamera(tt.slot), Q());
         else if (typeof R == "number") {
           const gt = et.get(R);
           gt && nt(gt);
@@ -1310,6 +1403,8 @@ function A$(n, t) {
       m !== null && A();
     },
     dispose() {
+      minimap?.setAimClick(null);
+      minimap?.setAim(null);
       V();
       for (const O of r) O();
       ((r.length = 0), zi());
@@ -2074,4 +2169,8 @@ const Yp = (n, t) => {
   const e = n.camps[t];
   return e && e.campId === t ? e : n.camps.find((s) => s.campId === t);
 };
-export { p$, E$, A$, D$, N$, B$, H$, G2, $$, wk, Wi, Id, Pd, qd, Xd, G$, $4, W$, Q1, G4, j$, q$, Rc, Mk, L3, Yp };
+const HERO_HUD_HOOKS = new Map();
+function registerHeroHud(heroId, hooks) {
+  HERO_HUD_HOOKS.set(heroId, hooks);
+}
+export { p$, E$, A$, D$, N$, B$, H$, G2, $$, wk, Wi, Id, Pd, qd, Xd, G$, $4, W$, Q1, G4, j$, q$, Rc, Mk, L3, Yp, registerHeroHud };

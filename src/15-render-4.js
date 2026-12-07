@@ -1687,7 +1687,7 @@ class WL {
     let i, a;
     if (this.topView) ((i = 0), (a = 0));
     else {
-      const f = this.ultPeek ?? this.peek ?? this.follow;
+      const f = this.peek ?? this.ultPeek ?? this.follow;
       if (((i = f.x), (a = f.z - (this.ultPeek || this.peek ? 0 : this.lead)), !this.override)) {
         let d = 0,
           h = 0;
@@ -1723,7 +1723,7 @@ class WL {
         d = a - this.focus.z;
       if (f * f + d * d > 2025) this.focus.set(i, 0, a);
       else {
-        const h = 1 - Math.exp(-(this.ultPeek ? 4 : this.peek ? 14 : 9) * t);
+        const h = 1 - Math.exp(-(this.peek ? 14 : this.ultPeek ? 5.5 : 9) * t);
         ((this.focus.x += f * h), (this.focus.z += d * h));
       }
     }

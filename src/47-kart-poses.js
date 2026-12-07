@@ -2080,8 +2080,17 @@ registerSpecialPose('skeleton', {
 
 // ── 史太郎 (dungbeetle) 本体与独立粪球姿态 ────────────────────────────────
 // 2: 粪球大伴枢(2..28 独立粪球，3=压扁枢 4=缩放枢 5=滚枢 16=脸枢 23=大嘴)
-// 29: 史太郎虫总枢(29..180 六腿带翅甲虫，30=身枢 33/37=左右鞘翅 35/39=左右膜翅 45=头)
-// 六条腿骨骼：左前 91/93/95，右前 106/108/110，左中 121/123/125，右中 136/138/140，左后 151/153/155，右后 166/168/170
+// 29: 史太郎虫总枢(29..180 六腿带翅甲虫，30=身枢 33/37=左右鞘翅 35/39=左右膜翅 42=前胸 45=头 57/59=左右小颚)
+// 六足两骨链：root -> thigh(沿 -Y 长 L1) -> knee -> shin(中点)/foot(末点)，完全对齐卡丁车原版骨架结构
+const DB_LEGS = [
+  { pChain: [0, 1, 29, 30, 42], root: 91, thigh: 93, knee: 95, shin: 97, foot: 102, side: 1, L1: 0.26, L2: 0.413 },
+  { pChain: [0, 1, 29, 30, 42], root: 106, thigh: 108, knee: 110, shin: 112, foot: 117, side: -1, L1: 0.26, L2: 0.413 },
+  { pChain: [0, 1, 29, 30], root: 121, thigh: 123, knee: 125, shin: 127, foot: 132, side: 1, L1: 0.28, L2: 0.364 },
+  { pChain: [0, 1, 29, 30], root: 136, thigh: 138, knee: 140, shin: 142, foot: 147, side: -1, L1: 0.28, L2: 0.364 },
+  { pChain: [0, 1, 29, 30], root: 151, thigh: 153, knee: 155, shin: 157, foot: 162, side: 1, L1: 0.36, L2: 0.3925 },
+  { pChain: [0, 1, 29, 30], root: 166, thigh: 168, knee: 170, shin: 172, foot: 177, side: -1, L1: 0.36, L2: 0.3925 },
+];
+
 function dbResetBone(R, j) {
   const o3 = j * 3;
   R.t[o3] = 0;
@@ -2100,11 +2109,119 @@ function dbSetScale(R, j, sx, sy, sz) {
   R.s[o + 2] = sz;
 }
 
-function dbPoseLeg(R, rig, root, thigh, knee, swing, lift, forwardReach) {
-  if (rig.count <= knee) return;
-  setEuler(R, root, forwardReach, swing * 0.42, 0);
-  setEuler(R, thigh, -lift * 0.55 + forwardReach * 0.4, 0, 0);
-  setEuler(R, knee, lift * 0.72, 0, 0);
+// 鞘翅(33/37)与半透明膜翅(35/39)：原版 idle 里膜翅 scale=0 被隐藏，张翅时必须恢复缩放并高频扇动
+function dbSetWings(R, open, t) {
+  const w = Math.max(0, Math.min(1, open));
+  if (w <= 0.015) {
+    setId(R, 33);
+    setId(R, 37);
+    dbSetScale(R, 35, 0, 0, 0);
+    dbSetScale(R, 39, 0, 0, 0);
+    setId(R, 35);
+    setId(R, 39);
+    return;
+  }
+  const e = w * w * (3 - 2 * w);
+  setEuler(R, 33, 0.4 * e, -0.96 * e, 0.4 * e);
+  setEuler(R, 37, 0.4 * e, 0.96 * e, -0.4 * e);
+  const ms = Math.min(1, e * 1.35);
+  dbSetScale(R, 35, ms, ms, ms);
+  dbSetScale(R, 39, ms, ms, ms);
+  const flap = Math.sin(t * 38) * 0.46 * e;
+  setEuler(R, 35, 0.16 * e, 0.09 * e, -0.12 * e + flap);
+  setEuler(R, 39, 0.16 * e, -0.09 * e, 0.12 * e - flap);
+}
+
+// 卡丁车同款两骨六足解析逆解（零 GC）：把掌垫精准落到模型空间目标点 (tx,ty,tz)，膝盖按极向量自然向上拱起
+function dbSolveLegIK(R, rig, leg, tx, ty, tz, px, py, pz) {
+  if (rig.count <= leg.foot) return;
+  evalChainFK(rig, R, leg.pChain, _fkP, _fkQ, _fkS);
+  const L = rig.local,
+    rp = leg.root * 3;
+  qRot(_fkQ, L[rp] * _fkS[0], L[rp + 1] * _fkS[1], L[rp + 2] * _fkS[2], _vA);
+  const hx = _fkP[0] + _vA[0],
+    hy = _fkP[1] + _vA[1],
+    hz = _fkP[2] + _vA[2];
+  _qInv[0] = -_fkQ[0];
+  _qInv[1] = -_fkQ[1];
+  _qInv[2] = -_fkQ[2];
+  _qInv[3] = _fkQ[3];
+  qRot(_qInv, tx - hx, ty - hy, tz - hz, _vA);
+  qRot(_qInv, px, py, pz, _vB);
+
+  const rawD = Math.hypot(_vA[0], _vA[1], _vA[2]) || 1e-4,
+    L1 = leg.L1,
+    L2 = leg.L2,
+    maxR = L1 + L2 - 0.012,
+    minR = Math.abs(L1 - L2) + 0.02,
+    d = Math.min(maxR, Math.max(minR, rawD)),
+    dx = _vA[0] / rawD,
+    dy = _vA[1] / rawD,
+    dz = _vA[2] / rawD,
+    pdot = _vB[0] * dx + _vB[1] * dy + _vB[2] * dz;
+  let bx = _vB[0] - dx * pdot,
+    by = _vB[1] - dy * pdot,
+    bz = _vB[2] - dz * pdot,
+    bl = Math.hypot(bx, by, bz);
+  if (bl < 1e-4) {
+    bx = 0;
+    by = 1;
+    bz = 0;
+    bl = 1;
+  }
+  bx /= bl;
+  by /= bl;
+  bz /= bl;
+
+  const cosA = Math.min(1, Math.max(-1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))),
+    sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA)),
+    ux = dx * cosA + bx * sinA,
+    uy = dy * cosA + by * sinA,
+    uz = dz * cosA + bz * sinA;
+
+  qFromTo(0, -1, 0, ux, uy, uz, _qA);
+  setId(R, leg.root);
+  setQ(R, leg.thigh, _qA);
+  setId(R, leg.knee);
+  dbSetScale(R, leg.root, 1, 1, 1);
+  dbSetScale(R, leg.thigh, 1, 1, 1);
+  dbSetScale(R, leg.knee, 1, 1, 1);
+  dbSetScale(R, leg.shin, 1, 1, 1);
+  dbSetScale(R, leg.foot, 1, 1, 1);
+
+  const vx = dx * d - ux * L1,
+    vy = dy * d - uy * L1,
+    vz = dz * d - uz * L1;
+  _qInv[0] = -_qA[0];
+  _qInv[1] = -_qA[1];
+  _qInv[2] = -_qA[2];
+  _qInv[3] = _qA[3];
+  qRot(_qInv, vx, vy, vz, _vC);
+  const vkl = Math.hypot(_vC[0], _vC[1], _vC[2]) || 1;
+  qFromTo(0, -1, 0, _vC[0] / vkl, _vC[1] / vkl, _vC[2] / vkl, _qB);
+
+  const sp = leg.shin * 3,
+    fp = leg.foot * 3;
+  R.t[sp] = _vC[0] * 0.5 - L[sp];
+  R.t[sp + 1] = _vC[1] * 0.5 - L[sp + 1];
+  R.t[sp + 2] = _vC[2] * 0.5 - L[sp + 2];
+  setQ(R, leg.shin, _qB);
+  R.t[fp] = _vC[0] - L[fp];
+  R.t[fp + 1] = _vC[1] - L[fp + 1];
+  R.t[fp + 2] = _vC[2] - L[fp + 2];
+  setQ(R, leg.foot, _qB);
+}
+
+// 非对称发力步态曲线：60% 稳踩地面发力蹬撑（fwd 从 -1 匀速推向 +1，lift=0），40% 抬腿回摆
+function dbStepCurve(phase) {
+  const cyc = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
+  if (cyc < 0.6) {
+    const u = cyc / 0.6;
+    return { fwd: -1 + 2 * u, lift: 0 };
+  }
+  const u = (cyc - 0.6) / 0.4,
+    e = u * u * (3 - 2 * u);
+  return { fwd: 1 - 2 * e, lift: Math.sin(u * Math.PI) };
 }
 
 function overrideDungbeetlePose(R, I, out, rig, resetPose) {
@@ -2116,9 +2233,14 @@ function overrideDungbeetlePose(R, I, out, rig, resetPose) {
     I.dbDigging ||
     I.dbLeaping ||
     I.dbPushing ||
+    I.anim === 'attack' ||
+    I.anim === 'attack2' ||
     I.anim === 'move' ||
     I.anim === 'run' ||
-    I.anim === 'idle'
+    I.anim === 'idle' ||
+    I.anim === 'stop' ||
+    I.anim === 'turnL' ||
+    I.anim === 'turnR'
   ) {
     resetPose(R, 0);
     return true;
@@ -2130,7 +2252,6 @@ function applyDungbeetlePose(R, I, out, rig) {
   if (!R || !rig || rig.count < 40) return;
   const t = I.time ?? I.t ?? 0;
 
-  // 清除原版动作片段里的粪球乱缩放与虫身倒立偏移
   dbResetBone(R, 2);
   dbResetBone(R, 3);
   dbResetBone(R, 4);
@@ -2138,27 +2259,27 @@ function applyDungbeetlePose(R, I, out, rig) {
   dbResetBone(R, 29);
   dbResetBone(R, 30);
 
-  // ── 选人/图鉴预览（非局内）：安稳站在标准大小球顶，不乱缩放不倒立 ──
+  // ── 选人/图鉴预览（非局内）：安稳站在标准大小球顶，保留原本抱球姿 ──
   if (!I.dbInMatch) {
     const bob = Math.sin(t * 3.0);
     dbSetScale(R, 4, 1.0, 1.0, 1.0);
     dbSetScale(R, 3, 1 + 0.015 * bob, 1 - 0.015 * bob, 1 + 0.015 * bob);
     setEuler(R, 5, Math.sin(t * 1.5) * 0.06, 0, 0);
-    R.t[29 * 3 + 1] = 0.02 * bob;
-    setEuler(R, 30, 0.06, Math.sin(t * 1.6) * 0.08, 0);
+    R.t[29 * 3 + 1] = 0.015 * bob;
+    setEuler(R, 30, 0.04, Math.sin(t * 1.6) * 0.08, 0);
     if (rig.count > 45) setEuler(R, 45, 0.04 * bob, Math.sin(t * 1.2) * 0.14, 0);
+    dbSetWings(R, 0, t);
     return;
   }
 
-  // ── 形态 1：独立粪球单位 或 大招人球合一（只显示平滑缩放的球，藏起甲虫） ──
+  // ── 形态 1：独立粪球单位 或 大招人球合一 ──
   if (I.dbBallOnly || I.dbUltMode) {
     skZero(R, 29);
-    const tier = Math.max(1, Math.min(4, I.dbBallTier || 1));
-    const sc = Math.max(0.68, Math.min(2.35, I.dbBallScale || 0.9));
-    const moving = !!I.dbBallMoving;
+    const tier = Math.max(1, Math.min(4, I.dbBallTier || 1)),
+      sc = Math.max(0.68, Math.min(4.5, I.dbBallScale || 0.9)),
+      moving = !!I.dbBallMoving;
     dbSetScale(R, 4, sc, sc, sc);
-    // 随球体积增大略抬高球心，保证底部贴地不陷地
-    R.t[2 * 3 + 1] = Math.max(0, (sc - 1.0) * 0.36);
+    R.t[2 * 3 + 1] = 0;
 
     if (moving) {
       const sq = Math.sin(t * 13);
@@ -2172,7 +2293,6 @@ function applyDungbeetlePose(R, I, out, rig) {
     }
 
     if (tier >= 4) {
-      // 四层巨大金色粪球：耀眼金漆质感与光晕
       out.glow = Math.max(out.glow, 2.1 + 0.25 * Math.sin(t * 10));
       out.tint = Math.max(out.tint || 0, 0.58);
       out.tintColor = 0xffd23f;
@@ -2186,119 +2306,378 @@ function applyDungbeetlePose(R, I, out, rig) {
     return;
   }
 
-  // ── 形态 2：局内史太郎本体（彻底藏起自带假球，六条腿稳稳踩在地面） ──
+  // ── 形态 2：局内史太郎本体（彻底藏起自带假球） ──
   skZero(R, 2);
-  R.t[29 * 3 + 1] = -0.64;
+  dbSetWings(R, 0, t);
 
-  // 二技能展翅飞跃：鞘翅大张、膜翅高频狂扇、六腿收拢
+  // 二技能展翅飞跃：鞘翅大张、半透明膜翅现身高频扇动、六足贴身微收呈飞行流线姿
   if (I.dbLeaping) {
-    setEuler(R, 30, 0.22, 0, 0);
-    setEuler(R, 33, 0.46, 0.78, -0.62);
-    setEuler(R, 37, 0.46, -0.78, 0.62);
-    const flap = Math.sin(t * 46) * 0.65;
-    setEuler(R, 35, 0.24 + flap, 0.5, -0.36 + flap * 0.45);
-    setEuler(R, 39, 0.24 + flap, -0.5, 0.36 - flap * 0.45);
-    dbPoseLeg(R, rig, 91, 93, 95, 0, 0.5, -0.2);
-    dbPoseLeg(R, rig, 106, 108, 110, 0, 0.5, -0.2);
-    dbPoseLeg(R, rig, 121, 123, 125, 0, 0.45, -0.15);
-    dbPoseLeg(R, rig, 136, 138, 140, 0, 0.45, -0.15);
-    dbPoseLeg(R, rig, 151, 153, 155, 0, 0.4, -0.25);
-    dbPoseLeg(R, rig, 166, 168, 170, 0, 0.4, -0.25);
-    out.glow = Math.max(out.glow, 1.65);
-    out.tint = Math.max(out.tint || 0, 0.2);
+    const p = Math.max(0, Math.min(1, I.p || 0.5)),
+      wingW = Math.min(1, Math.sin(p * Math.PI) * 2.4 + 0.35),
+      tuck = Math.sin(t * 12) * 0.03;
+    R.t[30 * 3 + 1] = 0.54 - 1.025;
+    setEuler(R, 30, 0.18 + Math.sin(p * Math.PI) * 0.08, 0, 0);
+    if (rig.count > 45) setEuler(R, 45, -0.1, 0, 0);
+    dbSetWings(R, wingW, t);
+    dbSolveLegIK(R, rig, DB_LEGS[0], 0.34, 0.22 + tuck, 0.34, 0.85, 0.9, 0.2);
+    dbSolveLegIK(R, rig, DB_LEGS[1], -0.34, 0.22 - tuck, 0.34, -0.85, 0.9, 0.2);
+    dbSolveLegIK(R, rig, DB_LEGS[2], 0.38, 0.24 - tuck, -0.06, 0.85, 0.9, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[3], -0.38, 0.24 + tuck, -0.06, -0.85, 0.9, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[4], 0.28, 0.2 + tuck, -0.44, 0.7, 0.9, -0.2);
+    dbSolveLegIK(R, rig, DB_LEGS[5], -0.28, 0.2 - tuck, -0.44, -0.7, 0.9, -0.2);
+    out.glow = Math.max(out.glow, 1.55);
+    out.tint = Math.max(out.tint || 0, 0.18);
     out.tintColor = 0xa8e05a;
     return;
   }
 
-  // 一技能原地刨粪：低头弓背，两只前脚快速交替刨土搓球
+  // 一技能原地刨粪：中后四足抓稳地面，低头弓背，两只铲形前足快速交替猛刨搓泥
   if (I.dbDigging) {
-    const scoopA = Math.sin(t * 20),
-      scoopB = -scoopA;
-    R.t[29 * 3 + 1] = -0.68 + Math.abs(scoopA) * 0.04;
-    setEuler(R, 30, 0.36 + scoopA * 0.06, Math.sin(t * 10) * 0.1, 0);
-    if (rig.count > 45) setEuler(R, 45, 0.28 + Math.abs(scoopA) * 0.14, 0, 0);
-    dbPoseLeg(R, rig, 91, 93, 95, scoopA * 0.85, Math.max(0, scoopA) * 0.75, 0.48);
-    dbPoseLeg(R, rig, 106, 108, 110, scoopB * 0.85, Math.max(0, scoopB) * 0.75, 0.48);
-    dbPoseLeg(R, rig, 121, 123, 125, 0, 0.12, 0.1);
-    dbPoseLeg(R, rig, 136, 138, 140, 0, 0.12, 0.1);
-    dbPoseLeg(R, rig, 151, 153, 155, 0, 0.1, -0.1);
-    dbPoseLeg(R, rig, 166, 168, 170, 0, 0.1, -0.1);
-    out.glow = Math.max(out.glow, 1.38);
+    const ph = t * 14,
+      sL = Math.sin(ph),
+      sR = -sL,
+      liftL = Math.max(0, Math.cos(ph)),
+      liftR = Math.max(0, -Math.cos(ph));
+    R.t[30 * 3 + 1] = 0.44 - 1.025 + Math.abs(sL) * 0.025;
+    setEuler(R, 30, 0.28 + sL * 0.04, Math.sin(t * 7) * 0.08, sL * 0.04);
+    if (rig.count > 45) setEuler(R, 45, 0.24 + Math.abs(sL) * 0.12, 0, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[0], 0.26 - sL * 0.06, 0.04 + liftL * 0.22, 0.44 + sL * 0.18, 0.8, 1.0, 0.25);
+    dbSolveLegIK(R, rig, DB_LEGS[1], -0.26 + sR * 0.06, 0.04 + liftR * 0.22, 0.44 + sR * 0.18, -0.8, 1.0, 0.25);
+    dbSolveLegIK(R, rig, DB_LEGS[2], 0.44, 0.036, 0.02, 0.85, 1.0, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[3], -0.44, 0.036, 0.02, -0.85, 1.0, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[4], 0.38, 0.036, -0.34, 0.8, 1.0, -0.15);
+    dbSolveLegIK(R, rig, DB_LEGS[5], -0.38, 0.036, -0.34, -0.8, 1.0, -0.15);
+    out.glow = Math.max(out.glow, 1.32);
     return;
   }
 
-  // 推球态：前倾发力，双前肢前伸抵球推动，中后四肢交替蹬地迈步
+  // ── 推球态 + 展翅飞上球顶过渡 + 立于球顶歇息（全段 pb ∈ [0,1] 丝滑连续，零跳帧） ──
   if (I.dbPushing) {
-    const moving = !!I.dbMoving;
-    const freq = moving ? 13.5 : 3.2;
-    const phA = Math.sin(t * freq),
-      phB = -phA;
-    const stride = moving ? 1.0 : 0.12;
-    const liftA = moving ? Math.max(0, Math.cos(t * freq)) * 0.7 : 0;
-    const liftB = moving ? Math.max(0, -Math.cos(t * freq)) * 0.7 : 0;
-    const tier = I.dbBallTier || 1;
-    R.t[29 * 3 + 1] = -0.64 + (moving ? Math.abs(phA) * 0.045 : Math.sin(t * 3.2) * 0.015);
-    setEuler(R, 30, 0.24 + (moving ? Math.abs(phA) * 0.04 : 0), phA * 0.07 * stride, phA * 0.05 * stride);
-    if (rig.count > 45) setEuler(R, 45, -0.12, phA * 0.06 * stride, 0);
-    // 前肢向前抬起抵住大粪球
-    dbPoseLeg(R, rig, 91, 93, 95, phA * 0.35 * stride, 0.25 + liftA * 0.25, 0.62);
-    dbPoseLeg(R, rig, 106, 108, 110, phB * 0.35 * stride, 0.25 + liftB * 0.25, 0.62);
-    // 中后腿稳健三角步态发力推球
-    dbPoseLeg(R, rig, 121, 123, 125, phB * 0.9 * stride, liftB, 0.06);
-    dbPoseLeg(R, rig, 136, 138, 140, phA * 0.9 * stride, liftA, 0.06);
-    dbPoseLeg(R, rig, 151, 153, 155, phA * 0.95 * stride, liftA, -0.14);
-    dbPoseLeg(R, rig, 166, 168, 170, phB * 0.95 * stride, liftB, -0.14);
-    if (tier >= 3 && moving) {
-      // 三四层高速推球微张鞘翅助推
-      setEuler(R, 33, 0.18, 0.34, -0.24);
-      setEuler(R, 37, 0.18, -0.34, 0.24);
-      const buzz = Math.sin(t * 36) * 0.28;
-      setEuler(R, 35, 0.1 + buzz, 0.22, -0.14);
-      setEuler(R, 39, 0.1 + buzz, -0.22, 0.14);
+    const sc = Math.max(0.72, Math.min(4.5, I.dbBallScale || 0.88)),
+      uSc = Math.max(0, Math.min(1, (sc - 0.88) / 3.16)),
+      pb = Math.max(0, Math.min(1, I.dbPerchBlend || 0)),
+      liftRaw = I.dbLiftRaw || 0,
+      rearRaw = I.dbRearRaw || 0,
+      moveMix = Math.max(0, Math.min(1, I.dbMoveMix || 0)) * (1 - pb),
+      stride = I.dbStridePhase || 0,
+      tier = I.dbBallTier || 1,
+      Rraw = 0.369 * sc,
+      cyRaw = 0.385 * sc,
+      cyLocal = cyRaw - liftRaw,
+      gY = -liftRaw + 0.036;
+
+    // 1) 机身姿态：推球时倒立背身(yaw=π, 前倾0.42)；飞跃中舒展展翅、空中丝滑转身回正；落球顶后平稳呼吸环顾
+    const flight = Math.sin(pb * Math.PI),
+      bobPush = moveMix * Math.abs(Math.sin(stride)) * 0.028,
+      bobPerch = Math.sin(t * 2.8) * 0.015 * pb,
+      bodyY = 0.52 + bobPush * (1 - pb) + bobPerch,
+      yaw = Math.PI * (1 - pb),
+      pitch = (0.42 + uSc * 0.08) * (1 - pb) + 0.04 * pb - 0.16 * flight,
+      bodyYaw = Math.sin(stride) * 0.04 * moveMix + Math.sin(t * 1.4) * 0.06 * pb,
+      bodyRoll = Math.sin(stride) * 0.045 * moveMix;
+
+    R.t[30 * 3 + 1] = bodyY - 1.025;
+    setEuler(R, 29, 0, yaw, 0);
+    setEuler(R, 30, pitch, bodyYaw, bodyRoll);
+    if (rig.count > 45) {
+      const headPitch = -0.22 * (1 - pb) + 0.04 * Math.sin(t * 2.8) * pb;
+      const headYaw = Math.sin(t * 1.1) * 0.18 * pb;
+      setEuler(R, 45, headPitch, headYaw, 0);
     }
+
+    // 翅膀：飞上/飞下球顶时像二技能一样展翅扇动；三阶以上高速推球时微张振翅助推
+    const hopWing = pb > 0.01 && pb < 0.99 ? Math.pow(flight, 0.45) : 0,
+      boostWing = tier >= 3 && pb < 0.05 ? moveMix * 0.55 : 0;
+    dbSetWings(R, Math.max(hopWing, boostWing), t);
+    if (flight > 0.05) out.glow = Math.max(out.glow, 1 + 0.42 * flight);
+
+    // 2) 计算推球态目标点（模型空间：球心在 +rearRaw，虫头朝 -Z）
+    const stLF = dbStepCurve(stride),
+      stRF = dbStepCurve(stride + Math.PI),
+      stLM = dbStepCurve(stride + Math.PI),
+      stRM = dbStepCurve(stride),
+      // 虫转身 180° 后：左侧腿(side=+1)在模型 -X 侧，右侧腿(side=-1)在模型 +X 侧
+      // 前腿向后撑地发力推进（卡丁车经典倒立前腿支撑步态：着地蹬地期向 -Z 抓地后推，把球往前顶）
+      pLFx = -0.41,
+      pLFy = gY + stLF.lift * 0.14 * moveMix,
+      pLFz = -0.34 - stLF.fwd * 0.15 * moveMix,
+      pRFx = 0.41,
+      pRFy = gY + stRF.lift * 0.14 * moveMix,
+      pRFz = -0.34 - stRF.fwd * 0.15 * moveMix,
+      // 中腿与前腿交替抓地倒步支撑
+      pLMx = -0.46,
+      pLMy = gY + stLM.lift * 0.13 * moveMix,
+      pLMz = -0.02 - stLM.fwd * 0.14 * moveMix,
+      pRMx = 0.46,
+      pRMy = gY + stRM.lift * 0.13 * moveMix,
+      pRMz = -0.02 - stRM.fwd * 0.14 * moveMix;
+
+    // 后腿紧贴粪球精确三维球面交替蹬滚（上推期死贴球面把球滚向前，下回期微抬换脚）
+    const baseHX = 0.16 + Math.min(0.08, Math.max(0, sc - 0.88) * 0.03),
+      baseHY = Math.min(0.76, Math.max(0.32, cyRaw + (sc > 1.5 ? -0.1 : 0.08))),
+      hWaveL = Math.sin(stride) * 0.13 * moveMix,
+      hWaveR = -hWaveL,
+      hLiftL = Math.max(0, -Math.cos(stride)) * 0.045 * moveMix,
+      hLiftR = Math.max(0, Math.cos(stride)) * 0.045 * moveMix,
+      ballZ = rearRaw > 0.05 ? rearRaw : 0.83,
+      pLHy = Math.min(cyRaw + Rraw * 0.82, Math.max(0.18, baseHY + hWaveL)) - liftRaw,
+      pRHy = Math.min(cyRaw + Rraw * 0.82, Math.max(0.18, baseHY + hWaveR)) - liftRaw,
+      dzL = Math.sqrt(Math.max(0.01, Rraw * Rraw - baseHX * baseHX - (pLHy - cyLocal) * (pLHy - cyLocal))),
+      dzR = Math.sqrt(Math.max(0.01, Rraw * Rraw - baseHX * baseHX - (pRHy - cyLocal) * (pRHy - cyLocal))),
+      pLHx = -baseHX,
+      pLHz = ballZ - dzL - hLiftL,
+      pRHx = baseHX,
+      pRHz = ballZ - dzR - hLiftR;
+
+    // 3) 计算立在球顶态目标点（六足精准贴紧粪球顶端曲面，下压 0.024 杜绝任何悬浮感）
+    const spX = 0.15 + uSc * 0.12,
+      spMX = 0.19 + uSc * 0.13,
+      spZ = 0.16 + uSc * 0.1,
+      domeY = (fx, fz) => cyLocal + Math.sqrt(Math.max(0.005, Rraw * Rraw - fx * fx - fz * fz)) - 0.024,
+      cLFx = spX,
+      cLFz = spZ,
+      cLFy = domeY(cLFx, cLFz),
+      cRFx = -spX,
+      cRFz = spZ,
+      cRFy = domeY(cRFx, cRFz),
+      cLMx = spMX,
+      cLMz = 0,
+      cLMy = domeY(cLMx, cLMz),
+      cRMx = -spMX,
+      cRMz = 0,
+      cRMy = domeY(cRMx, cRMz),
+      cLHx = spX,
+      cLHz = -spZ,
+      cLHy = domeY(cLHx, cLHz),
+      cRHx = -spX,
+      cRHz = -spZ,
+      cRHy = domeY(cRHx, cRHz);
+
+    // 4) 丝滑插值：pb=0 纯推球，0<pb<1 空中展翅收腿飞跃并转向，pb=1 稳稳踩实球顶
+    const blendLeg = (leg, px0, py0, pz0, cx0, cy0, cz0, zPol) => {
+      let tx, ty, tz, plx, ply, plz;
+      if (pb <= 0.004) {
+        tx = px0;
+        ty = py0;
+        tz = pz0;
+        plx = -leg.side * 0.8;
+        ply = 1.0;
+        plz = zPol;
+      } else if (pb >= 0.996) {
+        tx = cx0;
+        ty = cy0;
+        tz = cz0;
+        plx = leg.side * 0.85;
+        ply = 0.95;
+        plz = 0;
+      } else {
+        // 旋转过渡中按当前虫身朝向插值到空中收腿姿，再平稳落脚到球顶
+        const tuckS = flight * 0.26,
+          ang = yaw,
+          ca = Math.cos(ang),
+          sa = Math.sin(ang),
+          fX = leg.side * 0.32,
+          fY = 0.24,
+          fZ = leg === DB_LEGS[0] || leg === DB_LEGS[1] ? 0.28 : leg === DB_LEGS[4] || leg === DB_LEGS[5] ? -0.34 : -0.02,
+          // 飞行腿目标转到模型空间
+          flX = ca * fX + sa * fZ,
+          flZ = -sa * fX + ca * fZ,
+          bx = px0 * (1 - pb) + cx0 * pb,
+          by = py0 * (1 - pb) + cy0 * pb,
+          bz = pz0 * (1 - pb) + cz0 * pb;
+        tx = bx * (1 - flight) + flX * flight;
+        ty = by * (1 - flight) + (fY + tuckS * 0.15) * flight;
+        tz = bz * (1 - flight) + flZ * flight;
+        // 极向量随虫身转向同步旋转，避免膝盖在中途翻转抽搐
+        plx = (ca * leg.side) * 0.85;
+        ply = 1.0;
+        plz = (-sa * leg.side) * 0.85;
+      }
+      dbSolveLegIK(R, rig, leg, tx, ty, tz, plx, ply, plz);
+    };
+
+    blendLeg(DB_LEGS[0], pLFx, pLFy, pLFz, cLFx, cLFy, cLFz, -0.2);
+    blendLeg(DB_LEGS[1], pRFx, pRFy, pRFz, cRFx, cRFy, cRFz, -0.2);
+    blendLeg(DB_LEGS[2], pLMx, pLMy, pLMz, cLMx, cLMy, cLMz, 0);
+    blendLeg(DB_LEGS[3], pRMx, pRMy, pRMz, cRMx, cRMy, cRMz, 0);
+    blendLeg(DB_LEGS[4], pLHx, pLHy, pLHz, cLHx, cLHy, cLHz, 0.25);
+    blendLeg(DB_LEGS[5], pRHx, pRHy, pRHz, cRHx, cRHy, cRHz, 0.25);
     return;
   }
 
-  // 普攻时保留原版攻击挥击，只保证身体接地不倒立
+  // ── 普攻：硬派甲虫蓄力低头顶角挑击 + 锯齿前足重劈（中后四足死锁地面稳稳蹬地） ──
   if (I.anim === 'attack' || I.anim === 'attack2') {
-    const sw = Math.sin(Math.min(1, I.p || 0) * Math.PI);
-    setEuler(R, 30, 0.18 + sw * 0.26, 0, 0);
-    if (rig.count > 45) setEuler(R, 45, -0.15 + sw * 0.38, 0, 0);
-    dbPoseLeg(R, rig, 91, 93, 95, sw * 0.7, sw * 0.6, 0.45);
-    dbPoseLeg(R, rig, 106, 108, 110, sw * 0.7, sw * 0.6, 0.45);
+    const p = Math.max(0, Math.min(1, I.p || 0)),
+      alt = (I.variant & 1) !== 0 ? -1 : 1;
+    let wind = 0,
+      strike = 0;
+    if (p < 0.28) {
+      const u = p / 0.28;
+      wind = u * u * (3 - 2 * u);
+    } else if (p < 0.56) {
+      const u = (p - 0.28) / 0.28,
+        e = 1 - Math.pow(1 - u, 3);
+      wind = 1 - e;
+      strike = e;
+    } else {
+      const u = (p - 0.56) / 0.44;
+      strike = 1 - u * u * (3 - 2 * u);
+    }
+    // 0~0.28 压身蓄力扬前腿 -> 0.28~0.56 猛冲前扑、头角狠狠上挑同时前足重拍 -> 0.56~1.0 弹性回位
+    R.t[30 * 3 + 1] = 0.48 - 1.025 - 0.05 * wind + 0.09 * Math.sin(strike * Math.PI);
+    R.t[30 * 3 + 2] = -0.12 * wind + 0.24 * strike;
+    setEuler(R, 30, -0.22 * wind + 0.26 * strike, alt * (-0.2 * wind + 0.24 * strike), alt * (0.08 * wind - 0.1 * strike));
+    if (rig.count > 45) {
+      setEuler(R, 45, 0.34 * wind - 0.58 * strike, alt * (-0.12 * wind + 0.14 * strike), 0);
+    }
+    // 威慑微张鞘翅与小颚张合
+    if (strike > 0.1 || wind > 0.2) {
+      const fl = Math.max(wind * 0.25, strike * 0.38);
+      setEuler(R, 33, 0.22 * fl, -0.42 * fl, 0.18 * fl);
+      setEuler(R, 37, 0.22 * fl, 0.42 * fl, -0.18 * fl);
+    }
+    if (rig.count > 59) {
+      setEuler(R, 57, 0, -0.35 * strike, 0);
+      setEuler(R, 59, 0, 0.35 * strike, 0);
+    }
+    // 左右前足交替挥拍（主攻爪高举过头狠狠前劈，副爪侧撑蓄力跟进）
+    const lMain = alt > 0 ? 1 : 0.45,
+      rMain = alt < 0 ? 1 : 0.45;
+    dbSolveLegIK(
+      R,
+      rig,
+      DB_LEGS[0],
+      0.42 + 0.08 * wind * lMain - 0.22 * strike * lMain,
+      0.036 + 0.52 * wind * lMain + 0.16 * Math.sin(strike * Math.PI) * lMain,
+      0.34 - 0.12 * wind * lMain + 0.42 * strike * lMain,
+      0.85,
+      1.0,
+      0.2,
+    );
+    dbSolveLegIK(
+      R,
+      rig,
+      DB_LEGS[1],
+      -0.42 - 0.08 * wind * rMain + 0.22 * strike * rMain,
+      0.036 + 0.52 * wind * rMain + 0.16 * Math.sin(strike * Math.PI) * rMain,
+      0.34 - 0.12 * wind * rMain + 0.42 * strike * rMain,
+      -0.85,
+      1.0,
+      0.2,
+    );
+    // 中后四足稳稳死锁地面，提供实打实的前扑蹬地发力感
+    dbSolveLegIK(R, rig, DB_LEGS[2], 0.45, 0.036, 0.0, 0.85, 1.0, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[3], -0.45, 0.036, 0.0, -0.85, 1.0, 0);
+    dbSolveLegIK(R, rig, DB_LEGS[4], 0.39, 0.036, -0.34, 0.8, 1.0, -0.15);
+    dbSolveLegIK(R, rig, DB_LEGS[5], -0.39, 0.036, -0.34, -0.8, 1.0, -0.15);
+    out.glow = Math.max(out.glow, 1 + 0.9 * Math.sin(p * Math.PI));
     return;
   }
 
-  // 无球常规移动：正立六腿三角交替快跑（左前+右中+左后 vs 右前+左中+右后）
-  if (I.dbMoving) {
-    const freq = 12.8;
-    const phA = Math.sin(t * freq),
-      phB = -phA;
-    const liftA = Math.max(0, Math.cos(t * freq)) * 0.68;
-    const liftB = Math.max(0, -Math.cos(t * freq)) * 0.68;
-    R.t[29 * 3 + 1] = -0.64 + Math.abs(phA) * 0.05;
-    setEuler(R, 30, 0.09, phA * 0.08, phA * 0.055);
-    if (rig.count > 45) setEuler(R, 45, 0.04, -phA * 0.06, 0);
-    dbPoseLeg(R, rig, 91, 93, 95, phA * 0.9, liftA, 0.12);
-    dbPoseLeg(R, rig, 106, 108, 110, phB * 0.9, liftB, 0.12);
-    dbPoseLeg(R, rig, 121, 123, 125, phB * 0.9, liftB, 0);
-    dbPoseLeg(R, rig, 136, 138, 140, phA * 0.9, liftA, 0);
-    dbPoseLeg(R, rig, 151, 153, 155, phA * 0.9, liftA, -0.1);
-    dbPoseLeg(R, rig, 166, 168, 170, phB * 0.9, liftB, -0.1);
-    return;
+  // ── 无球行走与待机（紧凑甲虫站姿 + 移速同步三角步态，通过 dbMoveMix 丝滑衔接零卡顿） ──
+  const mix = Math.max(0, Math.min(1, I.dbMoveMix ?? (I.dbMoving ? 1 : 0))),
+    stride = I.dbStridePhase ?? t * 10.5,
+    idle = Math.sin(t * 2.8),
+    stA = dbStepCurve(stride),
+    stB = dbStepCurve(stride + Math.PI);
+
+  R.t[30 * 3 + 1] = 0.48 - 1.025 + idle * 0.014 * (1 - mix) + Math.abs(Math.sin(stride)) * 0.03 * mix;
+  setEuler(R, 30, 0.04 + 0.05 * mix + idle * 0.018 * (1 - mix), Math.sin(stride) * 0.05 * mix + Math.sin(t * 1.4) * 0.04 * (1 - mix), Math.sin(stride) * 0.045 * mix);
+  if (rig.count > 45) {
+    setEuler(R, 45, idle * 0.035 * (1 - mix) + 0.03 * mix, Math.sin(t * 1.1) * 0.14 * (1 - mix) - Math.sin(stride) * 0.05 * mix, 0);
   }
 
-  // 无球待机：六脚稳踩地面，轻微呼吸晃头
-  const idle = Math.sin(t * 2.8);
-  R.t[29 * 3 + 1] = -0.64 + idle * 0.016;
-  setEuler(R, 30, 0.03 + idle * 0.02, Math.sin(t * 1.4) * 0.05, 0);
-  if (rig.count > 45) setEuler(R, 45, idle * 0.04, Math.sin(t * 1.1) * 0.14, 0);
+  // 紧凑自然的六足站距（前 ±0.41、中 ±0.45、后 ±0.39，绝不外撇成大字），三足交替稳健迈步
+  dbSolveLegIK(R, rig, DB_LEGS[0], 0.41, 0.036 + stA.lift * 0.13 * mix, 0.34 - stA.fwd * 0.15 * mix, 0.8, 1.0, 0.15);
+  dbSolveLegIK(R, rig, DB_LEGS[1], -0.41, 0.036 + stB.lift * 0.13 * mix, 0.34 - stB.fwd * 0.15 * mix, -0.8, 1.0, 0.15);
+  dbSolveLegIK(R, rig, DB_LEGS[2], 0.45, 0.036 + stB.lift * 0.12 * mix, 0.0 - stB.fwd * 0.15 * mix, 0.85, 1.0, 0);
+  dbSolveLegIK(R, rig, DB_LEGS[3], -0.45, 0.036 + stA.lift * 0.12 * mix, 0.0 - stA.fwd * 0.15 * mix, -0.85, 1.0, 0);
+  dbSolveLegIK(R, rig, DB_LEGS[4], 0.39, 0.036 + stA.lift * 0.13 * mix, -0.34 - stA.fwd * 0.15 * mix, 0.8, 1.0, -0.15);
+  dbSolveLegIK(R, rig, DB_LEGS[5], -0.39, 0.036 + stB.lift * 0.13 * mix, -0.34 - stB.fwd * 0.15 * mix, -0.8, 1.0, -0.15);
 }
 
 registerSpecialPose('dungbeetle', {
   override: overrideDungbeetlePose,
   post: applyDungbeetlePose,
   always: applyDungbeetlePose,
+});
+
+// ── 漂浮大脑袋 (bighead) 上火浮空 / 呵蓄力鼓腮 / 连喷甩头姿态 ────────────────
+function applyBigheadPose(rig, state, t, clip) {
+  const R = rig.raw;
+  if (!R || rig.count < 1) return;
+  const heat = Math.max(0, Math.min(70, state.bhHeat || 0)),
+    heMode = state.bhHeMode || 0,
+    heProg = Math.max(0, Math.min(1, state.bhHeProg || 0)),
+    rapid = !!state.bhRapid,
+    recoil = Math.max(0, Math.min(1, (state.bhRecoil || 0) / 0.25)),
+    heatNorm = heat / 70;
+
+  let sx = 1,
+    sy = 1,
+    sz = 1,
+    pitch = 0,
+    yaw = 0,
+    roll = 0,
+    lift = 0;
+
+  // 平时上火越高，脑袋微微发热膨胀并带一点挑衅浮空晃动
+  if (heatNorm > 0.05) {
+    const pulse = 1 + Math.sin(t * (4.5 + heatNorm * 7)) * 0.028 * heatNorm;
+    sx *= (1 + 0.09 * heatNorm) * pulse;
+    sy *= (1 + 0.09 * heatNorm) * pulse;
+    sz *= (1 + 0.09 * heatNorm) * pulse;
+    lift += Math.sin(t * 3.8) * 0.05 * heatNorm;
+  }
+
+  // 「呵」蓄力：整颗大脑袋向后仰、剧烈鼓腮充气并高频发抖
+  if (heMode > 0) {
+    const amp = heMode === 2 ? 0.44 : 0.24,
+      shake = Math.sin(t * (heMode === 2 ? 56 : 42)) * (heMode === 2 ? 0.09 : 0.05) * heProg;
+    sx *= 1 + amp * heProg * 1.15;
+    sy *= 1 + amp * heProg * 0.92;
+    sz *= 1 + amp * heProg * 1.05;
+    pitch -= (heMode === 2 ? 0.56 : 0.36) * heProg;
+    roll += shake;
+    yaw += Math.cos(t * 48) * 0.04 * heProg;
+    lift += (heMode === 2 ? 0.22 : 0.1) * heProg;
+  } else if (rapid) {
+    // 连喷模式：机关枪式高频前点头吐痰
+    const beat = Math.sin(t * 21);
+    pitch += 0.22 + beat * 0.22;
+    sx *= 1.08 + beat * 0.05;
+    sy *= 0.96 - beat * 0.05;
+    sz *= 1.12 + beat * 0.08;
+    lift += 0.08 + Math.abs(beat) * 0.05;
+  } else if (recoil > 0.01) {
+    // 「呸」吐出瞬间猛往前一甩头，再弹回
+    const snap = Math.sin(recoil * Math.PI);
+    pitch += 0.38 * snap;
+    sx *= 1 - 0.1 * snap;
+    sy *= 1 - 0.08 * snap;
+    sz *= 1 + 0.22 * snap;
+  } else if (clip === 'leap') {
+    // 二技能漂浮猛蹦：鼓气拉长弹性起跳
+    sx *= 0.9;
+    sy *= 1.18;
+    sz *= 0.92;
+    pitch += 0.24;
+  }
+
+  if (Math.abs(sx - 1) > 1e-4 || Math.abs(sy - 1) > 1e-4 || Math.abs(sz - 1) > 1e-4) {
+    R.S[0] *= sx;
+    R.S[1] *= sy;
+    R.S[2] *= sz;
+  }
+  if (Math.abs(lift) > 1e-4) R.T[1] += lift;
+  if (Math.abs(pitch) > 1e-4 || Math.abs(yaw) > 1e-4 || Math.abs(roll) > 1e-4) {
+    mulEuler(R, 0, pitch, yaw, roll);
+  }
+}
+
+registerSpecialPose('bighead', {
+  post: applyBigheadPose,
+  always: applyBigheadPose,
 });
 
 

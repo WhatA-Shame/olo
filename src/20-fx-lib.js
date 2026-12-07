@@ -67,6 +67,8 @@ const DbMud = Lt(0x7c5328);
 const DbDeep = Lt(0x3a2410);
 const DbGreen = Lt(0x74c64a);
 const DbShell = Lt(0x2e6f52);
+const DbSlime = Lt(0x9ac42e);
+const DbOchre = Lt(0xb87a22);
 
 function dbPoopEatFx(n, t) {
   const sx = t.pos.x,
@@ -230,29 +232,112 @@ function dbWingLeapFx(n, t) {
   n.light(s, i, 1.0, DbGold, 4.8, 6.6, 0.24);
 }
 
+function dbPoopTrailFx(n, t) {
+  const s = t.pos.x,
+    i = t.pos.y,
+    tier = t.tier || 3,
+    isGold = tier >= 4,
+    r = t.radius || (isGold ? 2.5 : 1.7),
+    dur = t.dur || 4.0,
+    rnd = n.rnd;
+  n.decals
+    .add(Xt.ink, s + rnd.signed() * 0.14, i + rnd.signed() * 0.14, r * 0.96, dur)
+    .rot(rnd.next() * oe)
+    .params(0.85, 0.35)
+    .color(isGold ? DbOchre : DbMud, isGold ? 1.55 : 1.35, 0.88)
+    .under(DbDeep, 0.62);
+  n.decals
+    .add(Xt.scorch, s + rnd.signed() * 0.18, i + rnd.signed() * 0.18, r * 0.56, dur * 0.9)
+    .rot(rnd.next() * oe)
+    .color(isGold ? DbGold : DbDeep, isGold ? 1.45 : 1.15, 0.72);
+  const stink = n.particles.use(Mt.puff).tint(DbSlime, DbMud);
+  for (let k = 0; k < n.n(isGold ? 4 : 3); k++) {
+    stink.spawn(
+      s + rnd.signed() * r * 0.5,
+      0.16,
+      i + rnd.signed() * r * 0.5,
+      rnd.signed() * 0.45,
+      rnd.range(0.45, 1.15),
+      rnd.signed() * 0.45,
+      rnd.range(0.65, 1.15),
+      0.22,
+      0.56,
+    );
+  }
+  const chunk = n.particles.use(Mt.debris).tint(isGold ? DbGold : DbMud, DbDeep);
+  for (let k = 0; k < n.n(isGold ? 4 : 2); k++) {
+    chunk.spawn(
+      s + rnd.signed() * r * 0.45,
+      0.14,
+      i + rnd.signed() * r * 0.45,
+      rnd.signed() * 1.4,
+      rnd.range(0.8, 2.0),
+      rnd.signed() * 1.4,
+      0.34,
+      0.16,
+      0.06,
+    );
+  }
+}
+
 function dbBallSlamFx(n, t) {
   const s = t.pos.x,
     i = t.pos.y,
-    r = t.radius || 3.25,
+    r = t.radius || 3.4,
+    tier = t.tier || 2,
+    isGold = tier >= 4,
     rnd = n.rnd;
-  Lr(n, s, i, 0.45, r * 1.08, 0.36, DbGold, 2.6, 0.96);
-  n.decals.add(Xt.cracks, s, i, r * 0.92, 1.6).params(1, 0.22).color(DbMud, 1.9, 0.88).under(DbDeep, 0.52);
+  Lr(n, s, i, 0.45, r * 1.18, 0.4, isGold ? DbGold : DbOchre, 2.9, 0.98);
+  Lr(n, s, i, 0.3, r * 0.86, 0.32, DbSlime, 2.5, 0.92);
+  n.decals
+    .add(Xt.ink, s, i, r * 1.08, 3.2)
+    .rot(rnd.next() * oe)
+    .params(0.95, 0.3)
+    .color(isGold ? DbOchre : DbMud, 1.85, 0.94)
+    .under(DbDeep, 0.72);
+  n.decals
+    .add(Xt.cracks, s, i, r * 0.96, 2.4)
+    .params(1, 0.25)
+    .color(DbDeep, 1.9, 0.9)
+    .under(DbMud, 0.55);
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * oe + rnd.signed() * 0.5,
+      d = rnd.range(r * 0.38, r * 0.82);
+    n.decals
+      .add(Xt.ink, s + Math.cos(a) * d, i + Math.sin(a) * d, r * rnd.range(0.28, 0.48), 2.8)
+      .rot(rnd.next() * oe)
+      .params(0.9, 0.35)
+      .color(k % 2 === 0 ? DbMud : DbSlime, 1.55, 0.86)
+      .under(DbDeep, 0.55);
+  }
   n.glow
-    .spawn(qe.hoop, sn.hoop, 0.36)
+    .spawn(qe.hoop, sn.hoop, 0.42)
     .at(s, 0.42, i)
-    .vel(0, 2.2, 0)
-    .scale(0.6, r * 1.14)
-    .color(DbGold, 2.4, 0.9)
+    .vel(0, 2.6, 0)
+    .scale(0.65, r * 1.24)
+    .color(isGold ? DbGold : DbSlime, 2.6, 0.92)
     .fade(0.03, 0.48);
-  U0(n, s, 0.65, i, 12, 3.4, 6.8, DbGold, DbMud, 0.32);
-  const deb = n.particles.use(Mt.debris).tint(DbMud, DbDeep);
+  U0(n, s, 0.75, i, 16, 3.6, 7.6, isGold ? DbGold : DbOchre, DbMud, 0.38);
+  const deb = n.particles.use(Mt.debris).tint(isGold ? DbGold : DbMud, DbDeep);
+  for (let k = 0; k < n.n(22); k++) {
+    const a = rnd.next() * oe,
+      v = rnd.range(2.8, 7.8);
+    deb.spawn(s, 0.38, i, Math.cos(a) * v, rnd.range(3.6, 8.2), Math.sin(a) * v, rnd.range(0.5, 0.72), rnd.range(0.24, 0.38), 0.08);
+  }
+  const stink = n.particles.use(Mt.puff).tint(DbSlime, DbMud);
+  for (let k = 0; k < n.n(14); k++) {
+    const a = rnd.next() * oe,
+      v = rnd.range(1.6, 4.8);
+    stink.spawn(s, 0.35, i, Math.cos(a) * v, rnd.range(1.4, 3.6), Math.sin(a) * v, rnd.range(0.62, 0.95), 0.38, 0.92);
+  }
+  const flies = n.particles.use(Mt.mote).tint(DbSlime, DbDeep);
   for (let k = 0; k < n.n(12); k++) {
     const a = rnd.next() * oe,
-      v = rnd.range(2.8, 6.4);
-    deb.spawn(s, 0.35, i, Math.cos(a) * v, rnd.range(2.8, 5.8), Math.sin(a) * v, 0.46, 0.24, 0.07);
+      v = rnd.range(1.5, 4.5);
+    flies.spawn(s + Math.cos(a) * 0.4, 0.6, i + Math.sin(a) * 0.4, Math.cos(a) * v, rnd.range(1.6, 4.2), Math.sin(a) * v, 0.78, 0.14, 0.07);
   }
-  n.light(s, i, 1.1, DbGold, 6.8, 9.0, 0.3);
-  n.shake(0.28, s, i);
+  n.light(s, i, 1.25, isGold ? DbGold : DbSlime, 7.8, 10.5, 0.34);
+  n.shake(0.36, s, i);
 }
 
 function dbDigDashFx(n, t) {
@@ -310,33 +395,152 @@ function dbUltStartFx(n, t) {
 function dbUltBoomFx(n, t) {
   const s = t.pos.x,
     i = t.pos.y,
-    r = t.radius || 4.25,
+    r = t.radius || 5.0,
+    tier = t.tier || 4,
+    isGold = tier >= 4,
     rnd = n.rnd;
-  Lr(n, s, i, 0.5, r * 1.12, 0.46, DbGold, 3.0, 0.98);
-  Lr(n, s, i, 0.35, r * 0.82, 0.34, DbMud, 2.4, 0.9);
-  n.decals.add(Xt.cracks, s, i, r * 0.98, 2.2).params(1, 0.24).color(DbMud, 2.1, 0.92).under(DbDeep, 0.58);
+  // 中心三层猎奇炸粪冲击波与巨大溅射泥滩
+  Lr(n, s, i, 0.55, r * 1.28, 0.52, isGold ? DbGold : DbOchre, 3.3, 0.99);
+  Lr(n, s, i, 0.4, r * 0.98, 0.42, DbSlime, 2.9, 0.95);
+  Lr(n, s, i, 0.25, r * 0.68, 0.34, DbMud, 2.5, 0.92);
+  n.decals
+    .add(Xt.ink, s, i, r * 1.18, 4.6)
+    .rot(rnd.next() * oe)
+    .params(1.0, 0.32)
+    .color(isGold ? DbOchre : DbMud, 2.0, 0.96)
+    .under(DbDeep, 0.78);
+  n.decals
+    .add(Xt.cracks, s, i, r * 1.05, 3.6)
+    .params(1, 0.28)
+    .color(DbDeep, 2.1, 0.94)
+    .under(DbMud, 0.64);
+  // 四散溅射的大块屎泥滩
+  const splats = isGold ? 8 : 6;
+  for (let k = 0; k < splats; k++) {
+    const a = (k / splats) * oe + rnd.signed() * 0.38,
+      d = rnd.range(r * 0.42, r * 1.04);
+    n.decals
+      .add(Xt.ink, s + Math.cos(a) * d, i + Math.sin(a) * d, r * rnd.range(0.28, 0.52), rnd.range(3.4, 4.5))
+      .rot(rnd.next() * oe)
+      .params(0.92, 0.35)
+      .color(k % 3 === 0 ? DbSlime : k % 2 === 0 ? (isGold ? DbGold : DbOchre) : DbMud, 1.68, 0.9)
+      .under(DbDeep, 0.62);
+  }
+  // 双层毒气粪浪光环冲天炸开
+  n.glow
+    .spawn(qe.hoop, sn.hoop, 0.52)
+    .at(s, 0.45, i)
+    .vel(0, 3.6, 0)
+    .scale(0.85, r * 1.35)
+    .color(isGold ? DbGold : DbOchre, 3.0, 0.96)
+    .fade(0.03, 0.55);
   n.glow
     .spawn(qe.hoop, sn.hoop, 0.44)
-    .at(s, 0.45, i)
-    .vel(0, 3.0, 0)
-    .scale(0.75, r * 1.2)
-    .color(DbGold, 2.7, 0.94)
-    .fade(0.03, 0.52);
-  U0(n, s, 0.85, i, 16, 4.2, 8.6, DbGold, DbMud, 0.4);
-  const deb = n.particles.use(Mt.debris).tint(DbMud, DbGold);
-  for (let k = 0; k < n.n(18); k++) {
+    .at(s, 0.95, i)
+    .vel(0, 5.2, 0)
+    .scale(0.55, r * 0.98)
+    .color(DbSlime, 2.6, 0.9)
+    .fade(0.03, 0.5);
+  U0(n, s, 0.95, i, 24, 4.6, 10.4, isGold ? DbGold : DbOchre, DbSlime, 0.48);
+  // 喷泉式高抛大坨屎块漫天飞溅
+  const deb = n.particles.use(Mt.debris).tint(isGold ? DbGold : DbMud, DbDeep);
+  for (let k = 0; k < n.n(34); k++) {
     const a = rnd.next() * oe,
-      v = rnd.range(3.5, 8.2);
-    deb.spawn(s, 0.4, i, Math.cos(a) * v, rnd.range(3.4, 7.2), Math.sin(a) * v, 0.56, 0.28, 0.08);
+      v = rnd.range(2.6, 10.6);
+    deb.spawn(
+      s + rnd.signed() * 0.6,
+      0.55,
+      i + rnd.signed() * 0.6,
+      Math.cos(a) * v,
+      rnd.range(4.8, 11.4),
+      Math.sin(a) * v,
+      rnd.range(0.62, 0.96),
+      rnd.range(0.3, 0.52),
+      0.1,
+    );
   }
-  const dust = n.particles.use(Mt.puff).tint(DbMud, DbDeep);
-  for (let k = 0; k < n.n(12); k++) {
+  // 翻涌而起的黄绿臭气蘑菇云
+  const stink = n.particles.use(Mt.puff).tint(DbSlime, DbMud);
+  for (let k = 0; k < n.n(24); k++) {
     const a = rnd.next() * oe,
-      v = rnd.range(2.2, 5.4);
-    dust.spawn(s, 0.3, i, Math.cos(a) * v, rnd.range(1.2, 3.2), Math.sin(a) * v, 0.58, 0.34, 0.72);
+      v = rnd.range(1.4, 6.6);
+    stink.spawn(
+      s + rnd.signed() * 0.8,
+      0.42,
+      i + rnd.signed() * 0.8,
+      Math.cos(a) * v,
+      rnd.range(1.8, 5.2),
+      Math.sin(a) * v,
+      rnd.range(0.78, 1.25),
+      0.46,
+      1.28,
+    );
   }
-  n.light(s, i, 1.35, DbGold, 8.8, 12.0, 0.38);
-  n.shake(0.42, s, i);
+  // 四处乱窜的毒绿苍蝇光点
+  const flies = n.particles.use(Mt.mote).tint(DbSlime, isGold ? DbGold : DbDeep);
+  for (let k = 0; k < n.n(22); k++) {
+    const a = rnd.next() * oe,
+      v = rnd.range(2.0, 6.8);
+    flies.spawn(
+      s + Math.cos(a) * rnd.range(0.3, 1.2),
+      0.8 + rnd.range(0, 1.2),
+      i + Math.sin(a) * rnd.range(0.3, 1.2),
+      Math.cos(a) * v,
+      rnd.range(2.2, 5.6),
+      Math.sin(a) * v,
+      rnd.range(0.75, 1.15),
+      0.18,
+      0.08,
+    );
+  }
+  n.light(s, i, 1.6, isGold ? DbGold : DbSlime, 10.5, 14.5, 0.46);
+  n.shake(isGold ? 0.62 : 0.48, s, i);
+}
+
+const SpGreen = Lt(0x6be87a);
+const SpBright = Lt(0x8fffa0);
+const SpLime = Lt(0xd8ff66);
+const SpPale = Lt(0xb5f5bc);
+
+function springShoesJumpFx(n, t) {
+  const s = t.pos.x,
+    i = t.pos.y,
+    rnd = n.rnd;
+  Lr(n, s, i, 0.35, 1.55, 0.34, SpGreen, 1.8, 0.85);
+  n.decals.add(Xt.rings, s, i, 1.55, 0.42).params(3, 0.22).color(SpGreen, 1.6);
+  for (let k = 0; k < 3; k++) {
+    n.glow
+      .spawn(qe.hoop, sn.hoop, 0.28 + k * 0.06)
+      .at(s, 0.18 + k * 0.28, i)
+      .vel(0, 2.2 + k * 0.6, 0)
+      .scale(0.55 + k * 0.18, 1.6)
+      .color(k % 2 === 0 ? SpBright : SpLime, 1.8, 0.88)
+      .fade(0.03, 0.48);
+  }
+  const p = n.particles.use(Mt.mote).tint(SpLime, SpGreen);
+  for (let k = 0; k < n.n(10); k++) {
+    const a = (k / 10) * oe + rnd.signed() * 0.3;
+    p.spawn(s + Math.cos(a) * 0.35, 0.2, i + Math.sin(a) * 0.35, Math.cos(a) * 2.4, rnd.range(1.8, 4.2), Math.sin(a) * 2.4, 0.32, 0.22, 0.04);
+  }
+}
+
+function springShoesLandFx(n, t) {
+  const s = t.pos.x,
+    i = t.pos.y,
+    rnd = n.rnd;
+  Lr(n, s, i, 0.45, 2.2, 0.28, SpBright, 1.7, 0.85);
+  n.decals.add(Xt.rings, s, i, 1.8, 0.38).params(2, 0.26).color(SpGreen, 1.45);
+  n.glow
+    .spawn(qe.hoop, sn.hoop, 0.26)
+    .at(s, 0.14, i)
+    .scale(0.45, 2.4)
+    .color(SpBright, 1.6, 0.84)
+    .fade(0.03, 0.45);
+  const d = n.particles.use(Mt.dust).tint(SpPale, W.dust);
+  for (let k = 0; k < n.n(8); k++) {
+    const a = (k / 8) * oe;
+    d.spawn(s + Math.cos(a) * 0.3, 0.12, i + Math.sin(a) * 0.3, Math.cos(a) * 2.8, rnd.range(0.7, 1.7), Math.sin(a) * 2.8, 0.34, 0.22, 0.42);
+  }
 }
 
 export const EXTRA_FX_LIB = {
@@ -354,7 +558,12 @@ export const EXTRA_FX_LIB = {
   dungbeetle_dig_dash: dbDigDashFx,
   dungbeetle_ult_start: dbUltStartFx,
   dungbeetle_ult_boom: dbUltBoomFx,
+  dungbeetle_poop_trail: dbPoopTrailFx,
+  spring_shoes_jump: springShoesJumpFx,
+  spring_shoes_land: springShoesLandFx,
 };
+
+export const HERO_RUN_FX = {};
 
 // 全英雄跑动扬尘：贴着左右脚挂点轻量起尘，跑得越快尘点越干脆，不挡视线
 export function tickHeroRunFx(e, t, tickRun) {
@@ -367,6 +576,8 @@ export function tickHeroRunFx(e, t, tickRun) {
     const vx = (o.pos.x - o.prevPos.x) / xo,
       vz = (o.pos.y - o.prevPos.y) / xo,
       spd = Math.hypot(vx, vz);
+    const customRun = HERO_RUN_FX[o.heroId];
+    if (customRun && customRun(e, t, o, { vx, vz, spd }) === !0) continue;
     if (spd < 1.8) continue;
     if (!rnd.chance(spd > 6.2 ? 0.65 : 0.38)) continue;
     const foot = rnd.chance(0.5) ? 'legL' : 'legR';

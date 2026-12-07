@@ -1924,7 +1924,7 @@ function FG(n, t, e, s = {}) {
     a.style.setProperty("--sf-touch-scale", String(sc));
     a.classList.toggle("is-no-extra-atk", cfg.extraAttackBtns === !1);
   };
-  const T = A$(l, { field: c, skills: x, forced: forcedMode, getForced: () => forcedMode, setMode: b });
+  const T = A$(l, { field: c, skills: x, minimap: f, forced: forcedMode, getForced: () => forcedMode, setMode: b });
   a.append(
     ...y.els.slice(0, 2),
     c,
@@ -2814,6 +2814,17 @@ function Pk(n, t, e, s) {
   const o = Se[n.heroId].skills[t],
     r = (f) => (typeof f === "number" ? f : f ? Nh(o, f, a) : 0);
   let l = r(i.base) + r(i.ad) * n.stats.ad + r(i.ap) * n.stats.ap + r(i.hp) * n.stats.maxHp;
+  if (n.heroId === "bighead") {
+    const hb = n.buffs && n.buffs.find((b) => b.id === "bighead_heat");
+    const heat = hb ? hb.stacks : 0;
+    if (t === "ult") {
+      const inst = Nh(o, "instantHeat", a) || 0;
+      const tot = Math.min(Se.bighead?.passive?.values?.maxHeat ?? 70, heat + inst);
+      l *= 1 + tot * (Nh(o, "heatDmgPct", a) || 0.025);
+    } else if (t === "s1") {
+      l *= heat >= 21 ? Nh(o, "thickDmgPct", a) || 1.6 : heat >= 11 ? Nh(o, "lightDmgPct", a) || 1.2 : Nh(o, "clearDmgPct", a) || 0.75;
+    }
+  }
   (e && i.missing && (l += r(i.missing) * Math.max(0, e.stats.maxHp - e.hp)),
     e && e.kind !== "hero" && (l *= i.nonHeroRatio));
   const c = Math.max(0, Math.min(i.hits, s ?? i.hits));
@@ -2871,4 +2882,4 @@ function t6(n, t, e = OG[n.heroId]) {
 const HG = 0.9,
   $G = 1.4,
   GG = 0.35;
-export { FG, E0, $a, Ck, Oa, BG, Pk, Nm, S1, t6, HG, $G, GG };
+export { FG, E0, $a, Ck, Oa, OG, BG, bi, ze, Gi, Pk, Nm, S1, t6, HG, $G, GG };

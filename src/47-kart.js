@@ -66,6 +66,21 @@ export function kartSpec(id) {
 export function heroKartId(heroId) {
   return (heroId && NATIVE_KART.get(heroId)) || null;
 }
+export function registerKartHero(spec) {
+  if (!spec || !spec.id) return;
+  const existing = BY_ID.get(spec.id);
+  const target = existing ? Object.assign(existing, spec) : { ...spec };
+  if (!existing) {
+    KART_SPECS.push(target);
+    BY_ID.set(target.id, target);
+    if (!target.summonOnly && !KART_IDS.includes(target.id)) KART_IDS.push(target.id);
+  }
+  if (target.native) {
+    const kit = target.kit || target.id;
+    NATIVE_KART.set(kit, target.id);
+    registerHeroAlias(kit, target.id);
+  }
+}
 
 const DATA = new Map();
 

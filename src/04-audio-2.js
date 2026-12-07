@@ -1027,7 +1027,8 @@ class TT {
   }
 }
 
-const ET = {
+const FX_SFX_MAP = {},
+  ET = {
     panyue: "atk_panyue_swing",
     chijin: "atk_chijin_swing",
     niumo: "atk_chijin_swing",
@@ -1664,8 +1665,15 @@ class DT {
   }
   onFx(t, e, s, i, a) {
     let o = `fx_${t.key}`;
+    if (Object.prototype.hasOwnProperty.call(FX_SFX_MAP, t.key)) {
+      if (FX_SFX_MAP[t.key] === !1) return;
+      o = FX_SFX_MAP[t.key];
+    }
     const r = t.unitId === s || t.targetId === s;
     switch (t.key) {
+      case "dungbeetle_poop_trail":
+      case "horseman_trample_step":
+        return;
       case "skeleton_invuln_burst":
         o = "fx_skeleton_invuln";
         break;
@@ -2580,4 +2588,4 @@ class Ee {
     (yield this.x, yield this.y);
   }
 }
-export { zT, G3, NT, Jy, FT, V3, P1, pr, Rr, pi, fi, Sr, Kc, h5, tv, ev, Fh, b0, UT, OT, BT, HT, $T, Cr, GT, VT, u5, mo, WT, jT, qT, XT, YT, KT, ZT, QT, JT, p5, m5, g5, cf, x5, y5, ph, v5, nM, t7, e7, R0, n7, s7, i7, sM, iM, a7, o7, aM, ff, df, b5, _5, dm, mh, co, w5, ti, r7, pu, Ns, og, Fo, mi, oM, rM, gh, W3, Fl, fo, Dr, j3, q3, xh, lM, cM, fM, dM, Gs, yh, vh, X3, Y3, hM, K3, Z3, l1, c1, f1, d1, M5, k5, S5, T5, E5, A5, R5, C5, L5, I5, P5, D5, z5, N5, F5, U5, O5, B5, H5, $5, G5, V5, W5, j5, q5, X5, Y5, K5, l7, c7, f7, d7, Ki, ri, Ul, D1, jn, ec, nv, h7, u7, p7, uM, m7, g7, x7, y7, Z5, Pi, sv, Uo, z1, Af, rg, Q5, C0, vn, v7, lg, zo, qn, Ee };
+export { zT, G3, NT, Jy, FT, V3, P1, pr, Rr, pi, fi, Sr, Kc, h5, tv, ev, Fh, b0, UT, OT, BT, HT, $T, Cr, GT, VT, u5, mo, WT, jT, qT, XT, YT, KT, ZT, QT, JT, p5, m5, g5, cf, x5, y5, ph, v5, nM, t7, e7, R0, n7, s7, i7, sM, iM, a7, o7, aM, ff, df, b5, _5, dm, mh, co, w5, ti, r7, pu, Ns, og, Fo, mi, oM, rM, gh, W3, Fl, fo, Dr, j3, q3, xh, lM, cM, fM, dM, Gs, yh, vh, X3, Y3, hM, K3, Z3, l1, c1, f1, d1, M5, k5, S5, T5, E5, A5, R5, C5, L5, I5, P5, D5, z5, N5, F5, U5, O5, B5, H5, $5, G5, V5, W5, j5, q5, X5, Y5, K5, l7, c7, f7, d7, Ki, ri, Ul, D1, jn, ec, nv, h7, u7, p7, uM, m7, g7, x7, y7, Z5, Pi, sv, Uo, z1, Af, rg, Q5, C0, vn, v7, lg, zo, qn, Ee, ET, AT, RT, CT, FX_SFX_MAP };

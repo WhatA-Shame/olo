@@ -32,8 +32,9 @@ python -m http.server 8787     # 或双击 start.cmd
 olo/
 ├─ play.html                   快捷入口，跳到 dist/index.html
 ├─ modular/index.html          模块版入口（开发调试用，需服务器）
-├─ dist/index.html             构建产物（2.6 MB），双击即玩
-├─ src/                        ★ 源码：44 个 ES 模块 + entry.js（约 8.7 万行）
+├─ dist/index.html             构建产物（8.2 MB），双击即玩
+├─ src/                        ★ 源码：62 个 ES 模块 + entry.js
+│  └─ heroes/                  ★ 单文件英雄（新英雄只加这里，自动接入全游戏）
 ├─ _recover/
 │  ├─ game.bundle.js           最初从线上副本抓取的压缩代码（1.96 MB，仅作溯源）
 │  └─ game.pretty.js           格式化后的可读单文件（8.5 万行，拆分与回溯都以它为准）
@@ -42,6 +43,7 @@ olo/
 │  ├─ split.mjs                依赖排序 + 切分为模块（可重复执行）
 │  ├─ scc.mjs                  依赖图强连通分量统计
 │  ├─ herocheck.mjs            一键验证某个英雄：起服务器+无头浏览器、选将、放技能、查异常
+│  ├─ hero-stats.mjs           英雄数值速查：列出全部编号，或查单个英雄当前生效数值
 │  ├─ design-editor.mjs        设计表编辑服务器：点「保存」原地写回 docs/hero-design.html
 │  ├─ design-doc.mjs           生成设计表（读 .kart/art.json 里的图标、.kart/portraits 里的风格化头像）
 │  ├─ heroart.mjs              烘英雄立绘 + 抓技能/Buff 图标 → dist/images/hero/、.kart/art.json
@@ -51,7 +53,7 @@ olo/
 │  ├─ uikit.mjs                抓取原版 UI 快照（15 个页面，含图鉴、对局 HUD/商店/战况/结算与 3D 质感参考）→ docs/ui-kit.html
 │  └─ build.mjs                用 esbuild 把 src/ 重新打包成 dist/index.html
 ├─ docs/
-│  ├─ ADD-HERO.md              新增英雄手册（接入点清单 + 五个坑）
+│  ├─ ADD-HERO.md              新增英雄手册（单文件英雄架子 + 接入点清单 + 坑）
 │  ├─ hero-design.html         英雄设计表（28 名英雄的定位矩阵 / 技能预设 / Buff / 属性公式，可直接编辑）
 │  ├─ hero-codex-text.html     英雄图鉴纯文本版：全部英雄的属性、成长、技能与数值，供外部评审
 │  ├─ ui-kit.html              UI 快照（菜单 4 页 / 图鉴 6 页 / 对局内 4 页 / 3D 参考），供外部美化后回灌

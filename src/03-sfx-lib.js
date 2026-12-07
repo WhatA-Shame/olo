@@ -62,6 +62,8 @@ const mkSquish = (cat, desc, f0, f1, loud = -14, len = 0.24) =>
     { loud, len, gap: 0.06, prio: 1, rev: 0.12 },
   );
 
+export { At, mkHit, mkWhoosh, mkChime, mkBoom, mkSquish };
+
 export const SFX_LIB = {
   // ── 通用英雄跑动脚步 ───────────────────────────────────────────────
   hero_footstep: At(
@@ -201,4 +203,28 @@ export const SFX_LIB = {
   fx_dungbeetle_dig_dash: mkSquish('技能特效', '史太郎·扒拉拉坨拱地短冲', 220, 110, -12, 0.24),
   fx_dungbeetle_ult_start: mkBoom('技能特效', '史太郎·巨型粪球碾压发动', 165, 48, 1250, -9, 0.46, 2.5),
   fx_dungbeetle_ult_boom: mkBoom('技能特效', '史太郎·巨球砸碎四处炸粪', 145, 32, 1350, -8, 0.56, 2.9),
+  fx_dungbeetle_poop_trail: mkSquish('技能特效', '史太郎·巨球碾地粑粑轨迹', 150, 95, -22, 0.14),
+  // ── 弹簧鞋专属弹簧起跳与落地音效 ──────────────────────────────
+  fx_spring_shoes_jump: At(
+    '装备特效',
+    '弹簧鞋·嘎嘣弹跳起飞',
+    (n) => {
+      const t = n.drive(1.5);
+      n.osc({ w: 'triangle', f: 165, f1: 590, ft: 0.19, a: 0.003, d: 0.25, g: 0.72, to: t });
+      n.osc({ w: 'sine', f: 310, f1: 760, ft: 0.16, a: 0.012, d: 0.22, g: 0.44, to: t });
+      n.ring(420, [1, 1.48, 2.02], { a: 0.004, d: 0.2, g: 0.28, to: t });
+    },
+    { loud: -11, len: 0.28, gap: 0.06, prio: 2, rev: 0.14 },
+  ),
+  fx_spring_shoes_land: At(
+    '装备特效',
+    '弹簧鞋·回弹落地嗡响',
+    (n) => {
+      const t = n.drive(1.4);
+      n.osc({ w: 'triangle', f: 340, f1: 150, ft: 0.11, a: 0.002, d: 0.17, g: 0.56, to: t });
+      n.osc({ w: 'sine', f: 190, f1: 295, ft: 0.14, a: 0.05, d: 0.16, g: 0.34, to: t });
+      n.noise({ k: 'pink', flt: 'bandpass', fc: 920, Q: 1.5, a: 0.002, d: 0.09, g: 0.3, to: t });
+    },
+    { loud: -13, len: 0.22, gap: 0.06, prio: 1, rev: 0.12 },
+  ),
 };

@@ -2,8 +2,15 @@
 
 ## 项目
 星陨战纪 Starfall —— 网页 5v5 MOBA（Three.js + WebAudio，程序化美术音效）。`G:/github/olo`。
-`src/`（60 个 ES 模块，esbuild 打包）、`modular/index.html`（壳）、`dist/`（产物）、
+`src/`（62 个 ES 模块，esbuild 打包）、`modular/index.html`（壳）、`dist/`（产物，约 8.2 MB）、
 `kart/` + `images/`（源资源，`build.mjs` 同步进 dist）、`tools/`。
+
+## 英雄系统（12-07 起的架子）
+- 新英雄只写 `src/heroes/<id>.js`，在 `heroes/index.js` 加一行 import。`registerHero(spec)` 一把挂完
+  数值/技能/特效/音效/图标/出装/界面/AI，并自动 `kr.push(id)`（名单、选将、图鉴都自动多一个）。
+- 调数值只改 `src/hero-balance.js` 的 `HERO_BALANCE`（就地深合并，保留引用，启动即应用），别翻老数据文件。
+- `heroes/_template.js` 是骨架；`docs/ADD-HERO.md` 是手册。首个单文件英雄：`bighead`（漂浮大脑袋）。
+- `tools/hero-stats.mjs [id]` 速查当前生效数值；Windows 上动态 import 必须 `pathToFileURL`。
 
 ## 用户偏好
 - 中文；后台任务静音、少占用；看渲染结果用一次性 `chrome --headless --screenshot`，别开长驻 CDP；
@@ -54,7 +61,7 @@
 ## 设计表 / UI Kit
 - `docs/hero-design.html` 由 `tools/design-doc.mjs` 生成，**但仓库里那份被手改过**（实机技能文案）：
   重跑生成器会覆盖掉，改前先确认。
-- `docs/ui-kit.html` 由 `tools/uikit.mjs` 抓原版 CSS + 真实 DOM 生成，四页可切换，供外部美化后回灌。
+- `docs/ui-kit.html` 由 `tools/uikit.mjs` 抓原版 CSS + 真实 DOM 生成，15 页可切换（菜单 4 / 图鉴 6 / 对局内 4 / 3D 参考），供外部美化后回灌。
 - `tools/verify-assets.mjs` 依赖根目录 `node_modules`（vite），没装会 ERR_MODULE_NOT_FOUND。
 
 ## Git

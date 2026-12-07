@@ -13,7 +13,7 @@ import { K6, Qd, Xm, Y6, Z6, eo, rn, ui, v0, va, wS, yn, yr } from './01-audio.j
 import { Nh, Se, ea, eh, f5, lm } from './02-data.js';
 import { xo } from './18-core.js';
 import { Yh, ln } from './33-data-2.js';
-import { $f, Gf, Sk, Tk, zm } from './39-ui-7.js';
+import { $f, Gf, Sk, Tk, zm, getHeroItemCost } from './39-ui-7.js';
 import { $a, Ck } from './40-ui-8.js';
 import { Fk, iy } from './41-ai.js';
 import { BV, Bm, CV, F3, G0, HV, Hl, Jh, Kk, LV, M6, N3, Oi, Ok, Qh, Ss, Ui, Wk, Xk, ZV, Zo, aW, cW, cy, dy, em, eu, fy, gW, h6, hy, iu, jk, ly, mW, oW, pW, pe, py, ry, tW, tu, uW, uy } from './42-ai-2.js';
@@ -161,6 +161,9 @@ function _o(n, t) {
       case "dungbeetle_pushing":
         pe.movePct += d.value;
         break;
+      case "dungbeetle_pickup_slow":
+        d.value > pe.slow && (pe.slow = d.value);
+        break;
       case "dungbeetle_ult":
         pe.movePct += d.value;
         pe.slowResist = 1;
@@ -171,6 +174,11 @@ function _o(n, t) {
       case "star_blessing":
         i = !0;
         break;
+      default: {
+        const _bfn = HERO_BUFF_STATS.get(d.id);
+        if (_bfn) _bfn(d, pe, t);
+        break;
+      }
     }
   }
   if (t.kind === "hero") {
@@ -848,7 +856,8 @@ function FW(n, t) {
 
 function my(n, t) {
   const e = t.team ?? t.owner.team,
-    s = tS(n, t.visual, t.owner, t.from, e),
+    from = t.from ?? t.pos ?? t.owner.pos,
+    s = tS(n, t.visual, t.owner, from, e),
     i = Math.hypot(t.dir.x, t.dir.y);
   return (
     i > 1e-6
@@ -858,7 +867,7 @@ function my(n, t) {
     (s.radius = t.radius),
     (s.maxRange = t.range),
     (s.pierce = t.pierce === !0),
-    (s.filter = t.filter ?? null),
+    (s.filter = t.filter ?? t.hit ?? null),
     (s.onHit = t.onHit ?? null),
     (s.onEnd = t.onEnd ?? null),
     s
@@ -1654,7 +1663,8 @@ function Gm(n, t, e, s, i) {
 }
 
 const lj = new Set(["stun", "airborne", "root", "silence", "xuesong_lifted"]),
-  Vm = new Set(["slow", "haste", "attack_speed", "frost_insight", "star_blessing", "scallion_shred", "maggot_aura", "horseman_charge", "horseman_trample", "cow_gains", "cow_exhaust", "cow_giant", "monkey_ult", "monkey_stick_len", "item_armor_shred", "item_mr_shred", "item_vamp_stack", "item_shield_buff", "doll_overclock", "doll_mega_overdrive", "skeleton_arm_buff", "skeleton_head_roll", "skeleton_no_arm", "skeleton_no_leg", "skate_rush", "dungbeetle_pushing", "dungbeetle_ult"]),
+  HERO_BUFF_STATS = new Map(),
+  Vm = new Set(["slow", "haste", "attack_speed", "frost_insight", "star_blessing", "scallion_shred", "maggot_aura", "horseman_charge", "horseman_trample", "cow_gains", "cow_exhaust", "cow_giant", "monkey_ult", "monkey_stick_len", "item_armor_shred", "item_mr_shred", "item_vamp_stack", "item_shield_buff", "doll_overclock", "doll_mega_overdrive", "skeleton_arm_buff", "skeleton_head_roll", "skeleton_no_arm", "skeleton_no_leg", "skate_rush", "dungbeetle_pushing", "dungbeetle_pickup_slow", "dungbeetle_ult"]),
   cj = new Set(["chijin_spin"]);
 
 function iS(n, t) {
@@ -2180,7 +2190,8 @@ function cS(n, t, e, s = !1) {
   // 消耗品：只能在泉水买，优先放进第 7 格（G 键专属消耗品格），满格才顺延到前 6 格。
   if (i.category === "consumable") {
     if (!isHeroInFountain(n, t)) return Do(n, t, "fountain", s);
-    if (t.gold < i.cost) return Do(n, t, "gold", s);
+    const consCost = getHeroItemCost(t, i);
+    if (t.gold < consCost) return Do(n, t, "gold", s);
     const maxS = i.stack ?? 1;
     let slot = -1;
     for (let idx = 0; idx < CONSUMABLE_ORDER.length; idx++) {
@@ -2202,7 +2213,7 @@ function cS(n, t, e, s = !1) {
     }
     if (slot < 0) return Do(n, t, "full", s);
     return (
-      (t.gold -= i.cost),
+      (t.gold -= consCost),
       (a[slot] = e),
       (t.rt.itemN[slot] = fresh ? 1 : (t.rt.itemN[slot] || 1) + 1),
       (t.rt.itemCd[slot] = 0),
@@ -2213,9 +2224,10 @@ function cS(n, t, e, s = !1) {
     );
   }
   // 合成优先：组件凑齐就吃掉组件、只付差价（仅限前 6 个普通装备格）
-  const comb = Sk(t, e);
+  const comb = Sk(t, e),
+    itemBaseCost = getHeroItemCost(t, i);
   if (comb) {
-    const price = Math.max(0, i.cost - comb.value);
+    const price = Math.max(0, itemBaseCost - comb.value);
     if (t.gold < price) return Do(n, t, "gold", s);
     t.gold -= price;
     for (const k of comb.slots) a[k] = null;
@@ -2232,14 +2244,14 @@ function cS(n, t, e, s = !1) {
       !0
     );
   }
-  let o = i.cost,
+  let o = itemBaseCost,
     r = -1;
   if (i.category === "boots") {
     const l = a.findIndex((c, idx) => idx < CONSUMABLE_SLOT && c !== null && ln[c].category === "boots");
     if (l >= 0) {
       const c = ln[a[l]];
       if (i.tier === 1 || c.id === i.id) return Do(n, t, "full", s);
-      ((r = l), (o -= Math.floor(c.cost * Yh)));
+      ((r = l), (o -= Math.floor(getHeroItemCost(t, c) * Yh)));
     }
   }
   return (
@@ -2265,7 +2277,7 @@ function bj(n, t, e) {
   // 消耗品一次卖光这一格里的全部个数，按个数退款
   const cnt = Math.max(1, t.rt.itemN[e] ?? 0);
   return s
-    ? ((t.gold += Math.floor(ln[s].cost * Yh) * cnt),
+    ? ((t.gold += Math.floor(getHeroItemCost(t, ln[s]) * Yh) * cnt),
       (t.items[e] = null),
       (t.rt.itemCd[e] = 0),
       (t.rt.itemN[e] = 0),
@@ -2295,6 +2307,7 @@ function useItemActive(n, t, e) {
   // 金身和净化可以在被控时按出来（那正是它们的用途），别的主动被控就按不了
   if (act.kind !== "stasis" && act.kind !== "cleanse" && (o.stunned || o.silenced)) return Do(n, t, "disabled", !1);
   if (o.dash !== null) return Do(n, t, "disabled", !1);
+  if ((act.kind === "spring_jump" || act.kind === "skate_rush") && t.inCombat) return Do(n, t, "combat", !1);
   if ((act.kind === "spring_jump" || act.kind === "skate_rush") && (o.rooted || Ba(t, "dungbeetle_pushing") || Ba(t, "dungbeetle_ult"))) return Do(n, t, "disabled", !1);
   o.itemCd[s] = act.cd;
   switch (act.kind) {
@@ -2345,10 +2358,10 @@ function useItemActive(n, t, e) {
         toY = here.y + dy * range,
         jumpDur = 0.34;
       eu(n, t, "leap", jumpDur, !0);
-      n.fx("buff_gain", here, t.team, { unitId: t.id });
+      n.fx("spring_shoes_jump", here, t.team, { unitId: t.id, dir: { x: dx, y: dy } });
       fW(n, t, toX, toY, jumpDur, () => {
         t.alive &&
-          n.fx("flash", t.pos, t.team, {
+          n.fx("spring_shoes_land", t.pos, t.team, {
             unitId: t.id,
             from: here,
             to: { x: t.pos.x, y: t.pos.y },
@@ -3668,4 +3681,9 @@ Oi("panyue", "s2", {
       (wo(n, o, a, "magic"), tr(t, o, n.val("slow"), n.val("slowDur"), e, "panyue_s2"));
   },
 });
-export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf };
+function registerBuffStat(buffId, fn) {
+  if (!buffId || typeof fn !== "function") return;
+  Vm.add(buffId);
+  HERO_BUFF_STATS.set(buffId, fn);
+}
+export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat };

@@ -1186,6 +1186,10 @@ function qM(n, t, e) {
   const w = (L, B) => {
     const G = s.rig,
       q = o(L);
+    if (b && b.range >= 24) {
+      (G.setReach(null), G.setPointerReach(null));
+      return;
+    }
     if (b && b.pointer && b.kind === "position" && q && q.alive) {
       (G.setReach(null),
         k.set(b.pos.x, 0, b.pos.y).project(s.rig.camera),
@@ -1224,11 +1228,26 @@ function qM(n, t, e) {
         }
       }
       ((T = G > 0), s.rig.setTallFocus(G));
-      // 杯杯菇大招蓄力/滞空：镜头拉远并把焦点挪到「人—落点」中间，全图跳也看得见落点
+      // 超远程/全图技能瞄准 & 杯杯菇大招飞行：拉远镜头并跟进瞄准方向或落点
       const mu = B && B.alive ? B.rt?.mushUlt : null;
       if (mu && L.time < mu.until) {
         const et = Math.min(1, Math.hypot(mu.x - mu.fromX, mu.y - mu.fromY) / 55);
         (s.rig.setZoom(1 + 0.9 * et), s.rig.setUltPeek((mu.fromX + mu.x) * 0.5, (mu.fromY + mu.y) * 0.5));
+      } else if (b && !b.cancel && b.range >= 24 && B && B.alive) {
+        if (b.kind === "position") {
+          if (!b.pointer) {
+            (s.rig.setZoom(1.85), s.rig.setUltPeek(b.pos.x, b.pos.y));
+          } else {
+            (s.rig.setZoom(2.1), s.rig.setUltPeek(null));
+          }
+        } else if (b.kind === "direction") {
+          const dx = b.dir ? b.dir.x : Math.cos(B.facing),
+            dy = b.dir ? b.dir.y : Math.sin(B.facing),
+            lead = Math.min(20, b.range * 0.42);
+          (s.rig.setZoom(1.65), s.rig.setUltPeek(B.pos.x + dx * lead, B.pos.y + dy * lead));
+        } else {
+          (s.rig.setZoom(1.5), s.rig.setUltPeek(null));
+        }
       } else {
         (s.rig.setZoom(1), s.rig.setUltPeek(null));
       }

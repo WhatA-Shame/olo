@@ -650,6 +650,8 @@ function nV(n, t) {
   const e = n.me,
     s = ye(e.pos, t.pos),
     i = t.hp / t.stats.maxHp;
+  const _ai = HERO_AI_HOOKS.get(n.heroId);
+  if (_ai?.fight) return !!_ai.fight(n, t, { me: e, dist: s, hpRatio: i });
   switch (n.heroId) {
     case "panyue": {
       if (wn(n, "ult") && s <= 13 && s > 3) {
@@ -1440,6 +1442,8 @@ function sV(n, t) {
     s = ye(e.pos, t.pos),
     i = (t.hp + t.shield) * 1.08,
     a = (o, r) => wn(n, o) && Nm(e, o, t, r) >= i;
+  const _ai = HERO_AI_HOOKS.get(n.heroId);
+  if (_ai?.lethal) return !!_ai.lethal(n, t, { me: e, dist: s, need: i, canKill: a });
   switch (n.heroId) {
     case "panyue":
       if (s <= 9.4 && a("s1")) {
@@ -1576,6 +1580,8 @@ function sV(n, t) {
 function Uk(n, t) {
   const e = n.me,
     s = ye(e.pos, t.pos);
+  const _ai = HERO_AI_HOOKS.get(n.heroId);
+  if (_ai?.poke) return !!_ai.poke(n, t, { me: e, dist: s });
   switch (n.heroId) {
     case "panyue":
       return wn(n, "s2") && s <= 4 + t.radius && x0(n, "s2") >= se.pokeMana ? (n.act.castSelf("s2"), !0) : !1;
@@ -1747,6 +1753,8 @@ function oy(n, t, e) {
     a = e ? 1 : 3,
     o = (l) => wn(n, l) && x0(n, l) >= i,
     r = t[0];
+  const _ai = HERO_AI_HOOKS.get(n.heroId);
+  if (_ai?.clear) return !!_ai.clear(n, t, e, { me: s, manaFloor: i, minCnt: a, canCast: o, first: r });
   switch (n.heroId) {
     case "panyue": {
       if (!o("s2")) return !1;
@@ -1936,6 +1944,8 @@ function Kd(n, t, e, s, i) {
 function a6(n, t, e) {
   const s = n.nearFoe,
     i = s !== null && n.nearFoeD < 7;
+  const _ai = HERO_AI_HOOKS.get(n.heroId);
+  if (_ai?.flee) return !!_ai.flee(n, t, e, { nearFoe: s, threatened: i });
   switch (n.heroId) {
     case "panyue":
       if (i && wn(n, "s2", !0) && n.nearFoeD < 4.5) return (n.act.castSelf("s2"), !0);
@@ -2189,11 +2199,13 @@ function aV(n, t, e) {
 }
 
 function oV(n, t, e) {
-  const pbAggressive =
+  const _ai = HERO_AI_HOOKS.get(n.heroId),
+    pbAggressive =
       n.heroId === "paperboy" && n.nearFoe !== null && n.nearFoeD <= 8.4 && (n.adv >= 0.52 || e5(n.me, "paperboy_effigy_ready")),
     nmBully =
       n.heroId === "niumo" && n.nearFoe !== null && n.nearFoeD <= 6.8 && n.adv >= 0.72 && !e5(n.me, "niumo_march"),
-    bully = pbAggressive || nmBully;
+    aiBully = !!(_ai?.bully && _ai.bully(n)),
+    bully = pbAggressive || nmBully || aiBully;
   if (
     n.foes.length === 0 ||
     (!bully && n.adv < se.advPoke) ||
@@ -2202,12 +2214,13 @@ function oV(n, t, e) {
   )
     return !1;
   const s = n.me,
-    i = n.v;
+    i = n.v,
+    maxPokeR = _ai?.pokeRange ? (typeof _ai.pokeRange === "function" ? _ai.pokeRange(n) : _ai.pokeRange) : 13.5;
   let a = null,
     o = 1 / 0;
   for (const f of n.foes) {
     const d = ye(s.pos, f.pos);
-    if (d > 13.5) continue;
+    if (d > maxPokeR) continue;
     const h = f.hp / f.stats.maxHp + d * 0.03;
     h < o && ((o = h), (a = f));
   }
@@ -3899,4 +3912,12 @@ function magnetHandleSky(n) {
   return !1;
 }
 
-export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky };
+const HERO_AI_HOOKS = new Map();
+function registerHeroAi(heroId, hooks) {
+  HERO_AI_HOOKS.set(heroId, hooks);
+}
+function getHeroAi(heroId) {
+  return HERO_AI_HOOKS.get(heroId) || null;
+}
+
+export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky };

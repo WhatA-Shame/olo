@@ -2118,6 +2118,19 @@ function maggotUpdatePoops(sim, dt) {
           }
         }
       }
+    } else if (p.state === "draining") {
+      p.animT = Math.min(1, p.animT + dt / Math.max(0.1, p.animDur || 2));
+      const k = p.animT,
+        caster = sim.byId.get(p.drainOwnerId);
+      if (caster && caster.alive) {
+        p.pos.x = p.startX + (caster.pos.x - p.startX) * k * 0.55;
+        p.pos.y = p.startY + (caster.pos.y - p.startY) * k * 0.55;
+      }
+      if (p.zone) {
+        p.zone.pos.x = p.pos.x;
+        p.zone.pos.y = p.pos.y;
+        p.zone.radius = Math.max(0.06, p.radius * (1 - k * 0.94));
+      }
     }
   }
   needCheckOwner && maggotTryStartMerges(sim, needCheckOwner);
@@ -6805,7 +6818,7 @@ Oi("skeleton", "ult", {
 const dbP = Se.dungbeetle.passive.values;
 
 function dbTierThresholds(owner) {
-  const maxHp = Math.max(200, owner?.stats?.maxHp || 3650),
+  const maxHp = Math.max(200, owner?.stats?.maxHp || 3100),
     t1 = Math.round(maxHp * dbP.t1HpPct),
     t2 = Math.round(t1 * dbP.t2HpMult),
     t3 = Math.round(t2 * dbP.t3HpMult),
@@ -6814,7 +6827,7 @@ function dbTierThresholds(owner) {
 }
 
 function dbRadiusForTier(tier) {
-  return tier >= 4 ? 1.68 : tier === 3 ? 1.34 : tier === 2 ? 1.04 : 0.78;
+  return tier >= 4 ? 3.36 : tier === 3 ? 2.3 : tier === 2 ? 1.45 : 0.78;
 }
 
 function dbMsForTier(tier) {
@@ -6822,12 +6835,20 @@ function dbMsForTier(tier) {
 }
 
 function dbTurnForTier(tier) {
-  return tier >= 4 ? dbP.t4TurnRate : tier === 3 ? dbP.t3TurnRate : tier === 2 ? dbP.t2TurnRate : 0;
+  return tier >= 4
+    ? dbP.t4TurnRate
+    : tier === 3
+      ? dbP.t3TurnRate
+      : tier === 2
+        ? dbP.t2TurnRate
+        : tier === 1
+          ? dbP.t1TurnRate
+          : 0;
 }
 
 function dbScaleForHp(owner, hp) {
   const th = dbTierThresholds(owner),
-    sc = [0.72, 0.88, 1.18, 1.54, 2.02],
+    sc = [0.72, 0.88, 1.65, 2.68, 4.04],
     v = Math.max(0, hp);
   for (let i = 1; i <= 4; i++) {
     if (v <= th[i]) {
@@ -6837,6 +6858,32 @@ function dbScaleForHp(owner, hp) {
     }
   }
   return sc[4];
+}
+
+function dbHasHardCc(u, ignoreDigRoot = !1) {
+  if (!u || !u.alive) return !0;
+  if (u.rt.stunned || u.rt.silenced || u.rt.airborne) return !0;
+  if (u.rt.dash && u.rt.dash.kind === "forced") return !0;
+  if (Ba(u, "fear") || Ba(u, "charm") || Ba(u, "taunt")) return !0;
+  if (!ignoreDigRoot && u.rt.rooted) return !0;
+  if (ignoreDigRoot && u.buffs) {
+    for (let i = 0; i < u.buffs.length; i++) {
+      const id = u.buffs[i].id;
+      if (id === "root" || id === "snare" || id === "stun" || id === "airborne" || id === "silence" || id === "xuesong_lifted" || id === "magnet_ult_victim" || id === "dungbeetle_swallowed") {
+        return !0;
+      }
+    }
+  }
+  return !1;
+}
+
+function dbRearPos(sim, owner, ball) {
+  const rearOff = dbExactRearOff(ball?.summon?.dbTargetScale || owner.h?._dbPushScale || 0.88),
+    rx = owner.pos.x - Math.cos(owner.facing) * rearOff,
+    ry = owner.pos.y - Math.sin(owner.facing) * rearOff,
+    out = { x: rx, y: ry };
+  sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(rx, ry, owner.rt.navR || 0.72, out, 5));
+  return out;
 }
 
 function dbPushBall(sim, owner) {
@@ -6864,7 +6911,7 @@ function dbSetObstacle(sim, u, on) {
   }
   if (on && u.alive) {
     const obsId = `db_ball_${u.id}`;
-    sim.nav.addObstacle(obsId, u.pos.x, u.pos.y, Math.max(0.65, u.radius * 0.9), "poop");
+    sim.nav.addObstacle(obsId, u.pos.x, u.pos.y, Math.max(0.65, Math.min(2.6, u.radius * 0.85)), "poop");
     sm.obsId = obsId;
   }
 }
@@ -6883,9 +6930,32 @@ function dbDropPoops(sim, owner, pos, count) {
   const baseAng = owner.facing || 0;
   for (let k = 0; k < n; k++) {
     const ang = baseAng + (k * Math.PI * 2) / n,
-      r = n === 1 ? 0.65 : 1.55,
+      r = n === 1 ? 0.65 : 1.75,
       pPos = { x: pos.x + Math.cos(ang) * r, y: pos.y + Math.sin(ang) * r };
     dbSpawnFreshPoop(sim, owner, pPos, 0.55);
+  }
+}
+
+function dbCancelDig(sim, owner, refund = !0) {
+  const dg = owner?.h?._dbDig;
+  owner && (owner.h._dbDig = null);
+  if (dg?.poopRef && !dg.poopRef.removed && dg.poopRef.state === "draining") {
+    const p = dg.poopRef;
+    p.state = "idle";
+    p.pos.x = p.startX;
+    p.pos.y = p.startY;
+    if (p.zone) {
+      p.zone.pos.x = p.pos.x;
+      p.zone.pos.y = p.pos.y;
+      p.zone.radius = p.radius;
+    }
+    maggotSetObs(sim, p, !0);
+  }
+  if (owner) {
+    Ba(owner, "dungbeetle_dig") && Va(sim, owner, "dungbeetle_dig");
+    owner.chargeBar = null;
+    if (refund && owner.skills?.s1) owner.skills.s1.cd = Math.min(owner.skills.s1.cd || 0, 2.5);
+    _o(sim, owner);
   }
 }
 
@@ -6941,6 +7011,11 @@ function dbSetBallTierBuff(sim, owner, tier) {
 function dbClearPushingState(sim, owner, keepTierBuff = !1) {
   if (!owner) return;
   owner.h._dbPushBallId = -1;
+  owner.h._dbRearOff = 0;
+  owner.h._dbPushScale = 0.88;
+  owner.h._dbIdleT = 0;
+  owner.h._dbPerched = !1;
+  owner.h._dbWallStuckT = 0;
   Ba(owner, "dungbeetle_pushing") && Va(sim, owner, "dungbeetle_pushing");
   if (!keepTierBuff) dbSetBallTierBuff(sim, owner, 0);
   if (!Ba(owner, "dungbeetle_ult")) owner.rt.dbTurnRate = 0;
@@ -6982,13 +7057,16 @@ function dbSyncTierFromHp(sim, owner, u) {
   if (dropped > 0) {
     u.stats.maxHp = Math.max(u.hp, th[tier]);
     dbDropPoops(sim, owner, u.pos, dropped);
-    ds(sim, "dungbeetle_ball_hit", u.pos, u.team, { unitId: owner.id, radius: 1.5 });
+    ds(sim, "dungbeetle_ball_hit", u.pos, u.team, { unitId: owner.id, radius: 1.6 });
   }
   const changed = tier !== sm.dbTier;
   sm.dbTier = tier;
   sm.dbSize = tier;
   sm.dbTargetScale = dbScaleForHp(owner, u.hp);
   u.radius = dbRadiusForTier(tier);
+  if (sm.dbPhase === "pushed" && owner.h._dbPushBallId === u.id) {
+    owner.h._dbRearOff = dbExactRearOff(sm.dbTargetScale);
+  }
   if (changed) {
     if (sm.dbPhase === "pushed" && owner.h._dbPushBallId === u.id) {
       dbApplyPushingBuffs(sim, owner, tier);
@@ -6999,32 +7077,64 @@ function dbSyncTierFromHp(sim, owner, u) {
   }
 }
 
-function dbAdoptBall(sim, owner, ball) {
+function dbAdoptBall(sim, owner, ball, isPickup = !1) {
   if (!owner || !owner.alive || !ball || !ball.alive || !ball.summon?.dbBall) return;
   const sm = ball.summon;
   dbSetObstacle(sim, ball, !1);
+  if (isPickup) {
+    const dx = ball.pos.x - owner.pos.x,
+      dy0 = ball.pos.y - owner.pos.y;
+    if (Math.hypot(dx, dy0) > 0.08) owner.facing = Math.atan2(dy0, dx);
+    // 粪球成为操控与视觉中心，主体直接定在球心，虫体自然留在球后推球
+    owner.pos.x = ball.pos.x;
+    owner.pos.y = ball.pos.y;
+    owner.prevPos.x = ball.pos.x;
+    owner.prevPos.y = ball.pos.y;
+    Wn(sim, owner, "dungbeetle_pickup_slow", {
+      duration: dbP.pickupSlowDur || 3.0,
+      value: dbP.pickupSlow || 0.7,
+      sourceId: owner.id,
+      key: "dungbeetle_pickup_slow",
+      merge: "replace",
+    });
+  }
   sm.dbPhase = "pushed";
   sm.dbMoving = !1;
   sm.growAcc = 0;
   owner.h._dbPushBallId = ball.id;
-  if (Ba(owner, "dungbeetle_dig")) {
-    Va(sim, owner, "dungbeetle_dig");
-    owner.h._dbDig = null;
-  }
+  owner.h._dbPushScale = sm.dbTargetScale || 0.88;
+  owner.h._dbRearOff = dbExactRearOff(owner.h._dbPushScale);
+  owner.h._dbIdleT = 0;
+  owner.h._dbPerched = !1;
+  owner.h._dbWallStuckT = 0;
+  owner.h._dbWallGraceUntil = sim.state.time + 3.0;
+  owner.h._dbTrailAcc = 0;
+  owner.h._dbPrevX = owner.pos.x;
+  owner.h._dbPrevY = owner.pos.y;
+  if (Ba(owner, "dungbeetle_dig")) dbCancelDig(sim, owner, !1);
   dbSyncTierFromHp(sim, owner, ball);
   dbApplyPushingBuffs(sim, owner, sm.dbTier);
   if (owner.skills?.s1) owner.skills.s1.cd = Math.min(owner.skills.s1.cd, 0.35);
 }
 
-function dbParkBall(sim, owner, ball) {
+function dbParkBall(sim, owner, ball, lockSec = dbP.dropLockSec || 1.0, moveOwnerToRear = !0) {
   if (!ball || !ball.alive || !ball.summon?.dbBall) return;
   const sm = ball.summon;
   sm.dbPhase = "parked";
   sm.dbMoving = !1;
-  sm.pickupAfter = sim.state.time + 0.45;
+  sm.pickupAfter = sim.state.time + Math.max(0.45, lockSec);
   sm.expiresAt = 1e9;
   dbSetObstacle(sim, ball, !0);
   if (owner && owner.h._dbPushBallId === ball.id) {
+    if (moveOwnerToRear && owner.alive) {
+      const rp = dbRearPos(sim, owner, ball);
+      owner.pos.x = rp.x;
+      owner.pos.y = rp.y;
+      owner.prevPos.x = rp.x;
+      owner.prevPos.y = rp.y;
+      owner.h._dbPrevX = rp.x;
+      owner.h._dbPrevY = rp.y;
+    }
     dbClearPushingState(sim, owner, !1);
   }
 }
@@ -7107,7 +7217,7 @@ function dbReleaseSwallowed(sim, swallowedSet, pos) {
     _o(sim, v);
     if (v.alive) {
       const ang = (i * Math.PI * 2) / Math.max(1, ids.length),
-        r = ids.length === 1 ? 0.5 : 1.15,
+        r = ids.length === 1 ? 0.55 : 1.35,
         dst = { x: pos.x + Math.cos(ang) * r, y: pos.y + Math.sin(ang) * r };
       sim.nav.nearestFree(dst.x, dst.y, v.rt.navR, dst, 6);
       v.pos.x = dst.x;
@@ -7129,11 +7239,12 @@ function dbExplodeBall(sim, owner, pos, tier, ballHp, lv, slot, swallowedSet) {
     ballR = Nh(def, "ballHpRatio", safeLv),
     tierMult = slot === "ult" ? 0.85 + tier * 0.12 : 0.78 + tier * 0.14,
     dmg = (base + owner.stats.ad * adR + owner.stats.maxHp * hpR + ballHp * ballR) * tierMult,
-    rad = Nh(def, "boomRadius", safeLv) + (tier - 1) * 0.45,
+    rad = Nh(def, "boomRadius", safeLv) + (tier - 1) * 0.65,
     knockDur = Nh(def, "knockDur", safeLv) + (tier - 1) * 0.14;
   ds(sim, tier >= 4 || slot === "ult" ? "dungbeetle_ult_boom" : "dungbeetle_ball_slam", pos, owner.team, {
     unitId: owner.id,
     radius: rad,
+    tier,
   });
   const hitSet = new Set(),
     targets = Pr(sim, pos, rad, ia(owner.team));
@@ -7143,7 +7254,10 @@ function dbExplodeBall(sim, owner, pos, tier, ballHp, lv, slot, swallowedSet) {
     if (!foe || !foe.alive || hitSet.has(foe.id)) continue;
     hitSet.add(foe.id);
     zh(sim, owner, foe, dmg, "physical", slot);
-    foe.alive && yS(sim, foe, knockDur, owner);
+    if (foe.alive) {
+      if (slot === "s1" && tier <= 1) tr(sim, foe, 0.35, 1.8, owner, "dungbeetle_ball_slow");
+      else yS(sim, foe, knockDur, owner);
+    }
   }
   dbDropPoops(sim, owner, pos, tier);
 }
@@ -7152,7 +7266,9 @@ function dbStartS1Cd(owner) {
   if (!owner?.skills?.s1) return;
   const s1 = owner.skills.s1,
     def = Se.dungbeetle.skills.s1,
-    cdMax = owner.h._dbS1CdMax || Nh(def, "cooldown", Math.max(1, s1.level || 1)) || 8.4;
+    lv = Math.max(1, Math.min(def.cooldown.length, s1.level || 1)),
+    baseCd = def.cooldown[lv - 1] ?? 8.4,
+    cdMax = owner.h._dbS1CdMax || Math.max(0.5, baseCd * (1 - (owner.stats?.cdr || 0)));
   s1.cdMax = cdMax;
   s1.cd = cdMax;
   owner.h._dbS1CdMax = 0;
@@ -7162,7 +7278,9 @@ function dbStartUltCd(owner) {
   if (!owner?.skills?.ult) return;
   const u = owner.skills.ult,
     def = Se.dungbeetle.skills.ult,
-    cdMax = owner.h._dbUltCdMax || Nh(def, "cooldown", Math.max(1, u.level || 1)) || 45;
+    lv = Math.max(1, Math.min(def.cooldown.length, u.level || 1)),
+    baseCd = def.cooldown[lv - 1] ?? 45,
+    cdMax = owner.h._dbUltCdMax || Math.max(1, baseCd * (1 - (owner.stats?.cdr || 0)));
   u.cdMax = cdMax;
   u.cd = cdMax;
   owner.h._dbUltCdMax = 0;
@@ -7175,12 +7293,78 @@ function dbOnBallDeath(sim, u) {
   if (sm.swallowed && sm.swallowed.size > 0) dbReleaseSwallowed(sim, sm.swallowed, u.pos);
   const owner = sim.byId.get(sm.ownerId);
   if (owner && owner.h._dbPushBallId === u.id) {
+    if (owner.alive && !sm.consumed) {
+      const rp = dbRearPos(sim, owner, u);
+      owner.pos.x = rp.x;
+      owner.pos.y = rp.y;
+      owner.prevPos.x = rp.x;
+      owner.prevPos.y = rp.y;
+    }
     dbClearPushingState(sim, owner, !1);
-    dbStartS1Cd(owner);
+    if (!sm.consumed) dbStartS1Cd(owner);
   }
   if (!sm.consumed && !sm.exploded && !sm.evicted) {
-    ds(sim, "dungbeetle_ball_hit", u.pos, u.team, { unitId: owner ? owner.id : u.id, radius: 1.9 });
+    ds(sim, "dungbeetle_ball_hit", u.pos, u.team, { unitId: owner ? owner.id : u.id, radius: 2.1 });
     owner && dbDropPoops(sim, owner, u.pos, Math.max(1, sm.dbTier || 1));
+  }
+}
+
+function dbExactRearOff(sc) {
+  const s = Math.max(0.72, Math.min(4.5, sc || 0.88)),
+    Rraw = 0.369 * s,
+    cyRaw = 0.385 * s,
+    hX = 0.16 + Math.min(0.08, Math.max(0, s - 0.88) * 0.03),
+    hY = Math.min(0.76, Math.max(0.32, cyRaw + (s > 1.5 ? -0.1 : 0.08))),
+    dz = Math.sqrt(Math.max(0.01, Rraw * Rraw - hX * hX - (hY - cyRaw) * (hY - cyRaw)));
+  return (dz + 0.56) * 1.372549;
+}
+
+function dbPostStepSync(sim, dt) {
+  const units = sim.units;
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    if (!u.alive || u.kind !== "hero" || u.heroId !== "dungbeetle") continue;
+    const dx = u.pos.x - u.prevPos.x,
+      dy0 = u.pos.y - u.prevPos.y,
+      moved = Math.hypot(dx, dy0),
+      instSpd = dt > 1e-4 ? moved / dt : 0;
+    u.h._dbFwdSpd = dt > 1e-4 ? (dx * Math.cos(u.facing) + dy0 * Math.sin(u.facing)) / dt : 0;
+    u.h._dbRealSpd = moved > 0.008 ? (u.h._dbRealSpd ? u.h._dbRealSpd * 0.6 + instSpd * 0.4 : instSpd) : 0;
+    const pb = dbPushBall(sim, u);
+    if (!pb || !pb.summon) {
+      u.h._dbIdleT = 0;
+      u.h._dbPerched = !1;
+      continue;
+    }
+    const sm = pb.summon;
+    pb.pos.x = u.pos.x;
+    pb.pos.y = u.pos.y;
+    pb.facing = u.facing;
+    u.h._dbPushScale = sm.dbTargetScale || 0.88;
+    u.h._dbRearOff = dbExactRearOff(u.h._dbPushScale);
+    sm.dbMoving = moved > 0.012;
+    const activeInput = sm.dbMoving || (u.rt.path && u.rt.path.length > 0) || !!u.rt.joyActive || u.rt.moveMode === Jh;
+    if (activeInput) {
+      u.h._dbIdleT = 0;
+      u.h._dbPerched = !1;
+    } else {
+      u.h._dbIdleT = (u.h._dbIdleT || 0) + dt;
+      if (u.h._dbIdleT >= 1.0) u.h._dbPerched = !0;
+    }
+    if (sm.dbMoving) {
+      sm.dbRoll += moved * (2.5 / Math.max(0.75, sm.dbTargetScale || 1));
+      if (sm.dbTier >= 3) {
+        u.h._dbTrailAcc = (u.h._dbTrailAcc || 0) + moved;
+        if (u.h._dbTrailAcc >= 0.92) {
+          u.h._dbTrailAcc -= 0.92;
+          ds(sim, "dungbeetle_poop_trail", Cs(pb.pos), u.team, {
+            unitId: u.id,
+            radius: Math.max(1.05, pb.radius * 0.46),
+            tier: sm.dbTier,
+          });
+        }
+      }
+    }
   }
 }
 
@@ -7196,33 +7380,64 @@ function dbStepBall(sim, u, dt) {
 
   if (sm.dbPhase === "pushed") {
     if (!owner.alive || owner.h._dbPushBallId !== u.id) {
-      dbParkBall(sim, owner, u);
+      dbParkBall(sim, owner, u, dbP.dropLockSec || 1.0, !1);
       return;
     }
-    const s1v = Se.dungbeetle.skills.s1.values,
-      th = dbTierThresholds(owner),
-      frontDist = owner.radius + u.radius * 0.72,
-      tx = owner.pos.x + Math.cos(owner.facing) * frontDist,
-      ty = owner.pos.y + Math.sin(owner.facing) * frontDist,
-      outPos = { x: tx, y: ty };
-    sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(tx, ty, 0.45, outPos, 3));
-    const moved = Math.hypot(outPos.x - u.pos.x, outPos.y - u.pos.y);
-    u.pos.x = outPos.x;
-    u.pos.y = outPos.y;
-    u.facing = owner.facing;
-    sm.dbMoving = moved > 0.015;
-    if (sm.dbMoving) sm.dbRoll += moved * (2.5 / Math.max(0.75, sm.dbTargetScale || 1));
+    // 被控制技能打到立刻脱手（1秒内无法捡起）
+    if (dbHasHardCc(owner, !1)) {
+      ds(sim, "dungbeetle_ball_hit", u.pos, owner.team, { unitId: owner.id, radius: 1.8 });
+      dbParkBall(sim, owner, u, dbP.dropLockSec || 1.0, !0);
+      return;
+    }
 
-    // 每 0.5 秒成长粪球生命值（移速越快涨得越多）
-    sm.growAcc = (sm.growAcc || 0) + dt;
-    if (sm.growAcc >= s1v.growInterval) {
-      sm.growAcc -= s1v.growInterval;
-      const spd = owner.h._dbMoveSpeed || 0,
-        gainPct = s1v.growBasePct + spd * s1v.growSpeedPct,
-        addHp = owner.stats.maxHp * gainPct;
-      if (u.hp < th[4]) {
-        u.stats.maxHp = Math.min(th[4], Math.max(u.stats.maxHp + addHp, u.hp + addHp));
-        u.hp = Math.min(th[4], u.hp + addHp);
+    const s1v = Se.dungbeetle.skills.s1.values,
+      th = dbTierThresholds(owner);
+    // 粪球位置在每帧 step 末尾统一跟紧 owner（消除随机遍历顺序造成的 0/2x 抖动），这里只同步半径与检查撞墙
+    u.pos.x = owner.pos.x;
+    u.pos.y = owner.pos.y;
+    u.facing = owner.facing;
+    owner.h._dbPushScale = sm.dbTargetScale || 0.88;
+    owner.h._dbRearOff = dbExactRearOff(owner.h._dbPushScale);
+
+    // 撞墙脱手判定：起球或拾球前 3 秒内免于撞墙脱手，避免在墙角卡死出不来
+    const tryingMove = (owner.rt.path && owner.rt.path.length > 0) || !!owner.rt.joyActive || owner.rt.moveMode === Jh;
+    if (tryingMove && !owner.rt.dash && now >= (owner.h._dbWallGraceUntil || 0)) {
+      const fx = Math.cos(owner.facing),
+        fy0 = Math.sin(owner.facing),
+        probeDist = Math.min(2.2, u.radius * 0.62 + 0.42),
+        wallAhead = !sim.nav.withNoPoop(!0, () => sim.nav.isFree(u.pos.x + fx * probeDist, u.pos.y + fy0 * probeDist, 0.32)),
+        fwdSpd = owner.h._dbFwdSpd ?? owner.stats.moveSpeed;
+      if (wallAhead && fwdSpd < Math.max(1.1, owner.stats.moveSpeed * 0.45)) {
+        owner.h._dbWallStuckT = (owner.h._dbWallStuckT || 0) + dt;
+        if (owner.h._dbWallStuckT >= 0.1) {
+          owner.rt.path = null;
+          ds(sim, "dungbeetle_ball_hit", u.pos, owner.team, { unitId: owner.id, radius: 2.0 });
+          dbParkBall(sim, owner, u, dbP.dropLockSec || 1.0, !0);
+          return;
+        }
+      } else {
+        owner.h._dbWallStuckT = 0;
+      }
+    } else {
+      owner.h._dbWallStuckT = 0;
+    }
+
+    // 只有在主动推动前进时才成长粪球生命值；速度越快涨得越快，静止不动时不涨血
+    if (sm.dbMoving) {
+      const iv = Math.max(0.05, s1v.growInterval || 0.1);
+      sm.growAcc = (sm.growAcc || 0) + dt;
+      while (sm.growAcc >= iv) {
+        sm.growAcc -= iv;
+        const spd = Math.max(0, owner.h._dbRealSpd || owner.h._dbMoveSpeed || owner.stats.moveSpeed || 0),
+          baseSpd = Math.max(1, owner.rt?.base?.moveSpeed || 5.5),
+          spdRatio = spd / baseSpd,
+          spdMult = Math.pow(spdRatio, s1v.growSpeedExp || 1.65),
+          gainPerHalfSec = s1v.growBasePct + s1v.growSpeedPct * spdMult,
+          addHp = owner.stats.maxHp * gainPerHalfSec * (iv / 0.5);
+        if (u.hp < th[4] && addHp > 0) {
+          u.stats.maxHp = Math.min(th[4], Math.max(u.stats.maxHp + addHp, u.hp + addHp));
+          u.hp = Math.min(th[4], u.hp + addHp);
+        }
       }
     }
 
@@ -7240,7 +7455,7 @@ function dbStepBall(sim, u, dt) {
           ky = foe.pos.y - u.pos.y || Math.sin(owner.facing);
         dW(sim, foe, kx, ky, s1v.bumpKnock, 12.5);
       }
-      ds(sim, "dungbeetle_ball_hit", foe.pos, owner.team, { unitId: owner.id, targetId: foe.id, radius: 1.3 });
+      ds(sim, "dungbeetle_ball_hit", foe.pos, owner.team, { unitId: owner.id, targetId: foe.id, radius: 1.35 });
       const selfLoss = Math.max(25, u.stats.maxHp * s1v.bumpLossPct);
       u.hp = Math.max(0, u.hp - selfLoss);
       if (u.hp <= 0) {
@@ -7255,16 +7470,28 @@ function dbStepBall(sim, u, dt) {
 
   if (sm.dbPhase === "rolling") {
     const step = Math.min(sm.left, sm.speed * dt),
-      moved = sim.nav.withNoPoop(!0, () => sim.nav.moveStraight(u.pos, sm.dirX, sm.dirY, step, Math.min(1.1, u.radius * 0.72)));
+      navR = Math.min(1.25, Math.max(0.55, u.radius * 0.45)),
+      moved = sim.nav.withNoPoop(!0, () => sim.nav.moveStraight(u.pos, sm.dirX, sm.dirY, step, navR));
     sm.left -= moved;
     sm.dbRoll += moved * (2.6 / Math.max(0.75, sm.dbTargetScale || 1));
     sm.dbMoving = !0;
     u.facing = Math.atan2(sm.dirY, sm.dirX);
+    if (sm.dbTier >= 3 && moved > 0.01) {
+      sm.trailAcc = (sm.trailAcc || 0) + moved;
+      if (sm.trailAcc >= 0.92) {
+        sm.trailAcc -= 0.92;
+        ds(sim, "dungbeetle_poop_trail", Cs(u.pos), owner.team, {
+          unitId: owner.id,
+          radius: Math.max(1.05, u.radius * 0.46),
+          tier: sm.dbTier,
+        });
+      }
+    }
     const s1v = Se.dungbeetle.skills.s1.values,
-      crushDmg = Math.max(20, u.hp * s1v.crushTickDmgPct * 0.42);
+      crushDmg = Math.max(16, u.hp * s1v.crushTickDmgPct * 0.38);
     dbCarrySwallowed(sim, owner, u.pos, sm.swallowed, dt, sm, crushDmg, "s1");
 
-    const hitR = u.radius + 0.62;
+    const hitR = u.radius + 0.55;
     for (const foe of Pr(sim, u.pos, hitR, ia(owner.team))) {
       if (sm.swallowed.has(foe.id) || foe.summon?.dbBall) continue;
       if (sm.dbTier < 4) {
@@ -7276,13 +7503,13 @@ function dbStepBall(sim, u, dt) {
         }
         if (!sm.hitIds.has(foe.id)) {
           sm.hitIds.add(foe.id);
-          zh(sim, owner, foe, 35 + u.hp * 0.16, "physical", "s1");
+          zh(sim, owner, foe, 24 + u.hp * 0.09, "physical", "s1");
           foe.alive && dbSwallowUnit(sim, owner, u.pos, sm.swallowed, foe);
         }
       } else {
         if (!sm.hitIds.has(foe.id)) {
           sm.hitIds.add(foe.id);
-          zh(sim, owner, foe, 45 + u.hp * 0.1, "physical", "s1");
+          zh(sim, owner, foe, 30 + u.hp * 0.06, "physical", "s1");
           foe.alive && dbSwallowUnit(sim, owner, u.pos, sm.swallowed, foe);
           ds(sim, "dungbeetle_ball_hit", foe.pos, owner.team, { unitId: owner.id, targetId: foe.id, radius: hitR });
         }
@@ -7297,7 +7524,7 @@ function dbStepBall(sim, u, dt) {
     return;
   }
 
-  // parked: 一直停在原地阻挡飞行道具与地形，挨打会掉血降层，史太郎走近可立刻回收
+  // parked: 一直停在原地阻挡飞行道具与地形，挨打会掉血降层，脱手 1 秒后史太郎走近可回收
   sm.dbMoving = !1;
   dbSyncTierFromHp(sim, owner, u);
   if (!sm.obsId) dbSetObstacle(sim, u, !0);
@@ -7310,7 +7537,7 @@ function dbStepBall(sim, u, dt) {
     now >= sm.pickupAfter
   ) {
     if (Math.hypot(owner.pos.x - u.pos.x, owner.pos.y - u.pos.y) <= owner.radius + u.radius + 0.85) {
-      dbAdoptBall(sim, owner, u);
+      dbAdoptBall(sim, owner, u, !0);
       ds(sim, "dungbeetle_ball_catch", owner.pos, owner.team, { unitId: owner.id });
     }
   }
@@ -7322,8 +7549,7 @@ function dbSpawnBall(sim, owner, tier, pos = null) {
     th = dbTierThresholds(owner),
     hp = th[safeTier],
     rad = dbRadiusForTier(safeTier),
-    frontDist = owner.radius + rad * 0.72,
-    start = pos ? { x: pos.x, y: pos.y } : { x: owner.pos.x + Math.cos(owner.facing) * frontDist, y: owner.pos.y + Math.sin(owner.facing) * frontDist };
+    start = pos ? { x: pos.x, y: pos.y } : { x: owner.pos.x, y: owner.pos.y };
   sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(start.x, start.y, 0.5, start, 4));
   const now = sim.state.time,
     u = createSummonUnit(sim, owner, start, {
@@ -7353,17 +7579,18 @@ function dbSpawnBall(sim, owner, tier, pos = null) {
         dbPhase: "pushed",
         dirX: Math.cos(owner.facing),
         dirY: Math.sin(owner.facing),
-        speed: 16.5,
+        speed: 9.9,
         left: 0,
         s1Lv: Math.max(1, owner.skills?.s1?.level || 1),
         growAcc: 0,
         crushAcc: 0,
+        trailAcc: 0,
         hitIds: new Set(),
         swallowed: new Set(),
         bumpCds: new Map(),
         obsId: null,
         bornAt: now,
-        pickupAfter: now + 0.45,
+        pickupAfter: now + (dbP.dropLockSec || 1.0),
         expiresAt: 1e9,
         bounty: 25,
         consumed: !1,
@@ -7375,7 +7602,7 @@ function dbSpawnBall(sim, owner, tier, pos = null) {
     });
   u.rt.sight = 5.0;
   sim.addUnit(u);
-  dbAdoptBall(sim, owner, u);
+  dbAdoptBall(sim, owner, u, !1);
   return u;
 }
 
@@ -7408,15 +7635,18 @@ tu("dungbeetle", {
   onDeath(n, t) {
     if (t.h._dbUlt) dbUltExplode(n, t);
     const pb = dbPushBall(n, t);
-    if (pb) dbParkBall(n, t, pb);
-    t.h._dbDig = null;
-    Ba(t, "dungbeetle_dig") && Va(n, t, "dungbeetle_dig");
+    if (pb) dbParkBall(n, t, pb, dbP.dropLockSec || 1.0, !1);
+    if (t.h._dbDig) dbCancelDig(n, t, !1);
+    t.chargeBar = null;
     dbClearPushingState(n, t, !1);
   },
   onTick(n, t, e) {
     const dt = e || 0.05;
     maggotUpdatePoops(n, dt);
-    if (!t.alive) return;
+    if (!t.alive) {
+      t.chargeBar = null;
+      return;
+    }
     const lx = t.h._dbPrevX ?? t.pos.x,
       ly = t.h._dbPrevY ?? t.pos.y,
       stepDist = Math.hypot(t.pos.x - lx, t.pos.y - ly);
@@ -7424,19 +7654,53 @@ tu("dungbeetle", {
     t.h._dbPrevY = t.pos.y;
     t.h._dbMoveSpeed = dt > 1e-4 ? stepDist / dt : 0;
 
+    // 拾球后 70% 减速在 3 秒内线性衰减
+    const pSlow = Dh(t, "dungbeetle_pickup_slow");
+    if (pSlow) {
+      const dur = Math.max(0.1, pSlow.duration || dbP.pickupSlowDur || 3.0),
+        nextVal = Math.max(0, (dbP.pickupSlow || 0.7) * (pSlow.timeLeft / dur));
+      if (Math.abs(nextVal - pSlow.value) > 0.015) {
+        pSlow.value = nextVal;
+        _o(n, t);
+      }
+    }
+
     // 校验推球状态与独立粪球单位同步
     if (Ba(t, "dungbeetle_pushing") && !dbPushBall(n, t)) {
       dbClearPushingState(n, t, !1);
     }
 
-    // 校验原地刨粪引导：被硬控或打断则取消
+    // 校验原地刨粪引导：被控制技能打中或被迫位移立刻打断并恢复粪污；同步血条底下的专属黄条
     if (t.h._dbDig) {
-      if (t.rt.stunned || t.rt.silenced || t.rt.dash || !Ba(t, "dungbeetle_dig")) {
-        Ba(t, "dungbeetle_dig") && Va(n, t, "dungbeetle_dig");
-        t.h._dbDig = null;
-        if (t.skills?.s1) t.skills.s1.cd = Math.min(t.skills.s1.cd || 0, 2.5);
-        _o(n, t);
+      if (dbHasHardCc(t, !0) || t.rt.dash || !Ba(t, "dungbeetle_dig")) {
+        dbCancelDig(n, t, !0);
+      } else if (t.h._dbDig.poopTier === 1) {
+        gy(n, t, t, t.stats.maxHp * 0.036 * e, !1);
+        t.mana = Math.min(t.stats.maxMana, t.mana + t.stats.maxMana * 0.042 * e);
       }
+    }
+    const digBuf = Dh(t, "dungbeetle_dig"),
+      pushBall = dbPushBall(n, t),
+      ultBuf = Dh(t, "dungbeetle_ult");
+    if (digBuf) {
+      const ratio = Math.max(0, Math.min(1, 1 - digBuf.timeLeft / Math.max(0.1, digBuf.duration || 2)));
+      t.chargeBar = { ratio, full: ratio >= 0.98 };
+    } else if (pushBall && pushBall.summon) {
+      const th = dbTierThresholds(t),
+        tier = Math.max(1, Math.min(4, pushBall.summon.dbTier || 1));
+      if (tier >= 4) {
+        t.chargeBar = { ratio: 1, full: !0 };
+      } else {
+        const low = th[tier],
+          high = th[tier + 1],
+          ratio = Math.max(0, Math.min(1, (pushBall.hp - low) / Math.max(1, high - low)));
+        t.chargeBar = { ratio, full: !1 };
+      }
+    } else if (ultBuf) {
+      const ratio = Math.max(0.04, Math.min(1, ultBuf.timeLeft / Math.max(0.1, ultBuf.duration || 3)));
+      t.chargeBar = { ratio, full: !0 };
+    } else if (t.chargeBar) {
+      t.chargeBar = null;
     }
 
     // 大招人球合一持续撞击与卷人
@@ -7444,9 +7708,20 @@ tu("dungbeetle", {
       const st = t.h._dbUlt,
         uv = Se.dungbeetle.skills.ult.values;
       st.roll += stepDist * (2.6 / Math.max(0.8, st.ballScale || 1));
-      const crushDmg = Math.max(24, st.ballHp * uv.crushTickDmgPct * 0.42);
+      if (st.tier >= 3 && stepDist > 0.012) {
+        st.trailAcc = (st.trailAcc || 0) + stepDist;
+        if (st.trailAcc >= 0.92) {
+          st.trailAcc -= 0.92;
+          ds(n, "dungbeetle_poop_trail", Cs(t.pos), t.team, {
+            unitId: t.id,
+            radius: Math.max(1.05, (st.ballRadius || 2.0) * 0.46),
+            tier: st.tier,
+          });
+        }
+      }
+      const crushDmg = Math.max(18, st.ballHp * uv.crushTickDmgPct * 0.38);
       dbCarrySwallowed(n, t, t.pos, st.swallowed, dt, st, crushDmg, "ult");
-      const hitR = (st.ballRadius || 1.2) + 0.65;
+      const hitR = (st.ballRadius || 1.2) + 0.55;
       for (const foe of Pr(n, t.pos, hitR, ia(t.team))) {
         if (st.swallowed.has(foe.id) || foe.summon?.dbBall) continue;
         if (st.tier < 4) {
@@ -7454,10 +7729,10 @@ tu("dungbeetle", {
             dbUltExplode(n, t);
             return;
           }
-          zh(n, t, foe, 45 + st.ballHp * 0.16, "physical", "ult");
+          zh(n, t, foe, 28 + st.ballHp * 0.09, "physical", "ult");
           foe.alive && dbSwallowUnit(n, t, t.pos, st.swallowed, foe);
         } else {
-          zh(n, t, foe, 55 + st.ballHp * 0.11, "physical", "ult");
+          zh(n, t, foe, 34 + st.ballHp * 0.06, "physical", "ult");
           foe.alive && dbSwallowUnit(n, t, t.pos, st.swallowed, foe);
           ds(n, "dungbeetle_ball_hit", foe.pos, t.team, { unitId: t.id, targetId: foe.id, radius: hitR });
         }
@@ -7474,35 +7749,43 @@ Oi("dungbeetle", "s1", {
   cast(n) {
     const { sim: t, caster: e } = n,
       pb = dbPushBall(t, e);
-    // 主动 2：推球状态下沿屎壳郎当前朝向猛顶出去
+    // 主动 2：推球状态下沿当前朝向顶出去（滚速降低 40%），虫体退回球后
     if (pb && pb.summon) {
       const sm = pb.summon,
         fx = Math.cos(e.facing),
-        fy0 = Math.sin(e.facing);
+        fy0 = Math.sin(e.facing),
+        rp = dbRearPos(t, e, pb);
       sm.dbPhase = "rolling";
       sm.dirX = fx;
       sm.dirY = fy0;
       sm.left = n.val("rollDist");
-      sm.speed = n.val("rollSpeed") + (sm.dbTier >= 4 ? 1.5 : sm.dbTier * 0.4);
+      sm.speed = n.val("rollSpeed") + (sm.dbTier >= 4 ? 0.8 : sm.dbTier * 0.2);
       sm.s1Lv = n.level;
       sm.hitIds.clear();
       sm.swallowed.clear();
       sm.crushAcc = 0;
+      sm.trailAcc = 0;
       sm.dbMoving = !0;
+      e.pos.x = rp.x;
+      e.pos.y = rp.y;
+      e.prevPos.x = rp.x;
+      e.prevPos.y = rp.y;
+      e.h._dbPrevX = rp.x;
+      e.h._dbPrevY = rp.y;
       dbClearPushingState(t, e, !1);
       dbStartS1Cd(e);
-      ds(t, "dungbeetle_ball_push", e.pos, e.team, { unitId: e.id, dir: { x: fx, y: fy0 } });
+      ds(t, "dungbeetle_ball_push", pb.pos, e.team, { unitId: e.id, dir: { x: fx, y: fy0 } });
       return;
     }
 
-    // 主动 1：原地刨粪 2 秒起 1 层球；贴着粪污每高一层多刨 2 秒消耗粪污直出对应层数球
+    // 主动 1：原地刨粪 2 秒起 1 层球；贴着粪污每高一层多刨 2 秒并将粪污逐渐抽小吸收
     const detectR = n.val("poopDetectR"),
       list = maggotPoopList(t);
     let bestPoop = null,
       bestScore = -1;
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
-      if (p.removed || p.state === "merging") continue;
+      if (p.removed || p.state !== "idle") continue;
       const dist = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
       if (dist > detectR + p.radius) continue;
       const score = (p.tier | 0) * 100 - dist;
@@ -7512,19 +7795,27 @@ Oi("dungbeetle", "s1", {
       }
     }
     let poopTier = 0;
+    const digBase = n.val("digBaseSec");
     if (bestPoop) {
       poopTier = Math.max(1, Math.min(3, bestPoop.tier | 0));
-      const pPos = Cs(bestPoop.pos);
-      maggotRemovePoop(t, bestPoop);
-      gy(t, e, e, e.stats.maxHp * 0.045 * poopTier, !1);
+      const pPos = Cs(bestPoop.pos),
+        totalDur = digBase + poopTier * n.val("digPerTierSec");
+      bestPoop.state = "draining";
+      bestPoop.animT = 0;
+      bestPoop.animDur = totalDur;
+      bestPoop.drainOwnerId = e.id;
+      bestPoop.startX = bestPoop.pos.x;
+      bestPoop.startY = bestPoop.pos.y;
+      maggotSetObs(t, bestPoop, !1);
       ds(t, "dungbeetle_poop_eat", pPos, e.team, { unitId: e.id, to: Cs(e.pos), tier: poopTier });
     }
     const targetTier = Math.min(4, 1 + poopTier),
-      digDur = n.val("digBaseSec") + poopTier * n.val("digPerTierSec");
+      digDur = digBase + poopTier * n.val("digPerTierSec");
     e.h._dbS1CdMax = e.skills.s1.cdMax;
     e.skills.s1.cd = digDur + 0.1;
     e.rt.path = null;
-    e.h._dbDig = { targetTier, lv: n.level };
+    e.h._dbDig = { targetTier, lv: n.level, poopRef: bestPoop, poopTier };
+    e.chargeBar = { ratio: 0, full: !1 };
     ds(t, "dungbeetle_dig_dash", e.pos, e.team, { unitId: e.id, dir: { x: Math.cos(e.facing), y: Math.sin(e.facing) } });
     Wn(t, e, "dungbeetle_dig", {
       duration: digDur,
@@ -7534,8 +7825,11 @@ Oi("dungbeetle", "s1", {
       onExpire(s, u) {
         const dg = u.h._dbDig;
         u.h._dbDig = null;
+        u.chargeBar = null;
         if (!u.alive || !dg) return;
-        dbSpawnBall(s, u, dg.targetTier);
+        if (dg.poopRef && !dg.poopRef.removed) maggotRemovePoop(s, dg.poopRef);
+        if (dg.poopTier > 0) gy(s, u, u, u.stats.maxHp * 0.045 * dg.poopTier, !1);
+        dbSpawnBall(s, u, dg.targetTier, Cs(u.pos));
         if (u.skills?.s1) u.skills.s1.cd = 0.35;
         ds(s, "dungbeetle_ball_catch", u.pos, u.team, { unitId: u.id });
       },
@@ -7556,19 +7850,16 @@ Oi("dungbeetle", "s2", {
       pb = dbPushBall(t, e),
       wasPushing = !!pb,
       leftBallId = pb ? pb.id : -1;
-    if (Ba(e, "dungbeetle_dig")) {
-      Va(t, e, "dungbeetle_dig");
-      e.h._dbDig = null;
-    }
+    if (Ba(e, "dungbeetle_dig")) dbCancelDig(t, e, !1);
     if (pb) {
-      dbParkBall(t, e, pb);
+      dbParkBall(t, e, pb, dbP.dropLockSec || 1.0, !0);
     }
     const maxDist = wasPushing ? n.val("pushLeapRange") : n.val("bareLeapRange"),
       tp = n.targetPos,
       aimDist = tp ? Math.hypot(tp.x - e.pos.x, tp.y - e.pos.y) : maxDist,
       leapDist = Math.max(1.8, Math.min(maxDist, aimDist)),
       dst = { x: e.pos.x + n.dir.x * leapDist, y: e.pos.y + n.dir.y * leapDist },
-      dur = Math.max(0.22, Math.min(0.62, leapDist / n.val("leapSpeed"))),
+      dur = Math.max(0.32, Math.min(0.82, leapDist / n.val("leapSpeed"))),
       dmg = oa(n, "damage", { ad: "adRatio", hp: "hpRatio" }),
       landR = n.val("landRadius"),
       slowVal = n.val("slow"),
@@ -7579,7 +7870,7 @@ Oi("dungbeetle", "s2", {
     ds(t, "dungbeetle_wing_leap", e.pos, e.team, { unitId: e.id, to: dst });
     fW(t, e, dst.x, dst.y, dur, () => {
       if (!e.alive) return;
-      ds(t, "dungbeetle_ball_slam", e.pos, e.team, { unitId: e.id, radius: landR });
+      ds(t, "dungbeetle_ball_slam", e.pos, e.team, { unitId: e.id, radius: landR, tier: 1 });
       for (const foe of Pr(t, e.pos, landR, ia(e.team))) {
         zh(t, e, foe, dmg, "physical", "s2");
         foe.alive && tr(t, foe, slowVal, slowDur, e, "dungbeetle_s2");
@@ -7599,7 +7890,7 @@ Oi("dungbeetle", "s2", {
       }
       if (hitBall) {
         if (e.skills?.s2) e.skills.s2.cd = 0;
-        dbAdoptBall(t, e, hitBall);
+        dbAdoptBall(t, e, hitBall, !0);
         ds(t, "dungbeetle_ball_catch", e.pos, e.team, { unitId: e.id });
       }
     });
@@ -7645,6 +7936,7 @@ Oi("dungbeetle", "ult", {
       lv: n.level,
       roll: sm.dbRoll || 0,
       crushAcc: 0,
+      trailAcc: 0,
       swallowed: new Set(),
       exploded: !1,
     };
@@ -8732,7 +9024,7 @@ class wq {
       }
       if (t.over) break;
     }
-    (this.grid.rebuild(s), HW(this, e), XV(this, e), hW(this), YW(this, e), t.tick % vq === 0 && x6(this));
+    (this.grid.rebuild(s), HW(this, e), XV(this, e), hW(this), dbPostStepSync(this, e), YW(this, e), t.tick % vq === 0 && x6(this));
     for (let l = 0; l < s.length; l++) qV(this, s[l]);
     this.removeDead();
   }

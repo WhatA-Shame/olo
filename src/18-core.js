@@ -1956,20 +1956,22 @@ class MP {
           p = s.pos.y - o;
         const g = Math.hypot(x, p);
         (g > s.range && g > 0 && ((x *= s.range / g), (p *= s.range / g)),
-          this.style(h, c, d, 1.1, 0.75, 0.35),
-          r.at(h).at(a, o).radius(s.range).params(0.008, 0),
-          this.style(u, f, d, 1.25, 0.95, 0.5),
+          s.range >= 60
+            ? r.at(h).alpha(0)
+            : (this.style(h, c, d, 1.1, 0.75, 0.35), r.at(h).at(a, o).radius(s.range).params(0.008, 0)),
+          this.style(u, f, d, 1.35, 0.95, 0.52),
           r
             .at(u)
             .at(a + x, o + p)
             .radius(Math.max(0.6, s.radius))
             .params(16, 0),
-          this.style(m, c, W.black, 0.5, 0.8, 0),
+          this.style(m, c, W.black, 0.55, 0.82, 0),
           r
             .at(m)
             .at(a + x, o + p)
             .radius(Math.max(0.6, s.radius))
-            .params(0.7));
+            .params(0.7),
+          s.range >= 24 && g > 2 && e.ribbons.line($n.link, a, 0.35, o, a + x, 0.35, o + p, c, 0.9));
         break;
       }
       case "target": {
@@ -4045,13 +4047,15 @@ function mgUpdatePoopZone(n, t, e, tier) {
   const popU = Math.min(1, t.age / 0.28),
     pop = popU < 1 ? 1 + Math.sin(popU * Math.PI) * 0.28 * (1 - popU) : 1,
     popIn = popU < 0.25 ? popU / 0.25 : 1,
+    baseR = tier === 1 ? 1.05 : tier === 2 ? 1.55 : 2.15,
+    drainMul = Math.max(0.08, Math.min(1, (t.radius || baseR) / baseR)),
     wob = 1 + Math.sin(t.age * (isGold ? 2.8 : 3.6) + t.phase) * 0.035,
-    sScale = (tier === 1 ? 0.92 : tier === 2 ? 1.42 : 1.98) * popIn * pop,
-    yScale = (tier === 1 ? 0.86 : tier === 2 ? 1.32 : 1.84) * popIn * (pop / wob) * (1 - moving * 0.12),
+    sScale = (tier === 1 ? 0.92 : tier === 2 ? 1.42 : 1.98) * popIn * pop * drainMul,
+    yScale = (tier === 1 ? 0.86 : tier === 2 ? 1.32 : 1.84) * popIn * (pop / wob) * (1 - moving * 0.12) * drainMul,
     xzScale = sScale * wob * (1 + moving * 0.1),
-    hopY = moving * (0.14 + Math.abs(Math.sin(t.age * 16)) * 0.2);
+    hopY = moving * (0.14 + Math.abs(Math.sin(t.age * 16)) * 0.2) * drainMul;
   n.decals.at(t.slots[0]).at(vx, vz).radius(t.radius * 1.1);
-  n.decals.at(t.slots[1]).at(vx, vz).radius(MG_AURA_R + t.radius);
+  n.decals.at(t.slots[1]).at(vx, vz).radius((MG_AURA_R + t.radius) * Math.min(1, drainMul * 1.15));
   const mesh = t._mgMesh;
   if (mesh) {
     mesh.position.set(vx, hopY, vz);

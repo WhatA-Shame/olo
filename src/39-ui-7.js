@@ -510,6 +510,86 @@ function mG(n) {
     N.drawImage(fowCv, b(-fog.half), w(-fog.half), 2 * fog.half * f, 2 * fog.half * f);
     N.restore();
   }
+  let aim = null,
+    aimClickCb = null;
+  function drawAim(N, J, me) {
+    if (!aim || !me || !me.alive) return;
+    const px = b(me.pos.x),
+      py = w(me.pos.y);
+    N.save();
+    if (aim.kind === "direction" && aim.dir) {
+      const len = Math.hypot(aim.dir.x, aim.dir.y) || 1,
+        dx = aim.dir.x / len,
+        dy = aim.dir.y / len,
+        far = s * 3,
+        ex = b(me.pos.x + dx * far),
+        ey = w(me.pos.y + dy * far);
+      N.beginPath();
+      N.moveTo(px, py);
+      N.lineTo(ex, ey);
+      N.lineWidth = Math.max(3.6, 4.4 * d);
+      N.strokeStyle = "rgba(6, 10, 22, 0.82)";
+      N.stroke();
+      N.lineWidth = Math.max(1.8, 2.2 * d);
+      N.strokeStyle = "#d8ff66";
+      N.stroke();
+      // 沿瞄准线画动态流光虚线，方便全图对准小地图红点
+      N.setLineDash([6 * d, 5 * d]);
+      N.lineDashOffset = -(J * 28 * d);
+      N.lineWidth = Math.max(1.2, 1.4 * d);
+      N.strokeStyle = "#ffffff";
+      N.stroke();
+    } else if (aim.kind === "position" && aim.pos) {
+      const tx = b(aim.pos.x),
+        ty = w(aim.pos.y),
+        rad = Math.max(4.5 * d, (aim.radius || 3.4) * f);
+      if (aim.range < e.bound * 1.75) {
+        N.beginPath();
+        N.arc(px, py, aim.range * f, 0, Math.PI * 2);
+        N.setLineDash([4 * d, 4 * d]);
+        N.lineWidth = Math.max(1, 1.2 * d);
+        N.strokeStyle = "rgba(216, 255, 102, 0.45)";
+        N.stroke();
+        N.setLineDash([]);
+      }
+      N.beginPath();
+      N.setLineDash([4 * d, 3.5 * d]);
+      N.lineDashOffset = -(J * 18 * d);
+      N.moveTo(px, py);
+      N.lineTo(tx, ty);
+      N.lineWidth = Math.max(2.6, 3.2 * d);
+      N.strokeStyle = "rgba(6, 10, 22, 0.78)";
+      N.stroke();
+      N.lineWidth = Math.max(1.4, 1.8 * d);
+      N.strokeStyle = "#ffe566";
+      N.stroke();
+      N.setLineDash([]);
+      N.beginPath();
+      N.arc(tx, ty, rad, 0, Math.PI * 2);
+      N.fillStyle = "rgba(255, 229, 102, 0.28)";
+      N.fill();
+      N.lineWidth = Math.max(2.4, 3 * d);
+      N.strokeStyle = "rgba(6, 10, 22, 0.85)";
+      N.stroke();
+      N.lineWidth = Math.max(1.4, 1.8 * d);
+      N.strokeStyle = "#ffe566";
+      N.stroke();
+      const tk = Math.max(3.5 * d, rad * 0.45);
+      N.beginPath();
+      N.moveTo(tx - rad - tk, ty);
+      N.lineTo(tx - rad + tk * 0.4, ty);
+      N.moveTo(tx + rad - tk * 0.4, ty);
+      N.lineTo(tx + rad + tk, ty);
+      N.moveTo(tx, ty - rad - tk);
+      N.lineTo(tx, ty - rad + tk * 0.4);
+      N.moveTo(tx, ty + rad - tk * 0.4);
+      N.lineTo(tx, ty + rad + tk);
+      N.lineWidth = Math.max(1.3, 1.6 * d);
+      N.strokeStyle = "#ffffff";
+      N.stroke();
+    }
+    N.restore();
+  }
   function mt(N) {
     if (!o || c === 0) return;
     const J = n.state,
@@ -538,13 +618,23 @@ function mG(n) {
     let j = null;
     for (const at of M) at.team !== Z && q(o, at, N);
     for (const at of M) at.team === Z && (at.id === J.playerId ? (j = at) : q(o, at, N));
-    (v.on && rt(o, N, j), j && q(o, j, N), ct(o, N));
+    (v.on && rt(o, N, j), aim && drawAim(o, N, j), j && q(o, j, N), ct(o, N));
   }
   function nt(N, J, Z) {
     (y.length > 12 && y.shift(), y.push({ x: N.x, y: N.y, t0: n.now, kind: J, color: Z }));
   }
   let H = null;
-  const st = (N) => {
+  const screenToWorld = (cx, cy) => {
+      const J = i.getBoundingClientRect();
+      if (J.width <= 0 || J.height <= 0) return null;
+      if (cx < J.left || cx > J.right || cy < J.top || cy > J.bottom) return null;
+      const Z = e.bound;
+      return {
+        x: D2(((cx - J.left) / Math.max(1, J.width)) * 2 * s - s, -Z, Z),
+        y: D2(((cy - J.top) / Math.max(1, J.height)) * 2 * s - s, -Z, Z),
+      };
+    },
+    st = (N) => {
       const J = i.getBoundingClientRect(),
         Z = e.bound;
       return {
@@ -560,12 +650,15 @@ function mG(n) {
         n.inputBlocked() || t.command({ type: "moveTo", pos: st(N) });
         return;
       }
-      if (!(N.pointerType === "mouse" && N.button !== 0) && H === null) {
-        H = N.pointerId;
-        try {
-          a.setPointerCapture(N.pointerId);
-        } catch {}
-        (a.classList.add("is-peek"), t.setCameraPeek(st(N)));
+      if (!(N.pointerType === "mouse" && N.button !== 0)) {
+        if (aimClickCb && aimClickCb(st(N))) return;
+        if (H === null) {
+          H = N.pointerId;
+          try {
+            a.setPointerCapture(N.pointerId);
+          } catch {}
+          (a.classList.add("is-peek"), t.setCameraPeek(st(N)));
+        }
       }
     },
     D = (N) => {
@@ -596,6 +689,15 @@ function mG(n) {
     ut?.observe(i),
     {
       el: a,
+      screenToWorld,
+      setAim(N) {
+        const next = N && !N.cancel && N.range >= 24 ? N : null;
+        if (next === aim && !next) return;
+        ((aim = next), (m = -1));
+      },
+      setAimClick(fn) {
+        aimClickCb = fn || null;
+      },
       setGuide(N) {
         if (!N) {
           (v.on && (m = -1), (v.on = !1));
@@ -607,7 +709,7 @@ function mG(n) {
       update(N) {
         const J = N.now;
         (h || (!ut && J - u > 1)) && ((u = J), C());
-        const Z = H !== null ? 1 / 24 : y.length > 0 || v.on ? (isTouchDev ? 1 / 15 : 1 / 24) : isTouchDev ? 1 / 10 : 1 / 12;
+        const Z = H !== null || aim ? 1 / 30 : y.length > 0 || v.on ? (isTouchDev ? 1 / 15 : 1 / 24) : isTouchDev ? 1 / 10 : 1 / 12;
         J - m >= Z && ((m = J), mt(J));
       },
       handleEvent(N, J) {
@@ -872,15 +974,26 @@ function Sk(n, t) {
   return { slots, value: Math.min(e.cost, value), full };
 }
 
+const HERO_PRICE_HOOKS = new Map();
+function registerHeroPriceMod(heroId, fn) {
+  HERO_PRICE_HOOKS.set(heroId, fn);
+}
+function getHeroItemCost(unit, itemDef) {
+  if (!itemDef) return 0;
+  const fn = unit && HERO_PRICE_HOOKS.get(unit.heroId);
+  return fn ? Math.max(0, Math.round(fn(unit, itemDef, itemDef.cost))) : itemDef.cost;
+}
+
 function Gf(n, t) {
   const e = ln[t],
+    baseCost = getHeroItemCost(n, e),
     s = Sk(n, t);
-  if (s) return Math.max(0, e.cost - s.value);
+  if (s) return Math.max(0, baseCost - s.value);
   if (e.category === "boots") {
     const i = Dm(n.items);
-    if (i) return Math.max(0, e.cost - Math.floor(ln[i].cost * Yh));
+    if (i) return Math.max(0, baseCost - Math.floor(getHeroItemCost(n, ln[i]) * Yh));
   }
-  return e.cost;
+  return baseCost;
 }
 
 function zm(n, t) {
@@ -989,7 +1102,7 @@ function Ak(n) {
 function M1(n, t) {
   const e = ln[t];
   if (isConsItem(e) && n.inFountain === !1 && n.alive) {
-    return { ok: !1, block: "fountain", cost: e.cost, replaces: null, comb: null };
+    return { ok: !1, block: "fountain", cost: getHeroItemCost(n, e), replaces: null, comb: null };
   }
   let s = null;
   if (e.category === "boots") {
@@ -1680,4 +1793,4 @@ const K4 = `
     return st;
   },
   K2 = (n) => ln[n].name.slice(-2);
-export { mG, $f, Gf, zm, Sk, Tk, Yd, q2, xG, Ek, Ak, M1, Rk, X2, yG, bG, _G, wG, MG, kG, Y2, SG, TG, EG, Z4, K2, getHeroBuilds, getHeroBuild, getBuildsInto, renderCraftingTree };
+export { mG, $f, Gf, zm, Sk, Tk, Yd, q2, xG, Ek, Ak, M1, Rk, X2, yG, bG, _G, wG, MG, kG, Y2, SG, TG, EG, Z4, K2, getHeroBuilds, getHeroBuild, getBuildsInto, renderCraftingTree, registerHeroPriceMod, getHeroItemCost };
