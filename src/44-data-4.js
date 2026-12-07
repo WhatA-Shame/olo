@@ -23,6 +23,7 @@ import { $a, E0, FG } from './40-ui-8.js';
 import { WG, rf } from './41-ai.js';
 import { Hl, JV, Jh, KV, NV, Oi, QV, RV, Ss, Ui, XV, Xk, Zo, createFogState, createSummonUnit, dy, eu, hW, hy, iu, jV, py, qV, ql, tu, x6 } from './42-ai-2.js';
 import { heroKartId, kartSpec, preloadKart } from './47-kart.js';
+import { preloadMobModels } from './51-mob-models.js';
 import { initMobilePwa, setLandscapeHintEnabled } from './49-mobile.js';
 import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
 
@@ -9515,6 +9516,10 @@ async function Uq(n, t, e, s) {
       await preloadKart(kid);
       if (p()) return null;
     }
+    // 小兵 / 防御塔 / 主水晶：编辑器做的新模型，进对局前一起拉完，免得开局几秒还是旧模型
+    r.setProgress(dl.world, "装载小兵与建筑…");
+    await preloadMobModels((msg) => r.setProgress(dl.world, msg));
+    if (p()) return null;
     if ((r.setProgress(dl.world, "集结双方英雄…"), await zc(), p())) return null;
     const g = {
         seed: e.seed,

@@ -14,6 +14,7 @@ tools/.build.bundle.js
 .kart/node_modules/
 .kart/profile/
 .kart/glb/
+.kart/glb-mob/
 .kart/bundle.js
 .kart/src/
 

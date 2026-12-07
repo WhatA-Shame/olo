@@ -1261,12 +1261,20 @@ function nB(n) {
       n.heroId === "niumo" && ((globalThis.__niumoKey ??= {})[n.id] = k);
       return k;
     }
-    case "minion":
-      return n.summon ? `hero:${n.summon.modelId || "wooddoll"}` : DO(n.minionType);
-    case "tower":
-      return zO(n.tier, n.team);
-    case "core":
-      return NO(n.team);
+    case "minion": {
+      if (n.summon) return `hero:${n.summon.modelId || "wooddoll"}`;
+      // 编辑器做的新小兵：模型还没拉完就先用原来的程序化模型顶着
+      const k = `mob:minion:${n.minionType}:${n.team}`;
+      return Zw(k) ? k : DO(n.minionType);
+    }
+    case "tower": {
+      const k = `mob:tower:${n.team}`;
+      return Zw(k) ? k : zO(n.tier, n.team);
+    }
+    case "core": {
+      const k = `mob:core:${n.team}`;
+      return Zw(k) ? k : NO(n.team);
+    }
     case "monster":
       return UO(n.monsterType);
   }
@@ -1302,7 +1310,7 @@ function iB(n) {
 }
 
 function aB(n) {
-  return n.outline !== void 0 ? n.outline : n.key.startsWith("minion:") ? 1.2 : 1.5;
+  return n.outline !== void 0 ? n.outline : n.key.includes(":minion:") ? 1.2 : 1.5;
 }
 
 function oB(n) {
@@ -1316,11 +1324,11 @@ function oB(n) {
       ? 8
     : n.startsWith("hero:")
       ? 2
-    : n === "minion:melee"
+    : n === "minion:melee" || n === "mob:minion:melee:0" || n === "mob:minion:melee:1"
       ? 24
-      : n.startsWith("minion:")
+      : n.startsWith("minion:") || n.startsWith("mob:minion:")
         ? 12
-        : n.startsWith("tower:")
+        : n.startsWith("tower:") || n.startsWith("mob:tower:")
           ? 3
           : n.startsWith("monster:glimwing") || n.startsWith("monster:mossback")
             ? 4

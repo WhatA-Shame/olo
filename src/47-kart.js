@@ -138,11 +138,16 @@ function playClip(R, clip, time, loop, N) {
 const GLOSSY = /[?&]gloss=1/.test(typeof location === 'undefined' ? '' : location.search);
 
 // 把解码出来的数据做成一个英雄模型定义（和 bNm/bBg 那些返回同一种结构）
-function kartDef(id) {
+function kartDef(id, opts = {}) {
   const d = DATA.get(id);
   if (!d) throw new Error(`角色模型没加载: ${id}`);
   const HR = d.rig,
     N = HR.names.length;
+  // 小兵/建筑要的是"渲染出来多高"，不是英雄那套归一化：Z 由渲染器按 kind 给（minion 1.28），
+  // 所以这里直接用 opts.height 覆盖声明身高，别走 3.05/k 的换算。
+  const MAX_H = opts.maxH ?? 3.15,
+    MAX_W = opts.maxW ?? 2.8,
+    MAX_K = opts.maxK ?? 1.6;
 
   // 骨架：外部骨架直接当 rig 用，local 存父坐标系下的位移（solve 用）。
   // 两种顶点空间：
@@ -602,7 +607,7 @@ function kartDef(id) {
     legR = atJ(kj?.legR, 0.14, 0, -0.22),
     legL = atJ(kj?.legL, 0.14, 0, 0.22);
   return {
-    key: `hero:${id}`,
+    key: opts.key ?? `hero:${id}`,
     geometry,
     shellGeometry,
     shellAlpha,
@@ -613,7 +618,7 @@ function kartDef(id) {
     mapSRGB: map ? 1 : 0,
     // 原版这批是平涂卡通，不要硬边高光（见上面 rawMesh 的注释）
     specular: id === 'slime' ? 0.45 : GLOSSY ? void 0 : 0,
-    height: 3.05 / k,
+    height: opts.height ?? 3.05 / k,
     radius: Math.min(rawW * 0.42, 1.15),
     scale: 1,
     stride: 3.0,
@@ -636,6 +641,11 @@ function kartDef(id) {
   };
 }
 
+// 小兵 / 防御塔 / 主水晶也用同一套 kart 数据块，只是 key 和声明身高由调用方给。
+export function kartModelDef(id, opts = {}) {
+  return kartDef(id, opts);
+}
+
 // 表情按钮用：这个外观的某个动作有多长。没有模型/没有该动作就返回 0。
 export function kartAnimDur(id, name) {
   const d = DATA.get(id);
@@ -643,12 +653,9 @@ export function kartAnimDur(id, name) {
 }
 
 // 加载并登记。返回 true 表示现在就能用。
-export async function preloadKart(id) {
-  if (!id || !BY_ID.has(id)) return false;
-  if (DATA.has(id)) {
-    if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
-    return true;
-  }
+// 拉一个 .bin（+ 同名贴图）进 DATA，不登记模型 —— 英雄和小兵/建筑共用这一步。
+async function loadKartData(id) {
+  if (DATA.has(id)) return DATA.get(id);
   // dist/ 下是 kart/xxx.bin；modular/ 开发入口下要往上一级找。
   for (const p of [`kart/${id}.bin`, `../kart/${id}.bin`, `../dist/kart/${id}.bin`]) {
     try {
@@ -658,14 +665,43 @@ export async function preloadKart(id) {
       // 贴图图集是同目录的同名 .png，和 .bin 一起按需拉
       if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, '.png');
       DATA.set(id, d);
-      registerModel(`hero:${id}`, () => kartDef(id));
-      // 娃娃组装员的召唤物使用木娃娃模型，进对局/预览时同步预加载木娃娃
-      if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
-      return true;
+      return d;
     } catch {}
   }
-  console.warn('角色模型加载失败', id);
-  return false;
+  return null;
+}
+
+export async function preloadKart(id) {
+  if (!id || !BY_ID.has(id)) return false;
+  if (DATA.has(id)) {
+    if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
+    return true;
+  }
+  const d = await loadKartData(id);
+  if (!d) {
+    console.warn('角色模型加载失败', id);
+    return false;
+  }
+  registerModel(`hero:${id}`, () => kartDef(id));
+  // 娃娃组装员的召唤物使用木娃娃模型，进对局/预览时同步预加载木娃娃
+  if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
+  return true;
+}
+
+// 小兵 / 防御塔 / 主水晶：同一个 .bin 流程，但登记到自定义 key，并可指定渲染身高。
+export async function preloadKartAs(id, opts = {}) {
+  const d = await loadKartData(id);
+  if (!d) {
+    console.warn('单位模型加载失败', id);
+    return false;
+  }
+  const key = opts.key || `kart:${id}`;
+  registerModel(key, () => {
+    const def = kartModelDef(id, opts);
+    opts.defHook?.(def);
+    return def;
+  });
+  return true;
 }
 
 export function kartReady(id) {
