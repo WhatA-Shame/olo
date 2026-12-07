@@ -120,23 +120,42 @@ export function kartDecode(src) {
 
   const nA = rU32();
   const anim = {};
+  const nJ10 = nJ * 10;
+  // 通道量化分母，和烘焙端 qDen 一一对应
+  const qDen = (ch) => (ch % 10 < 3 ? 1000 : ch % 10 < 7 ? 32767 : 10000);
   for (let a = 0; a < nA; a++) {
-    const frames = rU32(),
+    // frames 最高位是稀疏标记（常量通道只存一份值，变量通道才逐帧存）
+    const rawFrames = rU32(),
+      frames = rawFrames & 0x7fffffff,
+      sparse = (rawFrames & 0x80000000) !== 0,
       dur = rF32(),
       nl = rU32();
     const key = td.decode(u8.subarray(o, o + nl)) || `a${a}`;
     o += nl;
-    const data = new Float32Array(frames * nJ * 10);
-    for (let k = 0; k < frames * nJ; k++) {
-      const b = k * 10;
-      data[b] = rI16() / 1000;
-      data[b + 1] = rI16() / 1000;
-      data[b + 2] = rI16() / 1000;
-      for (let q = 3; q < 7; q++) data[b + q] = rI16() / 32767;
-      // 三轴缩放，1 = 静置大小（存的是 animScale / restScale）
-      data[b + 7] = rI16() / 10000;
-      data[b + 8] = rI16() / 10000;
-      data[b + 9] = rI16() / 10000;
+    const data = new Float32Array(frames * nJ10);
+    if (sparse) {
+      const mask = new Uint8Array(nJ10);
+      for (let ch = 0; ch < nJ10; ch++) mask[ch] = u8[o++];
+      for (let ch = 0; ch < nJ10; ch++) {
+        if (mask[ch]) continue;
+        const v = rI16() / qDen(ch);
+        for (let f = 0; f < frames; f++) data[f * nJ10 + ch] = v;
+      }
+      for (let f = 0; f < frames; f++)
+        for (let ch = 0; ch < nJ10; ch++)
+          if (mask[ch]) data[f * nJ10 + ch] = rI16() / qDen(ch);
+    } else {
+      for (let k = 0; k < frames * nJ; k++) {
+        const b = k * 10;
+        data[b] = rI16() / 1000;
+        data[b + 1] = rI16() / 1000;
+        data[b + 2] = rI16() / 1000;
+        for (let q = 3; q < 7; q++) data[b + q] = rI16() / 32767;
+        // 三轴缩放，1 = 静置大小（存的是 animScale / restScale）
+        data[b + 7] = rI16() / 10000;
+        data[b + 8] = rI16() / 10000;
+        data[b + 9] = rI16() / 10000;
+      }
     }
     anim[key] = { frames, dur, fps: 24, data };
   }

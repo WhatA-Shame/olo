@@ -842,16 +842,42 @@ const nV = P.length / 3,
   nI = I.length;
 
 const nameBuf = Buffer.from(names.join('\u0000'), 'utf8');
-const animList = Object.entries(ANIMS).map(([k, a]) => [k, a, Buffer.from(k, 'utf8')]);
+// 动画通道稀疏化：实测这些模型有 91~97% 的 (骨骼 × 通道) 整段是常量
+// （几百个零件里真正在动的只有少数几根骨），逐帧存等于把同一个数抄几十遍。
+// 每段先算一张 mask，常量通道只存 1 个值，变量通道才逐帧存。
+const nJ10 = nJ * 10;
+// 通道量化分母：0-2 平移(×1000)、3-6 四元数(×32767)、7-9 缩放(×10000)
+const qDen = (ch) => (ch % 10 < 3 ? 1000 : ch % 10 < 7 ? 32767 : 10000);
 
-let total = 0;
+const animList = Object.entries(ANIMS).map(([k, a]) => {
+  const mask = new Uint8Array(nJ10);
+  let nConst = 0;
+  for (let ch = 0; ch < nJ10; ch++) {
+    const v0 = a.data[ch];
+    let isConst = true;
+    for (let f = 1; f < a.frames; f++)
+      if (a.data[f * nJ10 + ch] !== v0) {
+        isConst = false;
+        break;
+      }
+    mask[ch] = isConst ? 0 : 1;
+    if (isConst) nConst++;
+  }
+  // 常量比例不够高时不值得多存一张 mask（mask 占 nJ10 字节）
+  const sparse = a.frames > 2 && nConst > nJ10 * 0.3;
+  return [k, a, Buffer.from(k, 'utf8'), { mask, sparse, nConst }];
+});
+
+let animBytes = 0;
 let animNameBytes = 0;
-for (const [, a, nb] of animList) {
-  total += a.frames * nJ * 10;
+for (const [, a, nb, m] of animList) {
+  animBytes += m.sparse
+    ? nJ10 + m.nConst * 2 + (nJ10 - m.nConst) * a.frames * 2
+    : a.frames * nJ10 * 2;
   animNameBytes += 4 + nb.length;
 }
 const size =
-  8 * 4 + nameBuf.length + nJ * 4 + nV * (6 + 3 + 3 + 4 + 12) + nI * 4 + nJ * (6 + 8 + 8 + 6) + 4 + animList.length * 8 + animNameBytes + total * 2;
+  8 * 4 + nameBuf.length + nJ * 4 + nV * (6 + 3 + 3 + 4 + 12) + nI * 4 + nJ * (6 + 8 + 8 + 6) + 4 + animList.length * 8 + animNameBytes + animBytes;
 const pack = Buffer.alloc(size);
 let o = 0;
 const u32 = (v) => {
@@ -929,24 +955,33 @@ for (let j = 0; j < nJ; j++) {
   i16(localPos[j * 3 + 2] * 2000);
 }
 u32(animList.length);
-for (const [, a, nb] of animList) {
-  u32(a.frames);
+for (const [, a, nb, m] of animList) {
+  // frames 最高位当稀疏标记：帧数远小于 2^31，老解码器读到的帧数不会受影响
+  u32(a.frames | (m.sparse ? 0x80000000 : 0));
   pack.writeFloatLE(a.dur, o);
   o += 4;
   u32(nb.length);
   nb.copy(pack, o);
   o += nb.length;
-  for (let k = 0; k < a.frames * nJ; k++) {
-    const b = k * 10;
-    i16(a.data[b] * 1000);
-    i16(a.data[b + 1] * 1000);
-    i16(a.data[b + 2] * 1000);
-    for (let q = 3; q < 7; q++) i16(a.data[b + q] * 32767);
-    // 三轴缩放，±3.27 够用。前提是分母用**烘焙缩放**而不是静置缩放 ——
-    // 静置 0.0001 那种"隐藏开关"会让比值冲到 10000，直接截断（见上面 bakeS 的说明）。
-    i16(a.data[b + 7] * 10000);
-    i16(a.data[b + 8] * 10000);
-    i16(a.data[b + 9] * 10000);
+  if (m.sparse) {
+    for (let ch = 0; ch < nJ10; ch++) u8(m.mask[ch]);
+    for (let ch = 0; ch < nJ10; ch++) if (!m.mask[ch]) i16(a.data[ch] * qDen(ch));
+    for (let f = 0; f < a.frames; f++)
+      for (let ch = 0; ch < nJ10; ch++)
+        if (m.mask[ch]) i16(a.data[f * nJ10 + ch] * qDen(ch));
+  } else {
+    for (let k = 0; k < a.frames * nJ; k++) {
+      const b = k * 10;
+      i16(a.data[b] * 1000);
+      i16(a.data[b + 1] * 1000);
+      i16(a.data[b + 2] * 1000);
+      for (let q = 3; q < 7; q++) i16(a.data[b + q] * 32767);
+      // 三轴缩放，±3.27 够用。前提是分母用**烘焙缩放**而不是静置缩放 ——
+      // 静置 0.0001 那种"隐藏开关"会让比值冲到 10000，直接截断（见上面 bakeS 的说明）。
+      i16(a.data[b + 7] * 10000);
+      i16(a.data[b + 8] * 10000);
+      i16(a.data[b + 9] * 10000);
+    }
   }
 }
 if (o !== size) throw new Error(`打包长度对不上 ${o} != ${size}`);

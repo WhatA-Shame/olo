@@ -55013,20 +55013,35 @@ function kartDecode(src) {
   }
   const nA2 = rU32();
   const anim = {};
+  const nJ10 = nJ * 10;
+  const qDen = (ch2) => ch2 % 10 < 3 ? 1e3 : ch2 % 10 < 7 ? 32767 : 1e4;
   for (let a = 0; a < nA2; a++) {
-    const frames = rU32(), dur = rF32(), nl2 = rU32();
+    const rawFrames = rU32(), frames = rawFrames & 2147483647, sparse = (rawFrames & 2147483648) !== 0, dur = rF32(), nl2 = rU32();
     const key = td2.decode(u82.subarray(o, o + nl2)) || `a${a}`;
     o += nl2;
-    const data = new Float32Array(frames * nJ * 10);
-    for (let k = 0; k < frames * nJ; k++) {
-      const b = k * 10;
-      data[b] = rI16() / 1e3;
-      data[b + 1] = rI16() / 1e3;
-      data[b + 2] = rI16() / 1e3;
-      for (let q = 3; q < 7; q++) data[b + q] = rI16() / 32767;
-      data[b + 7] = rI16() / 1e4;
-      data[b + 8] = rI16() / 1e4;
-      data[b + 9] = rI16() / 1e4;
+    const data = new Float32Array(frames * nJ10);
+    if (sparse) {
+      const mask = new Uint8Array(nJ10);
+      for (let ch2 = 0; ch2 < nJ10; ch2++) mask[ch2] = u82[o++];
+      for (let ch2 = 0; ch2 < nJ10; ch2++) {
+        if (mask[ch2]) continue;
+        const v = rI16() / qDen(ch2);
+        for (let f = 0; f < frames; f++) data[f * nJ10 + ch2] = v;
+      }
+      for (let f = 0; f < frames; f++)
+        for (let ch2 = 0; ch2 < nJ10; ch2++)
+          if (mask[ch2]) data[f * nJ10 + ch2] = rI16() / qDen(ch2);
+    } else {
+      for (let k = 0; k < frames * nJ; k++) {
+        const b = k * 10;
+        data[b] = rI16() / 1e3;
+        data[b + 1] = rI16() / 1e3;
+        data[b + 2] = rI16() / 1e3;
+        for (let q = 3; q < 7; q++) data[b + q] = rI16() / 32767;
+        data[b + 7] = rI16() / 1e4;
+        data[b + 8] = rI16() / 1e4;
+        data[b + 9] = rI16() / 1e4;
+      }
     }
     anim[key] = { frames, dur, fps: 24, data };
   }
