@@ -50,6 +50,8 @@ import './heroes/index.js';
 import './44-data-4.js';
 // 立体质感皮肤层：只覆盖样式，删掉这一行即整层撤销
 import './50-ui3d.js';
+// UI 美化层「晨曦白瓷 × 星辉紫曜」：必须在 50-ui3d.js 之后，靠后置同特异度覆盖
+import './53-ui-kit.js';
 
 // 未捕获异常留一份完整栈，出问题时可在控制台执行 __lastErr 直接取到
 if (typeof window !== 'undefined') {

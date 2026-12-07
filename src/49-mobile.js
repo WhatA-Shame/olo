@@ -239,7 +239,7 @@ function showIosInstallGuide(hostRoot) {
       'div',
       'sf-ios-guide__step',
       z('span', 'sf-ios-guide__num', '3'),
-      z('span', null, '从手机桌面打开', z('b', null, '《星陨战纪》'), '，即可无地址栏全屏游玩。'),
+      z('span', null, '从手机桌面打开', z('b', null, '《神人联盟》'), '，即可无地址栏全屏游玩。'),
     ),
   );
   let dlg = null;

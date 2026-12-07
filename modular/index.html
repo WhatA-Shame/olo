@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#070a14" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="星陨战纪" />
+    <meta name="apple-mobile-web-app-title" content="神人联盟" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="description" content="星陨战纪 Starfall：原创的网页 5v5 MOBA，一名玩家与九个 AI 的三路对决。支持手机触控轮盘、横屏全屏与 PWA 安装。" />
-    <title>星陨战纪 · Starfall</title>
+    <meta name="description" content="神人联盟 Outrageous Losers Online：原创的网页 5v5 MOBA，一名玩家与九个 AI 的三路对决。支持手机触控轮盘、横屏全屏与 PWA 安装。" />
+    <title>神人联盟 · Outrageous Losers Online</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -109,7 +109,7 @@
           </g>
           <circle cx="24" cy="30" r="2" fill="#c9f6ff" /><circle cx="99" cy="92" r="1.6" fill="#c9f6ff" />
         </svg>
-        <div class="boot__name">星陨战纪</div>
+        <div class="boot__name">神人联盟</div>
         <div class="boot__sub"><i></i><b>STARFALL</b><i></i></div>
         <div class="boot__bar"><span></span></div>
         <p class="boot__tip" id="boot-tip">正在载入…</p>
@@ -146,7 +146,7 @@
       document.getElementById('boot-tip').textContent = '当前浏览器版本过旧，无法运行游戏。请更新浏览器后再试。';
     </script>
     <style id="sf-community-style">
-      /* ── 星陨战纪：专属访客统计 & 玩家留言板扩展 ── */
+      /* ── 神人联盟：专属访客统计 & 玩家留言板扩展 ── */
       @media (min-width: 440px) {
         .sf-home .sf-home__menu.has-gb { width: min(100%, max(388px, calc(var(--sf-u) * 456))); }
         .sf-home .sf-home__row.has-gb { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--sf-u) * 10); }
@@ -382,7 +382,7 @@
           statsSubscribers.forEach(function (fn) { try { fn(); } catch (e) {} });
         }
 
-        // 1) 上报官网统计 + 拉取/递增《星陨战纪》专属访客人数（国内外两站共用同一 canonical key）
+        // 1) 上报官网统计 + 拉取/递增《神人联盟》专属访客人数（国内外两站共用同一 canonical key）
         function initAnalyticsAndCounter() {
           if (isProdHost && !isBot) {
             try {

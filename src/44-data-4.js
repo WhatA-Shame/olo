@@ -10290,7 +10290,7 @@ function Xq() {
       ((a = "unsupported"),
         s1(),
         R1(e, {
-          title: "无法启动星陨战纪",
+          title: "无法启动神人联盟",
           page: !0,
           lines: ["游戏需要 WebGL2 图形加速，但当前浏览器或设备没有提供。"],
           list: [

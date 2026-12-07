@@ -1133,8 +1133,8 @@ const NH = jx(
 
 function BH(n) {
   Zn("sf-menu-title", UH + OH);
-  const t = z("h1", "sf-logo__name", ..."星陨战纪".split("").map((h) => z("span", null, h)));
-  t.setAttribute("aria-label", "星陨战纪");
+  const t = z("h1", "sf-logo__name", ..."神人联盟".split("").map((h) => z("span", null, h)));
+  t.setAttribute("aria-label", "神人联盟");
   const e = z("div", "sf-logo__emblem");
   e.innerHTML = FH;
   const s = z(
@@ -1143,8 +1143,8 @@ function BH(n) {
       z("div", "sf-logo__streak"),
       e,
       t,
-      z("div", "sf-logo__sub", z("i"), z("b", null, "STARFALL"), z("i")),
-      z("p", "sf-logo__tag", "坠星召来历代英杰 · 5v5 对决"),
+      z("div", "sf-logo__sub", z("i"), z("b", null, "OUTRAGEOUS LOSERS ONLINE"), z("i")),
+      z("p", "sf-logo__tag", "各路神人集结 · 5v5 整活大乱斗"),
     ),
     i = po({
       label: "开始对战",
