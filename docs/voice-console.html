@@ -1,0 +1,1058 @@
+<!--
+  配音台（角色语音设计台）—— 从 TQS 工作台复制并换肤。
+  原文件：G:\github\niumo audio\TQS\voice_lab.html
+  配色：深墨紫底 + 紫曜主色（#a678ff），和 logo / UI kit 同一套
+  注意：页面的数据来自 TQS 的本地服务（music_player.py，127.0.0.1:8765），
+        直接双击打开会取不到数据，要用 python 起服务再访问。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配音台 · 神人联盟</title>
+<style>
+  :root{
+    --bg:#0d0a16; --panel:#151024; --panel2:#1b1430; --line:#2c2249;
+    --txt:#ece7fa; --dim:#9b91bd; --accent:#a678ff; --accent2:#4fe0a8;
+    --warn:#f5c451; --danger:#ff6b81;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--txt);
+    font:14px/1.5 system-ui,"Segoe UI","Microsoft YaHei",sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input,textarea,select{font:inherit;color:inherit}
+
+  header{
+    display:flex;align-items:center;gap:12px;padding:11px 18px;
+    border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto;
+  }
+  .brand{font-weight:600;letter-spacing:.3px;white-space:nowrap}
+  .brand small{color:var(--dim);font-weight:400;margin-left:8px;font-size:12px}
+  .grow{flex:1}
+  .ghost{
+    border:1px solid var(--line);border-radius:8px;padding:6px 11px;
+    font-size:12.5px;color:var(--dim);background:var(--panel2);text-decoration:none;
+    display:inline-flex;align-items:center;gap:5px;
+  }
+  .ghost:hover{border-color:#453770;color:var(--txt)}
+
+  main{flex:1;display:grid;grid-template-columns:238px 1fr 306px;min-height:0}
+
+  /* 左：角色 */
+  #chars{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+  #chars .chead{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  #chars .chead b{font-size:12px;letter-spacing:.6px;color:#7a6fa3}
+  #chars .chead button{
+    margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;
+    border:1px solid var(--line);color:#cabfe0;background:var(--panel2);
+  }
+  #chars .chead button:hover{border-color:var(--accent);color:#d8c9ff}
+  #clist{overflow-y:auto;flex:1;padding:5px 0}
+  #clist::-webkit-scrollbar{width:8px}
+  #clist::-webkit-scrollbar-thumb{background:#322852;border-radius:4px}
+  .citem{
+    padding:8px 12px;cursor:pointer;border-left:2px solid transparent;
+    display:flex;align-items:center;gap:7px;
+  }
+  .citem:hover{background:#1f1736}
+  .citem.on{background:rgba(166,120,255,.12);border-left-color:var(--accent)}
+  .citem .cn{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .citem .cm{font-size:10.5px;color:#6b6092;flex:0 0 auto}
+  .citem .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto;opacity:0}
+  .citem.on .dot{opacity:1}
+
+  /* 中：台词 */
+  #mid{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  #mid .mhead{
+    padding:12px 18px;border-bottom:1px solid var(--line);display:flex;
+    align-items:center;gap:10px;flex:0 0 auto;background:var(--panel);
+  }
+  #mid .mhead .cname{font-size:15px;font-weight:600}
+  #mid .mhead .cmeta{font-size:11.5px;color:var(--dim)}
+  #lines{flex:1;overflow-y:auto;padding:10px 18px 16px}
+  #lines::-webkit-scrollbar{width:9px}
+  #lines::-webkit-scrollbar-thumb{background:#322852;border-radius:5px}
+  .line{
+    display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;
+  }
+  .line .no{
+    width:26px;flex:0 0 auto;text-align:right;font-size:11px;color:#5a5080;
+    font-variant-numeric:tabular-nums;padding-top:9px;
+  }
+  .line textarea{
+    flex:1;min-width:0;resize:none;overflow:hidden;
+    background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    padding:8px 10px;font-size:13px;line-height:1.55;outline:none;
+  }
+  .line textarea:focus{border-color:var(--accent)}
+  .line.playing textarea{border-color:rgba(166,120,255,.7);background:rgba(166,120,255,.07)}
+  .line .acts{display:flex;gap:5px;padding-top:5px}
+  .ibtn{
+    width:30px;height:30px;border-radius:7px;border:1px solid var(--line);
+    background:var(--panel2);display:grid;place-items:center;font-size:12px;color:#a89ec6;
+  }
+  .ibtn:hover{border-color:#4a3c78;color:#fff}
+  .ibtn.play{color:var(--accent)}
+  .ibtn.play:hover{border-color:var(--accent);background:rgba(166,120,255,.14)}
+  .ibtn.del:hover{border-color:rgba(255,107,129,.6);color:#ffa3b1}
+  #addLine{
+    margin:2px 0 0 34px;padding:8px 12px;border-radius:8px;border:1px dashed #342a55;
+    color:#7a6fa3;font-size:12.5px;width:calc(100% - 34px);
+  }
+  #addLine:hover{border-color:var(--accent);color:#d8c9ff}
+
+  /* 右：音色 */
+  #right{border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px 20px;background:var(--panel)}
+  #right::-webkit-scrollbar{width:8px}
+  #right::-webkit-scrollbar-thumb{background:#322852;border-radius:4px}
+  .sec{font-size:10.5px;font-weight:600;letter-spacing:1px;color:#7a6fa3;margin:14px 0 8px}
+  .sec:first-child{margin-top:2px}
+  .row{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .row label{font-size:11.5px;color:var(--dim);width:56px;flex:0 0 auto}
+  .row .v{font-size:11.5px;color:#cabfe0;width:52px;text-align:right;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .tgl{position:relative;width:34px;height:19px;flex:0 0 auto;display:block}
+  .tgl input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+  .tgl span{display:block;width:34px;height:19px;border-radius:10px;background:#322852;transition:.15s}
+  .tgl span::after{
+    content:'';display:block;width:15px;height:15px;border-radius:50%;
+    background:#9b91bd;margin:2px;transition:.15s;
+  }
+  .tgl input:checked + span{background:rgba(166,120,255,.55)}
+  .tgl input:checked + span::after{transform:translateX(15px);background:#ded0ff}
+  select:disabled{opacity:.45;cursor:not-allowed}
+  .fx-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+  .fx{
+    padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);
+    font-size:11.5px;color:#a89ec6;line-height:1.3;
+  }
+  .fx:hover{border-color:#4a3c78;color:#e3daf7}
+  .fx.on{
+    border-color:var(--accent);background:rgba(166,120,255,.18);color:#ded0ff;
+    box-shadow:0 0 0 1px rgba(166,120,255,.25) inset;
+  }
+  select{
+    flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:7px;
+    padding:5px 7px;font-size:12px;outline:none;
+  }
+  select:focus{border-color:var(--accent)}
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:20px;flex:1;min-width:60px}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:#322852}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+    background:#e3daf7;border:2px solid #0d0a16;margin-top:-4.5px;box-shadow:0 0 0 1px #4a3c78;
+  }
+  .btn{
+    padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+    font-size:12.5px;color:#cabfe0;
+  }
+  .btn:hover{border-color:#4a3c78;color:#fff}
+  .btn.primary{background:rgba(166,120,255,.16);border-color:rgba(166,120,255,.55);color:#d8c9ff}
+  .btn.green{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.4);color:#9ff0c4}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btnrow{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+  .note{font-size:11px;color:#625787;line-height:1.6;margin-top:9px}
+  .note b{color:#9b91bd;font-weight:600}
+  #status{font-size:11px;color:#6b6092;margin-top:6px;min-height:16px}
+
+  #toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);
+    background:#221a3b;border:1px solid #3b3060;border-radius:9px;padding:9px 16px;
+    font-size:12.5px;color:#e3daf7;opacity:0;pointer-events:none;transition:.22s;z-index:99;
+    box-shadow:0 12px 32px rgba(0,0,0,.5);
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.err{border-color:#6e2438;color:#ffa3b1}
+
+  @media (max-width:1200px){
+    main{grid-template-columns:200px 1fr 280px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">配音台<small>神人联盟 · animalese 本地音库</small></div>
+  <div class="grow"></div>
+  <span id="status"></span>
+  <a class="ghost" href="/lab">← 音频实验台</a>
+  <a class="ghost" href="/">← 回曲库</a>
+</header>
+
+<main>
+  <div id="chars">
+    <div class="chead"><b>角色</b><button id="btnAddChar">＋ 新建</button></div>
+    <div id="clist"></div>
+  </div>
+
+  <div id="mid">
+    <div class="mhead">
+      <div>
+        <div class="cname" id="cName">未选择角色</div>
+        <div class="cmeta" id="cMeta">左边新建一个角色开始</div>
+      </div>
+      <div class="grow"></div>
+      <button class="btn" id="btnPlayAll">▶ 顺序播放全部</button>
+      <button class="btn green" id="btnExport">导出本角色 WAV</button>
+    </div>
+    <div id="lines"></div>
+  </div>
+
+  <div id="right">
+    <div class="sec">音色</div>
+    <div class="row"><label>音库</label>
+      <select id="fBank">
+        <option value="zh-nova">nova · 女声（偏高）</option>
+        <option value="zh-onyx">onyx · 男声（偏低）</option>
+      </select>
+    </div>
+    <div class="row"><label>性格</label>
+      <select id="fPreset">
+        <option value="peppy">peppy · 元气</option>
+        <option value="normal">normal · 普通</option>
+        <option value="snooty">snooty · 高冷</option>
+        <option value="smug">smug · 自恋</option>
+        <option value="jock">jock · 运动</option>
+        <option value="sisterly">sisterly · 大姐</option>
+        <option value="lazy">lazy · 慵懒</option>
+        <option value="cranky">cranky · 暴躁（老爷爷）</option>
+      </select>
+    </div>
+    <div class="row"><label>音高</label><input type="range" id="fHz" min="80" max="700" step="5"><span class="v" id="fHzV"></span></div>
+    <div class="row"><label>语速</label><input type="range" id="fSpeed" min="3" max="16" step="0.5"><span class="v" id="fSpeedV"></span></div>
+    <div class="row"><label>逐字</label><input type="range" id="fRate" min="4" max="24" step="1"><span class="v" id="fRateV"></span></div>
+    <div class="row"><label>音量</label><input type="range" id="fVol" min="0.1" max="1" step="0.05"><span class="v" id="fVolV"></span></div>
+    <div class="row"><label>声调</label>
+      <label class="tgl"><input type="checkbox" id="fTone"><span></span></label>
+      <span class="v" id="fToneV">四声</span>
+    </div>
+    <div class="row"><label>调幅</label><input type="range" id="fToneAmt" min="0" max="1" step="0.05"><span class="v" id="fToneAmtV"></span></div>
+    <div class="note">四声：1 高平 / 2 中升 / 3 低降 / 4 高降，自动处理「一、不」和三声连读变调。关掉则回到原来的旋律随机。</div>
+
+    <div class="sec">特效</div>
+    <div class="fx-wrap" id="fxWrap"></div>
+    <div class="row"><label>强度</label><input type="range" id="fFxAmt" min="0" max="1" step="0.05"><span class="v" id="fFxAmtV"></span></div>
+    <div class="note">可以叠着开。变声类只取第一个生效（氮气/花栗鼠/水牛/僵尸互斥），音色和空间类可以一起加。</div>
+
+    <div class="sec">试听</div>
+    <div class="line" style="margin-bottom:6px">
+      <textarea id="previewText" rows="2" style="flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;line-height:1.5;outline:none;resize:none">哎呀，你来啦！今天也要一起加油哦。</textarea>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnPreview">▶ 试听这句</button>
+      <button class="btn" id="btnStop">■ 停止</button>
+    </div>
+    <div class="note" id="loadNote">首次用某个音库会下载 ~5MB 音频，之后走缓存。</div>
+    <div class="note">中文按音节读中文录音；写日文假名会自动用日语音库（两种人声都有中日录音）。</div>
+
+    <div class="sec">角色</div>
+    <div class="row"><label>名字</label>
+      <input id="fName" style="flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12.5px;outline:none">
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="btnDup">复制角色</button>
+      <button class="btn" id="btnDelChar">删除角色</button>
+    </div>
+
+    <div class="sec">导出</div>
+    <div class="note">
+      导出会把当前角色所有台词渲染成 48kHz 单声道 WAV，写到
+      <b>voice_pack\&lt;角色名&gt;\</b>（工作台根目录下），
+      并生成 manifest.json（台词原文 ↔ 文件名 ↔ 音色参数 ↔ 特效组合）。
+    </div>
+    <div class="btnrow">
+      <button class="btn green" id="btnExportAll">导出全部角色</button>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let A = null;            // animalese 模块
+let banks = null;        // 已加载的音库索引
+let pb = null;           // 当前播放
+let data = {characters: [], lines: {}};
+let curChar = null;
+let saveTimer = null;
+
+/* ---------------- 数据 ---------------- */
+async function loadData() {
+  try {
+    const d = await fetch('/api/voice').then(r => r.json());
+    if (d && Array.isArray(d.characters)) data = d;
+  } catch (e) {}
+  // 旧存档里 ja-nova 已并入 nova（中文/日文按文本自动选音库）
+  data.characters.forEach(c => {
+    if (c.bank === 'ja-nova') c.bank = 'zh-nova';
+    if (c.tone === undefined) c.tone = true;
+    if (c.toneAmt === undefined) c.toneAmt = 0.8;
+    if (!Array.isArray(c.fx)) c.fx = [];
+    if (c.fxAmt === undefined) c.fxAmt = 0.8;
+  });
+  if (!data.characters.length) {
+    const id = 'c' + Date.now().toString(36);
+    data.characters.push({
+      id, name: '主角', bank: 'zh-nova', preset: 'peppy',
+      baseHz: 520, speed: 10, textRate: 14, volume: 0.9,
+      tone: true, toneAmt: 0.8, fx: [], fxAmt: 0.8
+    });
+    data.lines[id] = [{id: 'l1', text: '哎呀，你来啦！今天也要一起加油哦。'}];
+    scheduleSave();
+  }
+  curChar = data.characters[0].id;
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 700);
+}
+async function saveNow() {
+  try {
+    const r = await fetch('/api/voice', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({data})
+    }).then(x => x.json());
+    $('#status').textContent = r.ok ? '已保存 ' + new Date().toLocaleTimeString('zh-CN') : '保存失败';
+  } catch (e) { $('#status').textContent = '保存失败'; }
+}
+
+const charById = id => data.characters.find(c => c.id === id);
+const linesOf = id => (data.lines[id] || (data.lines[id] = []));
+
+/* ---------------- 渲染 ---------------- */
+function renderChars() {
+  $('#clist').innerHTML = data.characters.map(c => {
+    const n = (data.lines[c.id] || []).length;
+    return `<div class="citem${c.id === curChar ? ' on' : ''}" data-id="${c.id}">
+      <span class="dot"></span>
+      <span class="cn">${esc(c.name)}</span>
+      <span class="cm">${n} 句</span>
+    </div>`;
+  }).join('');
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(260, el.scrollHeight) + 'px';
+}
+
+function renderLines() {
+  const c = charById(curChar);
+  if (!c) {
+    $('#cName').textContent = '未选择角色';
+    $('#lines').innerHTML = '';
+    return;
+  }
+  $('#cName').textContent = c.name;
+  $('#cMeta').textContent = `${c.bank} · ${c.preset} · ${c.baseHz}Hz · 语速 ${c.speed}`;
+  const list = linesOf(c.id);
+  $('#lines').innerHTML = list.map((l, i) => `
+    <div class="line" data-id="${l.id}">
+      <span class="no">${i + 1}</span>
+      <textarea rows="1" data-id="${l.id}">${esc(l.text)}</textarea>
+      <span class="acts">
+        <button class="ibtn play" data-act="play" title="播放这句">▶</button>
+        <button class="ibtn del" data-act="del" title="删除">✕</button>
+      </span>
+    </div>`).join('') + '<button id="addLine">＋ 添加一句台词</button>';
+  document.querySelectorAll('#lines textarea').forEach(t => {
+    autoGrow(t);
+    t.addEventListener('input', e => {
+      const l = linesOf(curChar).find(x => x.id === e.target.dataset.id);
+      if (l) { l.text = e.target.value; scheduleSave(); }
+      autoGrow(e.target);
+    });
+  });
+}
+
+function renderRight() {
+  const c = charById(curChar);
+  if (!c) return;
+  $('#fBank').value = c.bank;
+  $('#fPreset').value = c.preset;
+  $('#fHz').value = c.baseHz; $('#fHzV').textContent = c.baseHz + 'Hz';
+  $('#fSpeed').value = c.speed; $('#fSpeedV').textContent = c.speed;
+  $('#fRate').value = c.textRate; $('#fRateV').textContent = c.textRate;
+  $('#fVol').value = c.volume; $('#fVolV').textContent = Math.round(c.volume * 100) + '%';
+  $('#fTone').checked = c.tone !== false;
+  $('#fToneV').textContent = c.tone !== false ? '四声' : '关';
+  $('#fToneAmt').value = c.toneAmt ?? 0.8;
+  $('#fToneAmtV').textContent = Math.round((c.toneAmt ?? 0.8) * 100) + '%';
+  $('#fPreset').disabled = c.tone !== false;
+  $('#fPreset').title = c.tone !== false ? '声调模式下音高由四声决定，性格预设不再影响音高' : '';
+  $('#fFxAmt').value = c.fxAmt ?? 0.8;
+  $('#fFxAmtV').textContent = Math.round((c.fxAmt ?? 0.8) * 100) + '%';
+  renderFx();
+  $('#fName').value = c.name;
+}
+
+function renderFx() {
+  const c = charById(curChar);
+  const on = new Set((c && c.fx) || []);
+  $('#fxWrap').innerHTML = FX_LIST.map(k =>
+    `<button class="fx${on.has(k) ? ' on' : ''}" data-fx="${k}" title="${FX_DEFS[k].group}">${FX_DEFS[k].name}</button>`
+  ).join('');
+}
+
+function renderAll() { renderChars(); renderLines(); renderRight(); }
+
+// 调试/自动化用：不参与界面逻辑
+window.__voiceLab = {
+  render: (text, id) => renderVoiceWav(text, charById(id || curChar)),
+  renderTone: async (text, id) => {
+    const r = await renderTonePcm(text, charById(id || curChar));
+    return { sr: r.sr, len: r.pcm.length, bounds: r.bounds };
+  },
+  plan: async text => tonePlan(text, await ensureToneMap()),
+  fx: (ids, amt) => ids.map(id => FX_DEFS[id].name).join('+') + ' @' + amt,
+  get chars() { return data.characters; },
+};
+
+/* ---------------- animalese ---------------- */
+async function ensureLib() {
+  if (A) return A;
+  $('#loadNote').textContent = '正在加载 animalese…';
+  A = await import('/voice/animalese.js');
+  $('#loadNote').textContent = '正在读音库索引…';
+  banks = await A.loadBanks('/voice/banks/index.json');
+  $('#loadNote').textContent = '就绪。音库按需下载（每个约 1–5MB）。';
+  return A;
+}
+
+/* 中文必须走 syllables：默认的 kana 模式会把汉字当日文假名去读，
+   只会命中日语音库（onyx 没有日文录音就会整句静音）。 */
+const SPEECH_OPT = { chinese: 'syllables' };
+const hasKana = t => /[\u3040-\u30ff]/.test(t);
+
+function bankName(c, text) {
+  let b = c.bank === 'ja-nova' ? 'nova' : c.bank.split('-')[1];
+  // 日文假名需要日语音库；onyx 没有，回落到 nova 的日文录音
+  if (hasKana(text) && banks.missing(b, ['ja']).length) b = 'nova';
+  return b;
+}
+
+function makeVoice(c, text = '') {
+  return A.createVoice(banks, {
+    preset: c.preset,
+    baseHz: c.baseHz,
+    speed: c.speed,
+    textRate: c.textRate,
+    volume: c.volume
+  }, { bank: bankName(c, text) });
+}
+
+/* ---------------- 普通话四声 ----------------
+   这个音库每个音节只有一条录音，而且烘焙时把音高拉平了（prepare.flattenPitch），
+   声调信息在建库阶段就没了。默认的调度器又会用五声音阶随机走旋律，
+   所以四声听起来是错的。
+   做法：把台词按字拆开单独渲染，每个字用 glide 画出该声调的调型（半音），
+   再把 PCM 拼回去。缺点是没有跨字连读的共振峰过渡，优点是真能听出四声。 */
+const TONE_SHAPE = {
+  1: { start:  0.0, delta:  0.0 },   // 阴平 55 高平
+  2: { start: -2.0, delta:  4.0 },   // 阳平 35 中升
+  3: { start: -4.5, delta: -2.2 },   // 上声 214（单字只能画一段，取低降的半三声近似）
+  4: { start:  2.5, delta: -5.5 },   // 去声 51 高降
+  0: { start: -1.0, delta:  0.0 },   // 轻声
+};
+const PUNCT_MS = {
+  '，': 180, ',': 180, '、': 150, '。': 300, '.': 300, '！': 260, '!': 260,
+  '？': 300, '?': 300, '；': 220, ';': 220, '：': 190, ':': 190, '…': 380,
+  '—': 190, '~': 150, '～': 150, '(': 120, ')': 120, '（': 120, '）': 120,
+  '"': 90, '"': 90, '"': 90, "'": 60, "'": 60,
+};
+
+let toneMap = null;
+const toneCache = new Map();
+let toneAudio = null;
+
+async function ensureToneMap() {
+  if (toneMap) return toneMap;
+  const d = await fetch('/voice/tone_map.json').then(r => r.json());
+  toneMap = new Map();
+  const s = d.map;
+  for (let i = 0; i + 1 < s.length; i += 2) toneMap.set(s[i], +s[i + 1]);
+  return toneMap;
+}
+
+/* 把台词拆成「字（带声调）」和「停顿」两类，并处理一/不/上声变调 */
+function tonePlan(text, map) {
+  const chars = [...text];
+  const tones = chars.map(c => {
+    const t = map.get(c);
+    return t === undefined ? -1 : t;
+  });
+  // 一：四声前读二声，一二三声前读四声，其余读一声
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '一' && tones[i] === 1) {
+      const n = tones[i + 1];
+      tones[i] = n === 4 ? 2 : (n >= 1 && n <= 3) ? 4 : 1;
+    }
+    if (chars[i] === '不' && tones[i] === 4 && tones[i + 1] === 4) tones[i] = 2;
+  }
+  // 两个三声相连，前一个变二声
+  for (let i = 0; i < chars.length - 1; i++) {
+    if (tones[i] === 3 && tones[i + 1] === 3) tones[i] = 2;
+  }
+  const items = [];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    if (tones[i] >= 0) { items.push({ type: 'char', ch: c, tone: tones[i] }); continue; }
+    const ms = PUNCT_MS[c];
+    if (ms !== undefined) { items.push({ type: 'pause', ms }); continue; }
+    if (/[\s\u3000]/.test(c)) { items.push({ type: 'pause', ms: 70 }); continue; }
+    items.push({ type: 'char', ch: c, tone: 0 });   // 字母、数字按轻声读
+  }
+  return items;
+}
+
+/* 单字的发声参数：音高由声调决定，关掉旋律随机性，只留 glide 画调型 */
+function toneVoice(c, tone, ch, decl) {
+  const amt = c.toneAmt ?? 0.8;
+  const sh = TONE_SHAPE[tone] ?? TONE_SHAPE[0];
+  const semis = sh.start * amt + decl;
+  const hz = Math.max(60, Math.min(900, c.baseHz * Math.pow(2, semis / 12)));
+  return A.createVoice(banks, {
+    preset: 'normal',
+    baseHz: hz,
+    speed: c.speed,
+    textRate: c.textRate,
+    volume: c.volume,
+    range: 0, liveliness: 0, declination: 0,
+    questionRise: 0, exclaimLift: 0,
+    glide: sh.delta * amt,
+    timingJitter: 0.05,
+  }, { bank: bankName(c, ch) });
+}
+
+function wavToFloat(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let pos = 12, off = 0, len = 0, bits = 16;
+  while (pos + 8 <= u8.byteLength) {
+    const id = String.fromCharCode(dv.getUint8(pos), dv.getUint8(pos + 1),
+                                   dv.getUint8(pos + 2), dv.getUint8(pos + 3));
+    const sz = dv.getUint32(pos + 4, true);
+    if (id === 'fmt ') bits = dv.getUint16(pos + 22, true);
+    if (id === 'data') { off = pos + 8; len = sz; break; }
+    pos += 8 + sz + (sz & 1);
+  }
+  const bps = bits / 8;
+  const n = Math.floor(len / bps);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = off + i * bps;
+    out[i] = bits === 16 ? dv.getInt16(p, true) / 32768
+           : bits === 24 ? ((dv.getUint8(p) | (dv.getUint8(p + 1) << 8) | (dv.getInt8(p + 2) << 16)) / 8388608)
+           : dv.getFloat32(p, true);
+  }
+  return out;
+}
+
+function encodeWav(samples, sr) {
+  const n = samples.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const dv = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+  str(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true); dv.setUint32(24, sr, true);
+  dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  str(36, 'data'); dv.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    let v = Math.max(-1, Math.min(1, samples[i]));
+    dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  return new Uint8Array(buf);
+}
+
+/* 逐字渲染 + 拼接。整句加一点自然下倾，避免每个字都停在同一条线上。 */
+async function renderTonePcm(text, c, onProgress) {
+  await ensureLib();
+  const map = await ensureToneMap();
+  const items = tonePlan(text, map);
+  const sr = 48000;
+  const nChar = items.filter(i => i.type === 'char').length || 1;
+  const parts = [];
+  let total = 0, seen = 0;
+
+  for (const it of items) {
+    if (it.type === 'pause') {
+      const n = Math.round(it.ms / 1000 * sr);
+      parts.push({ sil: n }); total += n;
+      continue;
+    }
+    const decl = -1.6 * (seen / Math.max(1, nChar - 1));   // 句尾略降
+    seen++;
+    const key = [it.ch, it.tone, c.bank, c.baseHz, c.speed, c.textRate,
+                 c.volume, c.toneAmt, decl.toFixed(2)].join('|');
+    let pcm = toneCache.get(key);
+    if (!pcm) {
+      const wav = await A.generateSpeech(it.ch, toneVoice(c, it.tone, it.ch, decl), SPEECH_OPT);
+      pcm = wavToFloat(wav);
+      toneCache.set(key, pcm);
+    }
+    parts.push({ pcm, ch: it.ch, tone: it.tone }); total += pcm.length;
+    if (onProgress) onProgress(seen, nChar);
+  }
+
+  const out = new Float32Array(total);
+  let o = 0;
+  const bounds = [];
+  for (const p of parts) {
+    if (p.sil) { o += p.sil; continue; }
+    if (p.ch !== undefined) bounds.push({ ch: p.ch, tone: p.tone, start: o / sr, end: (o + p.pcm.length) / sr });
+    out.set(p.pcm, o); o += p.pcm.length;
+  }
+  return { pcm: out, sr, bounds };
+}
+
+/* ---------------- 搞笑特效 ----------------
+   全部在 PCM 上做，所以能跟四声模式叠加。
+   分四组，按固定顺序处理（跟点击顺序无关）：变声 → 音色 → 空间 → 结构。 */
+const FX_DEFS = {
+  helium:   { name: '氮气音', group: 'pitch',  st:  7 },
+  chipmunk: { name: '花栗鼠', group: 'pitch',  st: 12 },
+  buffalo:  { name: '水牛音', group: 'pitch',  st: -8 },
+  zombie:   { name: '僵尸音', group: 'pitch',  st: -5 },
+  robot:    { name: '机器音', group: 'timbre' },
+  phone:    { name: '电话音', group: 'timbre' },
+  bit8:     { name: '8bit',   group: 'timbre' },
+  under:    { name: '水下',   group: 'timbre' },
+  echo:     { name: '回声',   group: 'space'  },
+  reverse:  { name: '倒放',   group: 'reverse' },
+};
+const FX_LIST = Object.keys(FX_DEFS);
+const PITCH_FX = ['helium', 'chipmunk', 'buffalo', 'zombie'];
+
+function resample(pcm, ratio) {
+  const n = Math.max(1, Math.floor(pcm.length / ratio));
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * ratio, i0 = Math.floor(p), f = p - i0;
+    const a = pcm[i0] || 0, b = pcm[i0 + 1] !== undefined ? pcm[i0 + 1] : a;
+    out[i] = a + (b - a) * f;
+  }
+  return out;
+}
+
+/* RBJ biquad：type = lp / hp / bp */
+function biquad(pcm, sr, type, f0, q) {
+  const w = 2 * Math.PI * f0 / sr, cw = Math.cos(w), sw = Math.sin(w);
+  const alpha = sw / (2 * q);
+  let b0, b1, b2;
+  const a0 = 1 + alpha, a1 = -2 * cw, a2 = 1 - alpha;
+  if (type === 'lp') { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; }
+  else if (type === 'hp') { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; }
+  else { b0 = alpha; b1 = 0; b2 = -alpha; }
+  const out = new Float32Array(pcm.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    const x = pcm[i];
+    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    out[i] = y; x2 = x1; x1 = x; y2 = y1; y1 = y;
+  }
+  return out;
+}
+
+function ringmod(pcm, sr, hz, depth) {
+  const out = new Float32Array(pcm.length);
+  const w = 2 * Math.PI * hz / sr;
+  for (let i = 0; i < pcm.length; i++)
+    out[i] = pcm[i] * (1 - depth + depth * Math.sin(w * i));
+  return out;
+}
+
+function bitcrush(pcm, bits, hold) {
+  const step = Math.pow(2, bits - 1);
+  const out = new Float32Array(pcm.length);
+  let v = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    if (i % hold === 0) v = Math.round(pcm[i] * step) / step;
+    out[i] = v;
+  }
+  return out;
+}
+
+function tremolo(pcm, sr, hz, depth) {
+  const out = new Float32Array(pcm.length);
+  const w = 2 * Math.PI * hz / sr;
+  for (let i = 0; i < pcm.length; i++)
+    out[i] = pcm[i] * (1 - depth / 2 + depth / 2 * Math.sin(w * i));
+  return out;
+}
+
+function softClip(pcm, drive) {
+  const out = new Float32Array(pcm.length);
+  const k = Math.tanh(drive);
+  for (let i = 0; i < pcm.length; i++) out[i] = Math.tanh(pcm[i] * drive) / k;
+  return out;
+}
+
+function echo(pcm, sr, delaySec, fb, mix) {
+  const d = Math.max(1, Math.round(delaySec * sr));
+  const n = pcm.length + d * 3;
+  const wet = new Float32Array(n);
+  wet.set(pcm);
+  for (let i = d; i < n; i++) wet[i] += wet[i - d] * fb;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = (pcm[i] || 0) * (1 - mix) + wet[i] * mix;
+  return out;
+}
+
+function normalize(pcm, target = 0.92) {
+  let peak = 0;
+  for (const v of pcm) { const a = v < 0 ? -v : v; if (a > peak) peak = a; }
+  if (peak < 1e-6 || peak <= target) return pcm;
+  const g = target / peak;
+  const out = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] * g;
+  return out;
+}
+
+/* 把处理后的整体响度拉回原声，避免切特效时音量忽大忽小 */
+function matchLoudness(pcm, refRms, peakCap = 0.95) {
+  let s = 0, peak = 0;
+  for (const v of pcm) { s += v * v; const a = v < 0 ? -v : v; if (a > peak) peak = a; }
+  const rms = Math.sqrt(s / Math.max(1, pcm.length));
+  if (rms < 1e-6 || refRms < 1e-6 || peak < 1e-6) return pcm;
+  let g = refRms / rms;
+  if (peak * g > peakCap) g = peakCap / peak;
+  if (Math.abs(g - 1) < 0.02) return pcm;
+  const out = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] * g;
+  return out;
+}
+
+function applyFx(pcm, sr, ids, amt) {
+  const on = new Set(ids || []);
+  const a = Math.max(0, Math.min(1, amt === undefined ? 0.8 : amt));
+  if (!on.size || a <= 0) return pcm;
+  let s0 = 0;
+  for (const v of pcm) s0 += v * v;
+  const refRms = Math.sqrt(s0 / Math.max(1, pcm.length));
+  let out = pcm;
+
+  // 1) 变声（互斥，取第一个）
+  const pid = PITCH_FX.find(k => on.has(k));
+  if (pid) {
+    const d = FX_DEFS[pid];
+    out = resample(out, Math.pow(2, (d.st * a) / 12));
+    if (pid === 'buffalo') {
+      out = biquad(out, sr, 'lp', 900, 0.9);
+      out = tremolo(out, sr, 3.2, 0.18 * a);
+    }
+    if (pid === 'zombie') {
+      out = tremolo(out, sr, 5.5, 0.4 * a);
+      out = biquad(out, sr, 'lp', 1500, 0.9);
+      out = softClip(out, 1 + 2.2 * a);
+    }
+  }
+  // 2) 音色（可叠加）
+  if (on.has('robot')) {
+    out = ringmod(out, sr, 68, 0.7 * a);
+    out = bitcrush(out, 7, 2);
+  }
+  if (on.has('phone')) {
+    out = biquad(out, sr, 'hp', 430, 0.8);
+    out = biquad(out, sr, 'lp', 3000, 0.8);
+    out = softClip(out, 1 + 2.6 * a);
+  }
+  if (on.has('bit8')) {
+    out = bitcrush(out, 5, Math.max(1, Math.round(6 * a)));
+    out = biquad(out, sr, 'lp', 5200, 0.7);
+  }
+  if (on.has('under')) {
+    out = biquad(out, sr, 'lp', 480, 0.9);
+    out = tremolo(out, sr, 0.8, 0.35 * a);
+  }
+  // 3) 空间
+  if (on.has('echo')) out = echo(out, sr, 0.17, 0.42, 0.2 + 0.45 * a);
+  // 4) 结构
+  if (on.has('reverse')) out = Float32Array.from(out).reverse();
+  return normalize(matchLoudness(out, refRms));
+}
+
+/* 统一出口：四声 / 旋律两条路都先出 PCM，再叠特效，最后编码成 WAV */
+async function renderVoiceWav(text, c, onProgress) {
+  await ensureLib();
+  let pcm, sr = 48000;
+  if (c.tone !== false) {
+    const r = await renderTonePcm(text, c, onProgress);
+    pcm = r.pcm; sr = r.sr;
+  } else {
+    pcm = wavToFloat(await A.generateSpeech(text, makeVoice(c, text), SPEECH_OPT));
+  }
+  if (c.fx && c.fx.length) pcm = applyFx(pcm, sr, c.fx, c.fxAmt);
+  return encodeWav(pcm, sr);
+}
+
+function playWav(u8) {
+  stopPlayback();
+  const url = URL.createObjectURL(new Blob([u8], { type: 'audio/wav' }));
+  const au = new Audio(url);
+  toneAudio = au;
+  return new Promise(res => {
+    const done = () => {
+      URL.revokeObjectURL(url);
+      if (toneAudio === au) toneAudio = null;
+      res();
+    };
+    au.addEventListener('ended', done, { once: true });
+    au.addEventListener('error', done, { once: true });
+    au._done = done;
+    au.play().catch(done);
+  });
+}
+
+async function speak(text, c, onStart) {
+  if (!text.trim()) return;
+  await ensureLib();
+  stopPlayback();
+  if (onStart) onStart();
+  const wav = await renderVoiceWav(text, c);
+  await playWav(wav);
+  if (onStart) onStart(false);
+}
+
+function stopPlayback() {
+  if (pb) { try { pb.stop(); } catch (e) {} pb = null; }
+  if (toneAudio) {
+    try { toneAudio.pause(); } catch (e) {}
+    if (toneAudio._done) toneAudio._done();
+    toneAudio = null;
+  }
+  document.querySelectorAll('.line.playing').forEach(el => el.classList.remove('playing'));
+}
+
+/* ---------------- 交互 ---------------- */
+$('#clist').addEventListener('click', e => {
+  const it = e.target.closest('.citem');
+  if (!it) return;
+  stopPlayback();
+  curChar = it.dataset.id;
+  renderAll();
+});
+
+$('#lines').addEventListener('click', async e => {
+  const b = e.target.closest('.ibtn');
+  const add = e.target.closest('#addLine');
+  const c = charById(curChar);
+  if (add && c) {
+    const l = {id: 'l' + Date.now().toString(36), text: ''};
+    linesOf(c.id).push(l);
+    renderAll(); scheduleSave();
+    const ta = document.querySelector(`#lines textarea[data-id="${l.id}"]`);
+    if (ta) ta.focus();
+    return;
+  }
+  if (!b || !c) return;
+  const row = b.closest('.line');
+  const id = row.dataset.id;
+  const list = linesOf(c.id);
+  const idx = list.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  if (b.dataset.act === 'play') {
+    row.classList.add('playing');
+    try {
+      await speak(list[idx].text, c, on => { if (!on) row.classList.remove('playing'); });
+    } catch (err) { row.classList.remove('playing'); toast(err.message, true); }
+  } else {
+    list.splice(idx, 1);
+    renderAll(); scheduleSave();
+  }
+});
+
+$('#btnPlayAll').addEventListener('click', async () => {
+  const c = charById(curChar);
+  if (!c) return;
+  const list = linesOf(c.id).filter(l => l.text.trim());
+  for (const l of list) {
+    const row = document.querySelector(`.line[data-id="${l.id}"]`);
+    if (row) row.classList.add('playing');
+    try { await speak(l.text, c, null); } catch (e) {}
+    if (row) row.classList.remove('playing');
+  }
+});
+
+$('#btnPreview').addEventListener('click', async () => {
+  const c = charById(curChar);
+  if (!c) return;
+  try { await speak($('#previewText').value, c); }
+  catch (e) { toast(e.message, true); }
+});
+$('#btnStop').addEventListener('click', stopPlayback);
+
+/* 音色改动 */
+function onVoiceChange() {
+  const c = charById(curChar);
+  if (!c) return;
+  c.bank = $('#fBank').value;
+  c.preset = $('#fPreset').value;
+  c.baseHz = +$('#fHz').value;
+  c.speed = +$('#fSpeed').value;
+  c.textRate = +$('#fRate').value;
+  c.volume = +$('#fVol').value;
+  c.tone = $('#fTone').checked;
+  c.toneAmt = +$('#fToneAmt').value;
+  c.fxAmt = +$('#fFxAmt').value;
+  $('#fHzV').textContent = c.baseHz + 'Hz';
+  $('#fSpeedV').textContent = c.speed;
+  $('#fRateV').textContent = c.textRate;
+  $('#fVolV').textContent = Math.round(c.volume * 100) + '%';
+  $('#fToneV').textContent = c.tone ? '四声' : '关';
+  $('#fToneAmtV').textContent = Math.round(c.toneAmt * 100) + '%';
+  $('#fFxAmtV').textContent = Math.round(c.fxAmt * 100) + '%';
+  $('#fPreset').disabled = c.tone;
+  $('#fPreset').title = c.tone ? '声调模式下音高由四声决定，性格预设不再影响音高' : '';
+  $('#cMeta').textContent = `${c.bank} · ${c.preset} · ${c.baseHz}Hz · 语速 ${c.speed}` +
+    (c.tone ? ' · 四声' : '');
+  scheduleSave();
+  previewSoon();
+}
+['#fBank', '#fPreset', '#fHz', '#fSpeed', '#fRate', '#fVol', '#fTone', '#fToneAmt', '#fFxAmt'].forEach(s => {
+  $(s).addEventListener('input', onVoiceChange);
+  $(s).addEventListener('change', onVoiceChange);
+});
+
+/* 特效芯片：可多选叠加 */
+$('#fxWrap').addEventListener('click', e => {
+  const b = e.target.closest('.fx');
+  if (!b) return;
+  const c = charById(curChar);
+  if (!c) return;
+  if (!Array.isArray(c.fx)) c.fx = [];
+  const k = b.dataset.fx;
+  const i = c.fx.indexOf(k);
+  if (i >= 0) c.fx.splice(i, 1); else c.fx.push(k);
+  b.classList.toggle('on');
+  scheduleSave();
+  previewSoon();
+});
+
+let previewT = null;
+function previewSoon() {
+  clearTimeout(previewT);
+  previewT = setTimeout(() => {
+    const c = charById(curChar);
+    if (c) speak($('#previewText').value, c).catch(() => {});
+  }, 420);
+}
+
+/* 角色管理 */
+$('#btnAddChar').addEventListener('click', () => {
+  const id = 'c' + Date.now().toString(36);
+  data.characters.push({
+    id, name: '角色 ' + (data.characters.length + 1), bank: 'zh-nova',
+    preset: 'normal', baseHz: 400, speed: 8.5, textRate: 12, volume: 0.9
+  });
+  data.lines[id] = [{id: 'l' + Date.now().toString(36), text: ''}];
+  curChar = id;
+  renderAll(); scheduleSave();
+});
+$('#btnDup').addEventListener('click', () => {
+  const c = charById(curChar);
+  if (!c) return;
+  const id = 'c' + Date.now().toString(36);
+  data.characters.push({...c, id, name: c.name + ' 副本', fx: [...(c.fx || [])]});
+  data.lines[id] = linesOf(c.id).map(l => ({id: 'l' + Math.random().toString(36).slice(2, 9), text: l.text}));
+  curChar = id;
+  renderAll(); scheduleSave();
+});
+$('#btnDelChar').addEventListener('click', () => {
+  const c = charById(curChar);
+  if (!c) return;
+  if (!confirm('删除角色「' + c.name + '」和它的全部台词？')) return;
+  data.characters = data.characters.filter(x => x.id !== c.id);
+  delete data.lines[c.id];
+  curChar = data.characters[0] ? data.characters[0].id : null;
+  renderAll(); scheduleSave();
+});
+$('#fName').addEventListener('input', e => {
+  const c = charById(curChar);
+  if (!c) return;
+  c.name = e.target.value;
+  renderChars(); renderLines();
+  scheduleSave();
+});
+
+/* ---------------- 导出 ---------------- */
+function toB64(u8) {
+  let s = '';
+  const CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH) {
+    s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  }
+  return btoa(s);
+}
+
+async function exportChar(c) {
+  await ensureLib();
+  const list = linesOf(c.id).filter(l => l.text.trim());
+  if (!list.length) { toast('「' + c.name + '」没有台词', true); return 0; }
+  const files = [];
+  for (let i = 0; i < list.length; i++) {
+    $('#status').textContent = `渲染 ${c.name} ${i + 1}/${list.length}`;
+    const wav = await renderVoiceWav(list[i].text, c,
+      (a, b) => { $('#status').textContent = `渲染 ${c.name} ${i + 1}/${list.length} · ${a}/${b} 字`; });
+    const stem = String(i + 1).padStart(3, '0') + '_' +
+      (list[i].text.replace(/[\\/:*?"<>|\r\n\t\s]/g, '').slice(0, 12) || 'line');
+    files.push({
+      name: stem, wav: toB64(wav), text: list[i].text,
+      voice: c.bank, preset: c.preset, tone: c.tone !== false,
+      fx: (c.fx || []).join(','), fxAmt: c.fxAmt ?? 0.8,
+      seconds: +(wav.length / 48000 / 2).toFixed(2)
+    });
+    $('#status').textContent = `渲染 ${c.name} ${i + 1}/${list.length}`;
+  }
+  const r = await fetch('/api/voice/export', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({character: c.name, files})
+  }).then(x => x.json());
+  if (!r.ok) throw new Error(r.error || '导出失败');
+  return r.count;
+}
+
+$('#btnExport').addEventListener('click', async () => {
+  const c = charById(curChar);
+  if (!c) return;
+  try {
+    const n = await exportChar(c);
+    if (n) toast(`已导出 ${n} 条到 voice_pack/${c.name}/`);
+    $('#status').textContent = '';
+  } catch (e) { toast(e.message, true); }
+});
+
+$('#btnExportAll').addEventListener('click', async () => {
+  let total = 0;
+  for (const c of data.characters) {
+    try { total += await exportChar(c); } catch (e) { toast(e.message, true); }
+  }
+  toast(`全部导出完成，共 ${total} 条`);
+  $('#status').textContent = '';
+});
+
+/* ---------------- toast ---------------- */
+let toastH = null;
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toastH);
+  toastH = setTimeout(() => t.className = '', 2800);
+}
+
+/* ---------------- 启动 ---------------- */
+loadData().then(() => {
+  renderAll();
+  $('#status').textContent = '就绪';
+});
+</script>
+</body>
+</html>
