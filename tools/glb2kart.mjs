@@ -25,6 +25,11 @@ const SCALE = argOf('--scale', 1);
 const FPS = argOf('--fps', 24);
 // --no-tex：退回"贴图烘进顶点色"的老做法，用来 A/B 对比（.bin 里 texW=0，也不写 png）
 const NO_TEX = rest.includes('--no-tex');
+// --weld：按「位置+UV+骨骼」归并重复顶点、法线取平均（这些模型是几百个零件拼的，
+// 导出后每个面都带独立法线，同一位置常有 3~6 份顶点）
+const WELD = rest.includes('--weld');
+// --no-atlas：不写 .png 图集（贴图已经是 webp 了，重烘时不要覆盖回 png）
+const NO_ATLAS = rest.includes('--no-atlas');
 
 const buf = fs.readFileSync(src);
 if (buf.readUInt32LE(0) !== 0x46546c67) throw new Error('不是 GLB');
@@ -554,7 +559,7 @@ const atlasUV = (t, u, v) => {
 };
 
 // ── 顶点 ─────────────────────────────────────────────────
-const P = [], N = [], U = [], C = [], I = [], SK = [];
+let P = [], N = [], U = [], C = [], I = [], SK = [];
 let vBase = 0;
 // 这个模型有没有蒙皮网格（大肥蛆/杯杯菇/大脚牛… 的**身体**是蒙皮网格，
 // 蠕动全靠 22 根骨链；只按节点刚性绑一根骨的话，身体就是一块死肉，只剩脑袋在动）
@@ -769,6 +774,65 @@ for (const a of json.animations || []) {
   ANIMS[ANIM_ALIAS[a.name] || a.name] = { frames, dur: +dur.toFixed(3), data };
 }
 
+// ── 顶点焊接（--weld）────────────────────────────────────
+// 这些模型是几百个小零件拼出来的，导出后每个面都带独立法线，同一位置常有 3~6 份顶点。
+// 按「位置(i16 量化后) + UV + 骨索引/权重」归并、法线取平均，顶点数据能砍掉一半以上。
+// UV 必须参与判重，否则贴图会串面；骨骼权重也参与，否则同一位置不同骨的顶点会被错绑。
+if (WELD) {
+  const n0 = P.length / 3;
+  const qp = (v) => Math.round(v * 2000);
+  const qu = (v) => Math.round(v * 65535);
+  const remap = new Int32Array(n0);
+  const bucket = new Map();
+  const oP = [],
+    oN = [],
+    oU = [],
+    oC = [],
+    oSK = [];
+  let w = 0;
+  for (let v = 0; v < n0; v++) {
+    const p3 = v * 3,
+      u2 = v * 2,
+      s8 = v * 8;
+    const key =
+      qp(P[p3]) + ',' + qp(P[p3 + 1]) + ',' + qp(P[p3 + 2]) + '|' +
+      qu(U[u2]) + ',' + qu(U[u2 + 1]) + '|' +
+      SK[s8] + ',' + SK[s8 + 1] + ',' + SK[s8 + 2] + ',' + SK[s8 + 3] + ',' +
+      ((SK[s8 + 4] * 100) | 0) + ',' + ((SK[s8 + 5] * 100) | 0) + ',' +
+      ((SK[s8 + 6] * 100) | 0) + ',' + ((SK[s8 + 7] * 100) | 0);
+    const hit = bucket.get(key);
+    if (hit === undefined) {
+      bucket.set(key, w);
+      oP.push(P[p3], P[p3 + 1], P[p3 + 2]);
+      oN.push(N[p3], N[p3 + 1], N[p3 + 2]);
+      oU.push(U[u2], U[u2 + 1]);
+      oC.push(C[p3], C[p3 + 1], C[p3 + 2]);
+      for (let k = 0; k < 8; k++) oSK.push(SK[s8 + k]);
+      remap[v] = w++;
+    } else {
+      ((oN[hit * 3] += N[p3]), (oN[hit * 3 + 1] += N[p3 + 1]), (oN[hit * 3 + 2] += N[p3 + 2]));
+      remap[v] = hit;
+    }
+  }
+  for (let v = 0; v < w; v++) {
+    const x = oN[v * 3],
+      y = oN[v * 3 + 1],
+      z = oN[v * 3 + 2];
+    const l = Math.hypot(x, y, z) || 1;
+    ((oN[v * 3] = x / l), (oN[v * 3 + 1] = y / l), (oN[v * 3 + 2] = z / l));
+  }
+  // 索引重映射 + 剔除退化三角形
+  const oI = [];
+  for (let i = 0; i < I.length; i += 3) {
+    const a = remap[I[i]],
+      b = remap[I[i + 1]],
+      c = remap[I[i + 2]];
+    if (a !== b && b !== c && a !== c) oI.push(a, b, c);
+  }
+  console.log(`  焊接 ${n0} → ${w} 顶点 (${((w / n0) * 100).toFixed(0)}%)，三角 ${I.length / 3} → ${oI.length / 3}`);
+  ((P = oP), (N = oN), (U = oU), (C = oC), (SK = oSK), (I = oI));
+}
+
 // ── 紧凑打包 ─────────────────────────────────────────────
 // 20 个角色 × Float32 原始数据 = 20MB 源码，太大。这里量化成整数：
 //   位置 i16(×2000) / 法线 i8(×127) / 顶点色 u8(×255) / uv u16 / 骨索引 u8
@@ -930,7 +994,7 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, pack);
 // 图集和 .bin 放一起，运行时按同名 .png 去拉（只有玩家选的那个皮会被拉一次）
 let pngSize = 0;
-if (ATLAS) {
+if (ATLAS && !NO_ATLAS) {
   const png = pngWrite(ATLAS.w, ATLAS.h, ATLAS.data);
   fs.writeFileSync(out.replace(/\.bin$/, '.png'), png);
   pngSize = png.length;

@@ -15,6 +15,13 @@ const OUT = path.join(root, 'kart');
 const argv = process.argv.slice(2);
 const only = ((argv.find((a) => a.startsWith('--only=')) || '').split('=')[1] || '').split(',').filter(Boolean);
 const force = argv.includes('--force');
+// --weld：顶点焊接（体积砍一半以上，三角不变）；--no-atlas：贴图已是 webp，别再写 png
+const fpsArg = argv.find((a) => a.startsWith('--fps='));
+const EXTRA = [
+  ...(argv.includes('--weld') ? ['--weld'] : []),
+  ...(argv.includes('--no-atlas') ? ['--no-atlas'] : []),
+  ...(fpsArg ? ['--fps', fpsArg.split('=')[1]] : []),
+];
 
 // 编辑器 id → 游戏 kart id。没列进来的用原 id。
 const MAP = {
@@ -70,7 +77,7 @@ for (const f of files) {
     skip++;
     continue;
   }
-  const r = spawnSync(process.execPath, ['tools/glb2kart.mjs', glb, bin], {
+  const r = spawnSync(process.execPath, ['tools/glb2kart.mjs', glb, bin, ...EXTRA], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
