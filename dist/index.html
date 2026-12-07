@@ -8020,6 +8020,7 @@ var wT = class extends fm {
     i % 16 === 0 && this.play(this.cPad, e, (a) => Nl(a, [38, 45, 50, 57, 64].map(It), 0, s * 17, 0.7, 0.6)), i % 32 === 8 && this.play(this.cBell, e, (a) => en(a, It(62), 0, 3, 0.3));
   }
 };
+var MUSIC_ENABLED = false;
 var Ky = class {
   static solo = null;
   m;
@@ -8044,7 +8045,7 @@ var Ky = class {
       const o = s ? 0.12 : 0.45;
       this.cur.fade(0, o), this.cur.killAt = e + o * 6 + 2.5, this.dying.push(this.cur), this.cur = null;
     }
-    if (this.name = t, t === "none") return;
+    if (this.name = t, !MUSIC_ENABLED || t === "none") return;
     const i = e + (s ? sT : nT), a = t === "menu" ? new lT(this.m, i) : t === "battle" ? new gT(this.m, i) : t === "victory" ? new vT(this.m, i) : new wT(this.m, i);
     a.mood(this.I, this.tension), a.fade(1, s ? 0.02 : 0.3), this.cur = a;
   }

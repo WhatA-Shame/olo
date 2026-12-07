@@ -853,6 +853,13 @@ class wT extends fm {
   }
 }
 
+// 配乐总开关。
+// 现在这四首是**程序化生成**的（lT / gT / vT / wT 四个序列器实时合成），听感不行，
+// 已整体下线：setTrack 只记名字、不再建序列器，所以一点声音都不会发出来。
+// TQS 曲库里带 olo 标签的成品曲接入时，把这里换成音频文件播放（setTrack 里换个实现即可），
+// 混音总线（musicIn → musicLp → musicDuck → musicVol）和音量滑杆都还在，不用重建。
+const MUSIC_ENABLED = false;
+
 class Ky {
   static solo = null;
   m;
@@ -881,7 +888,7 @@ class Ky {
         this.dying.push(this.cur),
         (this.cur = null));
     }
-    if (((this.name = t), t === "none")) return;
+    if (((this.name = t), !MUSIC_ENABLED || t === "none")) return;
     const i = e + (s ? sT : nT),
       a =
         t === "menu"
