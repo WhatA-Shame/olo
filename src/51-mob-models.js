@@ -66,12 +66,15 @@ function structureDeath(def) {
 }
 
 async function load(id, key, height, opts = {}) {
+  // height 是"渲染高 / Z"（逻辑身高，渲染器会再乘一次 Z）。
+  // 几何缩放 k = min(maxH/rawH, maxW/rawW, maxK)，所以要让它落在 maxH/rawH 上，
+  // 渲染高才正好等于目标高 —— maxW/maxK 给足，否则会被 1.6 的默认上限卡住、模型偏大。
   const ok = await preloadKartAs(id, {
     key,
     height,
-    maxH: 3.15,
-    maxW: 3.4,
-    maxK: 1.6,
+    maxH: height,
+    maxW: 1e3,
+    maxK: 1e3,
     defHook: opts.structure ? structureDeath : undefined,
   });
   if (ok) READY.add(id);

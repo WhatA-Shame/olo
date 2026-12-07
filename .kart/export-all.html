@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>批量导出模型</title>
+    <script type="importmap">
+      { "imports": { "three": "/node_modules/three/build/three.module.js", "three/": "/node_modules/three/" } }
+    </script>
+  </head>
+  <body>
+    <pre id="log">booting…</pre>
+    <script type="module">
+      const log = (s) => {
+        const el = document.getElementById('log');
+        el.textContent += '\n' + s;
+      };
+      try {
+        await import('/bundle-all.js');
+        log('ready, ' + window.__ALL.length + ' 个模型');
+      } catch (e) {
+        log('boot failed: ' + e.message);
+      }
+    </script>
+  </body>
+</html>

@@ -696,11 +696,15 @@ export async function preloadKartAs(id, opts = {}) {
     return false;
   }
   const key = opts.key || `kart:${id}`;
-  registerModel(key, () => {
-    const def = kartModelDef(id, opts);
-    opts.defHook?.(def);
-    return def;
-  });
+  registerModel(
+    key,
+    () => {
+      const def = kartModelDef(id, opts);
+      opts.defHook?.(def);
+      return def;
+    },
+    !!opts.override,
+  );
   return true;
 }
 

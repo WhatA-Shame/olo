@@ -859,8 +859,9 @@ function registerHeroAlias(heroId, modelId) {
 
 // 外部原版模型（.kart 那批）是运行时按需 fetch 的，加载完再登记进来。
 // 不能写进 Gx 字面量：那样会被打进 bundle，20 个角色 20MB。
-function registerModel(key, build) {
-  if (!Gx[key]) Gx[key] = build;
+// force：野怪这类"程序化模型已经登记过同名 key"的场合要覆盖掉旧的。
+function registerModel(key, build, force = false) {
+  if (force || !Gx[key]) Gx[key] = build;
   return Gx[key];
 }
 
