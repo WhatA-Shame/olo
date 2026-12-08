@@ -733,9 +733,26 @@ function drawLoop() {
 let tracks = [], marks = {}, filter = 'marked', q = '', cur = -1, subBase = '';
 
 async function loadLibrary() {
-  const d = await fetch('/api/tracks').then(r => r.json());
-  tracks = d.tracks || [];
-  marks = d.marks || {};
+  try {
+    const d = await fetch('/api/tracks').then(r => {
+      if (!r.ok) throw new Error('no local library');
+      return r.json();
+    });
+    tracks = d.tracks || [];
+    marks = d.marks || {};
+  } catch (e) {
+    /* 没有本地曲库服务（静态打开 / 只克隆了仓库）时，
+       退回到仓库里随包分发的 olo 曲目，界面照常可用。 */
+    try {
+      const d = await fetch('../audio/bgm/manifest.json').then(r => r.json());
+      tracks = (d.tracks || []).map(t => ({
+        ...t, duration: t.dur, artist: 'olo', album: 'olo 曲目',
+        url: '../audio/bgm/' + encodeURIComponent(t.file)
+      }));
+      marks = {};
+      tracks.forEach(t => { marks[t.file] = t.tags || []; });
+    } catch (e2) { tracks = []; marks = {}; }
+  }
   renderList();
 }
 function renderList() {
@@ -785,7 +802,7 @@ function load(file) {
   if (i < 0) return;
   cur = i;
   const t = tracks[i];
-  au.src = '/audio?f=' + encodeURIComponent(file) + '&v=' + Date.now();
+  au.src = t.url || ('/audio?f=' + encodeURIComponent(file) + '&v=' + Date.now());
   $('#nowTitle').textContent = t.title || t.file;
   subBase = (t.artist || '') + (t.album ? ' · ' + t.album : '') + ' · ' + fmt(t.duration);
   $('#nowSub').textContent = subBase;

@@ -1,0 +1,9 @@
+# 二进制资源：显式声明，避免 Windows 下被当成文本做 CRLF 转换而损坏
+*.wav  binary
+*.m4a  binary
+*.webp binary
+*.bin  binary
+*.glb  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary

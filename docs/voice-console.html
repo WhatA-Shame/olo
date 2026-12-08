@@ -176,11 +176,11 @@
 <body>
 
 <header>
-  <div class="brand">配音台<small>神人联盟 · animalese 本地音库</small></div>
+  <div class="brand">配音台<small>神人联盟 · animalese 音库（随仓库分发，无需本地服务）</small></div>
   <div class="grow"></div>
   <span id="status"></span>
-  <a class="ghost" href="/lab">← 音频实验台</a>
-  <a class="ghost" href="/">← 回曲库</a>
+  <a class="ghost" href="audio-lab.html">← 音频实验台</a>
+  <a class="ghost" href="../modular/index.html">← 回游戏</a>
 </header>
 
 <main>
@@ -283,11 +283,22 @@ let data = {characters: [], lines: {}};
 let curChar = null;
 let saveTimer = null;
 
-/* ---------------- 数据 ---------------- */
+/* ---------------- 数据 ----------------
+   台词表是静态文件 docs/voice/lines.json（20 个英雄的种子台词），
+   编辑结果存在浏览器 localStorage，不再依赖本地 python 服务。 */
+const LS_KEY = 'olo.voice.lines.v2';
+
 async function loadData() {
   try {
-    const d = await fetch('/api/voice').then(r => r.json());
+    const d = await fetch('./voice/lines.json').then(r => r.json());
     if (d && Array.isArray(d.characters)) data = d;
+  } catch (e) { console.warn('种子台词读取失败', e); }
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const local = JSON.parse(raw);
+      if (local && Array.isArray(local.characters) && local.characters.length) data = local;
+    }
   } catch (e) {}
   // 旧存档里 ja-nova 已并入 nova（中文/日文按文本自动选音库）
   data.characters.forEach(c => {
@@ -316,12 +327,9 @@ function scheduleSave() {
 }
 async function saveNow() {
   try {
-    const r = await fetch('/api/voice', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({data})
-    }).then(x => x.json());
-    $('#status').textContent = r.ok ? '已保存 ' + new Date().toLocaleTimeString('zh-CN') : '保存失败';
-  } catch (e) { $('#status').textContent = '保存失败'; }
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+    $('#status').textContent = '已保存到本地 ' + new Date().toLocaleTimeString('zh-CN');
+  } catch (e) { $('#status').textContent = '保存失败：' + e.message; }
 }
 
 const charById = id => data.characters.find(c => c.id === id);
@@ -420,9 +428,15 @@ window.__voiceLab = {
 async function ensureLib() {
   if (A) return A;
   $('#loadNote').textContent = '正在加载 animalese…';
-  A = await import('/voice/animalese.js');
+  try {
+    A = await import('./voice/animalese.js');
+  } catch (e) {
+    $('#loadNote').textContent = '音库加载失败：请用 http 打开本页（file:// 不允许加载模块与 wav）。' +
+      '在仓库根目录执行 python -m http.server 然后访问 /docs/voice-console.html';
+    throw e;
+  }
   $('#loadNote').textContent = '正在读音库索引…';
-  banks = await A.loadBanks('/voice/banks/index.json');
+  banks = await A.loadBanks('./voice/banks/index.json');
   $('#loadNote').textContent = '就绪。音库按需下载（每个约 1–5MB）。';
   return A;
 }
@@ -475,7 +489,7 @@ let toneAudio = null;
 
 async function ensureToneMap() {
   if (toneMap) return toneMap;
-  const d = await fetch('/voice/tone_map.json').then(r => r.json());
+  const d = await fetch('./voice/tone_map.json').then(r => r.json());
   toneMap = new Map();
   const s = d.map;
   for (let i = 0; i + 1 < s.length; i += 2) toneMap.set(s[i], +s[i + 1]);
@@ -982,40 +996,129 @@ $('#fName').addEventListener('input', e => {
   scheduleSave();
 });
 
-/* ---------------- 导出 ---------------- */
-function toB64(u8) {
-  let s = '';
-  const CH = 0x8000;
-  for (let i = 0; i < u8.length; i += CH) {
-    s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+/* ---------------- 导出 ----------------
+   纯前端打 zip（STORE 无压缩）：WAV 本身是 PCM，压不动多少；
+   目录结构仍按 voice_pack/<英雄>/xxx.wav + manifest.json，
+   和原来的 python 服务写出来的一模一样，游戏侧直接照原路径读。 */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
   }
-  return btoa(s);
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+const TD = new TextEncoder();
+
+function zipStore(entries) {
+  const body = [], central = [];
+  let off = 0;
+  const now = new Date();
+  const dosT = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosD = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  for (const e of entries) {
+    const name = TD.encode(e.name);
+    const crc = crc32(e.data);
+    const lh = new Uint8Array(30 + name.length);
+    const v = new DataView(lh.buffer);
+    v.setUint32(0, 0x04034b50, true);
+    v.setUint16(4, 20, true);       // version needed
+    v.setUint16(6, 0x0800, true);   // bit 11: 文件名为 UTF-8
+    v.setUint16(8, 0, true);        // 0 = STORE
+    v.setUint16(10, dosT, true);
+    v.setUint16(12, dosD, true);
+    v.setUint32(14, crc, true);
+    v.setUint32(18, e.data.length, true);
+    v.setUint32(22, e.data.length, true);
+    v.setUint16(26, name.length, true);
+    v.setUint16(28, 0, true);
+    lh.set(name, 30);
+    body.push(lh, e.data);
+
+    const cd = new Uint8Array(46 + name.length);
+    const w = new DataView(cd.buffer);
+    w.setUint32(0, 0x02014b50, true);
+    w.setUint16(4, 20, true);       // version made by
+    w.setUint16(6, 20, true);       // version needed
+    w.setUint16(8, 0x0800, true);
+    w.setUint16(10, 0, true);
+    w.setUint16(12, dosT, true);
+    w.setUint16(14, dosD, true);
+    w.setUint32(16, crc, true);
+    w.setUint32(20, e.data.length, true);
+    w.setUint32(24, e.data.length, true);
+    w.setUint16(28, name.length, true);
+    w.setUint32(42, off, true);
+    cd.set(name, 46);
+    central.push(cd);
+    off += lh.length + e.data.length;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, off, true);
+  return new Blob([...body, ...central, end], { type: 'application/zip' });
 }
 
-async function exportChar(c) {
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/* 渲染一个角色的全部台词，产出 zip 条目（不落盘） */
+async function buildEntries(c) {
   await ensureLib();
   const list = linesOf(c.id).filter(l => l.text.trim());
-  if (!list.length) { toast('「' + c.name + '」没有台词', true); return 0; }
-  const files = [];
+  if (!list.length) return null;
+  const dir = 'voice_pack/' + (c.hero || c.name) + '/';
+  const entries = [];
+  const manifest = {
+    character: c.name, hero: c.hero || '', bank: c.bank, preset: c.preset,
+    baseHz: c.baseHz, speed: c.speed, textRate: c.textRate, volume: c.volume,
+    tone: c.tone !== false, toneAmt: c.toneAmt ?? 0.8,
+    fx: c.fx || [], fxAmt: c.fxAmt ?? 0.8,
+    generated: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    count: 0, lines: []
+  };
   for (let i = 0; i < list.length; i++) {
     $('#status').textContent = `渲染 ${c.name} ${i + 1}/${list.length}`;
     const wav = await renderVoiceWav(list[i].text, c,
       (a, b) => { $('#status').textContent = `渲染 ${c.name} ${i + 1}/${list.length} · ${a}/${b} 字`; });
     const stem = String(i + 1).padStart(3, '0') + '_' +
       (list[i].text.replace(/[\\/:*?"<>|\r\n\t\s]/g, '').slice(0, 12) || 'line');
-    files.push({
-      name: stem, wav: toB64(wav), text: list[i].text,
+    entries.push({ name: dir + stem + '.wav', data: wav });
+    manifest.lines.push({
+      file: stem + '.wav', text: list[i].text, slot: list[i].slot || '',
       voice: c.bank, preset: c.preset, tone: c.tone !== false,
       fx: (c.fx || []).join(','), fxAmt: c.fxAmt ?? 0.8,
-      seconds: +(wav.length / 48000 / 2).toFixed(2)
+      seconds: +(wav.length / 48000 / 2).toFixed(2), bytes: wav.length
     });
-    $('#status').textContent = `渲染 ${c.name} ${i + 1}/${list.length}`;
+    manifest.count++;
   }
-  const r = await fetch('/api/voice/export', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({character: c.name, files})
-  }).then(x => x.json());
-  if (!r.ok) throw new Error(r.error || '导出失败');
+  entries.push({ name: dir + 'manifest.json', data: TD.encode(JSON.stringify(manifest, null, 1)) });
+  return { entries, count: manifest.count };
+}
+
+async function exportChar(c) {
+  const r = await buildEntries(c);
+  if (!r) { toast('「' + c.name + '」没有台词', true); return 0; }
+  download(zipStore(r.entries), 'voice_pack_' + (c.hero || c.name) + '.zip');
   return r.count;
 }
 
@@ -1024,17 +1127,25 @@ $('#btnExport').addEventListener('click', async () => {
   if (!c) return;
   try {
     const n = await exportChar(c);
-    if (n) toast(`已导出 ${n} 条到 voice_pack/${c.name}/`);
+    if (n) toast(`已打包 ${n} 条 → voice_pack_${c.hero || c.name}.zip`);
     $('#status').textContent = '';
   } catch (e) { toast(e.message, true); }
 });
 
 $('#btnExportAll').addEventListener('click', async () => {
-  let total = 0;
+  const all = [];
+  let total = 0, nChar = 0;
   for (const c of data.characters) {
-    try { total += await exportChar(c); } catch (e) { toast(e.message, true); }
+    try {
+      const r = await buildEntries(c);
+      if (!r) continue;
+      all.push(...r.entries);
+      total += r.count; nChar++;
+    } catch (e) { toast(e.message, true); }
   }
-  toast(`全部导出完成，共 ${total} 条`);
+  if (!total) { toast('没有可导出的台词', true); $('#status').textContent = ''; return; }
+  download(zipStore(all), 'voice_pack_all.zip');
+  toast(`全部导出完成：${nChar} 个角色 / ${total} 条 → voice_pack_all.zip`);
   $('#status').textContent = '';
 });
 
