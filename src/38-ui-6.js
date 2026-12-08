@@ -1611,6 +1611,9 @@ const dG = jx(
   Y4 = {
     mossback: "#e2cf7a",
     glimwing: "#e2cf7a",
+    fly_egg: "#e2cf7a",
+    red_mushroom: "#e2cf7a",
+    skull_buffalo: "#e2cf7a",
     frost_golem: "#4da3ff",
     ember_golem: "#ff5d5d",
     abyss_drake: "#c09bff",
@@ -1619,6 +1622,9 @@ const dG = jx(
   uG = {
     mossback: "diamond",
     glimwing: "diamond",
+    fly_egg: "diamond",
+    red_mushroom: "diamond",
+    skull_buffalo: "diamond",
     frost_golem: "dot",
     ember_golem: "dot",
     abyss_drake: "triangle",

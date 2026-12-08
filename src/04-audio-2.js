@@ -11,6 +11,7 @@
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { $3, A0, It, J6, L1, Lo, MS, My, Nl, Q6, Qi, RS, SS, Sl, TS, Ym, en, kS, rm, rn, tM, ui, wy, zl } from './01-audio.js';
 import { JS, Jl, KS, Kf, QS, ZS, r1, tT } from './03-vfx.js';
+import { heroVoice } from './54-hero-voice.js';
 
 class Ny {
   ctx;
@@ -853,12 +854,116 @@ class wT extends fm {
   }
 }
 
-// 配乐总开关。
-// 现在这四首是**程序化生成**的（lT / gT / vT / wT 四个序列器实时合成），听感不行，
-// 已整体下线：setTrack 只记名字、不再建序列器，所以一点声音都不会发出来。
-// TQS 曲库里带 olo 标签的成品曲接入时，把这里换成音频文件播放（setTrack 里换个实现即可），
-// 混音总线（musicIn → musicLp → musicDuck → musicVol）和音量滑杆都还在，不用重建。
-const MUSIC_ENABLED = false;
+// 配乐总开关：接入 /audio/bgm/ 里的成品 .m4a 配乐，经由现有混音总线
+// （musicIn → musicLp → musicDuck → musicVol）播放，音量滑杆、阵亡闷音与播报闪避全部生效。
+const MUSIC_ENABLED = true;
+const BGM_PLAYLISTS = {
+  menu: [],
+  battle: [
+    "audio/bgm/Pleuroptya balteata（25）.m4a",
+    "audio/bgm/Stenopelmatus fuscus（1）.m4a",
+    "audio/bgm/Grifola frondosa Gray（42）.m4a",
+  ],
+};
+
+class BgmPlayer {
+  m;
+  files;
+  idx = 0;
+  killAt = 1 / 0;
+  chanNames = ["bgm"];
+  out = null;
+  src = null;
+  el = null;
+  wantPlay = true;
+  disposed = false;
+  lastTry = 0;
+  constructor(m, files, tag) {
+    this.m = m;
+    this.files = files.slice();
+    if (this.files.length > 1) {
+      this.idx = Math.floor(Math.random() * this.files.length);
+    }
+    this.chanNames = [tag || "bgm"];
+    const ctx = m?.ctx;
+    if (
+      !this.files.length ||
+      typeof Audio === "undefined" ||
+      !ctx ||
+      typeof ctx.createMediaElementSource !== "function"
+    ) {
+      return;
+    }
+    this.out = ctx.createGain();
+    this.out.gain.value = 0;
+    this.out.connect(m.musicIn);
+    const el = new Audio();
+    el.preload = "auto";
+    el.crossOrigin = "anonymous";
+    el.loop = this.files.length <= 1;
+    el.addEventListener("ended", () => {
+      if (this.disposed || !this.wantPlay || this.files.length <= 1) return;
+      this.idx = (this.idx + 1) % this.files.length;
+      this.loadAndPlay();
+    });
+    this.el = el;
+    this.src = ctx.createMediaElementSource(el);
+    this.src.connect(this.out);
+    this.loadAndPlay();
+  }
+  loadAndPlay() {
+    if (!this.el || this.disposed) return;
+    this.el.src = encodeURI(this.files[this.idx]);
+    this.tryPlay();
+  }
+  tryPlay() {
+    if (!this.el || this.disposed || !this.wantPlay) return;
+    this.lastTry = this.m.now();
+    try {
+      const p = this.el.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch {}
+  }
+  fade(v, tau) {
+    if (!this.out) return;
+    if (v <= 0) this.wantPlay = false;
+    else this.wantPlay = true;
+    this.out.gain.setTargetAtTime(v * 0.68, this.m.now(), Math.max(0.02, tau));
+  }
+  mood() {}
+  schedule(now) {
+    if (
+      !this.el ||
+      this.disposed ||
+      !this.wantPlay ||
+      !this.el.paused ||
+      this.m.ctx.state !== "running"
+    ) {
+      return;
+    }
+    if (now - this.lastTry > 0.8) this.tryPlay();
+  }
+  dispose() {
+    this.disposed = true;
+    this.wantPlay = false;
+    if (this.el) {
+      try {
+        this.el.pause();
+        this.el.removeAttribute("src");
+        this.el.load();
+      } catch {}
+      this.el = null;
+    }
+    try {
+      this.src?.disconnect();
+    } catch {}
+    try {
+      this.out?.disconnect();
+    } catch {}
+    this.src = null;
+    this.out = null;
+  }
+}
 
 class Ky {
   static solo = null;
@@ -882,23 +987,17 @@ class Ky {
     const e = this.m.now(),
       s = t === "victory" || t === "defeat";
     if (this.cur) {
-      const o = s ? 0.12 : 0.45;
+      const o = s ? 0.18 : 0.45;
       (this.cur.fade(0, o),
-        (this.cur.killAt = e + o * 6 + 2.5),
+        (this.cur.killAt = e + o * 6 + 1.5),
         this.dying.push(this.cur),
         (this.cur = null));
     }
-    if (((this.name = t), !MUSIC_ENABLED || t === "none")) return;
-    const i = e + (s ? sT : nT),
-      a =
-        t === "menu"
-          ? new lT(this.m, i)
-          : t === "battle"
-            ? new gT(this.m, i)
-            : t === "victory"
-              ? new vT(this.m, i)
-              : new wT(this.m, i);
-    (a.mood(this.I, this.tension), a.fade(1, s ? 0.02 : 0.3), (this.cur = a));
+    if (((this.name = t), !MUSIC_ENABLED || t === "none" || s)) return;
+    const files = BGM_PLAYLISTS[t];
+    if (!files || !files.length) return;
+    const a = new BgmPlayer(this.m, files, t);
+    (a.mood(this.I, this.tension), a.fade(1, 0.45), (this.cur = a));
   }
   setMood(t, e) {
     ((this.I = t), (this.tension = e), this.cur?.mood(t, e));
@@ -1111,7 +1210,17 @@ const FX_SFX_MAP = {},
     xingli_ult_storm: "area_xingli_storm",
     fengling_ult_rain: "area_fengling_rain",
   },
-  hu = { mossback: 0, frost_golem: 1, ember_golem: 2, abyss_drake: 3, star_colossus: 4, glimwing: 5 },
+  hu = {
+    mossback: 0,
+    frost_golem: 1,
+    ember_golem: 2,
+    abyss_drake: 3,
+    star_colossus: 4,
+    glimwing: 5,
+    fly_egg: 5,
+    red_mushroom: 0,
+    skull_buffalo: 2,
+  },
   ag = (n) => (n === "star_colossus" ? 1 : 0),
   Zy = {
     victory: 100,
@@ -1165,6 +1274,7 @@ class DT {
   vols = { master: 0.8, sfx: 0.9, music: 0.5 };
   wantTrack = "none";
   hidden = !1;
+  studioMuted = !1;
   disposed = !1;
   voice = new TT();
   timer = 0;
@@ -1251,6 +1361,7 @@ class DT {
           (this.timer = window.setInterval(this.pump, 60)));
       }
       this.ctx.state !== "running" && !this.hidden && this.ctx.resume().catch(uu);
+      heroVoice.unlockAudio(this.ctx);
     }
   }
   pump = () => {
@@ -1267,7 +1378,7 @@ class DT {
       for (const t of Qy) window.removeEventListener(t, this.onGesture, { capture: !0 });
   }
   onVisibility = () => {
-    ((this.hidden = document.hidden), this.hidden && this.voice.stop());
+    ((this.hidden = document.hidden), this.hidden && (this.voice.stop(), heroVoice.stop()));
     const t = this.ctx,
       e = this.mixer;
     !t ||
@@ -1279,13 +1390,28 @@ class DT {
           }, 90))
         : t
             .resume()
-            .then(() => e.fadeMaster(this.vols.master, 0.08))
+            .then(() => e.fadeMaster(this.studioMuted ? 0 : this.vols.master, 0.08))
             .catch(uu));
   };
+  setStudioMuted(t) {
+    ((this.studioMuted = Boolean(t)),
+      this.studioMuted && (this.voice.stop(), heroVoice.stop()),
+      this.mixer &&
+        this.mixer.setVolumes(
+          this.hidden || this.studioMuted ? 0 : this.vols.master,
+          this.vols.sfx,
+          this.vols.music,
+        ));
+  }
+  playHeroVoice(t, e = "select", s = {}) {
+    if (this.hidden || this.studioMuted || this.disposed) return;
+    heroVoice.play(t, e, s);
+  }
   setVolumes(t) {
     ((this.vols = { master: t.master, sfx: t.sfx, music: t.music }),
       this.voice.setVolume(t.master * t.sfx),
-      this.mixer && !this.hidden
+      heroVoice.setVolume(t.master * t.sfx),
+      this.mixer && !this.hidden && !this.studioMuted
         ? this.mixer.setVolumes(t.master, t.sfx, t.music)
         : this.mixer && this.mixer.setVolumes(0, t.sfx, t.music));
   }
@@ -1323,6 +1449,7 @@ class DT {
       this.removeGestureListeners(),
       this.timer && window.clearInterval(this.timer),
       this.voice.dispose(),
+      heroVoice.stop(),
       this.music?.dispose(),
       this.mixer?.dispose(),
       this.ctx && this.ctx.state !== "closed" && this.ctx.close().catch(uu),
@@ -1435,7 +1562,8 @@ class DT {
     if (!s || !this.live || t.length === 0) return;
     (this.refreshUnits(e), (this.sightReady = !1));
     const i = e.playerId,
-      a = this.player(e);
+      a = this.player(e),
+      pv = e.config?.skin || a?.heroId;
     a && ((this.lx = a.pos.x), (this.ly = a.pos.y));
     let o = !1,
       r = !1;
@@ -1457,7 +1585,8 @@ class DT {
           const d = c.unitId === i,
             h = c.targetId === i;
           f.kind === "hero"
-            ? this.at(ET[f.heroId], f.pos, d ? 1 : 0.6, { prio: d ? 2 : 1 })
+            ? (this.at(ET[f.heroId], f.pos, d ? 1 : 0.6, { prio: d ? 2 : 1 }),
+              d && pv && this.playHeroVoice(pv, "attack"))
             : f.kind === "minion"
               ? (f.minionType === "melee" || f.minionType === "super") &&
                 this.at("minion_swing", f.pos, h ? 0.8 : 0.45, { pitch: f.minionType === "super" ? 0.7 : 1 })
@@ -1479,7 +1608,8 @@ class DT {
           if (((f || (d && !m)) && this.noteCombat(f ? h : u), f && a && c.amount > 0)) {
             const p = c.amount / Math.max(1, a.stats.maxHp);
             p >= 0.1
-              ? s.play("player_hurt_heavy", { gain: Math.min(1, 0.7 + p * 1.5) })
+              ? (s.play("player_hurt_heavy", { gain: Math.min(1, 0.7 + p * 1.5) }),
+                p >= 0.14 && pv && this.playHeroVoice(pv, "hurt"))
               : p >= 0.008 &&
                 s.play("player_hurt", { gain: Math.min(1, 0.55 + p * 4), v: Math.min(1, p * 10) });
           }
@@ -1516,6 +1646,10 @@ class DT {
               ? `cast_${c.slot}`
               : `cast_${c.heroId}_${c.slot}`;
           this.at(h, c.pos, f ? 1 : 0.7, { prio: f ? 3 : 2 });
+          if (f && pv && (c.slot === "s1" || c.slot === "s2" || c.slot === "ult")) {
+            const voiceSlot = c.slot === "s1" ? "skill1" : c.slot === "s2" ? "skill2" : "ult";
+            this.playHeroVoice(pv, voiceSlot);
+          }
           break;
         }
         case "fx":
@@ -1594,7 +1728,10 @@ class DT {
         case "death": {
           if (c.kind === "hero")
             c.unitId === i
-              ? (s.play("death_player"), this.recallVoice?.stop(0.1), (this.recallVoice = null))
+              ? (s.play("death_player"),
+                this.recallVoice?.stop(0.1),
+                (this.recallVoice = null),
+                pv && this.playHeroVoice(pv, "death"))
               : c.team === 0
                 ? this.at("death_hero_ally", c.pos, 0.9)
                 : (c.killerId === i || this.posSeen(e, c.pos)) &&
@@ -1621,6 +1758,7 @@ class DT {
           break;
         }
         case "heroKill": {
+          if (c.killerId === i && pv) this.playHeroVoice(pv, "kill");
           if (o) break;
           if (c.killerId === i) s.play("kill_player");
           else if (c.victimId !== i) {
@@ -1657,7 +1795,10 @@ class DT {
           this.at("epic_fall", c.pos, 1, { v: ag(c.monsterType), floor: 0.3 });
           break;
         case "announce":
-          (l ??= []).push({ key: c.key, team: c.team });
+          ((l ??= []).push({ key: c.key, team: c.team }),
+            c.key === "match_start" &&
+              pv &&
+              window.setTimeout(() => this.playHeroVoice(pv, "start", { force: !0 }), 700));
           break;
         case "reject":
           c.unitId === i && s.play("reject");
@@ -1665,6 +1806,9 @@ class DT {
         case "gameOver":
           (this.recallVoice?.stop(0.1),
             (this.recallVoice = null),
+            c.winner === (a?.team ?? 0) &&
+              pv &&
+              window.setTimeout(() => this.playHeroVoice(pv, "win", { force: !0 }), 500),
             this.music?.track === "battle" && this.setMusic(c.winner === 0 ? "victory" : "defeat"));
           break;
       }
@@ -1797,7 +1941,7 @@ class DT {
             f.inCombat && (o = Math.max(o, 0.85)),
             t.time - f.lastHitTime < 2.5 && (o = Math.max(o, 0.45)),
             (o = Math.max(o, this.heat)),
-            this.tickPlayerBeds(s, f, a));
+            this.tickPlayerBeds(s, f, a, t.config?.skin || f.heroId));
         } else ((l = !0), (o = 0.1));
       r = Math.max(0, Math.min(0.5, (t.time - 420) / 400));
       for (const d of this.cores) {
@@ -1816,7 +1960,7 @@ class DT {
       l !== this.toneDead && ((this.toneDead = l), s.setMusicTone(l ? 700 : 2e4)),
       i.tick());
   }
-  tickPlayerBeds(t, e, s) {
+  tickPlayerBeds(t, e, s, pv) {
     const i = e.hp / Math.max(1, e.stats.maxHp);
     if (i < 0.25 && e.hp > 0) {
       if (((this.hbTimer -= s), this.hbTimer <= 0)) {
@@ -1830,6 +1974,7 @@ class DT {
       if (this.stepTimer <= 0) {
         t.play("hero_footstep", { gain: 0.34 });
         this.stepTimer = Math.max(0.24, Math.min(0.42, 0.38 - stepD * 0.12));
+        if (pv && !e.inCombat) this.playHeroVoice(pv, "move");
       }
     } else if (this.stepTimer > 0.08) {
       this.stepTimer = 0.08;

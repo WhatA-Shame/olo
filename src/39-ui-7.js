@@ -1707,6 +1707,7 @@ const K4 = `
 /* 「还差 N · 攒够自动买」：一句话比较长，收小字号；此时回车买不了，键位角标与金币图标都不放 */
 .sf-hud__shop-detail .sf-btn.is-wait { font-size: var(--sf-fs-sm); letter-spacing: 0.04em; }
 .sf-hud__shop-detail .sf-btn.is-wait > .sf-hud__key, .sf-hud__shop-detail .sf-btn.is-wait > .sf-i { display: none; }
+.sf-hud__dt-actions { flex: none; display: flex; flex-direction: column; gap: 6u; }
 
 /* 装备栏 */
 .sf-hud__shop-inv { display: flex; align-items: center; gap: 10u; flex: none; padding: 8u 16u 10u; box-shadow: inset 0 1px 0 var(--sf-c-line-strong); }
@@ -1723,7 +1724,34 @@ const K4 = `
 .sf-slot.is-drag { opacity: 0.42; transform: scale(0.92); }
 .sf-slot.is-drop-ok { box-shadow: 0 0 0 2px #6fe3a1, 0 0 12u rgba(111, 227, 161, 0.65) !important; }
 .sf-slot.is-drop-no { box-shadow: 0 0 0 2px #ff6e6e, 0 0 12u rgba(255, 110, 110, 0.65) !important; }
-.sf-hud__shop-hint { margin-left: auto; font-size: var(--sf-fs-xs); color: var(--sf-c-text-3); text-align: right; }
+.sf-hud__shop-hint { font-size: var(--sf-fs-xs); color: var(--sf-c-text-3); text-align: right; display: none; }
+.sf-hud__shop-tools { margin-left: auto; display: flex; align-items: center; gap: 8u; flex: none; }
+.sf-hud__shop-undo {
+  flex: none; display: inline-flex; align-items: center; gap: 5u; height: max(32px, 34u); padding: 0 11u; margin: 0;
+  border: 0; border-radius: 7u; cursor: pointer; font: inherit; font-size: var(--sf-fs-sm); font-weight: 800; letter-spacing: 0.04em;
+  color: #06222c; background: linear-gradient(180deg, #c9f6ff, #5cd6f7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 0 0 1px rgba(92, 214, 247, 0.55), 0 3u 10u rgba(2, 16, 32, 0.35);
+  transition: transform 0.1s var(--sf-ease-out), filter 0.12s linear, opacity 0.15s linear;
+  white-space: nowrap;
+}
+.sf-hud__shop-undo .sf-i { width: 1.15em; height: 1.15em; flex: none; }
+@media (hover: hover) { .sf-hud__shop-undo:not(:disabled):hover { filter: brightness(1.1); } }
+.sf-hud__shop-undo:not(:disabled):active { transform: scale(0.96); }
+.sf-hud__shop-undo:disabled {
+  cursor: not-allowed; opacity: 0.45; color: var(--sf-c-text-3);
+  background: rgba(16, 26, 56, 0.55); box-shadow: inset 0 0 0 1px var(--sf-c-line-strong);
+}
+.sf-hud__shop-autocons {
+  flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2u; padding: 3u 8u; margin: 0;
+  border: 0; border-radius: 7u; background: rgba(12, 22, 50, 0.45); box-shadow: inset 0 0 0 1px var(--sf-c-line); cursor: pointer;
+}
+.sf-hud__shop-autocons-row { display: flex; align-items: center; gap: 7u; font-size: var(--sf-fs-xs); font-weight: 700; letter-spacing: 0.04em; color: var(--sf-c-text); white-space: nowrap; }
+.sf-hud__shop-autocons .sf-toggle { --sf-tg-h: max(20px, 21u); --sf-tg-w: max(36px, 38u); }
+.sf-hud__shop-autocons-hint { font-size: max(10px, 10.5u); line-height: 1.25; color: var(--sf-c-text-3); white-space: nowrap; max-width: 170u; overflow: hidden; text-overflow: ellipsis; }
+.sf-hud__shop-autocons.is-on { box-shadow: inset 0 0 0 1px rgba(92, 214, 247, 0.45); }
+.sf-hud__shop-autocons.is-on .sf-hud__shop-autocons-hint { color: var(--sf-c-cyan-300); }
+.sf-hud__shop-autocons.is-warn .sf-hud__shop-autocons-hint { color: var(--sf-c-amber); }
+.sf-hud__shop-autocons.is-flash { animation: sf-hud-auto-flash 0.9s ease-out; }
 
 /* 矮横屏(手机)：面板几乎铺满；卡片 2 列 3 行，图标在左、右边 名字 / 大白话(一行) / 价格 */
 @media (orientation: landscape) and (max-height: 460px) {
@@ -1734,8 +1762,10 @@ const K4 = `
   .sf-hud__shop-auto { padding: 2u 5u; }
   .sf-hud__shop-list { padding: 6u 10u 6u 12u; }
   .sf-hud__shop-prog { margin-bottom: 6u; }
-  .sf-hud__shop-inv { padding: 5u 12u 6u; }
+  .sf-hud__shop-inv { padding: 5u 12u 6u; gap: 8u; }
   .sf-hud__shop-slots .sf-slot { --sf-slot: 34px; }
+  .sf-hud__shop-undo { height: 30px; padding: 0 9u; font-size: var(--sf-fs-xs); }
+  .sf-hud__shop-autocons { padding: 2u 6u; }
   .sf-hud__shop-detail { padding: 6u 12u 8u; }
   .sf-hud__shop-hint { display: none; }
   .sf-hud__dt-title { margin-bottom: 5u; }
@@ -1771,7 +1801,9 @@ const K4 = `
   .sf-hud__dt-head .sf-slot { --sf-slot: max(42px, 50u); }
   .sf-hud__dt-price { display: inline-flex; }
   .sf-hud__dt-body { margin: 6u -6u 5u 0; }
-  .sf-hud__shop-inv { padding: 8u 12u 10u; }
+  .sf-hud__shop-inv { padding: 8u 12u 10u; flex-wrap: wrap; row-gap: 8u; }
+  .sf-hud__shop-tools { width: 100%; margin-left: 0; justify-content: space-between; }
+  .sf-hud__shop-autocons { flex-direction: row; align-items: center; gap: 8u; }
   .sf-hud__shop-hint { display: none; }
   ${K4}
 }

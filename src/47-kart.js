@@ -13,7 +13,7 @@
 import { Ls } from './26-core-5.js';
 import { Vs } from './05-three.js';
 import { K } from './25-render-9.js';
-import { registerModel, registerHeroAlias } from './31-render-10.js';
+import { Zw, registerModel, registerHeroAlias } from './31-render-10.js';
 import { kartDecode } from './47-kart-decode.js';
 import { getSpecialPose } from './47-kart-poses.js';
 
@@ -47,6 +47,7 @@ export const KART_SPECS = [
   { id: 'stagbeetle', name: '巨锹神', kit: 'panyue', native: true },
   { id: 'dungbeetle', name: '史太郎', kit: 'dungbeetle', native: true },
   { id: 'tiandongbao', name: '天冬宝', kit: 'xingli', native: true },
+  { id: 'spincursor', name: '转转光标', kit: 'fengling', native: true },
   { id: 'wooddoll', name: '木娃娃', kit: 'doll', summonOnly: true },
   { id: 'thunderdragon', name: '电光独龙', kit: 'mushroom' },
 ];
@@ -576,6 +577,7 @@ function kartDef(id, opts = {}) {
     scallion: { head: 34, handL: 30, handR: 33, legL: 89, legR: 87 },
     skeleton: { head: 79, handL: 103, handR: 87, legL: 139, legR: 117 },
     slime: { head: 14, handL: 18, handR: 23, legL: 28, legR: 25 },
+    spincursor: { head: 27, handL: 64, handR: 71, legL: 81, legR: 99 },
     stagbeetle: { head: 33, handL: 62, handR: 69, legL: 114, legR: 131 },
     stone: { head: 8, handL: 47, handR: 116, legL: 180, legR: 186 },
     thunderdragon: { head: 122, handL: 35, handR: 45, legL: 69, legR: 79 },
@@ -652,41 +654,58 @@ export function kartAnimDur(id, name) {
   return (d && d.anim && d.anim[name] && d.anim[name].dur) || 0;
 }
 
+const DATA_INFLIGHT = new Map();
+const PRELOAD_INFLIGHT = new Map();
+
 // 加载并登记。返回 true 表示现在就能用。
 // 拉一个 .bin（+ 同名贴图）进 DATA，不登记模型 —— 英雄和小兵/建筑共用这一步。
 async function loadKartData(id) {
   if (DATA.has(id)) return DATA.get(id);
-  // dist/ 下是 kart/xxx.bin；modular/ 开发入口下要往上一级找。
-  for (const p of [`kart/${id}.bin`, `../kart/${id}.bin`, `../dist/kart/${id}.bin`]) {
-    try {
-      const r = await fetch(p);
-      if (!r.ok) continue;
-      const d = kartDecode(await r.arrayBuffer());
-      // 贴图图集是同目录的同名 .webp（原来是 .png，转 webp 后省掉八成体积；
-      // 尺寸必须和 .bin 里记的 texW/texH 一致，否则 texStorage2D 那张图永远上不去）
-      if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, '.webp');
-      DATA.set(id, d);
-      return d;
-    } catch {}
-  }
-  return null;
+  if (DATA_INFLIGHT.has(id)) return DATA_INFLIGHT.get(id);
+  const task = (async () => {
+    // dist/ 下是 kart/xxx.bin；modular/ 开发入口下要往上一级找；同时兜底根路径 /kart/
+    for (const p of [`kart/${id}.bin`, `/kart/${id}.bin`, `../kart/${id}.bin`, `../dist/kart/${id}.bin`]) {
+      try {
+        const r = await fetch(p);
+        if (!r.ok) continue;
+        const d = kartDecode(await r.arrayBuffer());
+        // 贴图图集是同目录的同名 .webp（原来是 .png，转 webp 后省掉八成体积；
+        // 尺寸必须和 .bin 里记的 texW/texH 一致，否则 texStorage2D 那张图永远上不去）
+        if (d.tex && d.tex.w > 0) d.texUrl = p.replace(/\.bin$/, '.webp');
+        DATA.set(id, d);
+        return d;
+      } catch {}
+    }
+    return null;
+  })().finally(() => {
+    DATA_INFLIGHT.delete(id);
+  });
+  DATA_INFLIGHT.set(id, task);
+  return task;
 }
 
 export async function preloadKart(id) {
   if (!id || !BY_ID.has(id)) return false;
-  if (DATA.has(id)) {
-    if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
+  if (DATA.has(id) && Zw(`hero:${id}`)) {
+    if (id === 'doll' && !(DATA.has('wooddoll') && Zw('hero:wooddoll'))) await preloadKart('wooddoll');
     return true;
   }
-  const d = await loadKartData(id);
-  if (!d) {
-    console.warn('角色模型加载失败', id);
-    return false;
-  }
-  registerModel(`hero:${id}`, () => kartDef(id));
-  // 娃娃组装员的召唤物使用木娃娃模型，进对局/预览时同步预加载木娃娃
-  if (id === 'doll' && !DATA.has('wooddoll')) await preloadKart('wooddoll');
-  return true;
+  if (PRELOAD_INFLIGHT.has(id)) return PRELOAD_INFLIGHT.get(id);
+  const task = (async () => {
+    const d = await loadKartData(id);
+    if (!d) {
+      console.warn('角色模型加载失败', id);
+      return false;
+    }
+    registerModel(`hero:${id}`, () => kartDef(id));
+    // 娃娃组装员的召唤物使用木娃娃模型，进对局/预览时同步预加载木娃娃
+    if (id === 'doll' && !(DATA.has('wooddoll') && Zw('hero:wooddoll'))) await preloadKart('wooddoll');
+    return true;
+  })().finally(() => {
+    PRELOAD_INFLIGHT.delete(id);
+  });
+  PRELOAD_INFLIGHT.set(id, task);
+  return task;
 }
 
 // 小兵 / 防御塔 / 主水晶：同一个 .bin 流程，但登记到自定义 key，并可指定渲染身高。
@@ -701,7 +720,7 @@ export async function preloadKartAs(id, opts = {}) {
     key,
     () => {
       const def = kartModelDef(id, opts);
-      opts.defHook?.(def);
+      opts.defHook?.(def, { anim: d.anim, playClip });
       return def;
     },
     !!opts.override,
@@ -710,7 +729,7 @@ export async function preloadKartAs(id, opts = {}) {
 }
 
 export function kartReady(id) {
-  return DATA.has(id);
+  return DATA.has(id) && Zw(`hero:${id}`);
 }
 
 // ── 展示层（头像 / 立绘 / 名牌）──────────────────────────────

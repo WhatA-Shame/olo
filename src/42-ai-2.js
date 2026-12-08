@@ -2568,6 +2568,9 @@ function KV(n, t, e, s, i, laneIn) {
       dmgTower: 0,
       inCombat: !1,
       autoBuy: i && n.state.config.autoBuy === !0,
+      autoBuyCons: !1,
+      lastConsId: null,
+      shopUndo: [],
       buildIdx: i ? 0 : (a.builds && a.builds.length > 1 ? Math.floor(Math.random() * a.builds.length) : 0),
       buffs: [],
       rt: nu(a.radius, 2, ui.hero, f5(a, 1), u),
@@ -2575,6 +2578,7 @@ function KV(n, t, e, s, i, laneIn) {
         def: a,
         index: t,
         spawn: { x: r.x, y: r.y },
+        wasInFountain: !0,
         baseLevel: 1,
         atkOrder: !1,
         atkTargetId: -1,
@@ -2731,7 +2735,8 @@ function JV(n, t) {
 
 function tW(n, t, e) {
   const s = t.def,
-    i = rn[s.monsterType],
+    mType = (s.spawnTypes && s.spawnTypes[e]) || s.monsterType,
+    i = rn[mType],
     a = n.state.time / 60,
     o = Um({
       maxHp: i.hp + i.hpPerMin * a,
@@ -2757,7 +2762,7 @@ function tW(n, t, e) {
       ...su(n, 2, l, f, i.radius, o),
       kind: "monster",
       team: 2,
-      monsterType: s.monsterType,
+      monsterType: mType,
       campId: s.id,
       buffs: [],
       rt: nu(i.radius, i.epic ? 0 : 3, ui.monster, { ...o }, c),

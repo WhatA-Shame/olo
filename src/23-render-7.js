@@ -1690,12 +1690,12 @@ function _F(n, t, e, s, i, a, o, r) {
       return [h.rp.x - h.rp.ox * m, h.cliff.topY(m) - 0.03, h.rp.z - h.rp.oz * m];
     };
   for (const h of e.map.camps) {
-    const u = Cx[h.monsterType],
+    const u = Cx[h.monsterType] ?? 3,
       m = new ke(4400 + h.id * 7),
       x = Bf(h.monsterType),
       p = h.pos.x,
       g = h.pos.y,
-      y = bF[u],
+      y = bF[u] ?? bF[3],
       v = u >= 5,
       _ = vF(s, p, g, x + (v ? 9 : 7));
     a.reserve(p, g);

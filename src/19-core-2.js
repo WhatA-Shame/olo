@@ -81,7 +81,8 @@ const DP = (n, t) => {
         ));
       break;
     }
-    case "mossback": {
+    case "mossback":
+    case "skull_buffalo": {
       (Ni(n, e, 0.2, s, 3, o, 1.2, W.dust, W.dustDark, 0.8),
         n.after(0.6, () => {
           const f = n.particles.use(Mt.glint).tint(W.spore, W.poisonDeep);
@@ -104,9 +105,11 @@ const DP = (n, t) => {
         }));
       break;
     }
-    case "glimwing": {
+    case "glimwing":
+    case "fly_egg":
+    case "red_mushroom": {
       n.after(0.7, () => {
-        const f = n.particles.use(Mt.scale).tint(W.moth, W.magicDeep);
+        const f = n.particles.use(Mt.scale).tint(a === "red_mushroom" ? W.ember : W.moth, W.magicDeep);
         for (let d = 0; d < n.n(10); d++)
           f.spawn(
             e + l.signed() * 0.7,
@@ -119,7 +122,7 @@ const DP = (n, t) => {
             0.2,
             0.08,
           );
-        jo(n, e, 0.5, s, 6, 1.4, W.moth, W.magicDeep, 0.9, 0.22);
+        jo(n, e, 0.5, s, 6, 1.4, a === "red_mushroom" ? W.emberHot : W.moth, W.magicDeep, 0.9, 0.22);
       });
       break;
     }
@@ -260,13 +263,16 @@ function zP(n, t, e, s) {
         Ni(n, t, 0.3, e, 5, 1.2, 1.8, W.dust, W.smoke, 1));
       break;
     }
-    case "mossback": {
+    case "mossback":
+    case "skull_buffalo": {
       (F0(n, t, e, 8, 2.2, 4, 0.5, W.dust, W.dustDark, 0.24),
         Ni(n, t, 0.2, e, 4, 0.5, 1.4, W.dust, W.dustDark, 0.9));
       break;
     }
-    case "glimwing": {
-      const a = n.particles.use(Mt.glint).tint(W.amber, W.moth);
+    case "glimwing":
+    case "fly_egg":
+    case "red_mushroom": {
+      const a = n.particles.use(Mt.glint).tint(s === "red_mushroom" ? W.emberHot : W.amber, W.moth);
       for (let o = 0; o < n.n(16); o++)
         a.orbit(t, 3.5 - o * 0.15, e, 1.6 - o * 0.06, 0.2, o * 0.7, 3, -1.5, 0.9, 0.3, 0.08, o * 0.05);
       break;

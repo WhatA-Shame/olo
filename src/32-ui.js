@@ -93,22 +93,26 @@ function gB(n, t) {
     y = 0,
     v = performance.now();
   const _ = (b, sk) => {
-      // 原版角色模型是运行时拉的，还没到就先异步拉取，拉完再进来一次
-      const req = sk || heroKartId(b);
-      if (req && !kartReady(req)) {
-        preloadKart(req).then((ok) => {
-          ok && f === b && curSkin === (sk || null) && _(b, sk);
-        });
-      }
-      const us = req && kartReady(req) ? req : null,
-        mid = us || b;
+      const skNorm = sk || null;
+      curSkin = skNorm;
       f = b;
+      // 原版角色模型是运行时拉的，还没到就先异步拉取，拉完再进来一次
+      const req = skNorm || heroKartId(b);
       const w = new Ut(Se[b].palette.glow);
       (s.rim.color.copy(w).lerp(new Ut(1, 1, 1), 0.35),
         a && (s.scene.remove(a), a.geometry.dispose()),
         (a = new Sn(pB(w, b === "panyue" ? 1.5 : 1.12), i)),
         (a.receiveShadow = !0),
         s.scene.add(a));
+      if (req && !kartReady(req)) {
+        (l && (l.removeFrom(s.scene), l.dispose(), (l = null)), (o = null), (r = null));
+        e.render(s.scene, s.camera);
+        preloadKart(req).then((ok) => {
+          ok && !g && f === b && curSkin === skNorm && _(b, skNorm);
+        });
+        return;
+      }
+      const mid = (req && kartReady(req) ? req : null) || b;
       if (!Zw(Vx(mid))) {
         (l && (l.removeFrom(s.scene), l.dispose(), (l = null)), (o = null), (r = null));
         return;
@@ -321,8 +325,8 @@ function fitPortrait(canvas, aimX, aimY, dist) {
   };
 }
 
-function N8(n, w0, h0) {
-  n = heroKartId(n) || n;
+function N8(origN, w0, h0) {
+  const n = heroKartId(origN) || origN;
   // 占位皮：n 可能是角色皮 id（frog/boxman…），配色/取景/底板要退回它借的那个英雄
   const sp = kartSpec(n),
     base = sp?.kit ?? n,
@@ -336,11 +340,17 @@ function N8(n, w0, h0) {
     preloadKart(n).then((ok) => {
       if (!ok) return;
       j1.delete(n);
+      if (origN !== n) j1.delete(origN);
       const u = xB(n);
-      for (const img of document.querySelectorAll(`img[data-sf-portrait="${n}"]`)) if (u) img.src = u;
+      if (origN !== n && u) j1.set(origN, u);
+      const sel = origN !== n
+        ? `img[data-sf-portrait="${n}"], img[data-sf-portrait="${origN}"]`
+        : `img[data-sf-portrait="${n}"]`;
+      for (const img of document.querySelectorAll(sel)) if (u) img.src = u;
     });
     t = l4(base, null, pal, w, h);
     j1.set(n, t);
+    if (origN !== n) j1.set(origN, t);
     return t;
   }
   // 离屏渲染器只建一次。只有"建不起来"（没有 WebGL 之类）才彻底放弃整套立绘；
@@ -423,7 +433,7 @@ function N8(n, w0, h0) {
     } catch (err) {
       console.warn("[立绘] 渲染失败", n, err && (err.stack || err.message || err));
     }
-  return (t || (t = l4(base, null, pal, w, h)), j1.set(n, t), t);
+  return (t || (t = l4(base, null, pal, w, h)), j1.set(n, t), origN !== n && j1.set(origN, t), t);
 }
 
 function F8() {
@@ -446,9 +456,10 @@ function F8() {
 
 function xB(n) {
   // 离线烘好的立绘（卡丁车那批角色）：直接给图片路径，不用在运行时拉模型再渲染
-  const art = KART_ART[heroKartId(n) || n];
+  const mapped = heroKartId(n) || n;
+  const art = KART_ART[mapped];
   if (art) return ART_BASE + art;
-  const t = j1.get(n);
+  const t = j1.get(n) ?? j1.get(mapped);
   if (t !== void 0) return t;
   const e = N8(n);
   return (F8(), e);

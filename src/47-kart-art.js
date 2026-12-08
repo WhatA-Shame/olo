@@ -28,6 +28,7 @@ export const KART_ART = {
   scallion: 'images/portrait/scallion.webp?v=3',
   skeleton: 'images/portrait/skeleton.webp?v=3',
   slime: 'images/portrait/slime.webp?v=3',
+  spincursor: 'images/portrait/spincursor.png?v=4',
   stagbeetle: 'images/portrait/stagbeetle.webp?v=3',
   stone: 'images/portrait/stone.webp?v=3',
   thunderdragon: 'images/portrait/thunderdragon.webp?v=3',
@@ -37,7 +38,7 @@ export const KART_ART = {
   panyue: 'images/portrait/stagbeetle.webp?v=3',
   xingli: 'images/portrait/tiandongbao.webp?v=3',
   yeque: 'images/portrait/blackcat.webp?v=3',
+  fengling: 'images/portrait/spincursor.png?v=4',
   chijin: 'images/hero/chijin.webp?v=3',
-  fengling: 'images/hero/fengling.webp?v=3',
   niumo: 'images/hero/niumo.webp?v=3',
 };

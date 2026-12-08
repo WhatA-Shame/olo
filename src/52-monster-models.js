@@ -19,6 +19,9 @@ const Z = 1.17;
 const MONSTERS = [
   ['mossback', 1.6, 'monster_mossback'],
   ['glimwing', 1.9, 'monster_glimwing'],
+  ['fly_egg', 1.1, 'monster_fly_egg'],
+  ['red_mushroom', 1.35, 'monster_red_mushroom'],
+  ['skull_buffalo', 2.25, 'monster_skull_buffalo'],
   ['ember_golem', 2.95, 'monster_ember_golem'],
   ['frost_golem', 3.95, 'monster_frost_golem'],
   ['abyss_drake', 4.9, 'monster_abyss_drake'],

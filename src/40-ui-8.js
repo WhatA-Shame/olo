@@ -236,11 +236,52 @@ function AG(n) {
       Rt.push(Zt),
       kt.appendChild(Zt));
   }
-  const V = z(
+  const undoLbl = z("span", "sf-hud__shop-undo-lbl", "撤回"),
+    undoBtn = z("button", "sf-hud__shop-undo", _e(Vt("undo")), undoLbl);
+  ((undoBtn.type = "button"),
+    (undoBtn.disabled = !0),
+    (undoBtn.dataset.sfSnd = "none"),
+    undoBtn.setAttribute("aria-label", "撤回购买"),
+    undoBtn.addEventListener("click", () => {
+      n.actions.undo();
+    }));
+  const autoConsToggle = j8({
+      value: n.me.autoBuyCons === !0,
+      label: "自动买消耗品",
+      onChange: (Tt) => {
+        if (n.state.over) return;
+        t.command({ type: "autoBuyCons", enabled: Tt });
+        const last = n.me.lastConsId && ln[n.me.lastConsId] ? ln[n.me.lastConsId].name : null;
+        n.toast(
+          Tt
+            ? last
+              ? `自动买消耗品已开启：回泉水自动补满 ${last}`
+              : "自动买消耗品已开启：购买任意消耗品后将自动记录"
+            : "自动买消耗品已关闭",
+          Tt ? "good" : "info",
+        );
+        Ue();
+      },
+    }),
+    autoConsHint = z("span", "sf-hud__shop-autocons-hint"),
+    autoConsHintSet = vo(autoConsHint),
+    autoConsBox = z(
+      "div",
+      "sf-hud__shop-autocons",
+      z("span", "sf-hud__shop-autocons-row", "自动买消耗品", autoConsToggle.el),
+      autoConsHint,
+    );
+  ((autoConsBox.dataset.sfSnd = "click"),
+    autoConsBox.addEventListener("click", () => autoConsToggle.flip()));
+  const autoConsOnCls = is(autoConsBox, "is-on"),
+    autoConsWarnCls = is(autoConsBox, "is-warn"),
+    shopTools = z("div", "sf-hud__shop-tools", undoBtn, autoConsBox),
+    V = z(
       "footer",
       "sf-hud__shop-inv",
       z("h3", "sf-heading", "我的装备"),
       kt,
+      shopTools,
       z("span", "sf-hud__shop-hint", `拖装备可换格位（G 格专属消耗品）；点选出售返 ${Math.round(Yh * 100)}%`),
     ),
     U = z("div", "sf-hud__shop-panel sf-panel", $, z("div", "sf-hud__shop-body", j, at), V);
@@ -399,9 +440,11 @@ function AG(n) {
     ue = null,
     Kt = null,
     Ie = null,
-    xt = null;
+    xt = null,
+    undoDetBtn = null,
+    undoDetLbl = null;
   function qt(Tt) {
-    if (((at.textContent = ""), (Ot = Jt = ue = Kt = Ie = xt = null), (zt = Tt), !Tt)) {
+    if (((at.textContent = ""), (Ot = Jt = ue = Kt = Ie = xt = undoDetBtn = undoDetLbl = null), (zt = Tt), !Tt)) {
       at.appendChild(z("div", "sf-hud__dt-empty", "选择一件装备查看详情"));
       return;
     }
@@ -532,6 +575,16 @@ function AG(n) {
     }
     if (Tt.kind === "inv") {
       const Re = Tt.invIndex;
+      undoDetBtn = po({
+        label: "全额撤回",
+        icon: Vt("undo"),
+        variant: "primary",
+        block: !0,
+        sound: "none",
+        onClick: () => n.actions.undo(),
+      });
+      undoDetBtn.hidden = !0;
+      undoDetLbl = undoDetBtn.querySelector(".sf-btn__label");
       Ie = po({
         label: "出售",
         icon: Vt("gold"),
@@ -543,6 +596,9 @@ function AG(n) {
           (n.actions.sell(Re), Oe && n.me.autoBuy !== !0 && (tt = !0));
         },
       });
+      ((xt = Ie.querySelector(".sf-btn__label")),
+        at.appendChild(z("div", "sf-hud__dt-actions", undoDetBtn, Ie)));
+      return;
     } else
       ((ue = z("span", "sf-hud__dt-save-text sf-num")),
         (Jt = z("div", "sf-hud__dt-save", "金币", z("span", "sf-hud__dt-save-bar", z("i")), ue)),
@@ -565,10 +621,21 @@ function AG(n) {
     const be = Ot;
     if (((be.textContent = ""), (be.className = "sf-hud__dt-note"), Zt.kind === "own" || !Ie || !xt)) return;
     if (Zt.kind === "inv") {
-      const qs = Ek(Zt.id);
-      (Tt.autoBuy && Tk(Tt.heroId, Zt.id, Tt)
-        ? (be.classList.add("is-warn"), be.append("这是推荐装备：卖掉后本局自动出装会关闭"))
-        : be.append("出售后返还 ", z("b", "sf-num sf-gold", String(qs)), " 金币"),
+      const cnt = Math.max(1, Tt.rt?.itemN?.[Zt.invIndex] ?? 0),
+        qs = Ek(Zt.id) * cnt,
+        inFnt = Tt.inFountain !== !1 || !Tt.alive,
+        topUndo = inFnt && Tt.shopUndo?.length ? Tt.shopUndo[Tt.shopUndo.length - 1] : null,
+        canUndoSlot = !!topUndo && topUndo.slot === Zt.invIndex && topUndo.itemId === Zt.id;
+      if (undoDetBtn && undoDetLbl) {
+        undoDetBtn.hidden = !canUndoSlot;
+        canUndoSlot && (undoDetLbl.textContent = `全额撤回 +${topUndo.spent}`);
+      }
+      (canUndoSlot
+        ? (be.classList.add("is-good"),
+          be.append("刚在泉水购买且未使用，可全额撤回返还 ", z("b", "sf-num sf-gold", String(topUndo.spent)), " 金币"))
+        : Tt.autoBuy && Tk(Tt.heroId, Zt.id, Tt)
+          ? (be.classList.add("is-warn"), be.append("这是推荐装备：卖掉后本局自动出装会关闭"))
+          : be.append("出售后返还 ", z("b", "sf-num sf-gold", String(qs)), " 金币"),
         (xt.textContent = `出售 +${qs}`));
       return;
     }
@@ -625,6 +692,34 @@ function AG(n) {
           : (be = "钱够自动买下一件");
     }
     (ct(be), nt(ce));
+    const acOn = Tt.autoBuyCons === !0,
+      lastDef = Tt.lastConsId ? ln[Tt.lastConsId] : null;
+    (autoConsToggle.get() !== acOn && autoConsToggle.set(acOn),
+      autoConsOnCls(acOn && !!lastDef),
+      autoConsWarnCls(acOn && !lastDef),
+      autoConsHintSet(
+        acOn
+          ? lastDef
+            ? `回泉补满：${lastDef.name}`
+            : "购买任意消耗品后记录"
+          : lastDef
+            ? `已关 · 上次：${lastDef.name}`
+            : "回泉水自动补满消耗品",
+      ));
+    const inFnt = Tt.inFountain !== !1 || !Tt.alive,
+      topUndo = inFnt && Tt.shopUndo?.length ? Tt.shopUndo[Tt.shopUndo.length - 1] : null;
+    undoBtn.disabled = !topUndo;
+    if (topUndo) {
+      const uDef = ln[topUndo.itemId],
+        uCnt = topUndo.count > 1 ? ` ×${topUndo.count}` : "";
+      undoLbl.textContent = `撤回 +${topUndo.spent}`;
+      undoBtn.title = `撤回刚购买的「${uDef ? uDef.name : topUndo.itemId}${uCnt}」，全额返还 ${topUndo.spent} 金币（Ctrl+Z）`;
+    } else {
+      undoLbl.textContent = "撤回";
+      undoBtn.title = inFnt
+        ? "仅可全额撤回在泉水内刚购买且未使用的商品"
+        : "离开泉水后无法撤回购买";
+    }
   }
   function Ue() {
     const Tt = n.me,
@@ -818,20 +913,40 @@ function AG(n) {
   let Mo = -1,
     BoIdx = -1,
     FoIn = null,
-    BoStk = -1;
+    BoStk = -1,
+    UoKey = "",
+    AcKey = "";
   const Fr = [],
     FrN = [];
   function ou(Tt) {
     const Zt = Math.floor(Tt.gold),
       bi = Tt.buildIdx ?? 0,
       fnt = Tt.inFountain !== !1 || !Tt.alive,
-      bstk = Math.floor(Tt.rt?.bowlStacks ?? 0);
-    let be = Zt !== Mo || bi !== BoIdx || fnt !== FoIn || bstk !== BoStk || Fr.length !== Tt.items.length;
+      bstk = Math.floor(Tt.rt?.bowlStacks ?? 0),
+      uLen = Tt.shopUndo?.length ?? 0,
+      uTop = uLen > 0 ? Tt.shopUndo[uLen - 1] : null,
+      uKey = uTop ? `${uLen}:${uTop.itemId}:${uTop.slot}:${uTop.spent}` : "0",
+      acKey = `${Tt.autoBuyCons === !0 ? 1 : 0}:${Tt.lastConsId ?? ""}`;
+    let be =
+      Zt !== Mo ||
+      bi !== BoIdx ||
+      fnt !== FoIn ||
+      bstk !== BoStk ||
+      uKey !== UoKey ||
+      acKey !== AcKey ||
+      Fr.length !== Tt.items.length;
     for (let ce = 0; ce < Tt.items.length && !be; ce++) {
       be = Fr[ce] !== Tt.items[ce] || FrN[ce] !== (Tt.rt?.itemN?.[ce] ?? 0);
     }
     if (be) {
-      ((Mo = Zt), (BoIdx = bi), (FoIn = fnt), (BoStk = bstk), (Fr.length = Tt.items.length), (FrN.length = Tt.items.length));
+      ((Mo = Zt),
+        (BoIdx = bi),
+        (FoIn = fnt),
+        (BoStk = bstk),
+        (UoKey = uKey),
+        (AcKey = acKey),
+        (Fr.length = Tt.items.length),
+        (FrN.length = Tt.items.length));
       for (let ce = 0; ce < Tt.items.length; ce++) {
         Fr[ce] = Tt.items[ce];
         FrN[ce] = Tt.rt?.itemN?.[ce] ?? 0;
@@ -840,15 +955,19 @@ function AG(n) {
     return be;
   }
   const jf = (Tt) => {
-    !s ||
+    if (!s || !n.enabled || n.paused || Sf()) return;
+    if ((Tt.ctrlKey || Tt.metaKey) && !Tt.altKey && Tt.code === "KeyZ") {
+      (Tt.preventDefault(), !Tt.repeat && n.actions.undo());
+      return;
+    }
+    if (
       (Tt.code !== "Enter" && Tt.code !== "NumpadEnter") ||
-      !n.enabled ||
-      n.paused ||
-      Sf() ||
       Tt.ctrlKey ||
       Tt.metaKey ||
-      Tt.altKey ||
-      (Tt.preventDefault(), !(Tt.repeat || !zt || zt.kind !== "buy") && n.actions.buy(zt.id));
+      Tt.altKey
+    )
+      return;
+    (Tt.preventDefault(), !(Tt.repeat || !zt || zt.kind !== "buy") && n.actions.buy(zt.id));
   };
   return (
     window.addEventListener("keydown", jf),
@@ -881,17 +1000,27 @@ function AG(n) {
           P(Tt.now));
       },
       handleEvent(Tt, Zt) {
-        if (Tt.type !== "itemBought" || Tt.unitId !== Zt.state.playerId) return;
+        if (Tt.unitId !== Zt.state.playerId) return;
+        if (Tt.type === "itemUndone") {
+          s && Ue();
+          return;
+        }
+        if (Tt.type !== "itemBought") return;
         const be = ln[Tt.itemId];
-        if (Tt.auto) {
+        if (Tt.autoCons) {
+          const cnt = Tt.count > 1 ? ` ×${Tt.count}` : "";
+          (I({ tag: "自动补给", text: `${be.name}${cnt}`, itemId: Tt.itemId, warn: !1 }),
+            t.audio.ui("buy"),
+            s && uo(autoConsBox, "is-flash"));
+        } else if (Tt.auto) {
           const Ze = be.category === "boots" && be.tier === 2 ? "已自动升级" : "已自动购买";
           (I({ tag: Ze, text: be.name, itemId: Tt.itemId, warn: !1 }),
             s && (H = { text: `${Ze} ${be.name}`, warn: !1, until: Zt.now + Y2 }));
         }
         if (s) {
           for (const ce of r)
-            ce.id === Tt.itemId && (uo(ce.el, "is-flash"), Tt.auto && (ce.autoUntil = Zt.now + Y2));
-          Tt.auto && uo(rt, "is-flash");
+            ce.id === Tt.itemId && (uo(ce.el, "is-flash"), Tt.auto && !Tt.autoCons && (ce.autoUntil = Zt.now + Y2));
+          Tt.auto && !Tt.autoCons && uo(rt, "is-flash");
         }
       },
       dispose() {
@@ -1005,7 +1134,8 @@ const RG = Jn(`
 /* 主动装备：这一格能按（数字键 1~6 / 消耗品格 G / 点一下），冷却时盖扇形 + 读秒 */
 .sf-hud__st-items .sf-slot.is-act { cursor: pointer; box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(143, 233, 255, 0.82), 0 0 10u rgba(92, 214, 247, 0.3); }
 .sf-hud__st-items .sf-slot.is-cons.is-act { box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(255, 206, 102, 0.95), 0 0 12u rgba(255, 196, 86, 0.4); }
-.sf-hud__st-cd { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: conic-gradient(rgba(3, 6, 16, 0.66) calc((1 - var(--t, 0)) * 360deg), rgba(3, 6, 16, 0) 0); }
+.sf-hud__st-cd { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: conic-gradient(rgba(3, 6, 16, 0) calc((1 - var(--t, 0)) * 360deg), rgba(3, 6, 16, 0.72) 0); }
+.sf-hud__st-items .sf-slot.is-cd .sf-hud__st-cd { opacity: 1; }
 .sf-hud__st-sec { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: max(9px, 9.5u); font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(2, 4, 12, 0.95), 0 0 4u rgba(2, 4, 12, 0.9); pointer-events: none; }
 .sf-hud__st-sec:empty { display: none; }
 .sf-hud__st-num { position: absolute; left: 0; top: 0; z-index: 3; padding: 0 2u; border-radius: 3u 0 3u 0; font-style: normal; font-size: max(8px, 8u); font-weight: 800; line-height: 1.3; color: var(--sf-c-gold-100); background: rgba(3, 6, 16, 0.78); pointer-events: none; }
@@ -1359,7 +1489,7 @@ function IG(n) {
           max = ln[Z.id].active.cd,
           t = max > 0 ? Math.min(1, Math.max(0, cd / max)) : 0,
           txt = cd > 0.05 ? (cd >= 9.95 ? String(Math.ceil(cd)) : cd.toFixed(1)) : "";
-        (Math.abs(t - Z.last) > 0.004 &&
+        (((t === 0 && Z.last !== 0) || Math.abs(t - Z.last) > 0.004) &&
           ((Z.last = t),
           Z.cdEl.style.setProperty("--t", t.toFixed(3)),
           Z.el.classList.toggle("is-cd", t > 0.002)),
@@ -1883,11 +2013,32 @@ function FG(n, t, e, s = {}) {
     },
     sell(tt) {
       const it = l.me.items[tt];
-      !it ||
-        l.state.over ||
-        (t.command({ type: "sell", index: tt }),
+      if (!it || l.state.over) return;
+      const cnt = Math.max(1, l.me.rt?.itemN?.[tt] ?? 0),
+        refund = Ek(it) * cnt;
+      (t.command({ type: "sell", index: tt }),
         t.audio.ui("confirm"),
-        l.toast(`已出售 ${ln[it].name}，返还 ${Ek(it)} 金币`, "info"));
+        l.toast(`已出售 ${ln[it].name}${cnt > 1 ? ` ×${cnt}` : ""}，返还 ${refund} 金币`, "info"));
+    },
+    undo() {
+      if (l.state.over) return !1;
+      const inFnt = l.me.inFountain !== !1 || !l.me.alive;
+      if (!inFnt) {
+        return (t.audio.ui("error"), l.toast("离开泉水后无法撤回购买", "warn"), !1);
+      }
+      const stack = l.me.shopUndo;
+      if (!stack || !stack.length) {
+        return (t.audio.ui("error"), l.toast("没有可撤回的商品", "warn"), !1);
+      }
+      const top = stack[stack.length - 1],
+        def = ln[top.itemId],
+        cntTxt = top.count > 1 ? ` ×${top.count}` : "";
+      return (
+        t.command({ type: "undoShop" }),
+        t.audio.ui("confirm"),
+        l.toast(`已撤回 ${def ? def.name : top.itemId}${cntTxt}，全额返还 ${top.spent} 金币`, "good"),
+        !0
+      );
     },
     swapItem(from, to) {
       if (l.state.over || from === to || from < 0 || to < 0 || from >= l.me.items.length || to >= l.me.items.length)

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfall-pwa-v1';
+const CACHE_NAME = 'starfall-pwa-v4';
 const CORE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -33,7 +33,17 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/voice' ||
+    url.pathname.startsWith('/voice/') ||
+    url.pathname === '/lab' ||
+    url.pathname.startsWith('/lab/') ||
+    url.pathname === '/audio' ||
+    url.pathname.startsWith('/audio/')
+  ) {
+    return;
+  }
 
   // HTML / navigation: network-first so new builds always load, fallback to cache offline
   if (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {

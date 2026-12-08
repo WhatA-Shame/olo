@@ -573,9 +573,9 @@ function lU(n, t, e) {
       n.stamp(o.x + ((r.x - o.x) * c) / l, o.y + ((r.y - o.y) * c) / l, 5.5, Yt.env.waterShallow, 0.12);
   }
   for (const a of s.camps) {
-    const o = Cx[a.monsterType],
+    const o = Cx[a.monsterType] ?? 3,
       r = Bf(a.monsterType);
-    n.stamp(a.pos.x, a.pos.y, o >= 5 ? 8 : o <= 2 ? 7 : 6, rU[o], o === 3 ? 0.12 : 0.25 * (r > 5 ? 1 : 0.9));
+    n.stamp(a.pos.x, a.pos.y, o >= 5 ? 8 : o <= 2 ? 7 : 6, rU[o] ?? rU[3], o === 3 ? 0.12 : 0.25 * (r > 5 ? 1 : 0.9));
   }
   for (const a of e.glows)
     (Z_.setRGB(a.color[0], a.color[1], a.color[2], Ul),

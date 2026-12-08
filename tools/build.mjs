@@ -56,9 +56,29 @@ const syncDir = (srcDir, dstDir) => {
     fs.copyFileSync(s, d);
   }
 };
+// 递归版：voice/ 有 banks/<音色>/ 两层，只同步一层会漏掉音库本体。
+const syncTree = (srcDir, dstDir) => {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const name of fs.readdirSync(srcDir)) {
+    const s = path.join(srcDir, name);
+    const d = path.join(dstDir, name);
+    const st = fs.statSync(s);
+    if (st.isDirectory()) {
+      syncTree(s, d);
+      continue;
+    }
+    if (fs.existsSync(d) && fs.statSync(d).size === st.size) continue;
+    drop(d);
+    fs.copyFileSync(s, d);
+  }
+};
 syncDir(path.join(root, 'kart'), path.join(root, 'dist', 'kart'));
 syncDir(path.join(root, 'images', 'portrait'), path.join(root, 'dist', 'images', 'portrait'));
 syncDir(path.join(root, 'images', 'hero'), path.join(root, 'dist', 'images', 'hero'));
+// Animalese 音库：游戏内英雄语音（54-hero-voice）按 /voice/ 取，bank 按需下载，
+// 所以整包进 dist 不影响首屏；漏同步就是进对局没声音。
+syncTree(path.join(root, 'voice'), path.join(root, 'dist', 'voice'));
 
 for (const pwaFile of [
   'manifest.webmanifest',

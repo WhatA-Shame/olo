@@ -300,6 +300,9 @@ void main() {
   kF = {
     mossback: { glow: 12116090, stone: 11120804 },
     glimwing: { glow: 8382688, stone: 10793140 },
+    fly_egg: { glow: 10351744, stone: 10793140 },
+    red_mushroom: { glow: 16216176, stone: 10715268 },
+    skull_buffalo: { glow: 14732968, stone: 7758684 },
     frost_golem: { glow: 8377599, stone: 12178408 },
     ember_golem: { glow: 16742956, stone: 5916224 },
     abyss_drake: { glow: 11041023, stone: 2365512 },

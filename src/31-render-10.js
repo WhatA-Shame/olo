@@ -752,6 +752,10 @@ function PO() {
     // 被动强化普攻的标记（牛伟的「血怒」：放完技能后下一斧变重斧）。
     // animate 里拿它决定这一斧是普通普攻还是劈砍，见 26-core-5.js 的 attack 分支。
     passive: 0,
+    // 防御塔 / 主水晶瞄准转向参数（炮台水平角、俯仰角、是否锁定目标）
+    aimYaw: 0,
+    aimPitch: 0.15,
+    aimLocked: 0,
   };
 }
 
@@ -820,6 +824,9 @@ const Gx = {
     ...IO,
     "monster:mossback": lO,
     "monster:glimwing": pO,
+    "monster:fly_egg": pO,
+    "monster:red_mushroom": lO,
+    "monster:skull_buffalo": lO,
     "monster:frost_golem": CO,
     "monster:ember_golem": yO,
     "monster:abyss_drake": fO,
@@ -1331,9 +1338,15 @@ function oB(n) {
         ? 12
         : n.startsWith("tower:") || n.startsWith("mob:tower:")
           ? 3
-          : n.startsWith("monster:glimwing") || n.startsWith("monster:mossback")
-            ? 4
-            : 2;
+          : n.startsWith("monster:red_mushroom")
+            ? 8
+            : n.startsWith("monster:fly_egg")
+              ? 6
+              : n.startsWith("monster:glimwing") ||
+                  n.startsWith("monster:mossback") ||
+                  n.startsWith("monster:skull_buffalo")
+                ? 4
+                : 2;
 }
 
 const kd = new dt(),
@@ -1728,19 +1741,60 @@ function lB(n) {
         const ft = D.def.spawnDur ?? 0;
         (D.spawnT >= ft || U < D.spawnT || !Q.alive) && (D.spawnT = -1);
       }
-      ((O.spawnT = D.spawnT),
-        Q.kind === "monster"
-          ? (Y && (D.special = D.variant % 3 === 0),
-            D.special && Q.anim === "attack" && (O.mode |= 1),
-            Q.targetId >= 0 && (O.mode |= 2))
-          : (Q.kind === "tower" || Q.kind === "core") &&
-            (Q.invulnerable && (O.mode |= 1),
-            Q.targetId >= 0 && e.get(Q.targetId)?.kind === "hero" && (O.mode |= 2),
-            Q.invulnerable && Q.alive
-              ? ((D.shield = Math.min(1, D.shield + $.dt * 2.5)), (D.shieldBreak = -1))
-              : D.shield > 0 &&
-                ((D.shieldBreak = Math.max(0, D.shieldBreak) + $.dt / tB),
-                D.shieldBreak >= 1 && ((D.shield = 0), (D.shieldBreak = -1)))));
+      O.spawnT = D.spawnT;
+      if (Q.kind === "monster") {
+        Y && (D.special = D.variant % 3 === 0);
+        D.special && Q.anim === "attack" && (O.mode |= 1);
+        Q.targetId >= 0 && (O.mode |= 2);
+      } else if (Q.kind === "tower" || Q.kind === "core") {
+        Q.invulnerable && (O.mode |= 1);
+        Q.targetId >= 0 && e.get(Q.targetId)?.kind === "hero" && (O.mode |= 2);
+        const tgt = Q.targetId >= 0 ? e.get(Q.targetId) : null;
+        let wantYaw = Math.PI / 2 - Q.facing,
+          wantPitch = 0.15,
+          locked = 0;
+        if (tgt && tgt.alive) {
+          const dx = tgt.x - D.x,
+            dz = tgt.z - D.z,
+            dist = Math.hypot(dx, dz);
+          if (dist > 0.05) wantYaw = Math.atan2(dx, dz);
+          const muzzleH = Q.kind === "tower" ? 5.6 : 4.2,
+            tgtH = Math.min(tgt.height || 2, 3.4) * 0.45;
+          wantPitch = Math.max(0.06, Math.min(0.42, Math.atan2(muzzleH - tgtH, Math.max(2.5, dist))));
+          locked = 1;
+        } else if (Q.targetId >= 0) {
+          wantPitch = 0.2;
+          locked = 1;
+        } else if (Q.kind === "core") {
+          wantYaw = V * 0.42 + (D.seed || 0) * 6.283;
+          wantPitch = 0.14;
+        } else {
+          wantYaw = Math.PI / 2 - Q.facing + Math.sin(V * 0.58 + (D.seed || 0) * 6.283) * 0.5;
+          wantPitch = 0.14;
+        }
+        if (!D.hasAim || D.fresh) {
+          D.aimYaw = wantYaw;
+          D.aimPitch = wantPitch;
+          D.hasAim = !0;
+        } else {
+          let dYaw = wantYaw - D.aimYaw;
+          dYaw -= Math.round(dYaw / (Math.PI * 2)) * Math.PI * 2;
+          const rate = locked ? (Q.kind === "tower" ? 11.5 : 9) : 3.2,
+            kAim = 1 - Math.exp(-rate * Math.min(0.1, $.dt));
+          D.aimYaw += dYaw * kAim;
+          D.aimPitch += (wantPitch - D.aimPitch) * kAim;
+        }
+        O.aimYaw = D.aimYaw;
+        O.aimPitch = D.aimPitch;
+        O.aimLocked = locked;
+        if (Q.invulnerable && Q.alive) {
+          D.shield = Math.min(1, D.shield + $.dt * 2.5);
+          D.shieldBreak = -1;
+        } else if (D.shield > 0) {
+          D.shieldBreak = Math.max(0, D.shieldBreak) + $.dt / tB;
+          D.shieldBreak >= 1 && ((D.shield = 0), (D.shieldBreak = -1));
+        }
+      }
       let xsPole = !1,
         xsLifted = !1,
         xsDigP = 0;
@@ -2485,11 +2539,11 @@ const cB = {
     skeleton: { drop: 0.22, dist: 3.25, yaw: -16, x: 0 },
   },
   o4 = new Map(),
-  r4 = new Float32Array(512);
+  r4 = new Float32Array(1024);
 
 function dB(n, t, e) {
   const s = n.rig.count,
-    i = s * 8 <= r4.length ? r4 : new Float32Array(s * 8);
+    i = s * 16 <= r4.length ? r4 : new Float32Array(s * 16);
   t.skeleton.pack(i, 0);
   const a = n.geometry.attributes.position,
     o = n.geometry.attributes.aSkin,
@@ -2498,18 +2552,27 @@ function dB(n, t, e) {
     c = [0, 0, 0],
     f = [0, 0, 0],
     d = (h, u, m, x, p) => {
-      const g = h * 8,
+      const g = h * 16,
+        q2x = i[g + 12],
+        q2y = i[g + 13],
+        q2z = i[g + 14],
+        q2w = i[g + 15],
+        t2x = 2 * (q2y * x - q2z * m),
+        t2y = 2 * (q2z * u - q2x * x),
+        t2z = 2 * (q2x * m - q2y * u),
+        lu = (u + q2w * t2x + (q2y * t2z - q2z * t2y)) * i[g + 8],
+        lm = (m + q2w * t2y + (q2z * t2x - q2x * t2z)) * i[g + 9],
+        lx = (x + q2w * t2z + (q2x * t2y - q2y * t2x)) * i[g + 10],
         y = i[g + 4],
         v = i[g + 5],
         _ = i[g + 6],
         k = i[g + 7],
-        M = v * x - _ * m + k * u,
-        S = _ * u - y * x + k * m,
-        b = y * m - v * u + k * x,
-        w = i[g + 3];
-      ((p[0] = i[g] + w * (u + 2 * (v * b - _ * S))),
-        (p[1] = i[g + 1] + w * (m + 2 * (_ * M - y * b))),
-        (p[2] = i[g + 2] + w * (x + 2 * (y * S - v * M))));
+        M = v * lx - _ * lm + k * lu,
+        S = _ * lu - y * lx + k * lm,
+        b = y * lm - v * lu + k * lx;
+      ((p[0] = i[g] + (lu + 2 * (v * b - _ * S))),
+        (p[1] = i[g + 1] + (lm + 2 * (_ * M - y * b))),
+        (p[2] = i[g + 2] + (lx + 2 * (y * S - v * M))));
     };
   for (let h = 0; h < a.count; h += 3) {
     const u = r[h * 3],

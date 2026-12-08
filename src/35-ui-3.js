@@ -18,6 +18,7 @@ import { Ad, Ar, Jx, Ml, Po, Qx, S3, T4, Tf, Vt, Zh, ck, dH, ey, fH, fk, hH, hh,
 import { KART_SPECS, kartSpec } from './47-kart.js';
 import { openCodex } from './48-codex.js';
 import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
+import { openAudioStudio } from './54-hero-voice.js';
 
 const I2 = { passive: "被动", s1: "一技能", s2: "二技能", ult: "大招" },
   MH = { s1: "Q", s2: "E", ult: "R" },
@@ -344,6 +345,11 @@ function RH(n) {
           onClick: () => openCodex(n.root, { host: t, initialHeroId: sk || e }),
         }),
         T0({
+          icon: Vt("music"),
+          label: "配音台",
+          onClick: () => openAudioStudio("voice", t.audio),
+        }),
+        T0({
           icon: Vt("settings"),
           label: "设置",
           onClick: () =>
@@ -466,11 +472,12 @@ function RH(n) {
       try {
         a?.setHero(e, sk);
       } catch {}
+      t.audio?.playHeroVoice?.(sk || e, "select", { force: !0 });
       n.onChange?.({ heroId: e, skin: sk, difficulty: s });
     }
   }
   function S() {
-    o || ((o = !0), (g.disabled = !0), n.onConfirm({ heroId: e, skin: sk, difficulty: s }));
+    o || ((o = !0), (g.disabled = !0), t.audio?.playHeroVoice?.(sk || e, "start", { force: !0 }), n.onConfirm({ heroId: e, skin: sk, difficulty: s }));
   }
   function b(q) {
     try {
@@ -891,6 +898,9 @@ function IH() {
 const PH = {
     mossback: "#e2cf7a",
     glimwing: "#e2cf7a",
+    fly_egg: "#e2cf7a",
+    red_mushroom: "#e2cf7a",
+    skull_buffalo: "#e2cf7a",
     frost_golem: "#4da3ff",
     ember_golem: "#ff5d5d",
     abyss_drake: "#c09bff",
@@ -1172,6 +1182,11 @@ function BH(n) {
       icon: Vt("codex"),
       onClick: () => openCodex(n.root, { host: n.host }),
     }),
+    studioBtn = po({
+      label: "配音 / BGM",
+      icon: Vt("music"),
+      onClick: () => openAudioStudio("voice", n.host.audio),
+    }),
     r = po({ label: "操作说明", icon: Vt("keyboard"), onClick: () => zH(n.root) }),
     l = po({
       label: "设置",
@@ -1193,7 +1208,7 @@ function BH(n) {
       "div",
       "sf-screen sf-home",
       z("div", "sf-home__logo", s),
-      z("nav", "sf-home__menu", z("div", "sf-home__start", i, a), z("div", "sf-home__side", codexBtn, z("div", "sf-home__row", r, l)), mobBar),
+      z("nav", "sf-home__menu", z("div", "sf-home__start", i, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, studioBtn), z("div", "sf-home__row", r, l)), mobBar),
       z(
         "p",
         "sf-home__foot",
@@ -1334,7 +1349,7 @@ const GH = [
     "巨锹神最扛打：让他先侧锹开道顶人，其他人跟上输出。",
     "牛伟放完技能后的下一下普攻会回血，换血别光放技能。",
     "天冬宝的技能打中同一个人三次会触发药性眩晕，被连中两下就该躲了。",
-    "李广站着不动连续射击会越射越快，优先打断他。",
+    "转转光标站着不动持续点击会越射越快，优先打断它。",
     "心狠手辣喵专挑残血下手：血量低于四成时离他远一点。",
   ],
   VH = {

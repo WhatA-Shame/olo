@@ -10180,18 +10180,12 @@ function Xq() {
       (y.update(L), k(), L.landscapeHint !== void 0 && setLandscapeHintEnabled(L.landscapeHint));
       for (const B of M) B(L);
     },
-    w = new Map(),
     T = (L) => {
-      let B = w.get(L);
-      if (B === void 0) {
-        try {
-          B = xB(L);
-        } catch (G) {
-          (console.warn(G), (B = ""));
-        }
-        w.set(L, B);
+      try {
+        return xB(L);
+      } catch (G) {
+        return (console.warn(G), "");
       }
-      return B;
     },
     E = { getSettings: S, updateSettings: b, audio: v, portrait: T, createHeroPreview: gB },
     A = {

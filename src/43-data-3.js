@@ -1297,6 +1297,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
         t.rt.revealTo &&
         (e.kind === "hero" || Math.hypot(t.pos.x - e.pos.x, t.pos.y - e.pos.y) <= 22) &&
         (t.rt.revealTo[e.team] = Math.max(t.rt.revealTo[e.team], c + ui.revealOnAttack)),
+      t.kind === "hero" && p > 0 && clearShopUndo(t),
       e.kind === "hero"
         ? ((e.dmgTaken += p),
           t.team !== e.team && ((t.rt.hitHeroTime = c), (t.rt.hitHeroId = e.id)),
@@ -1651,7 +1652,7 @@ function sS(n, t, e, s, i, a, o) {
 function Gm(n, t, e, s, i) {
   const a = t.rt;
   return a.windupLeft > 0
-    ? !0
+    ? ((t.kind === "tower" || t.kind === "core") && Bm(t, e.pos.x, e.pos.y), !0)
     : yy(t, e)
       ? (sj(n, t) ? ij(n, t, e) : n.state.time >= a.lockUntil && !a.stunned && Bm(t, e.pos.x, e.pos.y), !0)
       : (i &&
@@ -2165,6 +2166,28 @@ function firstGearSlot(a) {
   return -1;
 }
 
+function clearShopUndo(t) {
+  if (t?.shopUndo?.length) t.shopUndo.length = 0;
+}
+
+function captureShopSnap(t) {
+  return {
+    prevItems: [...t.items],
+    prevItemN: [...t.rt.itemN],
+    prevItemCd: [...t.rt.itemCd],
+    prevBowlStacks: t.rt.bowlStacks ?? 0,
+    prevBoughtCons: { ...(t.boughtConsumables || {}) },
+    prevLastConsId: t.lastConsId ?? null,
+  };
+}
+
+function pushShopUndo(n, t, snap, info) {
+  if (!snap || !t.isPlayer || !isHeroInFountain(n, t)) return;
+  if (!t.shopUndo) t.shopUndo = [];
+  t.shopUndo.push({ ...snap, ...info });
+  if (t.shopUndo.length > 30) t.shopUndo.shift();
+}
+
 function swapItem(n, t, from, to) {
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= t.items.length || to < 0 || to >= t.items.length || from === to)
     return !1;
@@ -2181,6 +2204,21 @@ function swapItem(n, t, from, to) {
   const n0 = t.rt.itemN[from];
   t.rt.itemN[from] = t.rt.itemN[to];
   t.rt.itemN[to] = n0;
+  if (t.shopUndo?.length) {
+    for (const u of t.shopUndo) {
+      const pi = u.prevItems[from];
+      u.prevItems[from] = u.prevItems[to];
+      u.prevItems[to] = pi;
+      const pn = u.prevItemN[from];
+      u.prevItemN[from] = u.prevItemN[to];
+      u.prevItemN[to] = pn;
+      const pc = u.prevItemCd[from];
+      u.prevItemCd[from] = u.prevItemCd[to];
+      u.prevItemCd[to] = pc;
+      if (u.slot === from) u.slot = to;
+      else if (u.slot === to) u.slot = from;
+    }
+  }
   return !0;
 }
 
@@ -2188,6 +2226,7 @@ function cS(n, t, e, s = !1) {
   const i = ln[e];
   if (!i) return !1;
   const a = t.items;
+  const snap = t.isPlayer && isHeroInFountain(n, t) ? captureShopSnap(t) : null;
   // 消耗品：只能在泉水买，优先放进第 7 格（G 键专属消耗品格），满格才顺延到前 6 格。
   if (i.category === "consumable") {
     if (!isHeroInFountain(n, t)) return Do(n, t, "fountain", s);
@@ -2219,6 +2258,8 @@ function cS(n, t, e, s = !1) {
       (t.rt.itemN[slot] = fresh ? 1 : (t.rt.itemN[slot] || 1) + 1),
       (t.rt.itemCd[slot] = 0),
       t.boughtConsumables && (t.boughtConsumables[e] = !0),
+      (t.lastConsId = e),
+      pushShopUndo(n, t, snap, { itemId: e, slot, count: 1, spent: consCost, auto: !!s, autoCons: !1 }),
       lS(n, t),
       n.emit(s ? { type: "itemBought", unitId: t.id, itemId: e, auto: !0 } : { type: "itemBought", unitId: t.id, itemId: e }),
       !0
@@ -2235,6 +2276,7 @@ function cS(n, t, e, s = !1) {
     const slot = comb.slots[0] ?? firstGearSlot(a);
     a[slot] = e;
     t.rt.itemCd[slot] = 0;
+    pushShopUndo(n, t, snap, { itemId: e, slot, count: 1, spent: price, auto: !!s, autoCons: !1 });
     lS(n, t);
     return (
       n.emit(
@@ -2264,6 +2306,7 @@ function cS(n, t, e, s = !1) {
         : ((t.gold -= o),
           (a[r] = e),
           (t.rt.itemCd[r] = 0),
+          pushShopUndo(n, t, snap, { itemId: e, slot: r, count: 1, spent: o, auto: !!s, autoCons: !1 }),
           lS(n, t),
           s
             ? n.emit({ type: "itemBought", unitId: t.id, itemId: e, auto: !0 })
@@ -2284,9 +2327,37 @@ function bj(n, t, e) {
       (t.rt.itemN[e] = 0),
       s === "begging_bowl" && !t.items.includes("begging_bowl") && (t.rt.bowlStacks = 0),
       t.autoBuy && Tk(t.heroId, s, t) && (t.autoBuy = !1),
+      clearShopUndo(t),
       lS(n, t),
       !0)
     : !1;
+}
+
+function undoShop(n, t) {
+  if (!t.shopUndo || !t.shopUndo.length) return !1;
+  if (!isHeroInFountain(n, t)) {
+    t.shopUndo.length = 0;
+    return !1;
+  }
+  const u = t.shopUndo.pop();
+  t.gold += u.spent;
+  for (let k = 0; k < t.items.length; k++) {
+    t.items[k] = u.prevItems[k] ?? null;
+    t.rt.itemN[k] = u.prevItemN[k] ?? 0;
+    t.rt.itemCd[k] = u.prevItemCd[k] ?? 0;
+  }
+  t.rt.bowlStacks = u.prevBowlStacks ?? 0;
+  t.boughtConsumables = { ...(u.prevBoughtCons || {}) };
+  t.lastConsId = u.prevLastConsId ?? null;
+  if (u.autoCons && t.h) t.h.consUndoneInFountain = !0;
+  if (!u.autoCons && t.autoBuy && (u.auto || Tk(t.heroId, u.itemId, t))) {
+    t.autoBuy = !1;
+  }
+  lS(n, t);
+  t.hp = Math.min(t.hp, t.stats.maxHp);
+  t.mana = Math.min(t.mana, t.stats.maxMana);
+  n.emit({ type: "itemUndone", unitId: t.id, itemId: u.itemId, spent: u.spent, count: u.count || 1 });
+  return !0;
 }
 
 // 装备主动：每格独立冷却，效果按 ln[id].active.kind 分派。
@@ -2302,6 +2373,7 @@ function useItemActive(n, t, e) {
   if (act.kind === "skate_rush" && Ba(t, "skate_rush")) {
     Va(n, t, "skate_rush");
     Hl(t);
+    clearShopUndo(t);
     return !0;
   }
   if (o.itemCd[s] > 0) return Do(n, t, "cooldown", !1);
@@ -2465,12 +2537,44 @@ function useItemActive(n, t, e) {
     default:
       return ((o.itemCd[s] = 0), Do(n, t, "no_active", !1));
   }
+  clearShopUndo(t);
   return (n.emit({ type: "itemActive", unitId: t.id, itemId: id, slot: s, kind: act.kind, pos: here }), !0);
 }
 
 function _j(n, t) {
   const e = $f(t);
-  !e || !zm(t, e) || t.gold < Gf(t, e) || cS(n, t, e, !0);
+  return !e || !zm(t, e) || t.gold < Gf(t, e) ? !1 : cS(n, t, e, !0);
+}
+
+function tryAutoBuyConsumable(n, t) {
+  if (!t.isPlayer || t.autoBuyCons !== !0 || !t.lastConsId) return !1;
+  if (t.h?.consUndoneInFountain) return !1;
+  if (!isHeroInFountain(n, t)) return !1;
+  if (t.items[CONSUMABLE_SLOT] !== null) return !1;
+  const item = ln[t.lastConsId];
+  if (!item || item.category !== "consumable") return !1;
+  const unitCost = getHeroItemCost(t, item),
+    maxS = Math.max(1, item.stack ?? 1),
+    count = unitCost > 0 ? Math.min(maxS, Math.floor(t.gold / unitCost)) : maxS;
+  if (count <= 0) return !1;
+  const snap = captureShopSnap(t),
+    totalCost = unitCost * count;
+  t.gold -= totalCost;
+  t.items[CONSUMABLE_SLOT] = t.lastConsId;
+  t.rt.itemN[CONSUMABLE_SLOT] = count;
+  t.rt.itemCd[CONSUMABLE_SLOT] = 0;
+  t.boughtConsumables && (t.boughtConsumables[t.lastConsId] = !0);
+  pushShopUndo(n, t, snap, {
+    itemId: t.lastConsId,
+    slot: CONSUMABLE_SLOT,
+    count,
+    spent: totalCost,
+    auto: !0,
+    autoCons: !0,
+  });
+  lS(n, t);
+  n.emit({ type: "itemBought", unitId: t.id, itemId: t.lastConsId, auto: !0, autoCons: !0, count });
+  return !0;
 }
 
 const L6 = [],
@@ -2788,7 +2892,7 @@ function hS(n, t, e, s = !1) {
       : ea[i].cooldown),
     (a.cd = isWallBounce ? Math.max(a.cd, 0.2) : a.cdMax),
     Ga(t),
-    i !== "recall" && vy(n, t),
+    i !== "recall" && (vy(n, t), clearShopUndo(t)),
     Ba(t, "skate_rush") && Va(n, t, "skate_rush"),
     f.type !== "self" && (t.facing = Math.atan2(d.dir.y, d.dir.x)),
     xy(n, t));
@@ -2880,12 +2984,20 @@ function Aj(n, t, e) {
     bj(n, t, e.index);
     return;
   }
+  if (e.type === "undoShop") {
+    undoShop(n, t);
+    return;
+  }
   if (e.type === "swapItem") {
     swapItem(n, t, e.from, e.to);
     return;
   }
   if (e.type === "autoBuy") {
     t.autoBuy = e.enabled === !0;
+    return;
+  }
+  if (e.type === "autoBuyCons") {
+    t.autoBuyCons = e.enabled === !0;
     return;
   }
   if (e.type === "setBuild") {
@@ -3057,6 +3169,10 @@ function Rj(n, t) {
     n.emit({ type: "respawn", unitId: t.id, pos: { x: t.pos.x, y: t.pos.y } }),
     n.fx("respawn", t.pos, t.team, { unitId: t.id }));
   for (const i of e.hooks) i.onSpawn && i.onSpawn(n, t);
+  if (t.isPlayer && t.autoBuyCons) {
+    if (t.autoBuy) for (let tries = 0; tries < 6 && _j(n, t); tries++);
+    tryAutoBuyConsumable(n, t);
+  }
 }
 
 function Cj(n, t, e) {
@@ -3076,6 +3192,14 @@ function Cj(n, t, e) {
   const icd = t.rt.itemCd;
   for (let f = 0; f < icd.length; f++) icd[f] > 0 && (icd[f] = icd[f] > e ? icd[f] - e : 0);
   t.inFountain = isHeroInFountain(n, t);
+  if (!t.inFountain) {
+    clearShopUndo(t);
+    a.consUndoneInFountain = !1;
+  } else if (!a.wasInFountain && t.isPlayer && t.autoBuyCons) {
+    if (t.autoBuy) for (let tries = 0; tries < 6 && _j(n, t); tries++);
+    tryAutoBuyConsumable(n, t);
+  }
+  a.wasInFountain = t.inFountain;
   if (
     ((t.inCombat = i - a.lastCombatTime < CV),
     t.autoBuy && (s.tick + a.index) % vj === 0 && _j(n, t),

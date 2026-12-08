@@ -221,7 +221,7 @@
   <div class="brand">游戏音频试验台<small>神人联盟 · 五档对局状态 · 单链变形 · 无缝过渡</small></div>
   <div class="grow"></div>
   <a class="ghost" href="/voice">配音台</a>
-  <a class="ghost" href="/">← 回曲库</a>
+  <a class="ghost" id="btnBackGame" href="/">← 返回游戏</a>
 </header>
 
 <main>
@@ -741,8 +741,8 @@ async function loadLibrary() {
     tracks = d.tracks || [];
     marks = d.marks || {};
   } catch (e) {
-    /* 没有本地曲库服务（静态打开 / 只克隆了仓库）时，
-       退回到仓库里随包分发的 olo 曲目，界面照常可用。 */
+    /* 纯静态环境（python -m http.server / dist）没有 /api/tracks，
+       回落到仓库里的 olo 曲目，列表和播放都照常可用。 */
     try {
       const d = await fetch('../audio/bgm/manifest.json').then(r => r.json());
       tracks = (d.tracks || []).map(t => ({
@@ -1348,6 +1348,13 @@ function toast(msg, err) {
   clearTimeout(toastH);
   toastH = setTimeout(() => t.className = '', 2600);
 }
+
+$('#btnBackGame').addEventListener('click', (e) => {
+  if (window.parent && window.parent !== window) {
+    e.preventDefault();
+    window.parent.postMessage({ type: 'sf-close-studio' }, window.location.origin);
+  }
+});
 
 /* 启动 */
 syncUI();

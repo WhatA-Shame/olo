@@ -15,6 +15,7 @@ import { $8, EB, G8, Hf, Jn, V8, Wx, X8, Zn, _e, j8, po, z } from './32-ui.js';
 import { B0, C2, Hn, Ia, K1, KB, Kh, Ln, Mi, Mr, Pe, Vo, We, Wo, _4, ak, dn, ek, fn, hn, ik, je, ln, ok, sk, w3, w4, xe } from './33-data-2.js';
 import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
 import { renderItemArt } from './48-item-art.js';
+import { openAudioStudio } from './54-hero-voice.js';
 
 // 装备图标的轮廓：本色压暗 45% 的软边，不是黑线。
 // 全局原语 Pe() 画的是 #070b16 黑描边，装备这边一律不用它——深色背景上一圈黑边最显廉价；
@@ -958,6 +959,7 @@ const M3 = `<path d="M21.2 2.8l-1 5.6-8.9 8.9-3.6-3.6 8.9-8.9z" ${Ye}/><path d="
     chevron_down: `<path d="M4.500 9.500L12 17l7.500-7.500" ${Ne(2.8)}/>`,
     home: `<path d="M12 2.800L2.500 11h2.800v9.200h5v-6h3.400v6h5V11h2.800z" ${Ye}/>`,
     again: `<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500" ${Ne(2.5)}/><path d="M20.500 2.800v5.400h-5.400z" ${Ye}/>`,
+    undo: `<path d="M6.500 8.500H14.500a5.200 5.200 0 1 1 0 10.400H9.500" ${Ne(2.4)}/><path d="M10.200 4.600L5.200 8.500l5 3.900" ${Ne(2.4)}/>`,
     lock: `<path d="M8 10.200V7.800a4 4 0 0 1 8 0v2.400" ${Ne(2.3)}/><path fill-rule="evenodd" d="M6.500 10h11c1 0 1.800.8 1.800 1.800v7.400c0 1-.8 1.800-1.800 1.800h-11c-1 0-1.800-.8-1.800-1.800v-7.400c0-1 .8-1.800 1.800-1.800zM12 13.200a1.700 1.700 0 0 0-.9 3.100v2h1.800v-2a1.700 1.700 0 0 0-.9-3.100z" ${Ye}/>`,
     info: `<circle cx="12" cy="12" r="9" ${Ne(2)}/><path d="M12 11v6" ${Ne(2.4)}/><circle cx="12" cy="7.600" r="1.400" ${Ye}/>`,
     clock: `<circle cx="12" cy="12" r="9" ${Ne(2)}/><path d="M12 6.800V12l3.600 2.400" ${Ne(2.2)}/>`,
@@ -1066,8 +1068,8 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     niumo_march: { name: "烈焰行军", kind: "buff" },
     niumo_ult: { name: "烈焰牛魔", kind: "buff" },
     xingli_mark: { name: "药性", kind: "debuff" },
-    fengling_gale: { name: "连射", kind: "buff" },
-    fengling_crit: { name: "下一箭必暴", kind: "buff" },
+    fengling_gale: { name: "连点", kind: "buff" },
+    fengling_crit: { name: "双击必暴", kind: "buff" },
     yeque_shadow: { name: "得手", kind: "buff" },
     blind: { name: "致盲", kind: "debuff" },
     xuesong_dig: { name: "铲沙子", kind: "buff" },
@@ -1832,6 +1834,9 @@ function wH(n) {
     fsBtn = createFullscreenActionButton({ cls: "sf-settings__mobbtn" }),
     pwaBtn = createInstallActionButton({ cls: "sf-settings__mobbtn is-pwa", compactLabel: !0 }),
     mobActions = z("div", "sf-settings__mobactions", fsBtn.el, pwaBtn.el),
+    studioVoiceBtn = z("button", "sf-settings__mobbtn", _e(Vt("sfx")), "英雄配音台"),
+    studioLabBtn = z("button", "sf-settings__mobbtn", _e(Vt("music")), "BGM 音频试验台"),
+    studioActions = z("div", "sf-settings__mobactions", studioVoiceBtn, studioLabBtn),
     _ = z(
       "div",
       "sf-settings",
@@ -1882,7 +1887,7 @@ function wH(n) {
         l.row,
         c.row,
       ),
-      z("section", "sf-settings__group", z("h3", "sf-heading", "声音"), g.row, y.row, v.row),
+      z("section", "sf-settings__group", z("h3", "sf-heading", "声音"), g.row, y.row, v.row, studioActions),
     ),
     k = () => {
       const w = n.get();
@@ -1905,7 +1910,13 @@ function wH(n) {
         v.slider.set(w.musicVolume),
         (v.val.textContent = e(w.musicVolume)));
     };
-  k();
+  ((studioVoiceBtn.type = "button"),
+    (studioVoiceBtn.dataset.sfSnd = "click"),
+    studioVoiceBtn.addEventListener("click", () => openAudioStudio("voice", n.audio)),
+    (studioLabBtn.type = "button"),
+    (studioLabBtn.dataset.sfSnd = "click"),
+    studioLabBtn.addEventListener("click", () => openAudioStudio("lab", n.audio)),
+    k());
   const M = z("button", "sf-link", _e(Vt("again")), "恢复默认");
   ((M.type = "button"),
     (M.dataset.sfSnd = "click"),

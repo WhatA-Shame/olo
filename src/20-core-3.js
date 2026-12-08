@@ -3760,12 +3760,15 @@ class QD {
       i = s.colors(t.team),
       a = t.pos.x - t.dir.x * t.traveled,
       o = t.pos.y - t.dir.y * t.traveled;
-    let r = 1.3;
+    let r = 1.3,
+      ox = 0,
+      oz = 0;
     if (e.anchor(t.ownerId)) {
       const f = e.a.unit,
         d = f !== null && (f.kind === "tower" || f.kind === "core");
       ((r = d ? e.a.height * 0.82 : Math.min(e.a.height * 0.6, 2.2)),
-        e.anchors.attach?.(t.ownerId, d ? "core" : "muzzle", e.v) && (r = e.v.y));
+        e.anchors.attach?.(t.ownerId, d ? "core" : "muzzle", e.v) &&
+          ((r = e.v.y), d && ((ox = e.v.x - a), (oz = e.v.z - o))));
     }
     const l = e.glow.hold(s.shape, s.mode);
     (l.color(s.mode === sn.solid ? i.hot : i.glow, s.intensity, 0),
@@ -3792,10 +3795,12 @@ class QD {
       decal: -1,
       sx: a,
       sz: o,
+      ox,
+      oz,
       h0: r,
-      x: a,
+      x: a + ox,
       y: r,
-      z: o,
+      z: o + oz,
       acc: 0,
       age: 0,
       shown: !1,
@@ -3820,8 +3825,9 @@ class QD {
       let l = this.views.get(r.id);
       (l || ((l = this.create(r)), this.views.set(r.id, l), this.list.push(l)), (l.seen = s), (l.age += a));
       const c = l.def,
-        f = r.prevPos.x + (r.pos.x - r.prevPos.x) * i,
-        d = r.prevPos.y + (r.pos.y - r.prevPos.y) * i;
+        mb = l.age < 0.14 ? 1 - l.age / 0.14 : 0,
+        f = r.prevPos.x + (r.pos.x - r.prevPos.x) * i + (l.ox || 0) * mb,
+        d = r.prevPos.y + (r.pos.y - r.prevPos.y) * i + (l.oz || 0) * mb;
       let h = 1.25;
       if (r.targetId >= 0) {
         let k = f,

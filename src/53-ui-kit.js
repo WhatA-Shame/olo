@@ -2777,6 +2777,34 @@ const CSS = `/* === ui-sf-3d-tactile === */
   box-shadow: 0 0 0 1px rgba(45, 62, 128, 0.22);
 }
 
+.sf-root .sf-hud__shop-undo {
+  color: #ffffff;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 calc(var(--sf-u) * 2.5) 0 #1d4ed8,
+    0 calc(var(--sf-u) * 6) calc(var(--sf-u) * 14) rgba(37, 99, 235, 0.24);
+}
+
+.sf-root .sf-hud__shop-undo:disabled {
+  color: var(--sf-c-text-3);
+  background: #e3e8f6;
+  box-shadow: inset 0 0 0 1px rgba(45, 62, 128, 0.16);
+}
+
+.sf-root .sf-hud__shop-autocons {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(45, 62, 128, 0.16);
+}
+
+.sf-root .sf-hud__shop-autocons.is-on {
+  box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, 0.55);
+}
+
+.sf-root .sf-hud__shop-autocons-row { color: var(--sf-c-text); }
+.sf-root .sf-hud__shop-autocons.is-on .sf-hud__shop-autocons-hint { color: #2563eb; }
+.sf-root .sf-hud__shop-autocons.is-warn .sf-hud__shop-autocons-hint { color: #d97706; }
+
 /* ───────────── 10. 记分板（白瓷战绩行） ───────────── */
 .sf-root .sf-hud__sb.is-pinned {
   background: rgba(224, 229, 245, 0.5);

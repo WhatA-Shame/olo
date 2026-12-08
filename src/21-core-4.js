@@ -1673,15 +1673,32 @@ const Oz = [
   ],
   n_ = [$t(-57.3, -57.3), $t(-51, -57.3), $t(-57.3, -51)],
   Hz = [
-    { monsterType: "frost_golem", pos: $t(-36.5, 12.5), spawns: [$t(0, 0)], firstSpawn: 25, respawn: 90 },
+    {
+      monsterType: "frost_golem",
+      lowerType: "ember_golem",
+      pos: $t(-36.5, 12.5),
+      spawns: [$t(0, 0)],
+      firstSpawn: 25,
+      respawn: 90,
+    },
     {
       monsterType: "glimwing",
+      lowerType: "red_mushroom",
       pos: $t(-35, -13),
-      spawns: [$t(-1, -0.2), $t(1, 0.3)],
+      spawns: [$t(0, 0.45), $t(-1.3, -0.55), $t(1.3, -0.55)],
+      spawnTypes: ["glimwing", "fly_egg", "fly_egg"],
+      lowerSpawns: [$t(-1.05, -0.4), $t(1.05, -0.4), $t(0, 0.85)],
       firstSpawn: 25,
       respawn: 55,
     },
-    { monsterType: "mossback", pos: $t(-20.5, 0), spawns: [$t(0, 0)], firstSpawn: 25, respawn: 55 },
+    {
+      monsterType: "mossback",
+      lowerType: "skull_buffalo",
+      pos: $t(-20.5, 0),
+      spawns: [$t(0, 0)],
+      firstSpawn: 25,
+      respawn: 55,
+    },
   ];
 
 function $z() {
@@ -1694,14 +1711,17 @@ function $z() {
     ];
   for (const e of t)
     for (const s of Hz) {
-      const i = s.monsterType === "frost_golem" && e.lower ? "ember_golem" : s.monsterType,
-        a = e.f(s.pos);
+      const i = e.lower && s.lowerType ? s.lowerType : s.monsterType,
+        a = e.f(s.pos),
+        r = e.lower && s.lowerSpawns ? s.lowerSpawns : s.spawns,
+        st = e.lower ? (s.lowerSpawnTypes ?? null) : (s.spawnTypes ?? null);
       n.push({
         id: n.length,
         side: e.side,
         monsterType: i,
         pos: a,
-        spawns: s.spawns.map((o) => e.f(o)),
+        spawns: r.map((o) => e.f(o)),
+        ...(st ? { spawnTypes: st } : {}),
         firstSpawn: s.firstSpawn,
         respawn: s.respawn,
       });
@@ -1826,7 +1846,17 @@ function Bf(n) {
 
 const Rx = 3.3,
   Sm = 6.6,
-  Cx = { frost_golem: 1, ember_golem: 2, mossback: 3, glimwing: 4, abyss_drake: 5, star_colossus: 6 },
+  Cx = {
+    frost_golem: 1,
+    ember_golem: 2,
+    mossback: 3,
+    glimwing: 4,
+    fly_egg: 4,
+    red_mushroom: 3,
+    skull_buffalo: 3,
+    abyss_drake: 5,
+    star_colossus: 6,
+  },
   f3 = 14,
   jz = 2.6,
   $1 = (n, t, e) => {

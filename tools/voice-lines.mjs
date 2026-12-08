@@ -1,16 +1,20 @@
-// tools/voice-lines.mjs — 生成 docs/voice/lines.json（配音台的种子台词表）
+// tools/voice-lines.mjs — 生成 voice/lines.json 的**骨架**（20 个英雄 × 6 条）
 //
-// 用法：node tools/voice-lines.mjs
-// 20 个英雄 × 6 条台词（选将/开局/击杀/技能/受击/胜利），bank 按音色分：
-// 男声 zh-onyx、女声 zh-nova；preset 用动物森系性格。改台词就改下面的 R 表。
-// 注意：跑一次会覆盖 lines.json，浏览器 localStorage 里已有的编辑不受影响
-//（配音台优先读 localStorage，想回到种子数据就清掉 olo.voice.lines.v2）。
+// 用法：node tools/voice-lines.mjs --force
+// 现在仓库里的 voice/lines.json 是扩充过的正式台词表（21 个角色 / 189 条），
+// 这个脚本只用来在数据丢了之后重建骨架，默认**不覆盖**已有文件。
+// 台词本身在配音台里改（docs/voice-console.html → 保存写回 voice/lines.json）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'docs', 'voice', 'lines.json');
+const OUT = path.join(ROOT, 'voice', 'lines.json');
+const FORCE = process.argv.includes('--force');
+if (fs.existsSync(OUT) && !FORCE) {
+  console.log('voice/lines.json 已存在，跳过。要重建骨架请加 --force（会覆盖现有台词）。');
+  process.exit(0);
+}
 
 // 20 个英雄的配音种子：bank 按音色分，preset 走动物森系性格
 const R = [

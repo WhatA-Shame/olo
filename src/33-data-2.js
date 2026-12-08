@@ -1819,8 +1819,8 @@ const NB = {
       `红buff：普攻附带灼烧，并让目标减速 ${Ps(yn.emberSlow)}。打掉红buff 怪获得，持续 ${yn.buffDuration} 秒。`,
     star_blessing: () =>
       `巨灵buff(星陨祝福)：伤害 +${Ps(yn.blessingDamage)}，持续回血，我方小兵更强。打掉星陨巨灵后全队获得，持续 ${yn.blessingDuration} 秒。`,
-    panyue_passive: (n) => `盾击蓄势 ${n.stacks}/3：第三次普攻改用大盾砸地，附带额外伤害与减速。`,
-    panyue_bulwark: () => "拥盾而立：护盾生效中，盾破或到期即结束。",
+    panyue_passive: (n) => `覆土蓄势 ${n.stacks}/3：第 3 次普攻改为重锹砸地，附带额外魔法伤害与减速。`,
+    panyue_bulwark: () => "竖锹怒目：护盾生效中，盾破或到期即结束。",
     mushroom_passive: (n) => `菌丝蓄势 ${n.stacks}/6：叠满 7 层时爆开，额外造成最大生命伤害并给自己一层等量护盾。`,
     chijin_ember: () => "下一次普攻变为重斧，并回复自身生命。",
     chijin_blaze: (n) => (n.value > 0 ? `攻速提高 ${Ps(n.value)}。` : "攻速大幅提高。"),
@@ -1833,9 +1833,9 @@ const NB = {
         : `磨砂火焰：每秒受到 ${Math.round(n.value)} 点魔法伤害。`,
     niumo_march: () => "烈焰行军：朝选定方向前进并持续喷火，免疫控制，期间无法转向与攻击。",
     niumo_ult: () => "烈焰牛魔：免疫控制，脚下不断留下火焰，普攻引爆火焰层数；期间击杀敌方英雄可刷新持续时间。",
-    xingli_mark: (n) => `余音 ${n.stacks}/3：叠满后弦音共振，造成伤害并眩晕。`,
-    fengling_gale: (n) => `连射 ${n.stacks}/5：每层提高攻速，满层后移速提高、普攻附带额外伤害。`,
-    fengling_crit: () => "下一次普攻必定暴击。",
+    xingli_mark: (n) => `药性 ${n.stacks}/3：叠满后药性发作，造成百分比魔法伤害并眩晕。`,
+    fengling_gale: (n) => `连点 ${n.stacks}/5：每层提高攻速，满层后移速提高、普攻附带额外伤害。`,
+    fengling_crit: () => "下一次点击普攻必定暴击。",
     yeque_shadow: () => "刚刚得手：一、二技能的冷却已刷新。",
     blind: () => "致盲：普通攻击全部落空。",
     xuesong_dig: () => "铲沙子中：正在反复撬地铲沙，铲子上的沙子越堆越多。",
@@ -2207,106 +2207,105 @@ function b1(n, t, e, s, i) {
 const g4 = (n, t, e = 1.8) =>
     `<path d="${n}" fill="none" stroke="#150e05" stroke-width="${e + 2.8}" stroke-linejoin="round" stroke-linecap="round"/><path d="${n}" fill="none" stroke="${t}" stroke-width="${e}" stroke-linejoin="round" stroke-linecap="round"/>`,
   on = {
-    lacquer: "#2a2327",
-    lacquerL: "#63545a",
-    red: "#d04a32",
-    bronze: "#d9a441",
-    bronzeL: "#ffe6a8",
-    bronzeD: "#7d5518",
+    goldL: "#fff3c4",
+    gold: "#f2b838",
+    amber: "#d48418",
+    carapace: "#73420e",
+    dark: "#2d1a08",
     glow: "#ffcf70",
-    hot: "#fff3cf",
-    dust: "#c2a274",
-    skin: "#dba87e",
-    hair: "#231c1b",
-    dark: "#1a1d25",
-    wood: "#6b5236",
-    steel: "#dfe6ee",
+    hot: "#fff6d6",
+    orange: "#ff8c2e",
+    dust: "#c89b62",
+    steel: "#eef3f8",
   },
-  A2 = "M0 -22Q4.2 -15.4 15 -15.8L14.1 4.4Q12 15.4 0 22Q-12 15.4 -14.1 4.4L-15 -15.8Q-4.2 -15.4 0 -22Z",
   Up =
-    fn("sh", -12, -20, 12, 20, [
-      [0, on.lacquerL],
-      [0.5, on.lacquer],
-      [1, "#100d10"],
+    fn("sg", 0, -24, 16, 24, [
+      [0, on.goldL],
+      [0.45, on.gold],
+      [1, on.carapace],
     ]) +
-    Vo("boss", -1.4, -3.4, 7, [
-      [0, "#fffbe9"],
-      [0.45, on.bronze],
-      [1, on.bronzeD],
+    fn("sb", -16, -16, 16, 18, [
+      [0, "#ffe49c"],
+      [0.5, on.amber],
+      [1, on.dark],
     ]);
 
-function Op(n) {
-  return `<g transform="${n}"><path d="${A2}" fill="${on.bronze}" stroke="${xe}" stroke-width="1.6" stroke-linejoin="round"/><path d="${A2}" transform="scale(.85)" fill="url(#@sh)"/><path d="${A2}" transform="scale(.66)" fill="none" stroke="${on.red}" stroke-width="1.9" stroke-linejoin="round"/><path d="M0 -12.5V13.5" stroke="${on.bronze}" stroke-width="1.3" opacity=".75"/><circle cx="0" cy="-1.5" r="5.2" fill="url(#@boss)" stroke="${xe}" stroke-width="1"/><path d="M-13.4 -14.3Q-5 -14.7 -.8 -19.4" fill="none" stroke="${on.bronzeL}" stroke-width="1.2" stroke-linecap="round"/></g>`;
-}
-
-function x4(n, t, e, s, i = !1) {
-  return `<g transform="translate(${n} ${t}) rotate(${e})${i ? " scale(-1 1)" : ""}"><path d="M0 7V${s}" stroke="${xe}" stroke-width="4.4" stroke-linecap="round"/><path d="M0 7V${s}" stroke="${on.wood}" stroke-width="2.3" stroke-linecap="round"/><path d="M2 12Q10 11 10.500 3Q6.500 7 2 6.500Z" fill="${on.steel}" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/><path d="M0 -3L-2.800 7H2.800Z" fill="${on.steel}" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/></g>`;
+function Op(n, flip = !1) {
+  // 巨锹神锯齿金色大锹钳
+  return `<g transform="${n}${flip ? " scale(-1 1)" : ""}"><path d="M-2 22Q-12 12 -12 -3Q-12 -16 2 -23Q6 -24.5 7.5 -20Q-2 -14 -2 -3Q-2 1 3 3L1 7L6 9L4 14Q1 18 -2 22Z" fill="url(#@sg)" stroke="${xe}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-8 10Q-9 -5 -1 -16" fill="none" stroke="${on.hot}" stroke-width="1.3" stroke-linecap="round" opacity=".88"/></g>`;
 }
 
 function y4(n, t, e) {
-  return `<g transform="translate(${n} ${t}) scale(${e})"><path d="M-11.500 -2L-16 -13L-8.500 -7.500L-6.500 -16L-2.500 -8.500L0 -17.500L2.500 -8.500L6.500 -16L8.500 -7.500L16 -13L11.500 -2Z" fill="${on.hair}" stroke="${xe}" stroke-width="1.200" stroke-linejoin="round"/><ellipse cx="0" cy="1.500" rx="11.500" ry="8.500" fill="${on.skin}" stroke="${xe}" stroke-width="1.300"/><path d="M-11 -3.200Q0 -5.800 11 -3.200" fill="none" stroke="${on.red}" stroke-width="2.600"/><path d="M-10 -1.200L-2.600 2.600M10 -1.200L2.600 2.600" stroke="${on.hair}" stroke-width="2.700" stroke-linecap="round"/><ellipse cx="-5.600" cy="4" rx="2.900" ry="1.900" fill="#fff"/><circle cx="-4.900" cy="4" r="1.250" fill="${xe}"/><ellipse cx="5.600" cy="4" rx="2.900" ry="1.900" fill="#fff"/><circle cx="4.900" cy="4" r="1.250" fill="${xe}"/></g>`;
+  // 巨锹神怒目甲壳头冠
+  return `<g transform="translate(${n} ${t}) scale(${e})"><path d="M-12 5Q-14 -7 0 -10Q14 -7 12 5Q6 11 0 11Q-6 11 -12 5Z" fill="url(#@sb)" stroke="${xe}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-8 -5Q0 -8 8 -5" fill="none" stroke="${on.goldL}" stroke-width="1.3" stroke-linecap="round" opacity=".8"/><path d="M-9 -1L-2.5 2L-8.5 4.2Z" fill="${on.hot}" stroke="${xe}" stroke-width=".9" stroke-linejoin="round"/><path d="M9 -1L2.5 2L8.5 4.2Z" fill="${on.hot}" stroke="${xe}" stroke-width=".9" stroke-linejoin="round"/><circle cx="-5.5" cy="1.8" r="1.1" fill="${on.orange}"/><circle cx="5.5" cy="1.8" r="1.1" fill="${on.orange}"/></g>`;
 }
 
 const $B = {
     passive: () =>
       dn(
         Rs("panyue"),
-        je("g", on.glow) + Up,
-        `<ellipse cx="34" cy="51.500" rx="25" ry="6" fill="none" stroke="${on.bronze}" stroke-width="1.800" opacity=".85"/><ellipse cx="34" cy="51.500" rx="15.500" ry="3.600" fill="none" stroke="${on.glow}" stroke-width="1.100" opacity=".5"/>` +
-          We("g", 35, 50, 17) +
+        je("g", on.glow, 0.95) + Up,
+        `<ellipse cx="32" cy="52" rx="24" ry="5.8" fill="none" stroke="${on.gold}" stroke-width="1.8" opacity=".88"/><ellipse cx="32" cy="52" rx="14.5" ry="3.3" fill="none" stroke="${on.hot}" stroke-width="1.1" opacity=".55"/>` +
+          We("g", 32, 49, 18) +
           g4(
-            "M35 50L26 52.500L18 50.500L10 53M35 50L43 54L51 52L58 54.500M35 50L32 57L25 60M35 50L40 59.500",
+            "M32 50L22 53L12 50.5L6 53.5M32 50L42 54L52 51.5L59 54.5M32 50L29 58L22 60M32 50L38 59",
             on.glow,
+            1.7,
           ) +
-          Op("translate(30 28) rotate(-14)") +
-          `<path d="M20 46L15.500 39.500L23 42.500Z" fill="${on.dust}" stroke="${xe}" stroke-width=".9" stroke-linejoin="round"/><path d="M48 46.500L53.500 41L52.500 48.500Z" fill="${on.dust}" stroke="${xe}" stroke-width=".9" stroke-linejoin="round"/><path d="${hn(35.5, 49.5, 5.5, 0.14)}" fill="#fffdf2"/>` +
-          b1(41.5, 23, 3, on.bronze, on.hot),
+          `<g transform="translate(27 27) rotate(132)"><path d="M-5 -20H5L8 -3Q8 10 0 19Q-8 10 -8 -3Z" fill="url(#@sb)" stroke="${xe}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-4 -15V6M4 -15V6" stroke="${on.goldL}" stroke-width="1.1" stroke-linecap="round" opacity=".75"/></g>` +
+          Op("translate(24 27) rotate(150) scale(.95)") +
+          Op("translate(37 25) rotate(132) scale(.86)", !0) +
+          `<path d="M16 46L11 39.5L19.5 42Z" fill="${on.dust}" stroke="${xe}" stroke-width=".9" stroke-linejoin="round"/><path d="M47 46.5L53 40.5L51.5 48.5Z" fill="${on.dust}" stroke="${xe}" stroke-width=".9" stroke-linejoin="round"/><path d="${hn(32, 49.5, 5.8, 0.14)}" fill="#fffdf2"/>` +
+          b1(43, 21.5, 3, on.gold, on.hot),
       ),
     s1: () =>
       dn(
         Rs("panyue"),
-        je("g", on.glow) +
+        je("g", on.glow, 0.95) +
           Up +
-          fn("st", 1, 0, 19, 0, [
+          fn("st", 4, 0, 26, 0, [
             [0, on.glow, 0],
             [1, on.hot, 0.95],
           ]),
-        x4(57, 13.5, 30, 42) +
-          x4(43.5, 8.5, -19, 46, !0) +
-          '<path d="M3 21H18M0 32H15M4 43H18" fill="none" stroke="url(#@st)" stroke-width="2.800" stroke-linecap="round"/>' +
-          We("g", 42, 32, 16) +
-          Op("translate(27.500 32) rotate(11) skewY(-7) scale(.68 1.02)") +
-          `<path d="M39.500 12.500Q49 32 39.500 51.500" fill="none" stroke="${on.hot}" stroke-width="2.300" stroke-linecap="round" opacity=".95"/><path d="M44 20Q49.500 32 44 44" fill="none" stroke="${on.glow}" stroke-width="1.300" stroke-linecap="round" opacity=".6"/><path d="${hn(44.5, 32, 5.6, 0.14)}" fill="#fffdf2"/><path d="M52 22L56.500 19L55 25ZM53 41L57.500 43.500L52.500 45.500Z" fill="${on.bronzeL}"/>`,
+        '<path d="M5 19H23M2 31H20M6 43H22" fill="none" stroke="url(#@st)" stroke-width="3" stroke-linecap="round"/>' +
+          We("g", 40, 32, 20) +
+          `<path d="M14 25Q22 17 34 21L41 31L34 43Q22 47 14 39Z" fill="url(#@sb)" stroke="${xe}" stroke-width="1.5" stroke-linejoin="round"/>` +
+          Op("translate(36 22) rotate(72) scale(1.02)") +
+          Op("translate(36 42) rotate(108) scale(1.02)", !0) +
+          `<path d="M44 12Q56 32 44 52" fill="none" stroke="${on.orange}" stroke-width="3.2" stroke-linecap="round" opacity=".92"/><path d="M47 17Q56 32 47 47" fill="none" stroke="${on.hot}" stroke-width="1.6" stroke-linecap="round"/><path d="M48 16L54 10L53 19ZM51 44L57 48L49 49Z" fill="${on.goldL}" stroke="${xe}" stroke-width=".8" stroke-linejoin="round"/><path d="${hn(50, 32, 5.6, 0.14)}" fill="#fffdf2"/>`,
       ),
     s2: () =>
       dn(
         Rs("panyue"),
-        je("g", on.glow) + Up,
-        We("g", 32, 34, 30) +
-          `<circle cx="32" cy="34" r="27.500" fill="none" stroke="${on.glow}" stroke-width="1.500" stroke-dasharray="6 3.500" opacity=".6"/><circle cx="32" cy="34" r="23.500" fill="none" stroke="${on.bronze}" stroke-width="2.200" opacity=".9"/>` +
-          y4(32, 16, 0.9) +
-          Op("translate(32 39.500) scale(1.02 .92)"),
+        je("g", on.glow, 0.95) + Up,
+        We("g", 32, 33, 28) +
+          `<polygon points="32,7 53,19 53,45 32,57 11,45 11,19" fill="${on.amber}" fill-opacity=".18" stroke="${on.gold}" stroke-width="2.1" stroke-linejoin="round"/><polygon points="32,12 48,21.5 48,42.5 32,52 16,42.5 16,21.5" fill="none" stroke="${on.hot}" stroke-width="1.1" stroke-dasharray="5 3" opacity=".75"/>` +
+          Op("translate(21 31) rotate(-8) scale(1.04)") +
+          Op("translate(43 31) rotate(8) scale(1.04)", !0) +
+          y4(32, 41, 0.96) +
+          `<path d="${hn(32, 18, 4.4, 0.16)}" fill="#fffdf2"/>`,
       ),
     ult: () =>
       dn(
         Rs("panyue", !0),
         je("g", on.glow, 1) +
           Up +
-          fn("fall", 0, 0, 0, 24, [
+          fn("fall", 0, 4, 0, 30, [
             [0, on.hot, 0],
-            [1, on.hot, 0.9],
+            [1, on.orange, 0.95],
           ]),
-        `<ellipse cx="32" cy="54" rx="27" ry="6.500" fill="none" stroke="${on.bronze}" stroke-width="1.600" opacity=".7"/>` +
-          We("g", 32, 53, 21) +
+        `<ellipse cx="32" cy="53" rx="26" ry="6.2" fill="none" stroke="${on.gold}" stroke-width="1.8" opacity=".82"/>` +
+          We("g", 32, 51, 22) +
           g4(
-            "M32 53L22 50L13 54.500L4 51.500M32 53L26.500 59L18 61M32 53L42 56.500L51 52.500L60 55.500M32 53L38 61",
+            "M32 51L21 48L11 53L4 50.5M32 51L26 58.5L17 60.5M32 51L43 55L53 51L60 54M32 51L38 60",
             on.glow,
             1.9,
           ) +
-          `<path d="M11 3V23M53 2V22M19.500 0V11M45 0V12" fill="none" stroke="url(#@fall)" stroke-width="2.400" stroke-linecap="round"/><path d="M46 19L55.500 6.500" stroke="${xe}" stroke-width="4" stroke-linecap="round"/><path d="M46 19L55.500 6.500" stroke="${on.steel}" stroke-width="1.900" stroke-linecap="round"/><path d="M17.500 31Q15 19.500 25 17L32 14L39 17Q49.500 19.500 46.500 31Z" fill="${on.dark}" stroke="${xe}" stroke-width="1.500" stroke-linejoin="round"/><path d="M17.500 31Q15 19.500 25 17" fill="none" stroke="${on.bronze}" stroke-width="1.200" stroke-linecap="round" opacity=".85"/>` +
-          y4(32, 11.5, 0.6) +
-          Op("translate(32 35) scale(.84)") +
-          `<path d="${hn(32, 53.5, 7, 0.14)}" fill="#fffdf2"/>`,
+          `<path d="M11 4V26M53 4V26M19 2V15M45 2V15" fill="none" stroke="url(#@fall)" stroke-width="2.4" stroke-linecap="round"/>` +
+          `<path d="M21 20Q20 11 32 10Q44 11 43 20L46 31Q32 36 18 31Z" fill="url(#@sb)" stroke="${xe}" stroke-width="1.5" stroke-linejoin="round"/><path d="M32 10V33" stroke="${xe}" stroke-width="1.4"/><path d="M24 15Q32 12.5 40 15" fill="none" stroke="${on.goldL}" stroke-width="1.2" stroke-linecap="round"/>` +
+          Op("translate(22 39) rotate(165) scale(.92)") +
+          Op("translate(42 39) rotate(-165) scale(.92)", !0) +
+          `<path d="${hn(32, 51.5, 7.2, 0.14)}" fill="#fffdf2"/>`,
       ),
   },
   pn = {
@@ -2519,20 +2518,25 @@ const GB = {
     },
   },
   an = {
-    indigo: "#3d4c9e",
-    deep: "#161c48",
-    moon: "#eef5ff",
-    glow: "#a9d4ff",
-    gold: "#ffd98a",
-    goldD: "#b98a3a",
-    wood: "#7a4a2c",
-    woodL: "#c08a52",
-    sand: "#e0c084",
-    sandD: "#6c5634",
+    ice: "#6be5ff",
+    frost: "#e8fbff",
+    deep: "#124269",
+    glow: "#9ceeff",
+    mint: "#6cf0c2",
+    mintD: "#238f73",
+    blush: "#ff9fc6",
+    gold: "#ffe596",
   };
 
-function R2(n, t, e, s) {
-  return `<g transform="translate(${n} ${t}) rotate(${e}) scale(${s})"><path d="M-10 0H-30" stroke="${an.glow}" stroke-width="1.800" stroke-linecap="round" opacity=".5"/><path d="M14 0L5 -1.500Q3 -7.500 -4 -13.500Q-1.500 -6.500 -3 -1.700L-10 -2.400L-8 0L-10 2.400L-3 1.700Q-1.500 6.500 -4 13.500Q3 7.500 5 1.500Z" fill="#ffffff" stroke="${an.deep}" stroke-width="1.500" stroke-linejoin="round"/><path d="M14 0L10.500 -.7V.7Z" fill="${an.deep}"/></g>`;
+function R2(n, t, r) {
+  // 六角雪花晶簇（天冬宝头顶触角与百草法阵徽记）
+  let s = "";
+  for (let a = 0; a < 180; a += 60) {
+    const [x1, y1] = Wo(n, t, r, a),
+      [x2, y2] = Wo(n, t, r, a + 180);
+    s += `M${x1} ${y1}L${x2} ${y2}`;
+  }
+  return `<path d="${s}" fill="none" stroke="${xe}" stroke-width="3" stroke-linecap="round"/><path d="${s}" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/><circle cx="${n}" cy="${t}" r="${Is(r * 0.28)}" fill="${an.ice}" stroke="#ffffff" stroke-width=".9"/>`;
 }
 
 function v4(n, t, e, s, i, a) {
@@ -2549,200 +2553,212 @@ const VB = {
     passive: () =>
       dn(
         Rs("xingli"),
-        je("g", an.glow) + je("gg", an.gold, 0.8),
-        `<path d="M4 61L27 38" stroke="${an.gold}" stroke-width="1.300" stroke-linecap="round" opacity=".8"/>` +
-          We("g", 15, 50, 13) +
-          We("gg", 42, 23, 17) +
-          `<path d="${wl(15, 50, 13, 281, 354)}" fill="none" stroke="${an.moon}" stroke-width="2.800" stroke-linecap="round"/><path d="${wl(15, 50, 24.5, 280, 355)}" fill="none" stroke="${an.glow}" stroke-width="3.300" stroke-linecap="round"/><path d="${wl(15, 50, 37, 279, 356)}" fill="none" stroke="#3a2a08" stroke-width="6.400" stroke-linecap="round" opacity=".55"/><path d="${wl(15, 50, 37, 279, 356)}" fill="none" stroke="${an.gold}" stroke-width="4.200" stroke-linecap="round"/><path d="${wl(15, 50, 37, 290, 345)}" fill="none" stroke="#fffdf2" stroke-width="1.200" stroke-linecap="round" opacity=".9"/><circle cx="15" cy="50" r="3.600" fill="#ffffff" stroke="${an.goldD}" stroke-width="1.200"/><circle cx="50.500" cy="16" r="1.500" fill="${an.gold}"/><circle cx="55" cy="29" r="1.100" fill="#fffdf2"/>`,
+        je("g", an.glow, 0.95) +
+          je("gm", an.mint, 0.9) +
+          Vo("orb", 27, 29, 19, [
+            [0, "#ffffff"],
+            [0.45, an.glow],
+            [1, "#2a7cb5"],
+          ]),
+        We("g", 32, 34, 26) +
+          `<circle cx="32" cy="35" r="21.5" fill="none" stroke="${an.ice}" stroke-width="1.3" stroke-dasharray="4 3" opacity=".68"/>` +
+          `<path d="M32 23V14" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>` +
+          R2(32, 13, 5.2) +
+          `<circle cx="32" cy="36" r="14.5" fill="url(#@orb)" stroke="${xe}" stroke-width="1.5"/><ellipse cx="26.5" cy="30" rx="4.5" ry="2.6" transform="rotate(-24 26.5 30)" fill="#ffffff" opacity=".72"/><circle cx="27" cy="36" r="2.2" fill="${an.deep}"/><circle cx="37" cy="36" r="2.2" fill="${an.deep}"/><circle cx="26.3" cy="35.2" r=".8" fill="#ffffff"/><circle cx="36.3" cy="35.2" r=".8" fill="#ffffff"/><ellipse cx="23.5" cy="39.5" rx="2.4" ry="1.3" fill="${an.blush}" opacity=".75"/><ellipse cx="40.5" cy="39.5" rx="2.4" ry="1.3" fill="${an.blush}" opacity=".75"/>` +
+          `<circle cx="13" cy="43" r="4.2" fill="${an.mint}" stroke="${xe}" stroke-width="1.2"/><circle cx="51" cy="43" r="4.2" fill="${an.ice}" stroke="${xe}" stroke-width="1.2"/>` +
+          We("gm", 49, 17, 10) +
+          `<circle cx="49" cy="17" r="4.8" fill="${an.gold}" stroke="${xe}" stroke-width="1.2"/><path d="${hn(49, 17, 5.5, 0.16)}" fill="#ffffff"/>`,
       ),
     s1: () =>
       dn(
         Rs("xingli"),
-        je("g", an.glow, 1) +
-          fn("ln", 22, 0, 66, 0, [
-            [0, an.gold],
-            [0.3, "#ffffff"],
-            [1, an.glow],
-          ]) +
-          fn("nk", 0, 28, 0, 36, [
-            [0, an.woodL],
-            [1, an.wood],
+        je("g", an.ice, 1) +
+          fn("nd", 8, 56, 56, 8, [
+            [0, an.mint],
+            [0.35, an.frost],
+            [1, "#ffffff"],
           ]),
-        `<g transform="rotate(-45 32 32)"><path d="M46 23.500Q46 18 51.500 18.500Q54 13.500 59 17Q64 16 64 22Q66 25.500 62 26.500H48.500Q45.500 26.500 46 23.500Z" fill="${an.moon}" fill-opacity=".42" stroke="${an.glow}" stroke-width="1.100" stroke-linejoin="round"/><path d="M44 40.500Q44 46 49.500 45.500Q52 50.500 57 47Q62 48 62 42Q64 38.500 60 37.500H46.500Q43.500 37.500 44 40.500Z" fill="${an.moon}" fill-opacity=".42" stroke="${an.glow}" stroke-width="1.100" stroke-linejoin="round"/><path d="M26 32H70" stroke="${an.glow}" stroke-width="8" stroke-linecap="round" opacity=".32"/><path d="M34 25.500Q38 32 34 38.500M41 27Q44.500 32 41 37" fill="none" stroke="${an.moon}" stroke-width="1.500" stroke-linecap="round" opacity=".85"/><path d="M-6 32H70" stroke="url(#@ln)" stroke-width="3" stroke-linecap="round"/>` +
-          We("g", 54, 32, 10) +
-          `<path d="M46 32L54 29.300L66 32L54 34.700Z" fill="#ffffff"/><path d="M8 28.500L4.500 19.500M17 28.500L13.500 19.500M11 35.500L7.500 44.500M20 35.500L16.500 44.500" stroke="${xe}" stroke-width="4.200" stroke-linecap="round"/><path d="M8 28.500L4.500 19.500M17 28.500L13.500 19.500M11 35.500L7.500 44.500M20 35.500L16.500 44.500" stroke="${an.woodL}" stroke-width="2.200" stroke-linecap="round"/><circle cx="4.200" cy="18.800" r="2.400" fill="${an.gold}" stroke="${xe}" stroke-width=".9"/><circle cx="13.200" cy="18.800" r="2.400" fill="${an.gold}" stroke="${xe}" stroke-width=".9"/><circle cx="7.200" cy="45.200" r="2.400" fill="${an.gold}" stroke="${xe}" stroke-width=".9"/><circle cx="16.200" cy="45.200" r="2.400" fill="${an.gold}" stroke="${xe}" stroke-width=".9"/><path d="M-6 28H22Q30.500 25.500 31 32Q30.500 38.500 22 36H-6Z" fill="url(#@nk)" stroke="${xe}" stroke-width="1.400" stroke-linejoin="round"/><path d="M24 29.200Q28.300 29.500 28.300 32Q28.300 34.500 24 34.800" fill="none" stroke="${an.gold}" stroke-width="1.400" stroke-linecap="round"/><path d="M-6 32H24" stroke="#fffdf2" stroke-width="1.300" stroke-linecap="round"/></g>`,
+        `<g transform="rotate(-45 32 32)">` +
+          `<path d="M34 21Q36 14 43 15Q47 10 54 14Q60 14 59 21Q61 25 56 26H37Q33 26 34 21Z" fill="${an.frost}" fill-opacity=".38" stroke="${an.glow}" stroke-width="1.2" stroke-linejoin="round"/><path d="M32 43Q34 50 41 49Q45 54 52 50Q58 50 57 43Q59 39 54 38H35Q31 38 32 43Z" fill="${an.frost}" fill-opacity=".38" stroke="${an.glow}" stroke-width="1.2" stroke-linejoin="round"/>` +
+          `<path d="M12 32H64" stroke="${an.ice}" stroke-width="9" stroke-linecap="round" opacity=".28"/><path d="M29 24Q34 32 29 40M39 26Q43 32 39 38" fill="none" stroke="${an.frost}" stroke-width="1.6" stroke-linecap="round" opacity=".88"/>` +
+          We("g", 52, 32, 13) +
+          `<path d="M4 32H58" stroke="${xe}" stroke-width="5.2" stroke-linecap="round"/><path d="M5 32L51 29.4L63 32L51 34.6Z" fill="url(#@nd)" stroke="${xe}" stroke-width="1.1" stroke-linejoin="round"/><circle cx="11" cy="32" r="3.4" fill="${an.mint}" stroke="${xe}" stroke-width="1.2"/><circle cx="11" cy="32" r="1.4" fill="${an.deep}"/><path d="M16 32H55" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/><path d="${hn(56, 32, 5.2, 0.14)}" fill="#ffffff"/></g>`,
       ),
     s2: () => {
-      const n = (t) => {
-        const [e, s] = Wo(32, 32, 27, t - 16),
-          [i, a] = Wo(32, 32, 17.5, t);
-        return `<path d="M${e} ${s}L${i} ${a}" stroke="${an.gold}" stroke-width="1.700" stroke-linecap="round" opacity=".75"/><circle cx="${i}" cy="${a}" r="2.900" fill="${an.gold}" stroke="${xe}" stroke-width=".9"/>`;
+      const leaf = (ang) => {
+        const [x, y] = Wo(32, 32, 22, ang);
+        return `<g transform="translate(${x} ${y}) rotate(${ang + 130})"><path d="M0 -6Q5 -1 0 6Q-5 -1 0 -6Z" fill="${an.mint}" stroke="${xe}" stroke-width="1.1" stroke-linejoin="round"/><path d="M0 -4V4" stroke="#ffffff" stroke-width=".9" stroke-linecap="round"/></g>`;
       };
       return dn(
         Rs("xingli"),
-        je("g", an.glow, 1) +
+        je("g", an.ice, 1) +
           Vo("sp", 32, 32, 26, [
             [0.15, "#ffffff"],
-            [0.6, an.glow],
-            [1, an.indigo, 0.5],
+            [0.55, an.ice],
+            [1, an.mint, 0.65],
           ]),
-        `<circle cx="32" cy="32" r="26.500" fill="none" stroke="${an.glow}" stroke-width="1.300" stroke-dasharray="2 4" opacity=".7"/><path d="${v4(32, 32, 24, 6, 200, 1.35)}" fill="none" stroke="url(#@sp)" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/><path d="${v4(32, 32, 24, 6, 20, 1.35)}" fill="none" stroke="url(#@sp)" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>` +
-          [50, 140, 230, 320].map(n).join("") +
-          We("g", 32, 32, 13) +
-          `<circle cx="32" cy="32" r="4.200" fill="#ffffff" stroke="${an.goldD}" stroke-width="1.200"/>`,
+        `<circle cx="32" cy="32" r="25.5" fill="none" stroke="${an.glow}" stroke-width="1.4" stroke-dasharray="3 3.5" opacity=".78"/><path d="${v4(32, 32, 23, 6.5, 200, 1.25)}" fill="none" stroke="url(#@sp)" stroke-width="3" stroke-linecap="round"/><path d="${v4(32, 32, 23, 6.5, 20, 1.25)}" fill="none" stroke="url(#@sp)" stroke-width="3" stroke-linecap="round"/>` +
+          [40, 130, 220, 310].map(leaf).join("") +
+          We("g", 32, 32, 14) +
+          R2(32, 32, 6.2),
       );
     },
-    ult: () =>
-      dn(
+    ult: () => {
+      const drops = [
+        [15, 29, 0.88],
+        [26, 22, 0.95],
+        [38, 24, 1.05],
+        [49, 30, 0.88],
+        [22, 42, 0.85],
+        [42, 41, 0.9],
+      ];
+      return dn(
         Rs("xingli", !0),
-        je("g", an.moon, 0.8) +
-          Vo("mo", 39, 15, 16, [
-            [0, "#ffffff"],
-            [0.7, "#e3eeff"],
-            [1, "#b9cdf5"],
-          ]) +
-          fn("sd", 0, 44, 0, 64, [
-            [0, an.sand],
-            [1, an.sandD],
-          ]) +
-          fn("sd2", 0, 40, 0, 60, [
-            [0, "#8f7a52"],
-            [1, "#3b3020"],
-          ]),
-        We("g", 42, 18, 24) +
-          `<circle cx="42" cy="18" r="12.500" fill="url(#@mo)" stroke="${an.deep}" stroke-width=".8"/><path d="M0 50Q14 40 30 45Q46 50 64 41V64H0Z" fill="url(#@sd2)"/><path d="M0 58Q18 45 36 52Q50 57 64 49V64H0Z" fill="url(#@sd)"/><path d="M0 58Q18 45 36 52Q50 57 64 49" fill="none" stroke="#fff3cf" stroke-width="1.300" stroke-linecap="round" opacity=".9"/><ellipse cx="22" cy="55.500" rx="12" ry="2.400" fill="${an.moon}" opacity=".3"/>` +
-          R2(48.5, 21.5, 142, 0.6) +
-          R2(34, 32.5, 142, 0.76) +
-          R2(19, 43.5, 142, 0.64),
-      ),
+        je("g", an.ice, 0.95) + je("gm", an.mint, 0.85),
+        We("g", 32, 16, 18) +
+          R2(32, 14, 7.2) +
+          `<ellipse cx="32" cy="52" rx="25" ry="7.2" fill="url(#@gm)"/><ellipse cx="32" cy="52" rx="24.5" ry="6.8" fill="none" stroke="${an.ice}" stroke-width="1.9"/><ellipse cx="32" cy="52" rx="15" ry="3.8" fill="none" stroke="${an.mint}" stroke-width="1.3" stroke-dasharray="4 3"/>` +
+          drops
+            .map(
+              ([x, y, sc]) =>
+                `<g transform="translate(${x} ${y}) scale(${sc})"><path d="M0 -9L2.2 0L0 9L-2.2 0Z" fill="#ffffff" stroke="${an.deep}" stroke-width=".9"/><path d="M0 -3Q4.5 -5 5 -1Q3 2 0 1Z" fill="${an.mint}" stroke="${xe}" stroke-width=".75"/></g>`,
+            )
+            .join("") +
+          `<path d="${hn(32, 52, 6, 0.16)}" fill="#ffffff"/>`,
+      );
+    },
   },
   Ge = {
-    teal: "#3fae8c",
-    deep: "#12403f",
-    ink: "#0b2422",
-    cream: "#f6f3e6",
-    gold: "#e9c46a",
+    cyan: "#5ce1ff",
+    cyanD: "#166882",
+    ink: "#0c1829",
+    white: "#ffffff",
+    shade: "#cde3f5",
     mint: "#9df5d2",
-    leather: "#8a5a36",
-    skin: "#dba87e",
-    bow: "#2a262c",
-    stoneL: "#c5ccd2",
-    stone: "#8c959d",
-    stoneD: "#555e67",
-    grass: "#4fbf8f",
-    grassD: "#1d6b58",
-  },
-  WB = `<path d="M0 -22V-12" stroke="${Ge.mint}" stroke-width="1.100" stroke-linecap="round" opacity=".55"/><path d="M0 -12V5" stroke="${Ge.cream}" stroke-width="1.900" stroke-linecap="round"/><path d="M-2.600 -13L0 -10L2.600 -13M-2.600 -10L0 -7L2.600 -10" fill="none" stroke="#ffffff" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M-3.400 3L0 11.500L3.400 3L0 5.200Z" fill="#ffffff" stroke="${Ge.ink}" stroke-width=".7" stroke-linejoin="round"/>`;
+    gold: "#ffd86b",
+  };
 
-function b4(n, t, e) {
-  const s = (i, a, o, r) =>
-    `<path d="M${n + i - 1.6} ${t}Q${n + i + a * 0.3} ${t - e * o * 0.6} ${n + i + a} ${t - e * o}Q${n + i + a * 0.5 + 1.4} ${t - e * o * 0.5} ${n + i + 1.6} ${t}Z" fill="${r}"/>`;
-  return (
-    s(-4, -5, 0.75, Ge.grassD) +
-    s(4.5, 5, 0.85, Ge.grassD) +
-    s(0, 1.5, 1, Ge.grass) +
-    s(-2, -3, 0.6, Ge.grass)
-  );
+function b4(n, fill = "url(#@cu)") {
+  // 转转光标经典 3D 白色鼠标箭头
+  return `<g transform="${n}"><path d="M0 0L0 26L6.8 19.6L12 30.2L16.4 28L11.2 17.6L20 17.4Z" fill="${fill}" stroke="${xe}" stroke-width="1.7" stroke-linejoin="round"/><path d="M2 3.6L2 21.4L6.8 17L12 27.6L14.2 26.5L9.2 16L16.4 15.8Z" fill="none" stroke="#ffffff" stroke-width=".9" opacity=".82"/></g>`;
 }
+
+const WB = `<path d="M0 -11V-5" stroke="${Ge.cyan}" stroke-width="1.3" stroke-linecap="round" opacity=".68"/><path d="M0 -4L-4.2 5.5L-1 4.2L0.6 9.5L2.8 8.4L1.1 3.4L4.8 3.2Z" fill="#ffffff" stroke="${xe}" stroke-width="1.1" stroke-linejoin="round"/>`;
 
 const jB = {
     passive: () => {
-      let n = "";
+      let bars = "";
       for (let t = 0; t < 5; t++) {
-        const e = 17.5 + t * 6.6,
-          s = 4.5 + t * 2.1,
-          i = `M${e} 58L${Math.round((e + s * 0.42) * 10) / 10} ${58 - s}`;
-        n += `<path d="${i}" stroke="${xe}" stroke-width="4.200" stroke-linecap="round"/><path d="${i}" stroke="${t === 4 ? Ge.gold : Ge.cream}" stroke-width="2.200" stroke-linecap="round"/>`;
+        const e = 13 + t * 8.2,
+          h = 5.5 + t * 2.2;
+        bars += `<rect x="${e}" y="${57 - h}" width="4.8" height="${h}" rx="1.6" fill="${t === 4 ? Ge.gold : Ge.cyan}" stroke="${xe}" stroke-width="1.1"/>`;
       }
       return dn(
         Rs("fengling"),
-        je("g", Ge.mint),
-        '<g transform="rotate(-10 32 26)">' +
-          We("g", 46, 25, 17) +
-          `<path d="M-2 39.500L14.500 27.500L18.500 32.500L1 46.500Z" fill="${Ge.skin}" stroke="${xe}" stroke-width="1.300" stroke-linejoin="round"/><path d="M3.500 36L9.500 31.500L13.500 36.500L7.500 41Z" fill="${Ge.leather}" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/><path d="M40 6.500L17.500 25L40 43.500" fill="none" stroke="${Ge.cream}" stroke-width="1.200" stroke-linejoin="round"/><path d="M40 6.500Q50.500 13.500 47.500 25Q50.500 36.500 40 43.500" fill="none" stroke="${xe}" stroke-width="5.800" stroke-linecap="round"/><path d="M40 6.500Q50.500 13.500 47.500 25Q50.500 36.500 40 43.500" fill="none" stroke="${Ge.bow}" stroke-width="3.400" stroke-linecap="round"/><path d="M41.500 8.500Q49.500 15 46.800 24" fill="none" stroke="${Ge.mint}" stroke-width=".9" stroke-linecap="round" opacity=".8"/><path d="M47.300 21.500V28.500" stroke="${Ge.gold}" stroke-width="4.600"/><circle cx="40" cy="6.500" r="1.900" fill="${Ge.gold}"/><circle cx="40" cy="43.500" r="1.900" fill="${Ge.gold}"/><path d="M17.500 25H56" stroke="${xe}" stroke-width="3.400" stroke-linecap="round"/><path d="M17.500 25H56" stroke="${Ge.cream}" stroke-width="1.700" stroke-linecap="round"/><path d="M54 21.200L62.500 25L54 28.800L56 25Z" fill="#ffffff" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/><path d="M21.500 24.300L24 20.800H30.500L28 24.300ZM21.500 25.700L24 29.200H30.500L28 25.700Z" fill="#ffffff" stroke="${xe}" stroke-width=".8" stroke-linejoin="round"/><circle cx="17" cy="26.500" r="3.900" fill="${Ge.skin}" stroke="${xe}" stroke-width="1.300"/></g>` +
-          n,
+        je("g", Ge.cyan, 0.95) +
+          je("gg", Ge.gold, 0.9) +
+          fn("cu", 0, 0, 20, 30, [
+            [0, "#ffffff"],
+            [0.68, "#eaf5ff"],
+            [1, Ge.shade],
+          ]),
+        We("g", 26, 20, 20) +
+          `<path d="${wl(26, 14, 11, 205, 345)}" fill="none" stroke="${Ge.mint}" stroke-width="2.1" stroke-linecap="round"/><path d="${wl(26, 14, 17.5, 210, 340)}" fill="none" stroke="${Ge.cyan}" stroke-width="1.6" stroke-linecap="round" opacity=".78"/>` +
+          b4("translate(26 14) scale(1.06)") +
+          We("gg", 47.5, 39, 10) +
+          `<path d="${hn(26, 14, 4.8, 0.14)}" fill="#ffffff"/>` +
+          bars,
       );
     },
     s1: () =>
       dn(
         Rs("fengling"),
-        je("g", Ge.mint) +
-          fn("rk", 28, 20, 58, 56, [
-            [0, Ge.stoneL],
-            [0.5, Ge.stone],
-            [1, Ge.stoneD],
+        je("g", Ge.cyan, 1) +
+          fn("cu", 0, 0, 20, 30, [
+            [0, "#ffffff"],
+            [0.7, "#eaf5ff"],
+            [1, Ge.shade],
+          ]) +
+          fn("bm", 6, 56, 54, 12, [
+            [0, Ge.cyan, 0.15],
+            [0.5, Ge.mint, 0.85],
+            [1, "#ffffff", 1],
           ]),
-        b4(9, 60, 15) +
-          b4(22, 62, 11) +
-          `<path d="M29 56L26 39L34 25.500L49.500 20.500L60 30L62 48L53 57.500Z" fill="url(#@rk)" stroke="${xe}" stroke-width="1.600" stroke-linejoin="round"/><path d="M26 39L34 25.500L49.500 20.500L44.500 32L33 37Z" fill="#dfe5ea" opacity=".85"/><path d="M49.500 20.500L60 30L62 48L48 45L44.500 32Z" fill="${Ge.stoneD}" opacity=".55"/>` +
-          We("g", 38.5, 36, 12) +
-          `<path d="M38.500 36L45 31.500L50.500 33.500M38.500 36L44 42L43 49.500M38.500 36L47.500 39.500L54.500 45.500M38.500 36L34.500 44.500L37 51M38.500 36L37 29.500" fill="none" stroke="#0b1210" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M38.500 36L45 31.500L50.500 33.500M38.500 36L44 42L43 49.500M38.500 36L47.500 39.500L54.500 45.500M38.500 36L34.500 44.500L37 51M38.500 36L37 29.500" fill="none" stroke="${Ge.mint}" stroke-width="1.100" stroke-linejoin="round" stroke-linecap="round"/><g transform="translate(38.500 36) rotate(40)"><path d="M-37 0H-1" stroke="${xe}" stroke-width="3.800" stroke-linecap="round"/><path d="M-37 0H-1" stroke="${Ge.cream}" stroke-width="2" stroke-linecap="round"/><path d="M-39 -.6L-37.500 -6.200L-32.500 -4.200L-31.500 -7L-23.500 -5L-18.500 -.6Z" fill="#ffffff" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/><path d="M-39 .6L-37.500 6.200L-32.500 4.200L-31.500 7L-23.500 5L-18.500 .6Z" fill="#e3ede6" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/><path d="M-35 -4.500L-33 0L-35 4.500M-28.500 -5L-26.500 0L-28.500 5M-24.500 -4L-22.500 0L-24.500 4" fill="none" stroke="${Ge.deep}" stroke-width=".8" opacity=".55"/><path d="M-17 0H-13" stroke="${Ge.gold}" stroke-width="2.200"/></g><path d="M30 27L26.500 22L32.500 23.500ZM43 26.500L44.500 21L47.500 26ZM28.500 45L23.500 46.500L27 50Z" fill="${Ge.stoneL}" stroke="${xe}" stroke-width=".8" stroke-linejoin="round"/><path d="${hn(38.5, 36, 4.2)}" fill="#ffffff"/>`,
+        `<path d="M8 54L46 18" stroke="${Ge.cyan}" stroke-width="9" stroke-linecap="round" opacity=".26"/><path d="M8 54L46 18" stroke="url(#@bm)" stroke-width="3.6" stroke-linecap="round"/>` +
+          `<g transform="translate(42 26) rotate(12)"><rect x="-11" y="-15" width="22" height="30" rx="3" fill="${Ge.cyanD}" fill-opacity=".65" stroke="${Ge.cyan}" stroke-width="1.5"/><path d="M-11 -9H11" stroke="${Ge.cyan}" stroke-width="1.3"/><path d="M-4 -4L5 4M4 -5L-3 6" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/></g>` +
+          We("g", 44, 20, 15) +
+          b4("translate(53 11) rotate(134) scale(1.06)") +
+          `<path d="M35 12L31 7L38 9ZM52 29L58 31L53 35ZM27 25L21 24L25 29Z" fill="${Ge.mint}" stroke="${xe}" stroke-width=".85" stroke-linejoin="round"/><path d="${hn(44, 20, 5.8, 0.14)}" fill="#ffffff"/>`,
       ),
-    s2: () => {
-      const n =
-        "M37 23Q33.500 29 26.500 31M26.500 31L17.500 27L11.500 32.500M26.500 31L20 37.500L12 37M36 24L45.500 21.500M36 24L39.500 27.500";
-      return dn(
+    s2: () =>
+      dn(
         Rs("fengling"),
-        je("g", Ge.mint) + je("gg", Ge.gold, 1),
-        `<path d="M7 53.500Q31 37 56 52" fill="none" stroke="${Ge.gold}" stroke-width="1.800" stroke-linecap="round" stroke-dasharray="1 4"/><path d="M53.500 47.500L59.500 53.500L51.500 54.500Z" fill="${Ge.gold}"/><g transform="rotate(-14 32 28)">` +
-          We("g", 30, 26, 22) +
-          `<path d="M2 20H12M0 28H9M4 36H11" fill="none" stroke="${Ge.mint}" stroke-width="1.600" stroke-linecap="round" opacity=".6"/><path d="M35 21.500Q25 14 14 17.500Q22 21.500 28 28.500Z" fill="${Ge.teal}" stroke="${xe}" stroke-width="1.100" stroke-linejoin="round"/><path d="${n}" fill="none" stroke="${Ge.mint}" stroke-width="6.400" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="18.500" r="5" fill="${Ge.mint}"/><path d="${n}" fill="none" stroke="${Ge.ink}" stroke-width="4.200" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="18.500" r="3.900" fill="${Ge.ink}"/><path d="M40.500 14.800L45.500 9M38.500 14.600L41 8" stroke="${Ge.cream}" stroke-width="1.300" stroke-linecap="round"/><path d="M46 8.500L41.500 21.500L46 35" fill="none" stroke="${Ge.cream}" stroke-width="1" stroke-linejoin="round"/><path d="M46 8.500Q54 15 51.500 21.500Q54 28.500 46 35" fill="none" stroke="${xe}" stroke-width="4.600" stroke-linecap="round"/><path d="M46 8.500Q54 15 51.500 21.500Q54 28.500 46 35" fill="none" stroke="${Ge.bow}" stroke-width="2.600" stroke-linecap="round"/><path d="M41.500 21.500H58" stroke="${Ge.cream}" stroke-width="1.600" stroke-linecap="round"/>` +
-          We("gg", 59.5, 21.5, 8) +
-          `<path d="${hn(59.5, 21.5, 5.4, 0.14)}" fill="#fff6dc"/></g>`,
-      );
-    },
+        je("g", Ge.mint, 0.95) +
+          je("gg", Ge.gold, 1) +
+          fn("cu", 0, 0, 20, 30, [
+            [0, "#ffffff"],
+            [0.7, "#eaf5ff"],
+            [1, Ge.shade],
+          ]),
+        `<path d="M9 50Q27 32 51 48" fill="none" stroke="${Ge.gold}" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="3.5 3.5"/><rect x="7" y="47.5" width="4.8" height="4.8" rx=".8" fill="${Ge.cyan}" stroke="${xe}" stroke-width="1"/><rect x="49" y="46" width="4.8" height="4.8" rx=".8" fill="${Ge.gold}" stroke="${xe}" stroke-width="1"/>` +
+          `<g opacity=".34">` +
+          b4("translate(13 24) rotate(28) scale(.78)", Ge.cyan) +
+          `</g><g opacity=".6">` +
+          b4("translate(24 17) rotate(22) scale(.88)", Ge.mint) +
+          `</g>` +
+          We("g", 39, 17, 17) +
+          b4("translate(37 12) rotate(16) scale(1.02)") +
+          We("gg", 37, 12, 10) +
+          `<path d="${hn(37, 12, 6.2, 0.14)}" fill="#fff6d2"/>`,
+      ),
     ult: () => {
-      const n = [
-        [12, 22, 0.8],
-        [25, 13, 0.95],
-        [38.5, 24, 1.1],
-        [52, 15, 0.8],
-        [21, 40, 0.95],
-        [49, 40.5, 1],
-        [35, 45, 0.75],
+      const rain = [
+        [16, 22, 0.88],
+        [27, 14, 0.96],
+        [39, 20, 1.06],
+        [50, 15, 0.88],
+        [22, 36, 0.92],
+        [45, 35, 0.96],
+        [33, 41, 0.84],
       ];
       return dn(
         Rs("fengling", !0),
-        je("g", Ge.mint, 0.75) +
-          fn("mt", 0, 24, 0, 50, [
-            [0, "#1d5e5a"],
-            [1, "#0a2624"],
-          ]),
-        `<path d="M0 41L8 33.500L14.500 38L25 26.500L33 35.500L41 30L50 37.500L57 32.500L64 38V64H0Z" fill="url(#@mt)"/><path d="M0 41L8 33.500L14.500 38L25 26.500L33 35.500L41 30L50 37.500L57 32.500L64 38" fill="none" stroke="${Ge.mint}" stroke-width="1.400" stroke-linejoin="round" opacity=".9"/><ellipse cx="32" cy="54" rx="26" ry="6.800" fill="url(#@g)"/><ellipse cx="32" cy="54" rx="25" ry="6.500" fill="none" stroke="${Ge.mint}" stroke-width="1.700"/><ellipse cx="32" cy="54" rx="15" ry="3.600" fill="none" stroke="${Ge.gold}" stroke-width="1.100" opacity=".8"/>` +
-          n
-            .map(([t, e, s]) => `<g transform="translate(${t} ${e}) rotate(18) scale(${s})">${WB}</g>`)
-            .join("") +
-          '<path d="M17 55.500H23M43 56H49M31 58H36" stroke="#ffffff" stroke-width="1.200" stroke-linecap="round" opacity=".8"/>',
+        je("g", Ge.cyan, 0.85),
+        `<polygon points="10,48 54,48 59,57 5,57" fill="${Ge.cyan}" fill-opacity=".2" stroke="${Ge.cyan}" stroke-width="1.8" stroke-dasharray="4.5 2.5" stroke-linejoin="round"/><rect x="8.2" y="46.2" width="3.6" height="3.6" fill="#ffffff" stroke="${xe}" stroke-width=".9"/><rect x="52.2" y="46.2" width="3.6" height="3.6" fill="#ffffff" stroke="${xe}" stroke-width=".9"/><rect x="3.8" y="55" width="3.6" height="3.6" fill="#ffffff" stroke="${xe}" stroke-width=".9"/><rect x="56.6" y="55" width="3.6" height="3.6" fill="#ffffff" stroke="${xe}" stroke-width=".9"/>` +
+          We("g", 32, 52, 20) +
+          rain.map(([x, y, s]) => `<g transform="translate(${x} ${y}) rotate(12) scale(${s})">${WB}</g>`).join("") +
+          `<ellipse cx="23" cy="52.5" rx="5.5" ry="1.6" fill="none" stroke="#ffffff" stroke-width="1.1" opacity=".8"/><ellipse cx="42" cy="53" rx="6" ry="1.7" fill="none" stroke="${Ge.mint}" stroke-width="1.1" opacity=".85"/>`,
       );
     },
   },
   Cn = {
-    ink: "#0e0a16",
-    dark: "#1c1630",
-    mid: "#4d3f86",
+    ink: "#120d1d",
+    dark: "#1f1833",
+    mid: "#58429e",
     accent: "#b48cff",
     glow: "#a886ff",
-    steel: "#e8f0ff",
-    cyan: "#bfe9e2",
-    pale: "#e3d4ff",
-    hp: "#f0584f",
-    paper: "#e6d6a8",
-    paperD: "#a58c56",
-    map: "#5a4630",
+    steel: "#edf4ff",
+    scarf: "#e63956",
+    scarfL: "#ff6b84",
+    eye: "#ffe169",
+    boxL: "#e4b87c",
+    box: "#c79353",
+    boxD: "#7d5324",
+    hp: "#f0504a",
   },
   $p = fn("dg", 0, -4, 0, 4, [
     [0, "#ffffff"],
     [0.5, Cn.steel],
-    [0.5, "#b4c2e4"],
-    [1, "#8794c8"],
+    [0.5, "#b8c7eb"],
+    [1, "#7d8cc7"],
   ]);
 
 function Gp(n, t = !0) {
   const e = t
-    ? `<path d="M-3 -1.900H-12.500V1.900H-3Z" fill="${Cn.dark}" stroke="${xe}" stroke-width="1"/><path d="M-5.300 -1.900V1.900M-7.800 -1.900V1.900M-10.300 -1.900V1.900" stroke="${Cn.accent}" stroke-width=".9"/><circle cx="-15.300" cy="0" r="2.700" fill="none" stroke="${xe}" stroke-width="3"/><circle cx="-15.300" cy="0" r="2.700" fill="none" stroke="${Cn.cyan}" stroke-width="1.400"/><path d="M-.5 -6.500Q-2.600 0 -.5 6.500L-3.200 6.500Q-5.300 0 -3.200 -6.500Z" fill="${Cn.accent}" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/>`
+    ? `<path d="M-2.5 -1.8H-11.5V1.8H-2.5Z" fill="${Cn.dark}" stroke="${xe}" stroke-width="1"/><path d="M-5 -1.8V1.8M-8 -1.8V1.8" stroke="${Cn.scarf}" stroke-width="1"/><path d="M-.4 -5.8Q-2.2 0 -.4 5.8L-2.8 5.8Q-4.6 0 -2.8 -5.8Z" fill="${Cn.accent}" stroke="${xe}" stroke-width="1" stroke-linejoin="round"/>`
     : "";
   return (
-    `<g transform="${n}"><path d="M22 0Q10 -5.200 -.5 -3.700V3.700Q10 5.200 22 0Z" fill="url(#@dg)" stroke="${xe}" stroke-width="1.200" stroke-linejoin="round"/><path d="M1 0H20" stroke="#ffffff" stroke-width=".8" stroke-linecap="round" opacity=".9"/>` +
+    `<g transform="${n}"><path d="M21 0Q9.5 -4.8 -.5 -3.4V3.4Q9.5 4.8 21 0Z" fill="url(#@dg)" stroke="${xe}" stroke-width="1.2" stroke-linejoin="round"/><path d="M1 0H19" stroke="#ffffff" stroke-width=".85" stroke-linecap="round" opacity=".9"/>` +
     e +
     "</g>"
   );
@@ -2752,73 +2768,76 @@ const qB = {
     passive: () =>
       dn(
         Rs("yeque"),
-        je("g", Cn.glow) +
-          je("gr", Cn.hp, 0.9) +
+        je("g", Cn.glow, 0.95) +
+          je("gr", Cn.scarf, 0.95) +
           $p +
           fn("hp", 0, 45, 0, 54, [
-            [0, "#ffb8a8"],
+            [0, "#ffb5ad"],
             [0.4, Cn.hp],
-            [1, "#a8222d"],
+            [1, "#9c1b29"],
           ]),
-        We("g", 38, 24, 22) +
-          We("gr", 18, 49.5, 13) +
-          `<rect x="8.500" y="44.500" width="47" height="10" rx="3.200" fill="#07050c" stroke="${xe}" stroke-width="1.400"/><rect x="8.500" y="44.500" width="47" height="10" rx="3.200" fill="none" stroke="${Cn.pale}" stroke-width="1" opacity=".55"/><rect x="10.200" y="46.200" width="14.500" height="6.600" rx="1.800" fill="url(#@hp)"/><path d="M27.400 45.500V53.500" stroke="${Cn.pale}" stroke-width="1.100" stroke-dasharray="1.600 1.400"/>` +
-          Gp("translate(38.500 26.500) rotate(135) scale(1.080)") +
-          `<path d="${hn(21.5, 43, 4, 0.14)}" fill="#ffffff"/>`,
+        We("g", 32, 23, 22) +
+          `<path d="M18 33L16 14L25 20Q32 18 39 20L48 14L46 33Q39 39 32 39Q25 39 18 33Z" fill="${Cn.ink}" stroke="${Cn.accent}" stroke-width="1.3" stroke-linejoin="round"/><circle cx="25.5" cy="28" r="5" fill="#171226" stroke="#ffffff" stroke-width="1.4"/><circle cx="38.5" cy="28" r="5" fill="#171226" stroke="#ffffff" stroke-width="1.4"/><path d="M30.5 28H33.5" stroke="#ffffff" stroke-width="1.4"/><ellipse cx="25.5" cy="28" rx="1.3" ry="3.2" fill="${Cn.eye}"/><ellipse cx="38.5" cy="28" rx="1.3" ry="3.2" fill="${Cn.eye}"/><path d="M19 36Q32 41 45 36L49 41Q32 45 15 41Z" fill="${Cn.scarf}" stroke="${xe}" stroke-width="1.1" stroke-linejoin="round"/>` +
+          We("gr", 18, 50, 12) +
+          `<rect x="8.5" y="45" width="47" height="9.6" rx="3" fill="#090611" stroke="${xe}" stroke-width="1.4"/><rect x="10.2" y="46.7" width="14.5" height="6.2" rx="1.6" fill="url(#@hp)"/><path d="M27.5 45.8V53.8" stroke="#ffffff" stroke-width="1.1" stroke-dasharray="1.6 1.4" opacity=".75"/>` +
+          Gp("translate(44 37) rotate(138) scale(.92)") +
+          `<path d="M15 56L41 37" stroke="${Cn.scarfL}" stroke-width="2.2" stroke-linecap="round"/><path d="${hn(27, 47.5, 5, 0.14)}" fill="#ffffff"/>`,
       ),
     s1: () =>
       dn(
         Rs("yeque"),
-        je("g", Cn.glow, 1) + $p,
-        `<path d="M5 31Q21 24 33 11.500" fill="none" stroke="${Cn.steel}" stroke-width="1.500" stroke-linecap="round" opacity=".7"/><path d="M24 59Q42 51 57 36" fill="none" stroke="${Cn.steel}" stroke-width="1.500" stroke-linecap="round" opacity=".7"/><path d="M2.500 55.500Q5 47.500 13.500 44.500Q29 38 41.500 23L47 28.500Q34 45 17 55Q8 60.500 2.500 55.500Z" fill="${Cn.ink}" stroke="${Cn.accent}" stroke-width="1.100" stroke-linejoin="round"/><path d="M6 53.500Q14 50 22 44.500M9.500 57Q19 53 28 46" fill="none" stroke="${Cn.mid}" stroke-width="1.100" stroke-linecap="round"/><circle cx="7" cy="44" r="1.700" fill="${Cn.ink}" stroke="${Cn.accent}" stroke-width=".6"/><circle cx="25" cy="57.500" r="1.300" fill="${Cn.ink}" stroke="${Cn.accent}" stroke-width=".6"/><circle cx="33" cy="48" r="1" fill="${Cn.ink}"/>` +
-          We("g", 54, 14, 13) +
-          Gp("translate(41 27.500) rotate(-44) scale(.98 1.150)", !1) +
-          `<path d="${hn(56.5, 12, 5.5, 0.14)}" fill="#ffffff"/>`,
+        je("g", Cn.glow, 1) + je("gr", Cn.scarf, 0.85) + $p,
+        `<path d="M5 55Q14 44 26 40Q37 36 44 24L49 29Q40 44 25 51Q13 57 5 55Z" fill="${Cn.ink}" stroke="${Cn.accent}" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 52Q22 46 37 34" fill="none" stroke="${Cn.scarf}" stroke-width="2.8" stroke-linecap="round"/><path d="M10 38L16 32L20 35L25 28" fill="none" stroke="${Cn.accent}" stroke-width="1.4" stroke-linecap="round" opacity=".75"/>` +
+          `<circle cx="24" cy="41.5" r="1.6" fill="${Cn.eye}"/><circle cx="29.5" cy="39" r="1.6" fill="${Cn.eye}"/>` +
+          We("g", 49, 17, 15) +
+          `<path d="M31 14Q46 13 57 25M28 21Q42 20 52 31M36 9Q48 10 58 19" fill="none" stroke="${Cn.scarfL}" stroke-width="2" stroke-linecap="round" opacity=".88"/>` +
+          Gp("translate(41 25) rotate(-42) scale(1.04)", !1) +
+          `<path d="${hn(55, 13, 5.8, 0.14)}" fill="#ffffff"/>`,
       ),
     s2: () => {
-      const n = (t, e, s) => {
-        const [i, a] = Wo(9, 56, e, t),
-          [o, r] = Wo(9, 56, e - 14, t - 7),
-          [l, c] = Wo(9, 56, e - 14, t + 7);
+      const fan = (ang, dist, sc) => {
+        const [i, a] = Wo(10, 54, dist, ang),
+          [o, r] = Wo(10, 54, dist - 14, ang - 6.5),
+          [l, c] = Wo(10, 54, dist - 14, ang + 6.5);
         return (
-          `<path d="M9 56L${o} ${r}L${l} ${c}Z" fill="url(#@tr)"/>` +
-          Gp(`translate(${i} ${a}) rotate(${t}) scale(${s})`)
+          `<path d="M10 54L${o} ${r}L${l} ${c}Z" fill="url(#@tr)"/>` +
+          Gp(`translate(${i} ${a}) rotate(${ang}) scale(${sc})`)
         );
       };
       return dn(
         Rs("yeque"),
-        je("g", Cn.glow, 0.9) +
+        je("g", Cn.glow, 0.95) +
           $p +
-          Vo("tr", 9, 56, 34, [
-            [0, Cn.accent, 0.85],
+          Vo("tr", 10, 54, 38, [
+            [0, Cn.scarfL, 0.85],
+            [0.45, Cn.accent, 0.55],
             [1, Cn.accent, 0],
           ]),
-        We("g", 36, 30, 26) +
-          n(-70, 32, 0.8) +
-          n(-16, 32, 0.8) +
-          n(-43, 36, 0.95) +
-          `<circle cx="9" cy="56" r="2.600" fill="${Cn.pale}"/>`,
+        We("g", 36, 28, 25) +
+          `<path d="${wl(10, 54, 34, 286, 350)}" fill="none" stroke="${Cn.accent}" stroke-width="1.6" stroke-dasharray="4 3" opacity=".75"/>` +
+          fan(-70, 32, 0.82) +
+          fan(-16, 32, 0.82) +
+          fan(-43, 37, 0.96) +
+          `<circle cx="10.5" cy="53.5" r="5.2" fill="${Cn.ink}" stroke="${Cn.scarf}" stroke-width="1.6"/><circle cx="9.5" cy="51.5" r="1.4" fill="${Cn.scarfL}"/><circle cx="12.8" cy="52.5" r="1.4" fill="${Cn.scarfL}"/>`,
       );
     },
     ult: () =>
       dn(
         Rs("yeque", !0),
-        je("g", Cn.steel, 0.9) +
+        je("g", Cn.glow, 0.95) +
+          je("gr", Cn.scarf, 0.85) +
           $p +
-          fn("pp", 0, 24, 0, 48, [
-            [0, "#f6ecc8"],
-            [0.6, Cn.paper],
-            [1, Cn.paperD],
-          ]) +
-          fn("rl", 0, 20, 0, 52, [
-            [0, "#f3e6bd"],
-            [0.5, Cn.paperD],
-            [1, "#6b5630"],
+          fn("bx", 12, 26, 52, 58, [
+            [0, Cn.boxL],
+            [0.55, Cn.box],
+            [1, Cn.boxD],
           ]),
-        `<g transform="rotate(-13 32 36)"><path d="M10 25H47V48H10Z" fill="url(#@pp)" stroke="${xe}" stroke-width="1.400" stroke-linejoin="round"/><path d="M15 39L20 31.500L24 36.500L29.500 29.500L34.500 37.500" fill="none" stroke="${Cn.map}" stroke-width="1.400" stroke-linejoin="round" stroke-linecap="round"/><path d="M14.500 43.500Q21 40 27 43.500T39.500 42.500" fill="none" stroke="#3f6f96" stroke-width="1.300" stroke-linecap="round"/><rect x="37.500" y="28.500" width="5" height="5" rx=".8" fill="#b8323a"/><rect x="4" y="21" width="9" height="31" rx="4.500" fill="url(#@rl)" stroke="${xe}" stroke-width="1.400"/><path d="M8.500 17.500V21M8.500 52V55.500" stroke="${Cn.dark}" stroke-width="4.200" stroke-linecap="round"/><path d="M8.500 17.500V21M8.500 52V55.500" stroke="${Cn.accent}" stroke-width="1.600" stroke-linecap="round"/></g>` +
-          We("g", 50, 24, 17) +
-          Gp("translate(39.500 35) rotate(-40) scale(1.060)") +
-          `<g transform="rotate(-13 32 36)"><path d="M41 24.500Q52 22 51.500 34Q51 46 41 48.500Q45.500 42 45.500 36.500Q45.500 30.500 41 24.500Z" fill="url(#@rl)" stroke="${xe}" stroke-width="1.400" stroke-linejoin="round"/></g><path d="${hn(56.5, 20.5, 5, 0.14)}" fill="#ffffff"/>`,
+        We("g", 32, 24, 22) +
+          `<path d="M15 30L49 30L46 56L18 56Z" fill="url(#@bx)" stroke="${xe}" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 30L8 21L26 23L32 30Z" fill="${Cn.boxL}" stroke="${xe}" stroke-width="1.4" stroke-linejoin="round"/><path d="M49 30L56 21L38 23L32 30Z" fill="${Cn.box}" stroke="${xe}" stroke-width="1.4" stroke-linejoin="round"/><path d="M17 30H47L45 38H19Z" fill="${Cn.ink}"/>` +
+          `<circle cx="26.5" cy="34" r="3.4" fill="#171226" stroke="#ffffff" stroke-width="1.2"/><circle cx="37.5" cy="34" r="3.4" fill="#171226" stroke="#ffffff" stroke-width="1.2"/><path d="M30 34H34" stroke="#ffffff" stroke-width="1.2"/><ellipse cx="26.5" cy="34" rx="1" ry="2.2" fill="${Cn.eye}"/><ellipse cx="37.5" cy="34" rx="1" ry="2.2" fill="${Cn.eye}"/>` +
+          `<path d="M18 39Q29 44 43 38Q52 35 56 41Q49 46 38 45Q26 46 17 42Z" fill="${Cn.scarf}" stroke="${xe}" stroke-width="1.2" stroke-linejoin="round"/><path d="M29 44H35V55H29Z" fill="${Cn.boxL}" opacity=".55"/>` +
+          Gp("translate(37 26) rotate(-52) scale(1.06)") +
+          `<path d="${hn(49, 10, 5.8, 0.14)}" fill="#ffffff"/>`,
       ),
   },
   mB = {
