@@ -1384,7 +1384,7 @@ function lB(n) {
     u = Math.atan2(h, d);
   (t.add(l.mesh), t.add(c.mesh));
   let m = n.settings.name,
-    x = m !== "low" && m !== "eco",
+    x = m !== "low" && m !== "eco" && m !== "potato",
     p = n.settings.shadows,
     g = 0,
     y = 0,
@@ -2472,7 +2472,7 @@ function lB(n) {
         );
       },
       setQuality(D) {
-        ((m = D.name), (x = D.name !== "low" && D.name !== "eco"), (p = D.shadows));
+        ((m = D.name), (x = D.name !== "low" && D.name !== "eco" && D.name !== "potato"), (p = D.shadows));
         for (const Q of o) {
           (Q.setShadows(p), Q.setOutlineVisible(x));
           const $ = F.get(Q);

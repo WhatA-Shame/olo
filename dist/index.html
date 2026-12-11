@@ -29974,9 +29974,38 @@ function _I(n) {
   return n.capabilities.isWebGL2 !== false && (n.extensions.has("EXT_color_buffer_float") || n.extensions.has("EXT_color_buffer_half_float"));
 }
 var xb = {
+  // 省电：给「最低画质还卡」的机器兜底。模拟本来就是 30Hz，渲染也压到 30Hz，
+  // 画面动作照样是 30 帧，但 three.js 的 CPU/GPU 开销直接砍半。
+  potato: {
+    name: "potato",
+    dprCap: 0.62,
+    frameCap: 30,
+    shadows: false,
+    shadowMapSize: 0,
+    post: false,
+    msaa: 0,
+    bloom: 0,
+    bloomLevels: 0,
+    grade: false,
+    pointLights: 0,
+    foliage: 0,
+    groundDetail: 0,
+    motes: 0,
+    shadowType: "pcfsoft",
+    shadowRadius: 1,
+    haze: 0,
+    bloomThreshold: 1.35,
+    atmos: 0,
+    waterDetail: 0,
+    unitPatterns: false,
+    props: 0.12,
+    sceneryRank: 0,
+    shadowRank: 0
+  },
   eco: {
     name: "eco",
     dprCap: 0.78,
+    frameCap: 0,
     shadows: false,
     shadowMapSize: 0,
     post: false,
@@ -30001,6 +30030,7 @@ var xb = {
   },
   low: {
     name: "low",
+    frameCap: 0,
     dprCap: 0.95,
     shadows: false,
     shadowMapSize: 0,
@@ -30026,6 +30056,7 @@ var xb = {
   },
   medium: {
     name: "medium",
+    frameCap: 0,
     dprCap: 1.5,
     shadows: true,
     shadowMapSize: 1024,
@@ -30051,6 +30082,7 @@ var xb = {
   },
   high: {
     name: "high",
+    frameCap: 0,
     dprCap: 2,
     shadows: true,
     shadowMapSize: 2048,
@@ -30104,6 +30136,7 @@ function MI() {
   const o = /intel/.test(n) && !/arc/.test(n);
   return i <= 2 || a <= 2 || o ? "medium" : "high";
 }
+var TIER_ORDER = ["potato", "eco", "low", "medium", "high"];
 var ju = new J3();
 var Kr = new dt();
 var kI = new g0(new dt(0, 1, 0), 0);
@@ -30200,6 +30233,9 @@ var RI = class {
   slowFrames = 0;
   slowWindows = 0;
   fastWindows = 0;
+  autoWindows = 0;
+  lastRenderAt = 0;
+  onAutoQuality = null;
   constructor(t, e) {
     this.container = t;
     const s = SI();
@@ -30244,7 +30280,7 @@ var RI = class {
     });
   }
   setQuality(t) {
-    t !== this.quality && (this.quality = t, this.resScale = 1, this.slowWindows = 0, this.applyQuality(), this.resize(), this.onQualityChanged?.(this.settings));
+    t !== this.quality && (this.quality = t, this.resScale = 1, this.slowWindows = 0, this.autoWindows = 0, this.lastRenderAt = 0, this.applyQuality(), this.resize(), this.onQualityChanged?.(this.settings));
   }
   get postEnabled() {
     return this.post !== null;
@@ -30384,13 +30420,21 @@ var RI = class {
   }
   render(t, e = true) {
     if (this.disposed || (this.time += t, this.frame++, oL(t), this.lights.update(t), !e)) return;
+    this.fpsAccum += t;
+    const cap = this.settings.frameCap | 0;
+    if (cap > 0) {
+      const now = performance.now();
+      if (this.lastRenderAt && now - this.lastRenderAt < 1e3 / cap - 2) return;
+      this.lastRenderAt = now;
+    }
+    this.fpsFrames++;
     this.lights.fitShadow(this.rig.camera);
     const s = this.scene.fog, i = this.rig.isDebugView;
     s.near = i ? 600 : 42, s.far = i ? 3e3 : 520, this.frame - this.rectFrame >= 60 && this.readRect();
     const a = this.renderer;
     a.info.reset(), this.lightTint.bind(true), this.fow.bind(true);
     const o = this.gpuTimer;
-    o && (o.attach(true), o.begin("scene")), this.post ? this.post.render(t) : (a.setRenderTarget(null), a.render(this.scene, this.rig.camera)), o && (o.frameEnd(), o.attach(false), this.stats.gpu = o.timings), this.lightTint.bind(false), this.fow.bind(false), this.stats.drawCalls = a.info.render.calls, this.stats.triangles = a.info.render.triangles, this.fpsAccum += t, this.fpsFrames++, this.adaptiveResolution && this.trackPerformance(t), this.fpsAccum >= 0.5 && (this.stats.fps = Math.round(this.fpsFrames / this.fpsAccum), this.fpsAccum = 0, this.fpsFrames = 0);
+    o && (o.attach(true), o.begin("scene")), this.post ? this.post.render(t) : (a.setRenderTarget(null), a.render(this.scene, this.rig.camera)), o && (o.frameEnd(), o.attach(false), this.stats.gpu = o.timings), this.lightTint.bind(false), this.fow.bind(false), this.stats.drawCalls = a.info.render.calls, this.stats.triangles = a.info.render.triangles, this.adaptiveResolution && cap === 0 && this.trackPerformance(t), this.fpsAccum >= 0.5 && (this.stats.fps = Math.round(this.fpsFrames / this.fpsAccum), this.fpsAccum = 0, this.fpsFrames = 0);
   }
   trackPerformance(t) {
     if (this.slowTime += t, this.slowFrames++, this.slowTime < 1.2) return;
@@ -30398,16 +30442,25 @@ var RI = class {
     this.slowTime = 0, this.slowFrames = 0;
     if (e > 1 / 32 && this.resScale > 0.56) {
       this.fastWindows = 0;
+      this.autoWindows = 0;
       if (++this.slowWindows >= 2) {
         this.slowWindows = 0, this.resScale = Math.max(0.55, this.resScale * 0.85), this.resize();
       }
+    } else if (e > 1 / 32) {
+      this.fastWindows = 0;
+      if (++this.autoWindows >= 3) {
+        this.autoWindows = 0;
+        const s = TIER_ORDER[TIER_ORDER.indexOf(this.quality) - 1];
+        s && this.onAutoQuality?.(s);
+      }
     } else if (e < 1 / 52 && this.resScale < 0.99) {
       this.slowWindows = 0;
+      this.autoWindows = 0;
       if (++this.fastWindows >= 4) {
         this.fastWindows = 0, this.resScale = Math.min(1, this.resScale / 0.9), this.resize();
       }
     } else {
-      this.slowWindows = 0, this.fastWindows = 0;
+      this.slowWindows = 0, this.fastWindows = 0, this.autoWindows = 0;
     }
   }
   getStats() {
@@ -31327,7 +31380,7 @@ var Xt = {
   shieldMark: 20,
   moon: 21
 };
-var bb = { eco: 0.45, low: 0.6, medium: 0.9, high: 1 };
+var bb = { potato: 0.3, eco: 0.45, low: 0.6, medium: 0.9, high: 1 };
 var NI = `
 uniform float uNow;
 uniform float uXray;
@@ -40490,6 +40543,7 @@ var YD = class {
   }
 };
 var Qu = {
+  potato: { cap: 512, scale: 0.18 },
   eco: { cap: 1024, scale: 0.28 },
   low: { cap: 2048, scale: 0.45 },
   medium: { cap: 4096, scale: 0.7 },
@@ -40518,7 +40572,7 @@ var l8 = class {
   constructor(t) {
     this.ctx = t, this.atlas = DI(), window.__fxkit = this;
     const e = Qu[t.settings.name] ?? Qu.high;
-    this.density = e.scale, this.particles = new rP(this.atlas, e.cap), this.ribbons = new dP(), this.decals = new OI(), this.decals.setFill(bb[t.settings.name] ?? 1), this.glow = new aP(), this.sprites = new YD(this.atlas), this.anchors = WD(t, new dt()), this.lowQ = t.settings.name === "low" || t.settings.name === "eco";
+    this.density = e.scale, this.particles = new rP(this.atlas, e.cap), this.ribbons = new dP(), this.decals = new OI(), this.decals.setFill(bb[t.settings.name] ?? 1), this.glow = new aP(), this.sprites = new YD(this.atlas), this.anchors = WD(t, new dt()), this.lowQ = t.settings.name === "low" || t.settings.name === "eco" || t.settings.name === "potato";
     const s = (i, a) => this.anchors.get(i, this.a) ? (a.set(this.a.x, this.a.y, this.a.z), true) : false;
     this.decals.resolve = s, this.glow.resolve = s, t.layers.fx.add(
       this.decals.mesh,
@@ -40531,7 +40585,7 @@ var l8 = class {
   }
   setQuality(t) {
     const e = Qu[t.name] ?? Qu.high;
-    this.density = e.scale, this.particles.setCapacity(e.cap), this.decals.setFill(bb[t.name] ?? 1), this.lowQ = t.name === "low" || t.name === "eco";
+    this.density = e.scale, this.particles.setCapacity(e.cap), this.decals.setFill(bb[t.name] ?? 1), this.lowQ = t.name === "low" || t.name === "eco" || t.name === "potato";
   }
   lowQ = false;
   n(t) {
@@ -58884,7 +58938,7 @@ function lB(n) {
   t.name = "unit-views", n.layers.units.add(t);
   const e = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Map(), i = [], a = /* @__PURE__ */ new Map(), o = [], r = [], ghosts = [], l = new GO(320), c = new jO(16), f = Math.hypot(as.x, as.z) || 1, d = -as.x / f, h = -as.z / f, u = Math.atan2(h, d);
   t.add(l.mesh), t.add(c.mesh);
-  let m = n.settings.name, x = m !== "low" && m !== "eco", p = n.settings.shadows, g = 0, y = 0, v = -1;
+  let m = n.settings.name, x = m !== "low" && m !== "eco" && m !== "potato", p = n.settings.shadows, g = 0, y = 0, v = -1;
   const _ = [0, 0];
   let k = false, M = false, S = false;
   const b = sh(), w = new dt();
@@ -59628,7 +59682,7 @@ function lB(n) {
       };
     },
     setQuality(D) {
-      m = D.name, x = D.name !== "low" && D.name !== "eco", p = D.shadows;
+      m = D.name, x = D.name !== "low" && D.name !== "eco" && D.name !== "potato", p = D.shadows;
       for (const Q of o) {
         Q.setShadows(p), Q.setOutlineVisible(x);
         const $ = F.get(Q);
@@ -68393,7 +68447,7 @@ var dk = {
 };
 var hk = "starfall.settings.v1";
 var L2 = (n, t) => typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : t;
-var xH = (n) => n === "eco" || n === "low" || n === "medium" || n === "high";
+var xH = (n) => n === "potato" || n === "eco" || n === "low" || n === "medium" || n === "high";
 var xM2 = (n) => n === "auto" || n === "touch" || n === "kbm";
 var xS2 = (n) => n === "compact" || n === "normal" || n === "large";
 function yH(n) {
@@ -68405,6 +68459,7 @@ function vH(n) {
 }
 var bH = 700;
 var E4 = {
+  potato: "\u753B\u9762\u538B\u5230 30 \u5E27\u3001\u51E0\u4E4E\u5173\u6389\u6240\u6709\u573A\u666F\u88C5\u9970\uFF0C\u4E13\u7ED9\u300C\u6700\u4F4E\u753B\u8D28\u8FD8\u5361\u300D\u7684\u673A\u5668\u4FDD\u5E95\u3002",
   eco: "\u6781\u9650\u964D\u5206\u8FA8\u7387\u4E0E\u7279\u6548\u5BC6\u5EA6\uFF0C\u5173\u95ED\u9634\u5F71/\u540E\u671F/\u63CF\u8FB9\uFF0C\u4E13\u4E3A\u8001\u65E7\u624B\u673A\u63D0\u5E27\u3002",
   low: "\u5173\u95ED\u9634\u5F71\u4E0E\u540E\u671F\u7279\u6548\uFF0C\u4FDD\u6301\u6E05\u6670\u5EA6\u4E0E\u9AD8\u5E27\u7387\uFF0C\u9002\u5408\u5927\u591A\u6570\u624B\u673A\u3002",
   medium: "\u4E2D\u7B49\u7CBE\u5EA6\u9634\u5F71\u4E0E\u8F7B\u91CF\u6CDB\u5149\uFF0C\u753B\u9762\u4E0E\u6D41\u7545\u5EA6\u5747\u8861\u3002",
@@ -68441,6 +68496,7 @@ function wH(n) {
   Hf(), Zn("sf-settings", _H);
   const t = n.mode ?? "menu", e = (w) => `${Math.round(w * 100)}`, s = z("p", "sf-field__hint"), i = V8({
     options: [
+      { value: "potato", label: "\u7701\u7535" },
       { value: "eco", label: "\u6781\u901F" },
       { value: "low", label: "\u4F4E" },
       { value: "medium", label: "\u4E2D" },
@@ -69340,7 +69396,7 @@ var t$ = Jn(`
 .sf-hud__channel-bar > i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--p)); background: linear-gradient(90deg, #1c84b0, #5cd6f7 70%, #fff); }
 
 /* \u2500\u2500 \u5E27\u7387 \u2500\u2500 */
-.sf-hud__fps { position: absolute; left: calc(var(--hud-l) + var(--hud-mini) + 10u); top: var(--hud-t); z-index: 3; display: none; font-family: var(--sf-font-num); font-size: max(11px, 12u); font-weight: 700; line-height: 1.4; color: var(--sf-c-green); text-shadow: var(--hud-shadow-text); pointer-events: none; }
+.sf-hud__fps { position: absolute; left: calc(var(--hud-l) + var(--hud-mini) + 10u); top: var(--hud-t); z-index: 3; display: none; font-family: var(--sf-font-num); font-size: max(11px, 12u); font-weight: 700; line-height: 1.4; color: var(--sf-c-green); text-shadow: var(--hud-shadow-text); pointer-events: none; white-space: pre-line; }
 .sf-hud__fps.is-on { display: block; }
 .sf-hud__fps.is-mid { color: var(--sf-c-amber); }
 .sf-hud__fps.is-low { color: var(--sf-c-red); }
@@ -69511,8 +69567,10 @@ function o$(n) {
       const l = n.host.getSettings().showFps;
       if (e(l), !l || r.now - o < 0.5) return;
       o = r.now;
-      const c = Math.round(n.host.getFps()), pg2 = n.host.getPing ? n.host.getPing() : null, txt = pg2 === null ? `${c} FPS` : pg2 < 0 ? `${c} FPS \xB7 \u91CD\u8FDE\u4E2D` : `${c} FPS \xB7 ${Math.max(1, Math.round(pg2))}ms`;
-      a(txt), i(c < 28 || pg2 !== null && (pg2 < 0 || pg2 >= 160)), s(c >= 28 && c < 50 || pg2 !== null && pg2 >= 80 && pg2 < 160);
+      const c = Math.round(n.host.getFps()), pg2 = n.host.getPing ? n.host.getPing() : null, txt = pg2 === null ? `${c} FPS` : pg2 < 0 ? `${c} FPS \xB7 \u91CD\u8FDE\u4E2D` : `${c} FPS \xB7 ${Math.max(1, Math.round(pg2))}ms`, br2 = n.host.getPerf ? n.host.getPerf() : null, num = (v) => typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "--", brTxt = br2 ? `
+\u6A21\u62DF ${num(br2.sim?.avg)} \u6E32\u67D3 ${num(br2.render?.avg)}
+\u754C\u9762 ${num(br2.hud?.avg)} \u97F3\u9891 ${num(br2.audio?.avg)}` : "";
+      a(txt + brTxt), i(c < 28 || pg2 !== null && (pg2 < 0 || pg2 >= 160)), s(c >= 28 && c < 50 || pg2 !== null && pg2 >= 80 && pg2 < 160);
     }
   };
 }
@@ -78799,7 +78857,7 @@ function FG(n, t, e, s = {}) {
     for (const $ of it) Q += `${$.left},${$.top},${$.right},${$.bottom};`;
     Q !== mt && (mt = Q, t.setOverlayAvoid(it));
   }
-  let H = false;
+  let H = false, hudAcc = 0;
   function st(tt) {
     l.state = tt, l.me = Z2(tt);
   }
@@ -78807,9 +78865,15 @@ function FG(n, t, e, s = {}) {
     el: a,
     update(tt, it) {
       if (!r) {
-        if (st(tt), l.now = performance.now() / 1e3, tt.over !== H && (H = tt.over, a.classList.toggle("is-over", H), H && (p.setOpen(false), g.setOpen(false, false), T.reset())), P)
-          B(it);
-        else for (let D = 0; D < C.length; D++) C[D].update(l, it);
+        st(tt);
+        const dtIn = typeof it === "number" && it > 0 ? it : 0;
+        hudAcc += dtIn;
+        if (dtIn > 0 && tt.over === H && hudAcc < 1 / 30) return;
+        const dt2 = hudAcc || 1 / 60;
+        hudAcc = 0;
+        if (l.now = performance.now() / 1e3, tt.over !== H && (H = tt.over, a.classList.toggle("is-over", H), H && (p.setOpen(false), g.setOpen(false, false), T.reset())), P)
+          B(dt2);
+        else for (let D = 0; D < C.length; D++) C[D].update(l, dt2);
         nt(l.now);
       }
     },
@@ -109041,6 +109105,10 @@ async function Uq(n, t, e, s) {
     if (typeof r5 == "function") {
       if (d = await r5(f, v, { quality: _ }, k(dl.scene, dl.warm)), p()) return null;
     } else d = q6(f, v, { quality: _ });
+    const onAutoQuality = (lt) => {
+      lt && n.getSettings().quality !== lt && n.updateSettings({ quality: lt });
+    };
+    d.onAutoQuality = onAutoQuality;
     if (d.setCameraShake?.(n.getSettings().cameraShake), r.setProgress(typeof r5 == "function" ? dl.warm : 0.62, "\u70B9\u4EAE\u661F\u8F89\u4E0E\u5149\u5F71\u2026"), await zc(), p())
       return null;
     if (d.resize(), typeof d.prewarmAsync == "function") {
@@ -109128,6 +109196,8 @@ async function Uq(n, t, e, s) {
       getSettings: n.getSettings,
       updateSettings: n.updateSettings,
       getFps: () => o.fps,
+      // 帧耗时分解，配合「显示帧率」开关一起看：哪一项大就是哪一项在拖
+      getPerf: () => o.snapshot(),
       getPing: () => mp2 ? mp2.getPing() : null,
       audio: a,
       portrait: n.portrait,
@@ -109206,7 +109276,9 @@ async function Uq(n, t, e, s) {
       } catch (O10) {
         console.error(O10);
       }
-      f.replaceChildren(), d = q6(f, v, { quality: n.getSettings().quality }), d.setCameraShake?.(n.getSettings().cameraShake), d.resize(), d.render(v, 1, 0), d.snapCamera?.(), et && d.setOverlayAvoid?.(et), P = -1, F = false;
+      f.replaceChildren(), d = q6(f, v, { quality: n.getSettings().quality }), d.onAutoQuality = (lt2) => {
+        lt2 && n.getSettings().quality !== lt2 && n.updateSettings({ quality: lt2 });
+      }, d.setCameraShake?.(n.getSettings().cameraShake), d.resize(), d.render(v, 1, 0), d.snapCamera?.(), et && d.setOverlayAvoid?.(et), P = -1, F = false;
     }, j = (lt) => {
       kt || !d || Z11 || (lt.preventDefault(), C("context", true), Z11 = R1(c, {
         title: "\u6E32\u67D3\u5DF2\u4E2D\u65AD",
@@ -109338,7 +109410,7 @@ function Hq(n, t = "") {
     skipMenu: C1(i("skipmenu")),
     auto: C1(i("auto")),
     speed: f,
-    quality: r === "eco" || r === "low" || r === "medium" || r === "high" ? r : null,
+    quality: r === "potato" || r === "eco" || r === "low" || r === "medium" || r === "high" ? r : null,
     showFps: C1(i("fps")),
     autoBuy: l5(i("autobuy")),
     tutorial: l5(i("tutorial")),
@@ -109459,6 +109531,7 @@ function Xq() {
   let t = document.getElementById("app");
   t || (t = document.createElement("div"), t.id = "app", document.body.appendChild(t));
   const e = t, s = new y0(240), i = [];
+  typeof window < "u" && (window.__sfPerf = { snapshot: () => s.snapshot(), reset: () => s.reset() });
   let a = "boot", o = null, r = { cancelled: false }, l = 0, c = null, f = 0, d = false, h = new AbortController(), u = null;
   const m = () => {
     const L = u;

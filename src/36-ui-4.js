@@ -905,7 +905,7 @@ const t$ = Jn(`
 .sf-hud__channel-bar > i { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--p)); background: linear-gradient(90deg, #1c84b0, #5cd6f7 70%, #fff); }
 
 /* ── 帧率 ── */
-.sf-hud__fps { position: absolute; left: calc(var(--hud-l) + var(--hud-mini) + 10u); top: var(--hud-t); z-index: 3; display: none; font-family: var(--sf-font-num); font-size: max(11px, 12u); font-weight: 700; line-height: 1.4; color: var(--sf-c-green); text-shadow: var(--hud-shadow-text); pointer-events: none; }
+.sf-hud__fps { position: absolute; left: calc(var(--hud-l) + var(--hud-mini) + 10u); top: var(--hud-t); z-index: 3; display: none; font-family: var(--sf-font-num); font-size: max(11px, 12u); font-weight: 700; line-height: 1.4; color: var(--sf-c-green); text-shadow: var(--hud-shadow-text); pointer-events: none; white-space: pre-line; }
 .sf-hud__fps.is-on { display: block; }
 .sf-hud__fps.is-mid { color: var(--sf-c-amber); }
 .sf-hud__fps.is-low { color: var(--sf-c-red); }
@@ -1136,8 +1136,14 @@ function o$(n) {
       o = r.now;
       const c = Math.round(n.host.getFps()),
         pg = n.host.getPing ? n.host.getPing() : null,
-        txt = pg === null ? `${c} FPS` : pg < 0 ? `${c} FPS · 重连中` : `${c} FPS · ${Math.max(1, Math.round(pg))}ms`;
-      (a(txt), i(c < 28 || (pg !== null && (pg < 0 || pg >= 160))), s((c >= 28 && c < 50) || (pg !== null && pg >= 80 && pg < 160)));
+        txt = pg === null ? `${c} FPS` : pg < 0 ? `${c} FPS · 重连中` : `${c} FPS · ${Math.max(1, Math.round(pg))}ms`,
+        // 分项耗时：排查「到底卡在哪」用，没有采样出口就只显示帧率
+        br = n.host.getPerf ? n.host.getPerf() : null,
+        num = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "--"),
+        brTxt = br
+          ? `\n模拟 ${num(br.sim?.avg)} 渲染 ${num(br.render?.avg)}\n界面 ${num(br.hud?.avg)} 音频 ${num(br.audio?.avg)}`
+          : "";
+      (a(txt + brTxt), i(c < 28 || (pg !== null && (pg < 0 || pg >= 160))), s((c >= 28 && c < 50) || (pg !== null && pg >= 80 && pg < 160)));
     },
   };
 }

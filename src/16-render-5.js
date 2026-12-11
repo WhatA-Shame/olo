@@ -463,9 +463,38 @@ function _I(n) {
 }
 
 const xb = {
+  // 省电：给「最低画质还卡」的机器兜底。模拟本来就是 30Hz，渲染也压到 30Hz，
+  // 画面动作照样是 30 帧，但 three.js 的 CPU/GPU 开销直接砍半。
+  potato: {
+    name: "potato",
+    dprCap: 0.62,
+    frameCap: 30,
+    shadows: !1,
+    shadowMapSize: 0,
+    post: !1,
+    msaa: 0,
+    bloom: 0,
+    bloomLevels: 0,
+    grade: !1,
+    pointLights: 0,
+    foliage: 0,
+    groundDetail: 0,
+    motes: 0,
+    shadowType: "pcfsoft",
+    shadowRadius: 1,
+    haze: 0,
+    bloomThreshold: 1.35,
+    atmos: 0,
+    waterDetail: 0,
+    unitPatterns: !1,
+    props: 0.12,
+    sceneryRank: 0,
+    shadowRank: 0,
+  },
   eco: {
     name: "eco",
     dprCap: 0.78,
+    frameCap: 0,
     shadows: !1,
     shadowMapSize: 0,
     post: !1,
@@ -490,6 +519,7 @@ const xb = {
   },
   low: {
     name: "low",
+    frameCap: 0,
     dprCap: 0.95,
     shadows: !1,
     shadowMapSize: 0,
@@ -515,6 +545,7 @@ const xb = {
   },
   medium: {
     name: "medium",
+    frameCap: 0,
     dprCap: 1.5,
     shadows: !0,
     shadowMapSize: 1024,
@@ -540,6 +571,7 @@ const xb = {
   },
   high: {
     name: "high",
+    frameCap: 0,
     dprCap: 2,
     shadows: !0,
     shadowMapSize: 2048,
@@ -604,6 +636,9 @@ function MI() {
   const o = /intel/.test(n) && !/arc/.test(n);
   return i <= 2 || a <= 2 || o ? "medium" : "high";
 }
+
+// 由低到高，自动降档按这个顺序往下走
+const TIER_ORDER = ["potato", "eco", "low", "medium", "high"];
 
 const ju = new J3(),
   Kr = new dt(),
@@ -709,6 +744,9 @@ class RI {
   slowFrames = 0;
   slowWindows = 0;
   fastWindows = 0;
+  autoWindows = 0;
+  lastRenderAt = 0;
+  onAutoQuality = null;
   constructor(t, e) {
     this.container = t;
     const s = SI();
@@ -796,6 +834,8 @@ class RI {
       ((this.quality = t),
       (this.resScale = 1),
       (this.slowWindows = 0),
+      (this.autoWindows = 0),
+      (this.lastRenderAt = 0),
       this.applyQuality(),
       this.resize(),
       this.onQualityChanged?.(this.settings));
@@ -979,6 +1019,16 @@ class RI {
   }
   render(t, e = !0) {
     if (this.disposed || ((this.time += t), this.frame++, oL(t), this.lights.update(t), !e)) return;
+    // 帧率上限（省电档）：模拟是 30Hz，渲染也压到 30Hz 就够了。
+    // 跳过的帧只花一次 rAF 回调的钱，three.js 的场景遍历/提交全部省掉。
+    this.fpsAccum += t;
+    const cap = this.settings.frameCap | 0;
+    if (cap > 0) {
+      const now = performance.now();
+      if (this.lastRenderAt && now - this.lastRenderAt < 1e3 / cap - 2) return;
+      this.lastRenderAt = now;
+    }
+    this.fpsFrames++;
     this.lights.fitShadow(this.rig.camera);
     const s = this.scene.fog,
       i = this.rig.isDebugView;
@@ -993,9 +1043,7 @@ class RI {
       this.fow.bind(!1),
       (this.stats.drawCalls = a.info.render.calls),
       (this.stats.triangles = a.info.render.triangles),
-      (this.fpsAccum += t),
-      this.fpsFrames++,
-      this.adaptiveResolution && this.trackPerformance(t),
+      this.adaptiveResolution && cap === 0 && this.trackPerformance(t),
       this.fpsAccum >= 0.5 &&
         ((this.stats.fps = Math.round(this.fpsFrames / this.fpsAccum)),
         (this.fpsAccum = 0),
@@ -1007,16 +1055,26 @@ class RI {
     ((this.slowTime = 0), (this.slowFrames = 0));
     if (e > 1 / 32 && this.resScale > 0.56) {
       this.fastWindows = 0;
+      this.autoWindows = 0;
       if (++this.slowWindows >= 2) {
         ((this.slowWindows = 0), (this.resScale = Math.max(0.55, this.resScale * 0.85)), this.resize());
       }
+    } else if (e > 1 / 32) {
+      // 分辨率已经降到底还是掉帧 → 说明瓶颈不在填充率，直接降一档画质
+      this.fastWindows = 0;
+      if (++this.autoWindows >= 3) {
+        this.autoWindows = 0;
+        const s = TIER_ORDER[TIER_ORDER.indexOf(this.quality) - 1];
+        s && this.onAutoQuality?.(s);
+      }
     } else if (e < 1 / 52 && this.resScale < 0.99) {
       this.slowWindows = 0;
+      this.autoWindows = 0;
       if (++this.fastWindows >= 4) {
         ((this.fastWindows = 0), (this.resScale = Math.min(1, this.resScale / 0.9)), this.resize());
       }
     } else {
-      ((this.slowWindows = 0), (this.fastWindows = 0));
+      ((this.slowWindows = 0), (this.fastWindows = 0), (this.autoWindows = 0));
     }
   }
   getStats() {

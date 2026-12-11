@@ -1651,7 +1651,7 @@ const dk = {
   },
   hk = "starfall.settings.v1",
   L2 = (n, t) => (typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : t),
-  xH = (n) => n === "eco" || n === "low" || n === "medium" || n === "high",
+  xH = (n) => n === "potato" || n === "eco" || n === "low" || n === "medium" || n === "high",
   xM = (n) => n === "auto" || n === "touch" || n === "kbm",
   xS = (n) => n === "compact" || n === "normal" || n === "large";
 
@@ -1684,6 +1684,7 @@ function vH(n) {
 
 const bH = 700,
   E4 = {
+    potato: "画面压到 30 帧、几乎关掉所有场景装饰，专给「最低画质还卡」的机器保底。",
     eco: "极限降分辨率与特效密度，关闭阴影/后期/描边，专为老旧手机提帧。",
     low: "关闭阴影与后期特效，保持清晰度与高帧率，适合大多数手机。",
     medium: "中等精度阴影与轻量泛光，画面与流畅度均衡。",
@@ -1724,6 +1725,7 @@ function wH(n) {
     s = z("p", "sf-field__hint"),
     i = V8({
       options: [
+        { value: "potato", label: "省电" },
         { value: "eco", label: "极速" },
         { value: "low", label: "低" },
         { value: "medium", label: "中" },

@@ -10046,6 +10046,11 @@ async function Uq(n, t, e, s) {
     if (typeof r5 == "function") {
       if (((d = await r5(f, v, { quality: _ }, k(dl.scene, dl.warm))), p())) return null;
     } else d = q6(f, v, { quality: _ });
+    // 掉帧且分辨率已到底时，引擎会要求再降一档画质（只降不升，避免来回抖）
+    const onAutoQuality = (lt) => {
+      lt && n.getSettings().quality !== lt && n.updateSettings({ quality: lt });
+    };
+    d.onAutoQuality = onAutoQuality;
     if (
       (d.setCameraShake?.(n.getSettings().cameraShake),
       r.setProgress(typeof r5 == "function" ? dl.warm : 0.62, "点亮星辉与光影…"),
@@ -10157,6 +10162,8 @@ async function Uq(n, t, e, s) {
         getSettings: n.getSettings,
         updateSettings: n.updateSettings,
         getFps: () => o.fps,
+        // 帧耗时分解，配合「显示帧率」开关一起看：哪一项大就是哪一项在拖
+        getPerf: () => o.snapshot(),
         getPing: () => (mp ? mp.getPing() : null),
         audio: a,
         portrait: n.portrait,
@@ -10263,6 +10270,9 @@ async function Uq(n, t, e, s) {
         }
         (f.replaceChildren(),
           (d = q6(f, v, { quality: n.getSettings().quality })),
+          (d.onAutoQuality = (lt) => {
+            lt && n.getSettings().quality !== lt && n.updateSettings({ quality: lt });
+          }),
           d.setCameraShake?.(n.getSettings().cameraShake),
           d.resize(),
           d.render(v, 1, 0),
@@ -10438,7 +10448,7 @@ function Hq(n, t = "") {
     skipMenu: C1(i("skipmenu")),
     auto: C1(i("auto")),
     speed: f,
-    quality: r === "eco" || r === "low" || r === "medium" || r === "high" ? r : null,
+    quality: r === "potato" || r === "eco" || r === "low" || r === "medium" || r === "high" ? r : null,
     showFps: C1(i("fps")),
     autoBuy: l5(i("autobuy")),
     tutorial: l5(i("tutorial")),
@@ -10588,6 +10598,10 @@ function Xq() {
   const e = t,
     s = new y0(240),
     i = [];
+  // 性能采样出口：控制台里 `__sfPerf.snapshot()` 就能拿到 sim/render/hud/audio 的分项耗时，
+  // 手机上排查卡顿不用再改代码重打包。
+  typeof window < "u" &&
+    (window.__sfPerf = { snapshot: () => s.snapshot(), reset: () => s.reset() });
   let a = "boot",
     o = null,
     r = { cancelled: !1 },

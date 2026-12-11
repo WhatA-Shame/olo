@@ -2889,6 +2889,7 @@ class YD {
 }
 
 const Qu = {
+    potato: { cap: 512, scale: 0.18 },
     eco: { cap: 1024, scale: 0.28 },
     low: { cap: 2048, scale: 0.45 },
     medium: { cap: 4096, scale: 0.7 },
@@ -2926,7 +2927,7 @@ class l8 {
       (this.glow = new aP()),
       (this.sprites = new YD(this.atlas)),
       (this.anchors = WD(t, new dt())),
-      (this.lowQ = t.settings.name === "low" || t.settings.name === "eco"));
+      (this.lowQ = t.settings.name === "low" || t.settings.name === "eco" || t.settings.name === "potato"));
     const s = (i, a) => (this.anchors.get(i, this.a) ? (a.set(this.a.x, this.a.y, this.a.z), !0) : !1);
     ((this.decals.resolve = s),
       (this.glow.resolve = s),
@@ -2944,7 +2945,7 @@ class l8 {
     ((this.density = e.scale),
       this.particles.setCapacity(e.cap),
       this.decals.setFill(bb[t.name] ?? 1),
-      (this.lowQ = t.name === "low" || t.name === "eco"));
+      (this.lowQ = t.name === "low" || t.name === "eco" || t.name === "potato"));
   }
   lowQ = !1;
   n(t) {

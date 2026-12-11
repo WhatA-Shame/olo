@@ -45,7 +45,7 @@ const Ea = 192,
     shieldMark: 20,
     moon: 21,
   },
-  bb = { eco: 0.45, low: 0.6, medium: 0.9, high: 1 },
+  bb = { potato: 0.3, eco: 0.45, low: 0.6, medium: 0.9, high: 1 },
   NI = `
 uniform float uNow;
 uniform float uXray;

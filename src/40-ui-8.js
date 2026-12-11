@@ -2872,7 +2872,10 @@ function FG(n, t, e, s = {}) {
     for (const $ of it) Q += `${$.left},${$.top},${$.right},${$.bottom};`;
     Q !== mt && ((mt = Q), t.setOverlayAvoid(it));
   }
-  let H = !1;
+  let H = !1,
+    // HUD 按 30Hz 刷新就够了：模拟本来就是 30Hz（kP=30），60Hz 刷等于一半的 DOM 写入
+    // 拿到的是同一份数据。手机上这是白烧的主线程时间。事件仍然即时处理，不等节流。
+    hudAcc = 0;
   function st(tt) {
     ((l.state = tt), (l.me = Z2(tt)));
   }
@@ -2880,17 +2883,23 @@ function FG(n, t, e, s = {}) {
     el: a,
     update(tt, it) {
       if (!r) {
+        st(tt);
+        const dtIn = typeof it === "number" && it > 0 ? it : 0;
+        hudAcc += dtIn;
+        // 没有 dt 的调用路径不节流，避免把界面冻住
+        if (dtIn > 0 && tt.over === H && hudAcc < 1 / 30) return;
+        const dt = hudAcc || 1 / 60;
+        hudAcc = 0;
         if (
-          (st(tt),
-          (l.now = performance.now() / 1e3),
+          ((l.now = performance.now() / 1e3),
           tt.over !== H &&
             ((H = tt.over),
             a.classList.toggle("is-over", H),
             H && (p.setOpen(!1), g.setOpen(!1, !1), T.reset())),
           P)
         )
-          B(it);
-        else for (let D = 0; D < C.length; D++) C[D].update(l, it);
+          B(dt);
+        else for (let D = 0; D < C.length; D++) C[D].update(l, dt);
         nt(l.now);
       }
     },
