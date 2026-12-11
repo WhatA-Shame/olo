@@ -382,7 +382,7 @@ async function resolveUserProfile() {
 
   // 3. 服务端账号接口 /api/mp/profile（转发 Cookie / Authorization 到 ACCOUNT_API_URL 或反代头）
   try {
-    const res = await fetch("/api/mp/profile", { credentials: "include", cache: "no-store" });
+    const res = await fetch("api/mp/profile", { credentials: "include", cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
       if (data && data.authenticated && data.uid) {
@@ -477,8 +477,12 @@ class MpSessionClient {
     this.status = "connecting";
     this.emit({ type: "status" });
 
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${proto}//${location.host}/ws/mp`;
+    // 相对路径：产物挂在 /ec/games/olo/ 这类子路径下时也能落到同一个服务端。
+    const wsUrl = (() => {
+      const u = new URL('ws/mp', location.href);
+      u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+      return u.toString();
+    })();
     let ws;
     try {
       ws = new WebSocket(wsUrl);

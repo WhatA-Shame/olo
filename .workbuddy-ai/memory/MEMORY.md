@@ -1,9 +1,19 @@
 # 项目长期笔记
 
 ## 项目
-星陨战纪 Starfall —— 网页 5v5 MOBA（Three.js + WebAudio，程序化美术音效）。`G:/github/olo`。
-`src/`（62 个 ES 模块，esbuild 打包）、`modular/index.html`（壳）、`dist/`（产物，约 8.2 MB）、
-`kart/` + `images/`（源资源，`build.mjs` 同步进 dist）、`tools/`。
+olo（原星陨战纪 Starfall）—— 网页 5v5 MOBA（Three.js + WebAudio，程序化美术音效）。`G:/github/olo`。
+`src/`（73 个 ES 模块，esbuild 打包）、`modular/index.html`（壳）、`dist/`（产物，index 8.7MB，
+整目录 146MB 含 kart 85M / images 31M / voice 18M）、`kart/` + `images/` + `voice/`（源资源，
+`build.mjs` 同步进 dist）、`tools/`。
+
+## 整合 gemini 的交付包（已经干过两次，套路固定）
+- 她的 zip **永远是「我的最新代码 + 她的新功能 + AI Studio 模板回退」的混合体**，绝不能整包覆盖。
+- 必保我的版本：`index.html`、`.gitignore`（模板回退成英文标题 / 丢忽略规则）、
+  `tools/build.mjs`（她那版没有 `syncTree`，voice/ 两层目录漏同步 = 进对局没声音）、
+  `docs/voice-console.html` 与 `docs/audio-lab.html`（她的快照没有静态降级）。
+- 比对必须先归一化 CRLF（`--strip-trailing-cr` / `--ignore-cr-at-eol`），否则 Windows 全是假冲突。
+- 她那边的 `docs/voice.zip`、`metadata.json` 是重复/产物，不收。
+- 收完跑 `node tools/build.mjs` + 一张 `chrome --headless --screenshot` 主界面即可，别循环测。
 
 ## 英雄系统（12-07 起的架子）
 - 新英雄只写 `src/heroes/<id>.js`，在 `heroes/index.js` 加一行 import。`registerHero(spec)` 一把挂完
@@ -11,6 +21,14 @@
 - 调数值只改 `src/hero-balance.js` 的 `HERO_BALANCE`（就地深合并，保留引用，启动即应用），别翻老数据文件。
 - `heroes/_template.js` 是骨架；`docs/ADD-HERO.md` 是手册。首个单文件英雄：`bighead`（漂浮大脑袋）。
 - `tools/hero-stats.mjs [id]` 速查当前生效数值；Windows 上动态 import 必须 `pathToFileURL`。
+
+## 联机 / 自定义 / 地图编辑器（12-11）
+- `src/57-custom-mode.js`（自定义大厅 + BP 选将）、`58-multiplayer.js`（WS 客户端）、
+  `mp-server.js`（`ws` 帧同步，`attachMultiplayerServer`）、`59-map-editor.js`（地图编辑器）、
+  `56-audio-lab-panel.js`（游戏内 BGM 音频台）。
+- 联机走 `ws://<host>/ws/mp` + `/api/mp/profile`，只有 `node server.js` 有；python 静态服务下
+  会一直重连。**跑联机要 `npm i`（ws / express），仓库里没装 node_modules**。
+- 迷幻菇 id 是 `psychedelic_mushroom`，效果走 `screenFx.setWarpStacks(0..30)`（15 层≈一朵峰值）。
 
 ## 用户偏好
 - 中文；后台任务静音、少占用；看渲染结果用一次性 `chrome --headless --screenshot`，别开长驻 CDP；

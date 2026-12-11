@@ -1,12 +1,15 @@
 // 54-hero-voice.js — 游戏内英雄 Animalese 语音引擎（可调触发规则 + 大招/死亡强尾音变调）
-// 使用真实 ES 模块 /voice/animalese.js、/voice/banks/index.json、/voice/tone_map.json 与 /api/voice，
+// 使用真实 ES 模块 voice/animalese.js、voice/banks/index.json、voice/tone_map.json 与 api/voice，
 // 统一经由持久化 Web Audio AudioContext 直接播放合成 PCM。
+//
+// 路径一律相对（相对 index.html 所在目录），这样同一份产物既能由 `node server.js`
+// 挂在根上跑，也能直接扔到 /ec/games/olo/ 这种子路径下跑。
 
-const VOICE_MODULE_URL = '/voice/animalese.js';
-const BANKS_INDEX_URL = '/voice/banks/index.json';
-const TONE_MAP_URL = '/voice/tone_map.json';
-const API_VOICE_URL = '/api/voice';
-const FALLBACK_VOICE_URL = '/voice/lines.json';
+const VOICE_MODULE_URL = 'voice/animalese.js';
+const BANKS_INDEX_URL = 'voice/banks/index.json';
+const TONE_MAP_URL = 'voice/tone_map.json';
+const API_VOICE_URL = 'api/voice';
+const FALLBACK_VOICE_URL = 'voice/lines.json';
 
 const SPEECH_OPT = { chinese: 'syllables' };
 const hasKana = (t) => /[\u3040-\u30ff]/.test(t);

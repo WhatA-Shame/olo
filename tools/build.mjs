@@ -79,6 +79,8 @@ syncDir(path.join(root, 'images', 'hero'), path.join(root, 'dist', 'images', 'he
 // Animalese 音库：游戏内英雄语音（54-hero-voice）按 /voice/ 取，bank 按需下载，
 // 所以整包进 dist 不影响首屏；漏同步就是进对局没声音。
 syncTree(path.join(root, 'voice'), path.join(root, 'dist', 'voice'));
+// BGM：04-audio-2 的 BgmPlayer 按 audio/bgm/*.m4a 取，漏同步就是进对局没背景音乐。
+syncTree(path.join(root, 'audio'), path.join(root, 'dist', 'audio'));
 
 for (const pwaFile of [
   'manifest.webmanifest',

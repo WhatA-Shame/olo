@@ -546,7 +546,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(async () => {
       try {
-        const res = await fetch('/api/voice', {
+        const res = await fetch('api/voice', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ data }),
@@ -1055,7 +1055,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
         seconds: +(rendered.pcm.length / (rendered.sr || 48000)).toFixed(2),
       });
     }
-    const r = await fetch('/api/voice/export', {
+    const r = await fetch('api/voice/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ character: c.name, files }),
@@ -1149,7 +1149,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
   // 拉取最新角色、台词与触发规则并预热音库
   (async () => {
     try {
-      const res = await fetch('/api/voice', { cache: 'no-store' });
+      const res = await fetch('api/voice', { cache: 'no-store' });
       const loaded = res.ok ? await res.json() : await heroVoice.ensureData();
       if (disposed) return;
       if (loaded && Array.isArray(loaded.characters)) {

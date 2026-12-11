@@ -1040,7 +1040,7 @@ export function mountAudioLabPanel(rootEl, { setStatus, showToast, getIsActive }
     if (loaded) return;
     loaded = true;
     try {
-      const d = await fetch('/api/tracks', { cache: 'no-store' }).then((r) => r.json());
+      const d = await fetch('api/tracks', { cache: 'no-store' }).then((r) => r.json());
       if (disposed) return;
       tracks = Array.isArray(d.tracks) ? d.tracks : [];
       marks = d.marks || {};
@@ -1091,7 +1091,7 @@ export function mountAudioLabPanel(rootEl, { setStatus, showToast, getIsActive }
     if (i < 0) return;
     cur = i;
     const t = tracks[i];
-    au.src = '/audio?f=' + encodeURIComponent(file);
+    au.src = 'audio?f=' + encodeURIComponent(file);
     $('nowTitle').textContent = t.title || t.file;
     subBase = [t.artist, t.album, t.duration ? fmtTime(t.duration) : ''].filter(Boolean).join(' · ') || t.file;
     $('nowSub').textContent = subBase;

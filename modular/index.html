@@ -10,13 +10,15 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="description" content="神人联盟 Outrageous Losers Online：原创的网页 5v5 MOBA，一名玩家与九个 AI 的三路对决。支持手机触控轮盘、横屏全屏与 PWA 安装。" />
     <title>神人联盟 · Outrageous Losers Online</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <script>
       if ('serviceWorker' in navigator && location.protocol !== 'file:') {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+          // 相对路径 + scope './'：这样部署在 /ec/games/olo/ 这类子路径下也能用，
+          // 而且 SW 只接管自己这一层，不会把整个域名的主站页面缓存走。
+          navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
         });
       }
       (function () {

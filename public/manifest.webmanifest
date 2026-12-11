@@ -1,10 +1,10 @@
 {
-  "id": "/",
-  "name": "星陨战纪 · Starfall",
-  "short_name": "星陨战纪",
-  "description": "原创网页 5v5 MOBA：1 名玩家 + 9 名 AI 的三路对决，适配手机触控与横屏全屏体验。",
-  "start_url": "/",
-  "scope": "/",
+  "id": "./",
+  "name": "神人联盟 · Outrageous Losers Online",
+  "short_name": "神人联盟",
+  "description": "原创网页 5v5 MOBA：一名玩家与九名 AI 的三路对决，支持手机触控轮盘、横屏全屏与多人联机。",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
@@ -14,19 +14,19 @@
   "categories": ["games", "action"],
   "icons": [
     {
-      "src": "/pwa-192x192.png",
+      "src": "pwa-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "pwa-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-maskable-512x512.png",
+      "src": "pwa-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

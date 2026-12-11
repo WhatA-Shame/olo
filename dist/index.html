@@ -10,13 +10,15 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="description" content="神人联盟 Outrageous Losers Online：原创的网页 5v5 MOBA，一名玩家与九个 AI 的三路对决。支持手机触控轮盘、横屏全屏与 PWA 安装。" />
     <title>神人联盟 · Outrageous Losers Online</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <script>
       if ('serviceWorker' in navigator && location.protocol !== 'file:') {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+          // 相对路径 + scope './'：这样部署在 /ec/games/olo/ 这类子路径下也能用，
+          // 而且 SW 只接管自己这一层，不会把整个域名的主站页面缓存走。
+          navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
         });
       }
       (function () {
@@ -8364,7 +8366,7 @@ function mountAudioLabPanel(rootEl, { setStatus, showToast, getIsActive }) {
     if (loaded) return;
     loaded = true;
     try {
-      const d = await fetch("/api/tracks", { cache: "no-store" }).then((r) => r.json());
+      const d = await fetch("api/tracks", { cache: "no-store" }).then((r) => r.json());
       if (disposed) return;
       tracks = Array.isArray(d.tracks) ? d.tracks : [];
       marks = d.marks || {};
@@ -8413,7 +8415,7 @@ function mountAudioLabPanel(rootEl, { setStatus, showToast, getIsActive }) {
     if (i < 0) return;
     cur = i;
     const t = tracks[i];
-    au2.src = "/audio?f=" + encodeURIComponent(file);
+    au2.src = "audio?f=" + encodeURIComponent(file);
     $("nowTitle").textContent = t.title || t.file;
     subBase = [t.artist, t.album, t.duration ? fmtTime(t.duration) : ""].filter(Boolean).join(" \xB7 ") || t.file;
     $("nowSub").textContent = subBase;
@@ -9273,7 +9275,7 @@ function openAudioStudio(initialTab = "voice", audioHost = null) {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(async () => {
       try {
-        const res = await fetch("/api/voice", {
+        const res = await fetch("api/voice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ data })
@@ -9739,7 +9741,7 @@ function openAudioStudio(initialTab = "voice", audioHost = null) {
         seconds: +(rendered.pcm.length / (rendered.sr || 48e3)).toFixed(2)
       });
     }
-    const r = await fetch("/api/voice/export", {
+    const r = await fetch("api/voice/export", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ character: c.name, files })
@@ -9823,7 +9825,7 @@ function openAudioStudio(initialTab = "voice", audioHost = null) {
   setTab(initialTab);
   (async () => {
     try {
-      const res = await fetch("/api/voice", { cache: "no-store" });
+      const res = await fetch("api/voice", { cache: "no-store" });
       const loaded = res.ok ? await res.json() : await heroVoice.ensureData();
       if (disposed) return;
       if (loaded && Array.isArray(loaded.characters)) {
@@ -9881,11 +9883,11 @@ function openAudioStudio(initialTab = "voice", audioHost = null) {
 }
 
 // src/54-hero-voice.js
-var VOICE_MODULE_URL = "/voice/animalese.js";
-var BANKS_INDEX_URL = "/voice/banks/index.json";
-var TONE_MAP_URL = "/voice/tone_map.json";
-var API_VOICE_URL = "/api/voice";
-var FALLBACK_VOICE_URL = "/voice/lines.json";
+var VOICE_MODULE_URL = "voice/animalese.js";
+var BANKS_INDEX_URL = "voice/banks/index.json";
+var TONE_MAP_URL = "voice/tone_map.json";
+var API_VOICE_URL = "api/voice";
+var FALLBACK_VOICE_URL = "voice/lines.json";
 var SPEECH_OPT = { chinese: "syllables" };
 var hasKana = (t) => /[\u3040-\u30ff]/.test(t);
 var TONE_SHAPE = {
@@ -85560,7 +85562,7 @@ async function resolveUserProfile() {
   } catch {
   }
   try {
-    const res = await fetch("/api/mp/profile", { credentials: "include", cache: "no-store" });
+    const res = await fetch("api/mp/profile", { credentials: "include", cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
       if (data && data.authenticated && data.uid) {
@@ -85648,8 +85650,11 @@ var MpSessionClient = class {
     }
     this.status = "connecting";
     this.emit({ type: "status" });
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${proto}//${location.host}/ws/mp`;
+    const wsUrl = (() => {
+      const u = new URL("ws/mp", location.href);
+      u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+      return u.toString();
+    })();
     let ws2;
     try {
       ws2 = new WebSocket(wsUrl);
