@@ -85192,6 +85192,48 @@ function createDraftBpScreen({ host, root: root2, config, onBack, onConfirm }) {
 
 // src/58-multiplayer.js
 var MP_GUEST_KEY = "starfall.mp.guest.v1";
+var SITE_TOKEN_KEY = "token";
+var SITE_PROFILE_API = "/api/user/profile";
+var SITE_LOGIN_URL = "/login";
+var MP_LOGIN_PROMPT_KEY = "starfall.mp.loginPrompted.v1";
+function normalizeAvatarUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^(https?:)?\/\//i.test(s) || s.startsWith("data:") || s.startsWith("blob:")) return s;
+  return s.startsWith("/") ? s : "/" + s.replace(/^\.?\//, "");
+}
+async function fetchSiteAccount() {
+  let token = "";
+  try {
+    token = localStorage.getItem(SITE_TOKEN_KEY) || "";
+  } catch {
+  }
+  if (!token) return null;
+  try {
+    const res = await fetch(SITE_PROFILE_API, {
+      headers: { Authorization: "Bearer " + token },
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const u = data && data.user;
+    if (!data || !data.success || !u || u.id == null) return null;
+    const uid = String(u.id);
+    return {
+      uid,
+      // 主站用户表里 display_name 是昵称、username 是登录名，优先用昵称
+      name: String(u.nickname || u.display_name || u.username || `\u73A9\u5BB6_${uid.slice(-4)}`).slice(0, 20),
+      avatar: normalizeAvatarUrl(u.avatar_url)
+    };
+  } catch {
+    return null;
+  }
+}
+function goSiteLogin() {
+  const back = location.pathname + location.search + location.hash;
+  location.href = SITE_LOGIN_URL + "?redirect=" + encodeURIComponent(back);
+}
 var MP_DIFFS = [
   { id: "novice", label: "\u65B0\u624B" },
   { id: "easy", label: "\u7B80\u5355" },
@@ -85541,6 +85583,20 @@ async function resolveUserProfile() {
         name: String(injected.nickname || injected.name || injected.username || guest.name).slice(0, 20),
         avatar: String(injected.avatar || injected.avatarUrl || ""),
         isGuest: !uid
+      };
+    }
+  } catch {
+  }
+  try {
+    const site = await fetchSiteAccount();
+    if (site && site.uid) {
+      return {
+        clientId: `u_${site.uid}`,
+        uid: site.uid,
+        name: site.name,
+        avatar: site.avatar,
+        isGuest: false,
+        fromSite: true
       };
     }
   } catch {
@@ -86032,6 +86088,58 @@ function openProfileModal(root2, host, profile, onSave) {
   root2.appendChild(modal);
   nameIn.focus();
 }
+function openLoginPrompt(root2, host, onGuest) {
+  const close = (guest) => {
+    modal.remove();
+    if (guest) onGuest();
+  };
+  const loginBtn = po({
+    label: "\u53BB\u767B\u5F55",
+    variant: "primary",
+    size: "sm",
+    onClick: () => {
+      host.audio.ui("confirm");
+      close(false);
+      goSiteLogin();
+    }
+  });
+  const guestBtn = po({
+    label: "\u6E38\u5BA2\u8FDB\u5165",
+    size: "sm",
+    onClick: () => {
+      host.audio.ui("click");
+      close(true);
+    }
+  });
+  const modal = z(
+    "div",
+    "sf-mp-modal",
+    z(
+      "div",
+      "sf-mp-modal__box sf-mp-modal__box--sm",
+      z("div", "sf-mp-modal__hd", z("h3", "sf-mp-modal__title", "\u725B\u8611\u7F51\u8D26\u53F7")),
+      z(
+        "div",
+        "sf-mp-modal__body",
+        z(
+          "div",
+          "sf-mp__card-body",
+          z(
+            "p",
+            "sf-mp__hint",
+            "\u68C0\u6D4B\u5230\u4F60\u8FD8\u672A\u767B\u5F55\u725B\u8611\u7F51\u3002\u767B\u5F55\u540E\u4F1A\u81EA\u52A8\u4F7F\u7528\u4F60\u7684\u6635\u79F0\u548C\u5934\u50CF\uFF0C\u623F\u95F4\u91CC\u7684\u5176\u4ED6\u4EBA\u4E5F\u80FD\u8BA4\u51FA\u4F60\u3002"
+          ),
+          z("p", "sf-mp__hint", "\u9009\u62E9\u300C\u6E38\u5BA2\u8FDB\u5165\u300D\u4E5F\u80FD\u6B63\u5E38\u8054\u673A\uFF0C\u53EA\u662F\u6635\u79F0\u968F\u673A\u751F\u6210\u3002"),
+          z("div", "sf-mp__row", loginBtn, guestBtn)
+        )
+      )
+    )
+  );
+  modal.addEventListener("click", (ev2) => {
+    if (ev2.target === modal) close(true);
+  });
+  root2.appendChild(modal);
+}
 function createMultiplayerScreen({ host, root: root2, onBack, onLaunchMatch }) {
   Zn("sf-mp-style", MP_CSS);
   let disposed = false;
@@ -86073,22 +86181,44 @@ function createMultiplayerScreen({ host, root: root2, onBack, onLaunchMatch }) {
   }
   function makeProfileChip() {
     const p = mpClient.profile || { name: "\u6E38\u5BA2", avatar: "", isGuest: true };
-    const editBtn = z("button", "sf-mp__mini", "\u6539\u540D");
-    editBtn.type = "button";
-    editBtn.addEventListener("click", () => {
-      host.audio.ui("click");
-      openProfileModal(root2, host, p, (newName, newAvatar) => {
-        mpClient.updateGuestProfile(newName, newAvatar);
-        showToast("\u8D44\u6599\u5DF2\u66F4\u65B0");
+    const tagText = p.isGuest ? "\u6E38\u5BA2" : p.fromSite ? "\u725B\u8611\u7F51" : "\u5DF2\u767B\u5F55";
+    const actions = [];
+    if (p.isGuest) {
+      const loginBtn = z("button", "sf-mp__mini", "\u767B\u5F55");
+      loginBtn.type = "button";
+      loginBtn.addEventListener("click", () => {
+        host.audio.ui("click");
+        goSiteLogin();
       });
-    });
+      const editBtn = z("button", "sf-mp__mini", "\u6539\u540D");
+      editBtn.type = "button";
+      editBtn.addEventListener("click", () => {
+        host.audio.ui("click");
+        openProfileModal(root2, host, p, (newName, newAvatar) => {
+          mpClient.updateGuestProfile(newName, newAvatar);
+          showToast("\u8D44\u6599\u5DF2\u66F4\u65B0");
+        });
+      });
+      actions.push(editBtn, loginBtn);
+    } else {
+      const refreshBtn = z("button", "sf-mp__mini", "\u540C\u6B65");
+      refreshBtn.type = "button";
+      refreshBtn.addEventListener("click", async () => {
+        host.audio.ui("click");
+        mpClient.profile = await resolveUserProfile();
+        mpClient.emit({ type: "profile" });
+        render();
+        showToast(mpClient.profile.isGuest ? "\u8D26\u53F7\u5DF2\u5931\u6548\uFF0C\u5F53\u524D\u4E3A\u6E38\u5BA2" : "\u5DF2\u540C\u6B65\u725B\u8611\u7F51\u8D44\u6599");
+      });
+      actions.push(refreshBtn);
+    }
     return z(
       "div",
       "sf-mp__profile",
       makeAvatarEl(p.name, p.avatar, false),
       z("span", "sf-mp__pname", p.name),
-      z("span", `sf-mp__ptag${p.isGuest ? "" : " is-auth"}`, p.isGuest ? "\u6E38\u5BA2" : "\u5DF2\u767B\u5F55"),
-      editBtn
+      z("span", `sf-mp__ptag${p.isGuest ? "" : " is-auth"}`, tagText),
+      ...actions
     );
   }
   function renderHall() {
@@ -86704,10 +86834,28 @@ function createMultiplayerScreen({ host, root: root2, onBack, onLaunchMatch }) {
   }
   root2.appendChild(toastEl);
   mpClient.ensureConnected().then(() => {
-    if (!disposed && mpClient.status === "connected" && !mpClient.room) {
+    if (disposed) return;
+    if (mpClient.status === "connected" && !mpClient.room) {
       mpClient.send({ type: "rooms:list" });
     }
     render();
+    const p = mpClient.profile;
+    if (p && p.isGuest) {
+      let asked = false;
+      try {
+        asked = sessionStorage.getItem(MP_LOGIN_PROMPT_KEY) === "1";
+      } catch {
+      }
+      if (!asked) {
+        try {
+          sessionStorage.setItem(MP_LOGIN_PROMPT_KEY, "1");
+        } catch {
+        }
+        openLoginPrompt(root2, host, () => {
+          showToast(`\u4EE5\u6E38\u5BA2\u8EAB\u4EFD\u8FDB\u5165\uFF1A${mpClient.profile?.name || "\u6E38\u5BA2"}`);
+        });
+      }
+    }
   });
   render();
   return {

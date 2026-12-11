@@ -30,6 +30,17 @@ olo（原星陨战纪 Starfall）—— 网页 5v5 MOBA（Three.js + WebAudio，
   会一直重连。**跑联机要 `npm i`（ws / express），仓库里没装 node_modules**。
 - 迷幻菇 id 是 `psychedelic_mushroom`，效果走 `screenFx.setWarpStacks(0..30)`（15 层≈一朵峰值）。
 
+## 部署（12-11 起）
+- 线上：**https://whatashame.cn/ec/games/olo/**，服务器 `root@whatashame.cn`（101.35.23.221，
+  腾讯云 OpenCloudOS + 宝塔），密钥 `~/.ssh/whatashame_tunnel` 免密可进。
+- 目录 `/www/wwwroot/whatashame/packages/games/olo/`：`server.js` + `dist/` 静态；
+  nginx 在 `whatashame.cn.conf`（`/ec/games/olo/` alias + `/api/` `/ws/` 反代 3010）；
+  pm2 进程名 `olo-server`，**端口 3010**（3000 是老项目 shijing-multiplayer，别抢）。
+- **产物必须能挂子路径**：资源路径全相对，SW 用 `self.registration.scope` 算前缀。
+  再出现写死 `/voice/` 或 `scope:'/'` 就是回退。
+- 本机 curl 要 `--noproxy '*'`；Chrome 访问非 localhost 会 ERR_BLOCKED_BY_CLIENT，
+  线上验证只能 curl + WebFetch，渲染验证靠本地复刻 `/ec/games/olo/` 布局截图。
+
 ## 用户偏好
 - 中文；后台任务静音、少占用；看渲染结果用一次性 `chrome --headless --screenshot`，别开长驻 CDP；
   本地服务器用完就停。额度敏感，长循环先问一句。

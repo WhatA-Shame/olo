@@ -5,6 +5,58 @@ import { Ar, Ml, Vt, Zh } from './34-ui-2.js';
 
 const MP_GUEST_KEY = "starfall.mp.guest.v1";
 
+// ── 牛蘑网（whatashame.cn）站点账号 ─────────────────────────────
+// 游戏和主站同源，主站把 JWT 放在 localStorage['token']，直接读就能免二次登录。
+// 注意这两个路径必须是**绝对**的：它们是主站后端的接口，不是游戏自己的 api/。
+const SITE_TOKEN_KEY = "token";
+const SITE_PROFILE_API = "/api/user/profile";
+const SITE_LOGIN_URL = "/login";
+const MP_LOGIN_PROMPT_KEY = "starfall.mp.loginPrompted.v1";
+
+function normalizeAvatarUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^(https?:)?\/\//i.test(s) || s.startsWith("data:") || s.startsWith("blob:")) return s;
+  return s.startsWith("/") ? s : "/" + s.replace(/^\.?\//, "");
+}
+
+// 读主站登录态并取昵称/头像；没登录或 token 失效一律返回 null（不抛错）。
+async function fetchSiteAccount() {
+  let token = "";
+  try {
+    token = localStorage.getItem(SITE_TOKEN_KEY) || "";
+  } catch {}
+  if (!token) return null;
+  try {
+    const res = await fetch(SITE_PROFILE_API, {
+      headers: { Authorization: "Bearer " + token },
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const u = data && data.user;
+    if (!data || !data.success || !u || u.id == null) return null;
+    const uid = String(u.id);
+    return {
+      uid,
+      // 主站用户表里 display_name 是昵称、username 是登录名，优先用昵称
+      name: String(u.nickname || u.display_name || u.username || `玩家_${uid.slice(-4)}`).slice(0, 20),
+      avatar: normalizeAvatarUrl(u.avatar_url),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function goSiteLogin() {
+  // 主站 Login.vue 只接受以单个 / 开头的站内路径（会拒绝 // 和绝对 URL），
+  // 所以这里传 pathname 而不是 location.href，登录完才能回到游戏。
+  const back = location.pathname + location.search + location.hash;
+  location.href = SITE_LOGIN_URL + "?redirect=" + encodeURIComponent(back);
+}
+
+
 const MP_DIFFS = [
   { id: "novice", label: "新手" },
   { id: "easy", label: "简单" },
@@ -363,7 +415,23 @@ async function resolveUserProfile() {
     }
   } catch {}
 
-  // 2. URL 参数（方便外部门户 iframe / 跳转直传 ?uid=&name=&avatar=）
+  // 2. 牛蘑网站点账号（同源 localStorage.token + /api/user/profile）
+  //    优先级高于 URL 参数：真登录了就用真身份，别被分享链接里的 uid 顶掉。
+  try {
+    const site = await fetchSiteAccount();
+    if (site && site.uid) {
+      return {
+        clientId: `u_${site.uid}`,
+        uid: site.uid,
+        name: site.name,
+        avatar: site.avatar,
+        isGuest: false,
+        fromSite: true,
+      };
+    }
+  } catch {}
+
+  // 3. URL 参数（方便外部门户 iframe / 跳转直传 ?uid=&name=&avatar=）
   try {
     const sp = new URLSearchParams(location.search);
     const qUid = sp.get("uid");
@@ -380,7 +448,7 @@ async function resolveUserProfile() {
     }
   } catch {}
 
-  // 3. 服务端账号接口 /api/mp/profile（转发 Cookie / Authorization 到 ACCOUNT_API_URL 或反代头）
+  // 4. 服务端账号接口 /api/mp/profile（转发 Cookie / Authorization 到 ACCOUNT_API_URL 或反代头）
   try {
     const res = await fetch("api/mp/profile", { credentials: "include", cache: "no-store" });
     if (res.ok) {
@@ -397,7 +465,7 @@ async function resolveUserProfile() {
     }
   } catch {}
 
-  // 4. 游客降级
+  // 5. 游客降级
   return {
     clientId: guest.clientId,
     uid: "",
@@ -881,6 +949,61 @@ function openProfileModal(root, host, profile, onSave) {
   nameIn.focus();
 }
 
+// 未登录牛蘑网时的询问弹窗：去登录 / 游客进入
+function openLoginPrompt(root, host, onGuest) {
+  const close = (guest) => {
+    modal.remove();
+    if (guest) onGuest();
+  };
+  const loginBtn = po({
+    label: "去登录",
+    variant: "primary",
+    size: "sm",
+    onClick: () => {
+      host.audio.ui("confirm");
+      close(false);
+      goSiteLogin();
+    },
+  });
+  const guestBtn = po({
+    label: "游客进入",
+    size: "sm",
+    onClick: () => {
+      host.audio.ui("click");
+      close(true);
+    },
+  });
+
+  const modal = z(
+    "div",
+    "sf-mp-modal",
+    z(
+      "div",
+      "sf-mp-modal__box sf-mp-modal__box--sm",
+      z("div", "sf-mp-modal__hd", z("h3", "sf-mp-modal__title", "牛蘑网账号")),
+      z(
+        "div",
+        "sf-mp-modal__body",
+        z(
+          "div",
+          "sf-mp__card-body",
+          z(
+            "p",
+            "sf-mp__hint",
+            "检测到你还未登录牛蘑网。登录后会自动使用你的昵称和头像，房间里的其他人也能认出你。",
+          ),
+          z("p", "sf-mp__hint", "选择「游客进入」也能正常联机，只是昵称随机生成。"),
+          z("div", "sf-mp__row", loginBtn, guestBtn),
+        ),
+      ),
+    ),
+  );
+  modal.addEventListener("click", (ev) => {
+    if (ev.target === modal) close(true);
+  });
+  root.appendChild(modal);
+}
+
 function createMultiplayerScreen({ host, root, onBack, onLaunchMatch }) {
   Zn("sf-mp-style", MP_CSS);
 
@@ -939,22 +1062,45 @@ function createMultiplayerScreen({ host, root, onBack, onLaunchMatch }) {
 
   function makeProfileChip() {
     const p = mpClient.profile || { name: "游客", avatar: "", isGuest: true };
-    const editBtn = z("button", "sf-mp__mini", "改名");
-    editBtn.type = "button";
-    editBtn.addEventListener("click", () => {
-      host.audio.ui("click");
-      openProfileModal(root, host, p, (newName, newAvatar) => {
-        mpClient.updateGuestProfile(newName, newAvatar);
-        showToast("资料已更新");
+    const tagText = p.isGuest ? "游客" : p.fromSite ? "牛蘑网" : "已登录";
+    const actions = [];
+    if (p.isGuest) {
+      const loginBtn = z("button", "sf-mp__mini", "登录");
+      loginBtn.type = "button";
+      loginBtn.addEventListener("click", () => {
+        host.audio.ui("click");
+        goSiteLogin();
       });
-    });
+      const editBtn = z("button", "sf-mp__mini", "改名");
+      editBtn.type = "button";
+      editBtn.addEventListener("click", () => {
+        host.audio.ui("click");
+        openProfileModal(root, host, p, (newName, newAvatar) => {
+          mpClient.updateGuestProfile(newName, newAvatar);
+          showToast("资料已更新");
+        });
+      });
+      actions.push(editBtn, loginBtn);
+    } else {
+      // 账号身份由牛蘑网决定，昵称头像跟着主站走，不给本地改
+      const refreshBtn = z("button", "sf-mp__mini", "同步");
+      refreshBtn.type = "button";
+      refreshBtn.addEventListener("click", async () => {
+        host.audio.ui("click");
+        mpClient.profile = await resolveUserProfile();
+        mpClient.emit({ type: "profile" });
+        render();
+        showToast(mpClient.profile.isGuest ? "账号已失效，当前为游客" : "已同步牛蘑网资料");
+      });
+      actions.push(refreshBtn);
+    }
     return z(
       "div",
       "sf-mp__profile",
       makeAvatarEl(p.name, p.avatar, false),
       z("span", "sf-mp__pname", p.name),
-      z("span", `sf-mp__ptag${p.isGuest ? "" : " is-auth"}`, p.isGuest ? "游客" : "已登录"),
-      editBtn,
+      z("span", `sf-mp__ptag${p.isGuest ? "" : " is-auth"}`, tagText),
+      ...actions,
     );
   }
 
@@ -1617,10 +1763,27 @@ function createMultiplayerScreen({ host, root, onBack, onLaunchMatch }) {
 
   root.appendChild(toastEl);
   mpClient.ensureConnected().then(() => {
-    if (!disposed && mpClient.status === "connected" && !mpClient.room) {
+    if (disposed) return;
+    if (mpClient.status === "connected" && !mpClient.room) {
       mpClient.send({ type: "rooms:list" });
     }
     render();
+    // 没登录牛蘑网就问一次：去登录 / 游客进入（同一次会话只问一次）
+    const p = mpClient.profile;
+    if (p && p.isGuest) {
+      let asked = false;
+      try {
+        asked = sessionStorage.getItem(MP_LOGIN_PROMPT_KEY) === "1";
+      } catch {}
+      if (!asked) {
+        try {
+          sessionStorage.setItem(MP_LOGIN_PROMPT_KEY, "1");
+        } catch {}
+        openLoginPrompt(root, host, () => {
+          showToast(`以游客身份进入：${mpClient.profile?.name || "游客"}`);
+        });
+      }
+    }
   });
   render();
 
