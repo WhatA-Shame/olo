@@ -10164,7 +10164,19 @@ async function Uq(n, t, e, s) {
         updateSettings: n.updateSettings,
         getFps: () => o.fps,
         // 帧耗时分解，配合「显示帧率」开关一起看：哪一项大就是哪一项在拖
-        getPerf: () => o.snapshot(),
+        getPerf: () => {
+          const st = d?.getStats?.();
+          return {
+            ...o.recentSnapshot(),
+            drawCalls: st?.drawCalls ?? 0,
+            triangles: st?.triangles ?? 0,
+            preMs: st?.preMs ?? 0,
+            mod: st?.mod ?? 0,
+            modName: st?.modName ?? "",
+            fowMs: st?.fowMs ?? 0,
+            gpuMs: st?.gpu?.total ?? 0,
+          };
+        },
         getPing: () => (mp ? mp.getPing() : null),
         audio: a,
         portrait: n.portrait,
@@ -10520,6 +10532,8 @@ class y0 {
       (this.interval = new hl(t)),
       (this.steps = new hl(t)));
   }
+  // 最近一小段的滚动累计：诊断条要显示「此刻」的分项，而不是整局平均
+  recent = { n: 0, sim: 0, render: 0, hud: 0, audio: 0, interval: 0, worst: 0 };
   frame(t, e, s, i, a, o, r) {
     (this.frames++,
       this.sim.push(t),
@@ -10529,6 +10543,26 @@ class y0 {
       this.work.push(a),
       this.steps.push(r),
       o > 0 && this.interval.push(o));
+    const R = this.recent;
+    ((R.n += 1), (R.sim += t), (R.render += e), (R.hud += s), (R.audio += i));
+    if (o > 0) ((R.interval += o), o > R.worst && (R.worst = o));
+  }
+  recentSnapshot() {
+    const R = this.recent,
+      n = Math.max(1, R.n),
+      per = R.interval / n;
+    const out = {
+      frames: R.n,
+      fps: per > 0 ? 1e3 / per : 0,
+      interval: per,
+      worst: R.worst,
+      sim: R.sim / n,
+      render: R.render / n,
+      hud: R.hud / n,
+      audio: R.audio / n,
+    };
+    this.recent = { n: 0, sim: 0, render: 0, hud: 0, audio: 0, interval: 0, worst: 0 };
+    return out;
   }
   get fps() {
     const t = this.interval.avg;

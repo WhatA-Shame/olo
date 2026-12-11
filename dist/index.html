@@ -29327,6 +29327,7 @@ var FowMap = class {
   texture;
   lastVer = -1;
   lastTeam = -1;
+  upAcc = 1;
   initialized = false;
   constructor() {
     const n = this.size, total = n * n;
@@ -29412,12 +29413,16 @@ var FowMap = class {
         }
       }
     }
-    if (dirty) this.texture.needsUpdate = true;
+    if (dirty) {
+      this.upAcc += dt2 > 0 ? dt2 : 1 / 60;
+      if (this.upAcc >= 0.048) this.upAcc = 0, this.texture.needsUpdate = true;
+    } else this.upAcc = 1;
   }
   reset() {
     this.lastVer = -1;
     this.lastTeam = -1;
     this.initialized = false;
+    this.upAcc = 1;
   }
   bind(on2) {
     nbFow(on2 ? this.texture : null);
@@ -30792,9 +30797,16 @@ function qM(n, t, e) {
     }
   }, P = (L, B, G, q) => {
     if (S || g) return;
-    const et = Math.min(Math.max(G, 0), 0.1);
-    q && !p && (l.state = L, l.alpha = B, l.playerTeam = r(L), l.fullVision = fv2(L), y(L, B), A()), l.state = L, l.alpha = B, l.dt = et, l.time = s.time + et, l.frame = s.frame + 1, l.playerTeam = r(L), l.fullVision = fv2(L), y(L, B), w(L, B), E(L), s.fow.update(L, l.playerTeam, et, l.fullVision), s.updateCamera(et);
-    for (const ct of u) ct.update(l);
+    const et = Math.min(Math.max(G, 0), 0.1), segT0 = performance.now();
+    q && !p && (l.state = L, l.alpha = B, l.playerTeam = r(L), l.fullVision = fv2(L), y(L, B), A()), l.state = L, l.alpha = B, l.dt = et, l.time = s.time + et, l.frame = s.frame + 1, l.playerTeam = r(L), l.fullVision = fv2(L), y(L, B), w(L, B), E(L), s.fow.update(L, l.playerTeam, et, l.fullVision), s.updateCamera(et), s.stats.preMs = performance.now() - segT0;
+    let modMs = 0, modName = "", modWorst = 0;
+    for (const ct of u) {
+      const m02 = performance.now();
+      ct.update(l);
+      const md2 = performance.now() - m02;
+      modMs += md2, md2 > modWorst && (modWorst = md2, modName = ct.name || "");
+    }
+    s.stats.mod = modMs, s.stats.modName = modName, s.stats.modWorst = modWorst;
     s.render(et, q);
   };
   return {
@@ -69593,9 +69605,10 @@ function o$(n) {
       const l = n.host.getSettings().showFps;
       if (e(l), !l || r.now - o < 0.5) return;
       o = r.now;
-      const c = Math.round(n.host.getFps()), pg2 = n.host.getPing ? n.host.getPing() : null, txt = pg2 === null ? `${c} FPS` : pg2 < 0 ? `${c} FPS \xB7 \u91CD\u8FDE\u4E2D` : `${c} FPS \xB7 ${Math.max(1, Math.round(pg2))}ms`, br2 = n.host.getPerf ? n.host.getPerf() : null, num = (v) => typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "--", brTxt = br2 ? `
-\u6A21\u62DF ${num(br2.sim?.avg)} \u6E32\u67D3 ${num(br2.render?.avg)}
-\u754C\u9762 ${num(br2.hud?.avg)} \u97F3\u9891 ${num(br2.audio?.avg)}` : "";
+      const c = Math.round(n.host.getFps()), pg2 = n.host.getPing ? n.host.getPing() : null, txt = pg2 === null ? `${c} FPS` : pg2 < 0 ? `${c} FPS \xB7 \u91CD\u8FDE\u4E2D` : `${c} FPS \xB7 ${Math.max(1, Math.round(pg2))}ms`, br2 = n.host.getPerf ? n.host.getPerf() : null, num = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 ? v.toFixed(1) : "--", tri = br2 && br2.triangles > 0 ? br2.triangles >= 1e3 ? `${Math.round(br2.triangles / 1e3)}k` : `${br2.triangles | 0}` : "--", brTxt = br2 ? `
+\u6A21\u62DF ${num(br2.sim)} \u6E32\u67D3 ${num(br2.render)} \u754C\u9762 ${num(br2.hud)}
+\u5E27 ${num(br2.interval)} \u5DEE ${num(br2.worst)} \u7ED8 ${br2.drawCalls | 0} \u9762 ${tri}` + (br2.mod > 0 ? `
+\u9884 ${num(br2.preMs)} ${br2.modName || "\u6A21\u5757"} ${num(br2.mod)}` + (br2.gpuMs > 0 ? ` GPU ${num(br2.gpuMs)}` : "") : "") : "";
       a(txt + brTxt), i(c < 28 || pg2 !== null && (pg2 < 0 || pg2 >= 160)), s(c >= 28 && c < 50 || pg2 !== null && pg2 >= 80 && pg2 < 160);
     }
   };
@@ -109224,7 +109237,19 @@ async function Uq(n, t, e, s) {
       updateSettings: n.updateSettings,
       getFps: () => o.fps,
       // 帧耗时分解，配合「显示帧率」开关一起看：哪一项大就是哪一项在拖
-      getPerf: () => o.snapshot(),
+      getPerf: () => {
+        const st2 = d?.getStats?.();
+        return {
+          ...o.recentSnapshot(),
+          drawCalls: st2?.drawCalls ?? 0,
+          triangles: st2?.triangles ?? 0,
+          preMs: st2?.preMs ?? 0,
+          mod: st2?.mod ?? 0,
+          modName: st2?.modName ?? "",
+          fowMs: st2?.fowMs ?? 0,
+          gpuMs: st2?.gpu?.total ?? 0
+        };
+      },
       getPing: () => mp2 ? mp2.getPing() : null,
       audio: a,
       portrait: n.portrait,
@@ -109491,8 +109516,28 @@ var y0 = class _y0 {
   constructor(t = 240) {
     this.sim = new hl(t), this.render = new hl(t), this.hud = new hl(t), this.audio = new hl(t), this.work = new hl(t), this.interval = new hl(t), this.steps = new hl(t);
   }
+  // 最近一小段的滚动累计：诊断条要显示「此刻」的分项，而不是整局平均
+  recent = { n: 0, sim: 0, render: 0, hud: 0, audio: 0, interval: 0, worst: 0 };
   frame(t, e, s, i, a, o, r) {
     this.frames++, this.sim.push(t), this.render.push(e), this.hud.push(s), this.audio.push(i), this.work.push(a), this.steps.push(r), o > 0 && this.interval.push(o);
+    const R = this.recent;
+    R.n += 1, R.sim += t, R.render += e, R.hud += s, R.audio += i;
+    if (o > 0) R.interval += o, o > R.worst && (R.worst = o);
+  }
+  recentSnapshot() {
+    const R = this.recent, n = Math.max(1, R.n), per = R.interval / n;
+    const out = {
+      frames: R.n,
+      fps: per > 0 ? 1e3 / per : 0,
+      interval: per,
+      worst: R.worst,
+      sim: R.sim / n,
+      render: R.render / n,
+      hud: R.hud / n,
+      audio: R.audio / n
+    };
+    this.recent = { n: 0, sim: 0, render: 0, hud: 0, audio: 0, interval: 0, worst: 0 };
+    return out;
   }
   get fps() {
     const t = this.interval.avg;

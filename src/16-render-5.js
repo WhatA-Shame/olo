@@ -1486,7 +1486,8 @@ function qM(n, t, e) {
     },
     P = (L, B, G, q) => {
       if (S || g) return;
-      const et = Math.min(Math.max(G, 0), 0.1);
+      const et = Math.min(Math.max(G, 0), 0.1),
+        segT0 = performance.now();
       (q && !p && ((l.state = L), (l.alpha = B), (l.playerTeam = r(L)), (l.fullVision = fv(L)), y(L, B), A()),
         (l.state = L),
         (l.alpha = B),
@@ -1499,8 +1500,20 @@ function qM(n, t, e) {
         w(L, B),
         E(L),
         s.fow.update(L, l.playerTeam, et, l.fullVision),
-        s.updateCamera(et));
-      for (const ct of u) ct.update(l);
+        s.updateCamera(et),
+        (s.stats.preMs = performance.now() - segT0));
+      // 诊断：逐模块计时。卡的时候能直接看出是哪个渲染模块在吃帧，
+      // 不用再靠猜——「预」是单位/地形/视野预更新，后面是各模块自己。
+      let modMs = 0,
+        modName = "",
+        modWorst = 0;
+      for (const ct of u) {
+        const m0 = performance.now();
+        ct.update(l);
+        const md = performance.now() - m0;
+        (modMs += md), md > modWorst && ((modWorst = md), (modName = ct.name || ""));
+      }
+      ((s.stats.mod = modMs), (s.stats.modName = modName), (s.stats.modWorst = modWorst));
       s.render(et, q);
     };
   return {

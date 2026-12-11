@@ -1139,9 +1139,20 @@ function o$(n) {
         txt = pg === null ? `${c} FPS` : pg < 0 ? `${c} FPS · 重连中` : `${c} FPS · ${Math.max(1, Math.round(pg))}ms`,
         // 分项耗时：排查「到底卡在哪」用，没有采样出口就只显示帧率
         br = n.host.getPerf ? n.host.getPerf() : null,
-        num = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "--"),
+        num = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v.toFixed(1) : "--"),
+        tri =
+          br && br.triangles > 0
+            ? br.triangles >= 1e3
+              ? `${Math.round(br.triangles / 1e3)}k`
+              : `${br.triangles | 0}`
+            : "--",
         brTxt = br
-          ? `\n模拟 ${num(br.sim?.avg)} 渲染 ${num(br.render?.avg)}\n界面 ${num(br.hud?.avg)} 音频 ${num(br.audio?.avg)}`
+          ? `\n模拟 ${num(br.sim)} 渲染 ${num(br.render)} 界面 ${num(br.hud)}` +
+            `\n帧 ${num(br.interval)} 差 ${num(br.worst)} 绘 ${br.drawCalls | 0} 面 ${tri}` +
+            (br.mod > 0
+              ? `\n预 ${num(br.preMs)} ${br.modName || "模块"} ${num(br.mod)}` +
+                (br.gpuMs > 0 ? ` GPU ${num(br.gpuMs)}` : "")
+              : "")
           : "";
       (a(txt + brTxt), i(c < 28 || (pg !== null && (pg < 0 || pg >= 160))), s((c >= 28 && c < 50) || (pg !== null && pg >= 80 && pg < 160)));
     },

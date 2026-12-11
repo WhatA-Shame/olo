@@ -2274,6 +2274,7 @@ class FowMap {
   texture;
   lastVer = -1;
   lastTeam = -1;
+  upAcc = 1;
   initialized = !1;
   constructor() {
     const n = this.size,
@@ -2374,12 +2375,18 @@ class FowMap {
         }
       }
     }
-    if (dirty) this.texture.needsUpdate = !0;
+    if (dirty) {
+      // 视野纹理不必每帧重传：移动时它每帧都在变，128×128 的全量上传会让移动端
+      // 每帧多做一次隐式同步。20Hz 传一次，插值本身已经把过渡抹平了。
+      this.upAcc += dt > 0 ? dt : 1 / 60;
+      if (this.upAcc >= 0.048) ((this.upAcc = 0), (this.texture.needsUpdate = !0));
+    } else this.upAcc = 1;
   }
   reset() {
     this.lastVer = -1;
     this.lastTeam = -1;
     this.initialized = !1;
+    this.upAcc = 1;
   }
   bind(on) {
     nbFow(on ? this.texture : null);
