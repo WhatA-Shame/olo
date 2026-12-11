@@ -15,6 +15,20 @@ olo（原星陨战纪 Starfall）—— 网页 5v5 MOBA（Three.js + WebAudio，
 - 她那边的 `docs/voice.zip`、`metadata.json` 是重复/产物，不收。
 - 收完跑 `node tools/build.mjs` + 一张 `chrome --headless --screenshot` 主界面即可，别循环测。
 
+## 手机端适配（12-11，改动最易回退）
+- 主菜单 `.sf-home` 是 5 行网格（Logo/菜单/留白/快捷键/页脚），**Logo 行必须 `minmax(min-content, …)`**，
+  否则窄屏会被压到 0 再被 `align-self:end` 顶出屏幕外裁掉。
+- 副按钮 `.sf-home__side` 是两列网格，`.sf-home__row` 用 `display:contents` 只作分组标记；
+  社区插件（`modular/index.html`）往 side 末尾 append「留言板」凑满 3 行 2 列。
+  **改列数/结构要同时改壳里的 `.has-gb` 选择器。**
+- 主题在 `src/53-ui-kit.js` 是亮色白瓷（`--sf-c-text` 等全变深色），压在星空背景上的文字
+  （`sf-logo__tag`/`sf-home__guide`/`sf-home__foot`/`sf-home__stats`）必须显式写浅色。
+- 桌面双栏（`min-width:901px and min-height:521px`）菜单是白卡片，卡片内副按钮只能两列。
+- 断点：主菜单 `max-height:480+landscape` / `portrait` / `portrait+max-height:700`；
+  联机 `max-width:680`；自定义 `max-width:620`。新界面一律 `flex-wrap` 兜底，别再靠固定列宽。
+- 验证用 `.herocheck/probe3.html?w=&h=`、`probe5.html?click=xx`（自动列溢出元素）；
+  截图 `--virtual-time-budget>=10000`，否则入场动画没跑完会误判成「半透明/丢字」。
+
 ## 英雄系统（12-07 起的架子）
 - 新英雄只写 `src/heroes/<id>.js`，在 `heroes/index.js` 加一行 import。`registerHero(spec)` 一把挂完
   数值/技能/特效/音效/图标/出装/界面/AI，并自动 `kr.push(id)`（名单、选将、图鉴都自动多一个）。
