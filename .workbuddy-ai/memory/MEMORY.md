@@ -29,6 +29,12 @@ olo（原星陨战纪 Starfall）—— 网页 5v5 MOBA（Three.js + WebAudio，
 - 联机走 `ws://<host>/ws/mp` + `/api/mp/profile`，只有 `node server.js` 有；python 静态服务下
   会一直重连。**跑联机要 `npm i`（ws / express），仓库里没装 node_modules**。
 - 迷幻菇 id 是 `psychedelic_mushroom`，效果走 `screenFx.setWarpStacks(0..30)`（15 层≈一朵峰值）。
+- **确定性帧同步**：服务端 30Hz 定帧（`TICK_HZ=30`/`LOCKSTEP_STEP=1`），客户端
+  `LockstepLoop`（44-data-4.js:9589）按确认帧推进、无预测。`match:history` 存全量帧，
+  重连要全量重放（world 重建），**丢帧必 desync**，想只推最近 N 帧得先有世界快照。
+- 慢加载：齐了才开，否则 12 秒强开（`LOAD_TIMEOUT_MS`）；超时强开时未加载的在线玩家
+  由 AI 接管、加载完交还（`autoBotPeers`）；掉线 6 秒宽限后 AI 接管。
+- 容量瓶颈是出口带宽：满房 10 人典型 0.78 Mbps、最坏 1.58 Mbps，5 Mbps 出口 ≈ 3–5 房。
 - **账号**：主站 `GET /api/user/profile` + `Authorization: Bearer <localStorage['token']>`，
   返回 `{success,user:{id,display_name,avatar_url,...}}`；没有 `/api/auth/profile`。
   登录页 `/login?redirect=` 只认以单个 `/` 开头的站内路径。站点自称「牛蘑网」。
