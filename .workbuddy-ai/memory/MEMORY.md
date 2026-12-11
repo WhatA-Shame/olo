@@ -29,6 +29,9 @@ olo（原星陨战纪 Starfall）—— 网页 5v5 MOBA（Three.js + WebAudio，
 - 联机走 `ws://<host>/ws/mp` + `/api/mp/profile`，只有 `node server.js` 有；python 静态服务下
   会一直重连。**跑联机要 `npm i`（ws / express），仓库里没装 node_modules**。
 - 迷幻菇 id 是 `psychedelic_mushroom`，效果走 `screenFx.setWarpStacks(0..30)`（15 层≈一朵峰值）。
+- **账号**：主站 `GET /api/user/profile` + `Authorization: Bearer <localStorage['token']>`，
+  返回 `{success,user:{id,display_name,avatar_url,...}}`；没有 `/api/auth/profile`。
+  登录页 `/login?redirect=` 只认以单个 `/` 开头的站内路径。站点自称「牛蘑网」。
 
 ## 部署（12-11 起）
 - 线上：**https://whatashame.cn/ec/games/olo/**，服务器 `root@whatashame.cn`（101.35.23.221，

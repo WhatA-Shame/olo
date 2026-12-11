@@ -10,6 +10,9 @@ const DISCONNECT_BOT_GRACE_MS = 6000;
 const EMPTY_ROOM_TTL_MS = 30000;
 const MAX_CHAT_HISTORY = 60;
 const MAX_ROOMS = 200;
+// 单局帧数硬上限（60 分钟）：history 会一直累积到对局结束才释放，
+// 不设上限的话被挂机的超长对局会一直吃内存。
+const MAX_MATCH_TURNS = 60 * 60 * TICK_HZ;
 
 const DEFAULT_BLUE_HEROES = ['chijin', 'yeque', 'xingli', 'fengling', 'xuesong'];
 const DEFAULT_RED_HEROES = ['dungbeetle', 'skeleton', 'doll', 'scallion', 'panyue'];
@@ -534,7 +537,9 @@ export function attachMultiplayerServer(app, httpServer) {
     pushRoomState(room);
   }
 
-  function startLockstepLoop(room) {
+  // autoBot=true 表示是被 12 秒超时强开的：这时还没上报加载完成的在线玩家
+  // 会先由 AI 接管，等他加载完再交还控制（见 match:loaded）。
+  function startLockstepLoop(room, autoBot = false) {
     const match = room.match;
     if (!match || match.started) return;
     match.started = true;
@@ -543,6 +548,16 @@ export function attachMultiplayerServer(app, httpServer) {
       match.loadTimer = null;
     }
     room.status = 'playing';
+    if (autoBot) {
+      for (const pid of match.humanPeerIds) {
+        if (match.loadedPeers.has(pid)) continue;
+        const m = room.members.get(pid);
+        if (!m || !m.online) continue; // 掉线的人走 6 秒宽限期那套
+        match.autoBotPeers.add(pid);
+        match.pendingCmds.push([pid, { type: 'botTakeover', enabled: true }]);
+        addSystemChat(room, `${m.name} 加载较慢，先由 AI 接管`);
+      }
+    }
     broadcastRoom(room, { type: 'match:begin', matchId: match.matchId });
 
     let nextDue = performance.now();
@@ -553,6 +568,11 @@ export function attachMultiplayerServer(app, httpServer) {
       const turn = { t: match.turnIndex++, cmds };
       match.history.push(turn);
       broadcastRoom(room, { type: 'match:turn', t: turn.t, cmds: turn.cmds });
+      if (match.turnIndex > MAX_MATCH_TURNS) {
+        addSystemChat(room, '对局超过时长上限，已自动结束');
+        finishMatch(room, null);
+        return;
+      }
       nextDue += TURN_MS;
       const now = performance.now();
       if (nextDue < now - TURN_MS * 3) nextDue = now;
@@ -1033,6 +1053,7 @@ export function attachMultiplayerServer(app, httpServer) {
             lineup,
             humanPeerIds,
             loadedPeers: new Set(),
+            autoBotPeers: new Set(),
             started: false,
             turnIndex: 0,
             pendingCmds: [],
@@ -1042,7 +1063,7 @@ export function attachMultiplayerServer(app, httpServer) {
             disconnectTimers: new Map(),
           };
 
-          room.match.loadTimer = setTimeout(() => startLockstepLoop(room), LOAD_TIMEOUT_MS);
+          room.match.loadTimer = setTimeout(() => startLockstepLoop(room, true), LOAD_TIMEOUT_MS);
           addSystemChat(room, '房主开启了联机对局，正在同步加载…');
           pushRoomState(room);
           broadcastRoom(room, {
@@ -1060,6 +1081,11 @@ export function attachMultiplayerServer(app, httpServer) {
           if (!room || !room.match) return;
           if (msg.matchId && msg.matchId !== room.match.matchId) return;
           room.match.loadedPeers.add(peer.peerId);
+          // 超时强开时被 AI 接管的，加载完立刻把操作权交还
+          if (room.match.autoBotPeers.delete(peer.peerId)) {
+            room.match.pendingCmds.push([peer.peerId, { type: 'botTakeover', enabled: false }]);
+            addSystemChat(room, `${peer.name} 加载完成，已交还操作权`);
+          }
           const onlinePeers = [...room.members.values()].filter((m) => m.online);
           const loadedCount = onlinePeers.filter((m) => room.match.loadedPeers.has(m.peerId)).length;
           broadcastRoom(room, {

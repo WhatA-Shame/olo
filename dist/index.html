@@ -108650,6 +108650,7 @@ var LockstepLoop = class {
   }
   pushTurn(turn) {
     if (!turn || !Number.isInteger(turn.t) || turn.t < 0) return;
+    if (turn.t <= this.appliedTurn) return;
     if (!this.turns.has(turn.t)) {
       this.turns.set(turn.t, Array.isArray(turn.cmds) ? turn.cmds : []);
     }
@@ -108697,7 +108698,7 @@ var LockstepLoop = class {
       let steps = 0, simMs = 0, evAll = null, lastEvOffset = 0;
       if (backlog > 0) {
         const catchRate = backlog > 12 ? 12 : backlog > 5 ? 1.45 : backlog > 2 ? 1.12 : 1;
-        const maxStepsThisFrame = backlog > 12 ? 24 : backlog > 5 ? 4 : 2;
+        const maxStepsThisFrame = backlog > 600 ? 400 : backlog > 12 ? 24 : backlog > 5 ? 4 : 2;
         this.acc += dt2 * catchRate;
         let want = Math.floor(this.acc / this.stepDt + 1e-9);
         if (want < 1 && backlog >= 4) want = 1;

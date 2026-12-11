@@ -9628,6 +9628,8 @@ class LockstepLoop {
   }
   pushTurn(turn) {
     if (!turn || !Number.isInteger(turn.t) || turn.t < 0) return;
+    // 重连时服务端会把历史帧再推一遍，已经应用过的直接丢掉，别在 map 里越堆越多
+    if (turn.t <= this.appliedTurn) return;
     if (!this.turns.has(turn.t)) {
       this.turns.set(turn.t, Array.isArray(turn.cmds) ? turn.cmds : []);
     }
@@ -9682,10 +9684,13 @@ class LockstepLoop {
         lastEvOffset = 0;
 
       if (backlog > 0) {
-        // 平滑自适应追帧：轻微抖动 1.12x 柔顺追平，明显落后 1.45x，断线重连时每帧快进最多 24 tick
+        // 平滑自适应追帧：轻微抖动 1.12x 柔顺追平，明显落后 1.45x。
+        // 断线重连要补的可能是几千帧，24 tick/帧 得跑十几秒，所以欠账特别多时放开到
+        // 400 tick/帧（真正兜底的是下面每帧 80ms 的模拟预算），重连大约 2~3 秒追平。
         const catchRate =
           backlog > 12 ? 12 : backlog > 5 ? 1.45 : backlog > 2 ? 1.12 : 1;
-        const maxStepsThisFrame = backlog > 12 ? 24 : backlog > 5 ? 4 : 2;
+        const maxStepsThisFrame =
+          backlog > 600 ? 400 : backlog > 12 ? 24 : backlog > 5 ? 4 : 2;
         this.acc += dt * catchRate;
         let want = Math.floor(this.acc / this.stepDt + 1e-9);
         if (want < 1 && backlog >= 4) want = 1;
