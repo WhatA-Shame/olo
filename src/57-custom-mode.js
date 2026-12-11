@@ -431,6 +431,32 @@ const CUSTOM_CSS = Jn(`
   .sf-cm__slot { grid-template-columns: 34u minmax(100u, 1fr) auto auto auto auto; gap: 5u; }
   .sf-bp__stage { grid-template-columns: 176u minmax(0, 1fr) 176u; }
 }
+/* 手机竖屏：标题栏换行、英雄行折成两段，避免右侧按钮被甩出屏幕 */
+@media (max-width: 620px) {
+  .sf-cm__head, .sf-bp__head { flex-wrap: wrap; row-gap: 6u; gap: 8u; padding: 7u 10u; }
+  .sf-cm__title, .sf-bp__title { font-size: max(15px, 19u); letter-spacing: 0.08em; }
+  .sf-cm__sub { display: none; }
+  .sf-cm__presets { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; gap: 5u; }
+  .sf-cm__chip { height: max(26px, 28u); padding: 0 9u; }
+
+  .sf-cm__slot { display: flex; flex-wrap: wrap; align-items: center; gap: 6u 7u; padding: 8u 9u; }
+  .sf-cm__floor { flex: none; min-width: 26u; }
+  .sf-cm__hero-btn, .sf-cm__hero-bp { flex: 1 1 96u; min-width: 0; }
+  .sf-cm__hero-btn .sf-portrait { width: 30u; height: 30u; }
+  .sf-cm__role-tag, .sf-cm__diff, .sf-cm__ban-btn, .sf-cm__del { flex: none; }
+  .sf-cm__gold { flex: 0 0 auto; margin-left: auto; }
+
+  .sf-cm__team-head { flex-wrap: wrap; row-gap: 5u; }
+  .sf-cm__team-ops { margin-left: auto; }
+  .sf-cm__foot { flex-wrap: wrap; row-gap: 8u; }
+
+  /* 两队不再各自半屏滚动：整块由外层滚动，5 个位置一次看全 */
+  .sf-cm__teams { grid-auto-rows: min-content; align-content: start; }
+  .sf-cm__team { flex: none; }
+  .sf-cm__slots { flex: none; overflow: visible; }
+  .sf-cm__gold { margin-left: 0; }
+  .sf-cm__gold-in { width: 44u; }
+}
 `);
 
 function openHeroPickerModal(root, host, currentHeroId, onPick) {

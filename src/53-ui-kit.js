@@ -450,25 +450,27 @@ const CSS = `/* === ui-sf-3d-tactile === */
   background: #22d3ee;
 }
 
+/* 主界面这三处文字直接压在星空背景上（没有浅色卡片托底），
+   亮色主题的深色字在这里会糊成一片，统一改回浅色 + 深色投影。 */
 .sf-logo__tag {
   margin-top: calc(var(--sf-u) * 16);
-  color: #3b4973;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #dfe8ff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
 }
 
 .sf-home__guide {
-  color: #1d2647;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #eef3ff;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8);
 }
 
 .sf-home__guide small {
-  color: var(--sf-c-text-3);
+  color: rgba(214, 226, 252, 0.82);
 }
 
 .sf-home__guide-box {
-  background: #ffffff;
-  border: 1.5px solid rgba(79, 70, 229, 0.36);
-  box-shadow: inset 0 1px 3px rgba(30, 44, 96, 0.14);
+  background: rgba(8, 13, 31, 0.62);
+  border: 1.5px solid rgba(150, 178, 235, 0.72);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .sf-home__guide[aria-checked='true'] .sf-home__guide-box {
@@ -479,8 +481,8 @@ const CSS = `/* === ui-sf-3d-tactile === */
 }
 
 .sf-home__foot {
-  color: var(--sf-c-text-3);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: rgba(202, 216, 246, 0.72);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
 .sf-home__foot i {
@@ -3682,7 +3684,7 @@ const CSS = `/* === ui-sf-3d-tactile === */
 @media (min-width: 901px) and (min-height: 521px) {
   .sf-root .sf-home {
     grid-template-columns: minmax(0, 1.15fr) minmax(300px, calc(var(--sf-u) * 410));
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
     align-items: center;
     gap: calc(var(--sf-u) * 28);
     padding: calc(var(--sf-u) * 36) max(4vw, calc(var(--sf-u) * 56)) calc(var(--sf-u) * 24);
@@ -3717,14 +3719,26 @@ const CSS = `/* === ui-sf-3d-tactile === */
       0 0 0 1px rgba(45, 62, 128, 0.14),
       0 calc(var(--sf-u) * 14) calc(var(--sf-u) * 34) rgba(28, 36, 82, 0.14);
   }
+  /* 卡片内部只有两列副按钮：卡片最宽 410u，塞三列会把「地图编辑器」挤爆 */
+  .sf-root .sf-home .sf-home__menu,
+  .sf-root .sf-home .sf-home__menu.has-gb { width: 100%; }
+  .sf-root .sf-home .sf-home__side,
+  .sf-root .sf-home .sf-home__menu.has-gb .sf-home__side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--sf-u) * 10); }
+  .sf-root .sf-home .sf-home__menu.has-gb .sf-home__side .sf-btn { padding: 0 calc(var(--sf-u) * 12); letter-spacing: 0.04em; }
   .sf-root .sf-home__start .sf-btn--lg {
     --sf-btn-h: max(54px, calc(var(--sf-u) * 62));
     font-size: max(16px, calc(var(--sf-u) * 18));
   }
+  /* 桌面端新手引导在白卡片里，得换回深色字 */
+  .sf-root .sf-home__guide { color: #1d2647; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92); }
+  .sf-root .sf-home__guide small { color: #5a6a94; }
+  .sf-root .sf-home__guide-box { background: #ffffff; border-color: rgba(79, 70, 229, 0.36); box-shadow: inset 0 1px 3px rgba(30, 44, 96, 0.14); }
   .sf-root .sf-home__foot {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+  .sf-root .sf-home__stats { grid-column: 1 / -1; grid-row: 3; justify-self: center; }
+  .sf-root .sf-home__mobbar { grid-column: 1 / -1; grid-row: 4; }
 }
 
 /* 14.2 设置弹窗：加宽窗体并升级为 2×2 双栏分组卡片矩阵 */

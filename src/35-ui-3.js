@@ -1045,15 +1045,17 @@ const NH = jx(
   FH =
     '<svg viewBox="0 0 120 60" aria-hidden="true"><defs><linearGradient id="sfl-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe9"/><stop offset=".55" stop-color="#f3cf85"/><stop offset="1" stop-color="#a8742c"/></linearGradient><radialGradient id="sfl-b"><stop offset="0" stop-color="#ffe7ad" stop-opacity=".7"/><stop offset="1" stop-color="#ffe7ad" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="30" r="26" fill="url(#sfl-b)"/><ellipse cx="60" cy="31" rx="34" ry="9" transform="rotate(-14 60 31)" fill="none" stroke="#8fe9ff" stroke-width="1" opacity=".75"/><path d="M60 3Q62.600 27.400 87 30Q62.600 32.600 60 57Q57.400 32.600 33 30Q57.400 27.400 60 3Z" fill="url(#sfl-a)" stroke="#5a3e18" stroke-width=".8"/><path d="M60 17Q61.200 28.800 73 30Q61.200 31.200 60 43Q58.800 31.200 47 30Q58.800 28.800 60 17Z" fill="#fffdf2"/><circle cx="27.500" cy="38.800" r="2.200" fill="#c9f6ff"/><circle cx="93" cy="23" r="1.500" fill="#c9f6ff"/></svg>',
   UH = Jn(`
-.sf-home { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.5fr) auto minmax(0, 1fr) auto; justify-items: center; padding: max(16u, var(--sf-safe-t)) max(24u, var(--sf-safe-r)) max(12u, var(--sf-safe-b)) max(24u, var(--sf-safe-l)); }
+/* 五行：Logo / 菜单 / 弹性留白（访客统计胶囊落在这里）/ 快捷按钮 / 页脚。
+   第 1 行写 min-content 下限，Logo 再高也不会被顶出屏幕外（原来会被裁掉半截）。 */
+.sf-home { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, 1.5fr) auto minmax(0, 1fr) auto auto; justify-items: center; overflow: hidden auto; overscroll-behavior: contain; padding: max(16u, var(--sf-safe-t)) max(24u, var(--sf-safe-r)) max(12u, var(--sf-safe-b)) max(24u, var(--sf-safe-l)); }
 .sf-home__logo { grid-row: 1; align-self: end; display: flex; flex-direction: column; align-items: center; padding-bottom: 22u; }
 
 .sf-logo { position: relative; display: flex; flex-direction: column; align-items: center; isolation: isolate; }
-.sf-logo__emblem { width: max(84px, 132u); margin-bottom: -6u; animation: sf-drop-in 0.8s 0.05s var(--sf-ease-out) both; }
+.sf-logo__emblem { width: max(56px, min(132u, 18vh)); margin-bottom: -6u; animation: sf-drop-in 0.8s 0.05s var(--sf-ease-out) both; }
 .sf-logo__emblem svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 8u rgba(255, 214, 130, 0.7)); animation: sf-logo-breathe 3.6s ease-in-out infinite; }
 .sf-logo__name {
   position: relative; display: flex; margin: 0; font-weight: 900; line-height: 1.12; white-space: nowrap;
-  font-size: max(50px, min(124u, 19.5vw));
+  font-size: max(34px, min(124u, 19.5vw, 15vh));
   filter: drop-shadow(0 max(1px, 2u) 0 #6b4614) drop-shadow(0 max(2px, 5u) 0 rgba(24, 12, 0, 0.75)) drop-shadow(0 0 30u rgba(255, 200, 110, 0.32));
 }
 .sf-logo__name span {
@@ -1104,42 +1106,59 @@ const NH = jx(
 .sf-logo__sub i::after { content: ''; position: absolute; right: -3u; top: 50%; width: 6u; height: 6u; margin-top: -3u; transform: rotate(45deg); background: var(--sf-c-gold-200); box-shadow: 0 0 6u rgba(255, 214, 130, 0.8); }
 .sf-logo__tag { margin: 16u 0 0; font-size: var(--sf-fs-sm); letter-spacing: 0.34em; color: var(--sf-c-text-2); text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); animation: sf-rise-in 0.8s 1s var(--sf-ease-out) both; }
 
-.sf-home__menu { grid-row: 2; display: flex; flex-direction: column; align-items: stretch; gap: 12u; width: min(100%, max(260px, 330u)); animation: sf-rise-in 0.7s 1.05s var(--sf-ease-out) both; }
-.sf-home__side { display: flex; flex-direction: column; gap: 10u; }
-.sf-home__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12u; }
+.sf-home__menu { grid-row: 2; display: flex; flex-direction: column; align-items: stretch; gap: 12u; width: min(100%, max(300px, 440u)); animation: sf-rise-in 0.7s 1.05s var(--sf-ease-out) both; }
+/* 副按钮整体交给一个两列网格排版：.sf-home__row 只作分组标记（display:contents），
+   这样外部脚本插进来的「留言板」也能自动占一格，不会像以前那样留一个空洞。 */
+.sf-home__side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10u; }
+.sf-home__row { display: contents; }
 /* 「开始对战」+ 它下面的新手引导复选 */
 .sf-home__start { display: flex; flex-direction: column; align-items: stretch; gap: 7u; }
 .sf-home__guide {
   display: inline-flex; align-items: center; justify-content: center; gap: 7u; align-self: center; min-height: max(30px, 32u); margin: 0; padding: 2u 10u; border: 0; border-radius: 99px; background: none; cursor: pointer;
-  font: inherit; font-size: var(--sf-fs-sm); font-weight: 700; line-height: 1.2; color: var(--sf-c-text); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); white-space: nowrap;
+  font: inherit; font-size: max(13px, 14u); font-weight: 700; line-height: 1.2; color: var(--sf-c-text); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); white-space: nowrap;
 }
-.sf-home__guide small { font-size: var(--sf-fs-xs); font-weight: 500; color: var(--sf-c-text-3); }
+.sf-home__guide small { font-size: max(11.5px, 12u); font-weight: 500; color: var(--sf-c-text-2); }
 .sf-home__guide-box { flex: none; display: grid; place-items: center; width: max(17px, 19u); height: max(17px, 19u); border-radius: 4u; color: transparent; background: rgba(8, 13, 31, 0.7); box-shadow: inset 0 0 0 max(1.5px, 1.5u) rgba(150, 178, 235, 0.7); transition: background 0.12s linear, box-shadow 0.12s linear; }
 .sf-home__guide-box .sf-i { width: 82%; height: 82%; vertical-align: 0; }
 .sf-home__guide[aria-checked="true"] .sf-home__guide-box { color: #2b1a04; background: linear-gradient(180deg, #fff4d6, #e0b160); box-shadow: inset 0 0 0 1px #6b4614, 0 0 8u rgba(255, 214, 130, 0.6); }
 @media (hover: hover) { .sf-home__guide:hover { background: rgba(150, 178, 235, 0.12); } }
 .sf-home__guide:focus-visible { outline: 2px solid var(--sf-c-cyan-300); outline-offset: 2px; }
 .sf-home__guide:active { transform: scale(0.97); }
-.sf-home__foot { grid-row: 4; display: flex; align-items: center; justify-content: center; gap: 10u; margin: 0; font-size: var(--sf-fs-xs); letter-spacing: 0.14em; color: var(--sf-c-text-3); text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); animation: sf-fade-in 1s 1.4s linear both; }
+.sf-home__foot { grid-row: 5; display: flex; align-items: center; justify-content: center; gap: 10u; margin: 0; font-size: var(--sf-fs-xs); letter-spacing: 0.14em; color: var(--sf-c-text-3); text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); animation: sf-fade-in 1s 1.4s linear both; }
 .sf-home__foot i { width: 3px; height: 3px; border-radius: 50%; background: var(--sf-c-text-4); }
 
-/* 矮屏（横屏手机）：Logo 收紧一些，按钮排成一行 */
+/* 矮屏（手机横放）：Logo 收紧，菜单横向铺开成「三主 + 三小」两排 */
 @media (max-height: 480px) and (orientation: landscape) {
-  .sf-home { grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 0.5fr) auto; }
-  .sf-home__logo { padding-bottom: 14u; }
-  .sf-logo__name { font-size: max(46px, min(104u, 19.5vw)); }
-  .sf-logo__emblem { width: max(64px, 96u); }
-  .sf-logo__tag { margin-top: 10u; }
-  .sf-home__menu { flex-direction: row; align-items: flex-start; width: min(100%, max(520px, 700u)); }
-  .sf-home__start { flex: 1.25; gap: 3u; }
-  .sf-home__guide { min-height: max(26px, 28u); }
-  .sf-home__side { flex: 1.9; gap: 8u; }
+  .sf-home { grid-template-rows: minmax(min-content, auto) auto minmax(0, 1fr) auto auto; row-gap: 4u; }
+  .sf-home__logo { padding-bottom: 0; }
+  .sf-logo__name { font-size: max(30px, min(104u, 19.5vw, 12vh)); }
+  .sf-logo__emblem { width: max(40px, min(96u, 12vh)); }
+  .sf-logo__sub { gap: 10u; margin-top: 2u; height: 20u; }
+  .sf-logo__sub b { font-size: max(12px, 22u); letter-spacing: 0.5em; margin-right: -0.5em; }
+  .sf-logo__tag { margin-top: 4u; }
+  .sf-home__menu { width: min(100%, 780px); gap: 6u; }
+  .sf-home__start { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8u; }
+  .sf-home__start .sf-btn--lg { --sf-btn-h: max(38px, 42u); font-size: max(14px, 18u); letter-spacing: 0.14em; padding: 0 10u; }
+  .sf-home__start .sf-home__guide { grid-column: 1 / -1; justify-self: center; min-height: max(22px, 24u); }
+  .sf-home__side { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8u; }
+  .sf-home__side .sf-btn { --sf-btn-h: max(32px, 34u); font-size: max(12px, 14u); letter-spacing: 0.05em; padding: 0 8u; }
+  .sf-home__foot { flex-direction: row; }
 }
 @media (orientation: portrait) {
-  .sf-home { grid-template-rows: minmax(0, 1.25fr) auto minmax(0, 1fr) auto; }
+  .sf-home { grid-template-rows: minmax(min-content, 1.25fr) auto minmax(0, 1fr) auto auto; }
   .sf-logo__tag { letter-spacing: 0.2em; }
   .sf-home__foot { flex-direction: column; gap: 3u; }
   .sf-home__foot i { display: none; }
+}
+/* 小竖屏（iPhone SE 一档）：整体收紧，保证页脚不会被挤出屏幕 */
+@media (orientation: portrait) and (max-height: 700px) {
+  .sf-logo__name { font-size: max(30px, min(19.5vw, 9vh)); }
+  .sf-logo__emblem { width: max(48px, min(132u, 12vh)); }
+  .sf-home__logo { padding-bottom: 14u; }
+  .sf-home__menu { gap: 9u; }
+  .sf-home__start .sf-btn--lg { --sf-btn-h: max(42px, 52u); }
+  .sf-home__guide { min-height: max(26px, 28u); }
+  .sf-home__side .sf-btn { --sf-btn-h: max(36px, 40u); }
 }
 `),
   OH = `.sf-logo__streak::after { background-image: ${NH}; }`;
@@ -1228,7 +1247,8 @@ function BH(n) {
       "div",
       "sf-screen sf-home",
       z("div", "sf-home__logo", s),
-      z("nav", "sf-home__menu", z("div", "sf-home__start", i, mpBtn, customBtn, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, mapEdBtn), z("div", "sf-home__row", studioBtn, r), z("div", "sf-home__row", l)), mobBar),
+      z("nav", "sf-home__menu", z("div", "sf-home__start", i, mpBtn, customBtn, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, mapEdBtn), z("div", "sf-home__row", studioBtn, r), z("div", "sf-home__row", l))),
+      mobBar,
       z(
         "p",
         "sf-home__foot",

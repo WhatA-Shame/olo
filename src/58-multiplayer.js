@@ -353,6 +353,12 @@ const MP_CSS = Jn(`
 }
 @media (max-width: 680px) {
   .sf-mp__room-grid { grid-template-columns: 1fr; }
+  /* 顶栏：窄屏允许换行，账号胶囊整块落到第二行右对齐，绝不甩出屏幕 */
+  .sf-mp__head { flex-wrap: wrap; row-gap: 5u; gap: 6u; padding: 6u 10u; }
+  .sf-mp__title { font-size: max(14px, 18u); letter-spacing: 0.04em; }
+  .sf-mp__spacer { display: none; }
+  .sf-mp__profile { margin-left: auto; min-width: 0; }
+  .sf-mp__pname { max-width: 76u; }
 }
 `);
 

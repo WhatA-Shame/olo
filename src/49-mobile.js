@@ -19,6 +19,7 @@ const TOUCH_SCALE_MAP = {
 const MOBILE_CSS = Jn(`
 /* ── 首页移动端快捷栏（全屏横屏 / 安装到桌面） ── */
 .sf-home__mobbar {
+  grid-row: 4; align-self: center;
   display: flex; align-items: center; justify-content: center; gap: 8u; margin-top: 2u; flex-wrap: wrap;
 }
 .sf-home__mobbtn {
@@ -30,17 +31,19 @@ const MOBILE_CSS = Jn(`
   transition: filter 0.15s linear, transform 0.1s ease-out, box-shadow 0.15s linear;
 }
 .sf-home__mobbtn.is-pwa {
-  color: var(--sf-c-gold-100); background: rgba(56, 42, 16, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(243, 207, 133, 0.52), 0 4u 12u rgba(0, 0, 0, 0.35);
+  color: #92400e; background: linear-gradient(180deg, #fffaf0, #fdecc8);
+  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.45), 0 4u 12u rgba(28, 36, 78, 0.18);
 }
 .sf-home__mobbtn .sf-i { width: 1.2em; height: 1.2em; }
+/* hidden 属性会被上面的 display:inline-flex 顶掉，得显式关掉（否则不支持安装的浏览器上留一个空壳按钮） */
+.sf-home__mobbtn[hidden] { display: none; }
 .sf-home__mobbtn:active { transform: scale(0.96); }
 @media (hover: hover) {
   .sf-home__mobbtn:hover { filter: brightness(1.16); }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  .sf-home__mobbar { flex-basis: 100%; margin-top: 0; gap: 6u; }
-  .sf-home__mobbtn { min-height: 28px; padding: 0 10u; }
+  .sf-home__mobbar { margin-top: 0; gap: 6u; }
+  .sf-home__mobbtn { min-height: 26px; padding: 0 10u; }
 }
 
 /* ── 竖屏转横屏引导浮层（不锁死，可一键全屏或继续竖屏） ── */
