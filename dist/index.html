@@ -115262,7 +115262,10 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
   }
 }
 
-@media (orientation: portrait), (max-width: 820px) {
+/* \u7AD6\u5C4F\u3001\u6216\u7A97\u53E3\u771F\u7684\u5F88\u7A84\u65F6\u624D\u5806\u53E0\u3002
+   \u539F\u6765\u5199\u7684\u662F (max-width: 820px)\uFF0C\u6A2A\u5C4F\u624B\u673A\uFF08568~812 \u5BBD\uFF09\u5168\u88AB\u8BEF\u4F24\uFF0C
+   \u7ED3\u679C\u6A2A\u5C4F\u62FF\u5230\u4E86\u7AD6\u5C4F\u6392\u7248\u2014\u2014\u64CD\u4F5C\u8BF4\u660E\u7684\u5DE6\u4FA7\u5BFC\u822A\u88AB\u9876\u5230\u4E0A\u9762\uFF0C\u6B63\u6587\u88AB\u6324\u6241\u3002 */
+@media (orientation: portrait), (max-width: 540px) {
   .sf-root .sf-guide__lead,
   .sf-root .sf-guide__hint {
     display: none;
@@ -115340,7 +115343,10 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
 
 .sf-root .sf-loading__head {
   width: 100%;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--sf-u) * 4);
 }
 
 .sf-root .sf-loading__head-bar {
@@ -115813,14 +115819,38 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
   opacity: 0;
 }
 
-/* 3D \u74F7\u91C9\u8FDB\u5EA6\u6761\u5BB9\u5668 */
+/* 3D \u74F7\u91C9\u8FDB\u5EA6\u6761\u5BB9\u5668
+   \u5B9E\u9645 DOM \u987A\u5E8F\u662F\u300C\u8BF4\u660E / \u767E\u5206\u6BD4 / \u8FDB\u5EA6\u6761\u300D\uFF0C\u6240\u4EE5\u7528\u7F51\u683C\u663E\u5F0F\u6446\u4F4D\uFF1A
+   \u8FDB\u5EA6\u6761\u5360\u6EE1\u7B2C\u4E00\u884C\uFF0C\u8BF4\u660E\u5DE6\u3001\u767E\u5206\u6BD4\u53F3\uFF0C\u843D\u5728\u7B2C\u4E8C\u884C\u3002
+   \u4E4B\u524D\u662F flex-direction: column\uFF0C\u4E09\u6837\u4E1C\u897F\u7AD6\u7740\u5806\u5728\u5DE6\u8FB9\uFF0C\u6A2A\u5C4F\u65F6\u767D\u5403\u4E00\u6574\u884C\u9AD8\u5EA6\u3002 */
 .sf-root .sf-loading__bar {
   width: min(100%, calc(var(--sf-u) * 920));
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--sf-u) * 8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: calc(var(--sf-u) * 6) calc(var(--sf-u) * 12);
   padding: calc(var(--sf-u) * 12) calc(var(--sf-u) * 16);
   border-radius: calc(var(--sf-u) * 12);
+}
+
+.sf-root .sf-loading__bar > .sf-progress {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.sf-root .sf-loading__label {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-root .sf-loading__pct {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
 }
 
 .sf-root .sf-loading__bar-top {
@@ -115964,9 +115994,37 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
     padding: calc(var(--sf-u) * 8) calc(var(--sf-u) * 12);
     gap: calc(var(--sf-u) * 5);
   }
+  /* \u6A2A\u5C4F\u5361\u7247\u53EA\u6709 70~80px \u5BBD\uFF0C16u \u7684\u540D\u5B57\u5B57\u53F7\u653E\u4E0D\u4E0B\u4E94\u4E2A\u5B57\uFF08\u5DE8\u9CB8\u795E\u9F9F / \u7535\u5149\u6D41\u8424 /
+     \u8F6E\u6ED1\u5927\u4ED9\u2026\uFF09\uFF0C\u5168\u88AB\u7701\u7565\u53F7\u5403\u6389\u3002\u7F29\u4E00\u53F7\u5B57 + \u53BB\u6389\u5B57\u8DDD\uFF0C\u4E94\u4E2A\u5B57\u6B63\u597D\u585E\u6EE1\u3002 */
+  .sf-root .sf-lcard__name {
+    font-size: max(11px, calc(var(--sf-u) * 12.5));
+    letter-spacing: 0.01em;
+    margin-right: 0;
+  }
+  .sf-root .sf-lcard__info {
+    gap: calc(var(--sf-u) * 1.5);
+    padding-bottom: calc(var(--sf-u) * 4);
+  }
 }
 
-@media (orientation: portrait), (max-width: 820px) {
+/* \u66F4\u7A84\u7684\u6A2A\u5C4F\uFF08667\xD7375 / 568\xD7320 \u8FD9\u7C7B\uFF09\uFF1A\u5361\u7247\u53EA\u5269 50px \u5BBD\uFF0C\u4E94\u4E2A\u5B57\u518D\u600E\u4E48\u7F29\u4E5F\u653E\u4E0D\u4E0B\u4E00\u884C\u3002
+   \u6539\u6210\u4E24\u884C\u663E\u793A\uFF0C\u5B81\u53EF\u77EE\u4E00\u70B9\u4E5F\u4E0D\u8981\u7528\u7701\u7565\u53F7\u628A\u540D\u5B57\u780D\u6210\u300C\u5FC3\u72E0\u2026\u300D\u3002 */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 760px) {
+  .sf-root .sf-lcard__name {
+    font-size: max(10.5px, calc(var(--sf-u) * 11.5));
+    line-height: 1.06;
+    white-space: normal;
+    word-break: break-all;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* \u7AD6\u5C4F\u624D\u628A\u53CC\u65B9\u9635\u5BB9\u6539\u6210\u4E0A\u4E0B\u5806\u53E0\u3002
+   \u6CE8\u610F\uFF1A\u8FD9\u91CC\u4EE5\u524D\u8FD8\u6709\u4E00\u6761 (max-width: 820px)\uFF0C\u672C\u610F\u662F\u300C\u7A84\u7A97\u53E3\u4E5F\u5806\u53E0\u300D\uFF0C
+   \u7ED3\u679C\u628A\u6A2A\u5C4F\u624B\u673A\uFF08568~812 \u5BBD\uFF09\u4E5F\u4E00\u8D77\u5339\u914D\u4E86\u2014\u2014\u6A2A\u5C4F\u53CD\u800C\u53D8\u6210\u7AD6\u5C4F\u6392\u7248\uFF0C
+   \u6574\u5757\u6491\u51FA\u5C4F\u5E55\u3002\u6A2A\u5C4F\u4E00\u5F8B\u8D70\u5DE6\u53F3\u5BF9\u9635\u3002 */
+@media (orientation: portrait), (max-width: 540px) {
   .sf-root .sf-loading__head-bar {
     grid-template-columns: auto minmax(0, 1fr);
   }

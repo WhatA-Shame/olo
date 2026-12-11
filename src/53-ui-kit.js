@@ -5182,7 +5182,10 @@ const CSS = `/* === ui-sf-3d-tactile === */
   }
 }
 
-@media (orientation: portrait), (max-width: 820px) {
+/* 竖屏、或窗口真的很窄时才堆叠。
+   原来写的是 (max-width: 820px)，横屏手机（568~812 宽）全被误伤，
+   结果横屏拿到了竖屏排版——操作说明的左侧导航被顶到上面，正文被挤扁。 */
+@media (orientation: portrait), (max-width: 540px) {
   .sf-root .sf-guide__lead,
   .sf-root .sf-guide__hint {
     display: none;
@@ -5260,7 +5263,10 @@ const CSS = `/* === ui-sf-3d-tactile === */
 
 .sf-root .sf-loading__head {
   width: 100%;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--sf-u) * 4);
 }
 
 .sf-root .sf-loading__head-bar {
@@ -5733,14 +5739,38 @@ const CSS = `/* === ui-sf-3d-tactile === */
   opacity: 0;
 }
 
-/* 3D 瓷釉进度条容器 */
+/* 3D 瓷釉进度条容器
+   实际 DOM 顺序是「说明 / 百分比 / 进度条」，所以用网格显式摆位：
+   进度条占满第一行，说明左、百分比右，落在第二行。
+   之前是 flex-direction: column，三样东西竖着堆在左边，横屏时白吃一整行高度。 */
 .sf-root .sf-loading__bar {
   width: min(100%, calc(var(--sf-u) * 920));
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--sf-u) * 8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: calc(var(--sf-u) * 6) calc(var(--sf-u) * 12);
   padding: calc(var(--sf-u) * 12) calc(var(--sf-u) * 16);
   border-radius: calc(var(--sf-u) * 12);
+}
+
+.sf-root .sf-loading__bar > .sf-progress {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.sf-root .sf-loading__label {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-root .sf-loading__pct {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
 }
 
 .sf-root .sf-loading__bar-top {
@@ -5884,9 +5914,37 @@ const CSS = `/* === ui-sf-3d-tactile === */
     padding: calc(var(--sf-u) * 8) calc(var(--sf-u) * 12);
     gap: calc(var(--sf-u) * 5);
   }
+  /* 横屏卡片只有 70~80px 宽，16u 的名字字号放不下五个字（巨鲸神龟 / 电光流萤 /
+     轮滑大仙…），全被省略号吃掉。缩一号字 + 去掉字距，五个字正好塞满。 */
+  .sf-root .sf-lcard__name {
+    font-size: max(11px, calc(var(--sf-u) * 12.5));
+    letter-spacing: 0.01em;
+    margin-right: 0;
+  }
+  .sf-root .sf-lcard__info {
+    gap: calc(var(--sf-u) * 1.5);
+    padding-bottom: calc(var(--sf-u) * 4);
+  }
 }
 
-@media (orientation: portrait), (max-width: 820px) {
+/* 更窄的横屏（667×375 / 568×320 这类）：卡片只剩 50px 宽，五个字再怎么缩也放不下一行。
+   改成两行显示，宁可矮一点也不要用省略号把名字砍成「心狠…」。 */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 760px) {
+  .sf-root .sf-lcard__name {
+    font-size: max(10.5px, calc(var(--sf-u) * 11.5));
+    line-height: 1.06;
+    white-space: normal;
+    word-break: break-all;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* 竖屏才把双方阵容改成上下堆叠。
+   注意：这里以前还有一条 (max-width: 820px)，本意是「窄窗口也堆叠」，
+   结果把横屏手机（568~812 宽）也一起匹配了——横屏反而变成竖屏排版，
+   整块撑出屏幕。横屏一律走左右对阵。 */
+@media (orientation: portrait), (max-width: 540px) {
   .sf-root .sf-loading__head-bar {
     grid-template-columns: auto minmax(0, 1fr);
   }
