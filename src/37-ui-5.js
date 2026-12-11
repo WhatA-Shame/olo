@@ -13,7 +13,7 @@ import { rn } from './01-audio.js';
 import { Se, ea } from './02-data.js';
 import { Fp, Jn, Sf, T2, Zn, _e, z, zi } from './32-ui.js';
 import { E2, Ia, J8, OB, Pl, X1, Y1, _3, ln, p4, zB } from './33-data-2.js';
-import { Ar, Jx, Po, Vt, cH, ck, ey, ks, lk, ty } from './34-ui-2.js';
+import { Ar, Jx, Po, Vt, cH, ck, descHtml, ey, ks, lk, ty } from './34-ui-2.js';
 import { A3, Dl, Ef, F4, N2, N4, Na, Rl, br, d$, f$, h$, is, uo, vo, z2, z4 } from './36-ui-4.js';
 
 function p$(n) {
@@ -166,13 +166,13 @@ function p$(n) {
       return (
         `<div class="sf-tip__title"><span>${ks(M.name)}</span><span class="sf-tip__meta sf-num">${z4[p]} · ${E}</span></div>` +
         C +
-        (M.brief ? `<div class="sf-hud-tipbrief">${ks(M.brief)}</div>` : "") +
+        (M.brief ? `<div class="sf-hud-tipbrief">${descHtml(M.brief)}</div>` : "") +
         `<div class="sf-hud-tipline"><span>冷却 <b class="sf-num">${Math.round(w * 10) / 10}</b> 秒</span><span>消耗 <b class="sf-num">${T}</b> 法力</span>${R ? `<span>${R}</span>` : ""}${v}${A}${y}</div><div class="sf-hud-tipdesc">${h$(M, S)}</div>`
       );
     }
     const _ = ea[p],
       k = Y1(J8[p]);
-    return `<div class="sf-tip__title"><span>${ks(_.name)}</span><span class="sf-tip__meta">通用技能</span></div><div class="sf-hud-tipbrief">${ks(_.brief)}</div><div class="sf-hud-tipline"><span>冷却 <b class="sf-num">${_.cooldown}</b> 秒</span>${k ? `<span>${k}</span>` : ""}${v}${y}</div><div class="sf-hud-tipdesc">${ks(_.desc)}</div>`;
+    return `<div class="sf-tip__title"><span>${ks(_.name)}</span><span class="sf-tip__meta">通用技能</span></div><div class="sf-hud-tipbrief">${descHtml(_.brief)}</div><div class="sf-hud-tipline"><span>冷却 <b class="sf-num">${_.cooldown}</b> 秒</span>${k ? `<span>${k}</span>` : ""}${v}${y}</div><div class="sf-hud-tipdesc">${descHtml(_.desc)}</div>`;
   }
   return {
     el: s,

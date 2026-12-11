@@ -14,7 +14,7 @@ import { Se, US, ea } from './02-data.js';
 import { u8 } from './21-core-4.js';
 import { $8, G8, Hf, Jn, Kx, M0, Sf, T0, V8, W8, Wx, X8, Xx, Zn, _e, jx, po, q8, qx, ro, z, za, zi } from './32-ui.js';
 import { Ia, K1, X1, Y1, ln } from './33-data-2.js';
-import { Ad, Ar, Jx, Ml, Po, Qx, S3, T4, Tf, Vt, Zh, ck, dH, ey, fH, fk, hH, hh, k3, ks, ny, rk, ty, uH } from './34-ui-2.js';
+import { Ad, Ar, Jx, Ml, Po, Qx, S3, T4, Tf, Vt, Zh, ck, dH, descHtml, ey, fH, fk, hH, hh, k3, ks, ny, rk, ty, uH } from './34-ui-2.js';
 import { KART_SPECS, kartSpec } from './47-kart.js';
 import { openCodex } from './48-codex.js';
 import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
@@ -259,11 +259,9 @@ const I2 = { passive: "被动", s1: "一技能", s2: "二技能", ult: "大招" 
   };
 
 function R4(n) {
-  return ks(n).replace(/\(\+[^)]*\)|\d+(?:\.\d+)?%?(?:\/\d+(?:\.\d+)?%?)*/g, (t) =>
-    t.startsWith("(")
-      ? `<i data-k="${t.includes("物攻") ? "ad" : t.includes("法强") ? "ap" : "hp"}">${t}</i>`
-      : `<b>${t.replace(/\//g, "/<wbr>")}</b>`,
-  );
+  // 统一走语义渲染（34-ui-2 的 descHtml）：属性词上色挂图标、数字继承属性色。
+  // 早先这里只把裸数字包一层 <b>，(+) 派生项单独染 ad/ap/hp，和图鉴公式页不是一套读法。
+  return descHtml(n);
 }
 
 function uk(n) {
@@ -606,7 +604,7 @@ function RH(n) {
           M0(
             at,
             () =>
-              `<div class="sf-tip__title"><span>${j.name}</span><span class="sf-tip__meta sf-num">通用技能 · 冷却 ${j.cooldown} 秒</span></div><div style="font-weight:700;color:var(--sf-c-text)">${ks(j.brief)}</div><div>${ks(j.desc)}</div>`,
+              `<div class="sf-tip__title"><span>${j.name}</span><span class="sf-tip__meta sf-num">通用技能 · 冷却 ${j.cooldown} 秒</span></div><div style="font-weight:700;color:var(--sf-c-text)">${descHtml(j.brief)}</div><div>${descHtml(j.desc)}</div>`,
           ),
         ),
         ut.appendChild(at));

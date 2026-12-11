@@ -67809,6 +67809,36 @@ function renderItemArt(id2) {
   return html;
 }
 
+// src/48-item-icons.js
+var TI2 = {
+  ad: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.5 L9.5 4 L9.5 11 L8 12.5 L6.5 11 L6.5 4 Z" fill="#fb923c" stroke="#c2410c" stroke-width="0.9" /> <path d="M5 12 H11 M8 12 V15" stroke="#9a3412" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
+  ap: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1 L9.8 6.2 L15 8 L9.8 9.8 L8 15 L6.2 9.8 L1 8 L6.2 6.2 Z" fill="#60a5fa" stroke="#1d4ed8" stroke-width="0.9" /> <circle cx="8" cy="8" r="1.5" fill="#eff6ff" /> </svg>`,
+  hp: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.8 C8 13.8 2.5 10 2.5 6 C2.5 3.8 4.2 2.2 6 2.2 C7.2 2.2 8 3 8 3 C8 3 8.8 2.2 10 2.2 C11.8 2.2 13.5 3.8 13.5 6 C13.5 10 8 13.8 8 13.8 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="0.9" /> <path d="M4.5 5 C4.5 4.2 5.2 3.5 6 3.5" stroke="#fecaca" stroke-width="0.8" stroke-linecap="round" fill="none" /> </svg>`,
+  mana: `<svg viewBox="0 0 16 16" fill="none"> <path d="M6.5 2 H9.5 M8 2 V4.5 L11.5 11 C12.2 12.2 11.4 13.8 10 13.8 H6 C4.6 13.8 3.8 12.2 4.5 11 L8 4.5" stroke="#3b82f6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none" /> <path d="M5.5 11.5 C6.5 11 9.5 11 10.5 11.5 C11 12.5 10.5 13.2 9.5 13.2 H6.5 C5.5 13.2 5 12.5 5.5 11.5 Z" fill="#60a5fa" /> <circle cx="7.5" cy="8.5" r="0.8" fill="#93c5fd" /> <circle cx="8.5" cy="11.5" r="0.6" fill="#ffffff" /> </svg>`,
+  armor: `<svg viewBox="0 0 16 16" fill="none"> <rect x="2.5" y="3.5" width="11" height="9" rx="1" fill="#94a3b8" stroke="#475569" stroke-width="0.9" /> <line x1="2.5" y1="8" x2="13.5" y2="8" stroke="#334155" stroke-width="0.8" /> <line x1="8" y1="3.5" x2="8" y2="8" stroke="#334155" stroke-width="0.8" /> <line x1="5.5" y1="8" x2="5.5" y2="12.5" stroke="#334155" stroke-width="0.8" /> <line x1="10.5" y1="8" x2="10.5" y2="12.5" stroke="#334155" stroke-width="0.8" /> </svg>`,
+  mr: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.8 L13 4 V8.2 C13 11.5 10.8 13.8 8 14.5 C5.2 13.8 3 11.5 3 8.2 V4 L8 1.8 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="0.9" /> <path d="M8 3.2 L11.5 4.8 V8.2 C11.5 10.5 10 12.2 8 12.8 C6 12.2 4.5 10.5 4.5 8.2 V4.8 L8 3.2 Z" fill="#bae6fd" /> <path d="M8 3.2 V12.8" stroke="#0284c7" stroke-width="0.8" /> </svg>`,
+  attackSpeedPct: `<svg viewBox="0 0 16 16" fill="none"> <path d="M2.5 13.5 L7.5 9.5 M7.5 9.5 L14 3 L10 13 L8 10 L4.5 10.5 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="0.9" stroke-linejoin="round" /> <path d="M14 3 L9 7" stroke="#0369a1" stroke-width="0.8" /> </svg>`,
+  moveSpeed: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="6" fill="#f8fafc" stroke="#dc2626" stroke-width="1" /> <polygon points="8,3.5 10,8 8,7 6,8" fill="#ef4444" /> <polygon points="8,12.5 10,8 8,9 6,8" fill="#64748b" /> <circle cx="8" cy="8" r="1.2" fill="#b91c1c" /> </svg>`,
+  critChance: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.5 L9.5 6 L14 7.5 L9.5 9 L8 13.5 L6.5 9 L2 7.5 L6.5 6 Z" fill="#fbbf24" stroke="#d97706" stroke-width="0.8" /> <circle cx="8" cy="7.5" r="1.2" fill="#fffbeb" /> </svg>`,
+  critDamage: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="5.5" stroke="#ea580c" stroke-width="1" fill="none" /> <circle cx="8" cy="8" r="3.2" stroke="#ea580c" stroke-width="0.8" fill="none" /> <circle cx="8" cy="8" r="1.5" fill="#f97316" /> <path d="M8 1.5 V4 M8 12 V14.5 M1.5 8 H4 M12 8 H14.5" stroke="#c2410c" stroke-width="1" stroke-linecap="round" /> </svg>`,
+  lifesteal: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.5 C8 13.5 2.5 9.8 2.5 6 C2.5 3.8 4.2 2.5 6 2.5 C7.2 2.5 8 3.2 8 3.2 C8 3.2 8.8 2.5 10 2.5 C11.8 2.5 13.5 3.8 13.5 6 C13.5 9.8 8 13.5 8 13.5 Z" fill="#22c55e" stroke="#15803d" stroke-width="0.9" /> <path d="M8 5 V9 M6 7 H10" stroke="#f0fdf4" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
+  armorPen: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="2" fill="#818cf8" stroke="#4338ca" stroke-width="0.8" /> <path d="M8 2.5 V4.5 M8 11.5 V13.5 M2.5 8 H4.5 M11.5 8 H13.5 M4 4 L5.5 5.5 M10.5 10.5 L12 12 M4 12 L5.5 10.5 M10.5 5.5 L12 4" stroke="#6366f1" stroke-width="1" stroke-linecap="round" /> </svg>`,
+  magicPen: `<svg viewBox="0 0 16 16" fill="none"> <path d="M9 1.5 L3.5 8.5 H8 L7 14.5 L12.5 7.5 H8 Z" fill="#f59e0b" stroke="#b45309" stroke-width="0.8" stroke-linejoin="round" /> </svg>`,
+  cdr: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="5.5" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /> <path d="M8 5 V8.5 H10.5" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
+  hpRegen: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.5 C8 13.5 2.5 9.8 2.5 6 C2.5 3.8 4.2 2.5 6 2.5 C7.2 2.5 8 3.2 8 3.2 C8 3.2 8.8 2.5 10 2.5 C11.8 2.5 13.5 3.8 13.5 6 C13.5 9.8 8 13.5 8 13.5 Z" fill="#22c55e" stroke="#15803d" stroke-width="0.9" /> <path d="M8 5 V9 M6 7 H10" stroke="#f0fdf4" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
+  manaRegen: `<svg viewBox="0 0 16 16" fill="none"> <path d="M6.5 2 H9.5 M8 2 V4.5 L11.5 11 C12.2 12.2 11.4 13.8 10 13.8 H6 C4.6 13.8 3.8 12.2 4.5 11 L8 4.5" stroke="#3b82f6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none" /> <path d="M5.5 11.5 C6.5 11 9.5 11 10.5 11.5 C11 12.5 10.5 13.2 9.5 13.2 H6.5 C5.5 13.2 5 12.5 5.5 11.5 Z" fill="#60a5fa" /> <circle cx="7.5" cy="8.5" r="0.8" fill="#93c5fd" /> <circle cx="8.5" cy="11.5" r="0.6" fill="#ffffff" /> </svg>`,
+  shieldPower: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 2 L12.5 4.2 V7.8 C12.5 10.8 10.4 12.8 8 13.5 C5.6 12.8 3.5 10.8 3.5 7.8 V4.2 L8 2 Z" fill="#6366f1" stroke="#3730a3" stroke-width="0.9" /> <rect x="6" y="7" width="4" height="3" rx="0.5" fill="#fef08a" stroke="#854d0e" stroke-width="0.6" /> <path d="M6.8 7 V5.8 C6.8 5.2 7.3 4.8 8 4.8 C8.7 4.8 9.2 5.2 9.2 5.8 V7" stroke="#854d0e" stroke-width="0.6" fill="none" /> </svg>`,
+  healPower: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.5 C8 13.5 2.5 9.8 2.5 6 C2.5 3.8 4.2 2.5 6 2.5 C7.2 2.5 8 3.2 8 3.2 C8 3.2 8.8 2.5 10 2.5 C11.8 2.5 13.5 3.8 13.5 6 C13.5 9.8 8 13.5 8 13.5 Z" fill="#22c55e" stroke="#15803d" stroke-width="0.9" /> <path d="M8 5 V9 M6 7 H10" stroke="#f0fdf4" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
+  hpToAdPct: `<svg viewBox="0 0 16 16" fill="none"> <polygon points="9,1.5 4,8.5 8,8.5 7,14.5 12,7.5 8,7.5" fill="#f59e0b" stroke="#b45309" stroke-width="0.8" stroke-linejoin="round" /> <polygon points="8.5,3 5,8 7.5,8 6.8,13 10.5,7.5 7.8,7.5" fill="#fde68a" /> </svg>`,
+  spellVamp: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.8 C8 13.8 2.5 10 2.5 6 C2.5 3.8 4.2 2.2 6 2.2 C7.2 2.2 8 3 8 3 C8 3 8.8 2.2 10 2.2 C11.8 2.2 13.5 3.8 13.5 6 C13.5 10 8 13.8 8 13.8 Z" fill="#ec4899" stroke="#9d174d" stroke-width="0.9" /> <path d="M8 4.6 L9.1 7 L11.5 8 L9.1 9 L8 11.4 L6.9 9 L4.5 8 L6.9 7 Z" fill="#fdf2f8" /> </svg>`,
+  tenacity: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.8 L13.2 4.2 V8.4 C13.2 11.4 10.9 13.6 8 14.4 C5.1 13.6 2.8 11.4 2.8 8.4 V4.2 L8 1.8 Z" fill="#14b8a6" stroke="#0f766e" stroke-width="0.9" /> <path d="M5.5 8.2 L7.3 10 L10.8 6.3" stroke="#f0fdfa" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /> </svg>`,
+  gold: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="5.5" fill="#facc15" stroke="#ca8a04" stroke-width="1" /> <circle cx="8" cy="8" r="3.8" stroke="#eab308" stroke-width="0.6" stroke-dasharray="1 1" fill="none" /> <text x="8" y="10.2" textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="#854d0e" fontFamily="sans-serif">G</text> </svg>`
+};
+var TI_FALLBACK = `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor" opacity=".55"/></svg>`;
+function traitIcon(k) {
+  return TI2[k] ?? TI_FALLBACK;
+}
+
 // src/34-ui-2.js
 function Po(n) {
   return renderItemArt(n);
@@ -68381,6 +68411,106 @@ function kl(n) {
 function ks(n) {
   return n.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
+var DESC_STATS = [
+  ["\u51B7\u5374\u7F29\u51CF", "skill"],
+  ["\u653B\u51FB\u901F\u5EA6", "as"],
+  ["\u79FB\u52A8\u901F\u5EA6", "ms"],
+  ["\u6CD5\u672F\u5F3A\u5EA6", "mag"],
+  ["\u771F\u5B9E\u4F24\u5BB3", "true"],
+  ["\u7269\u7406\u4F24\u5BB3", "phys"],
+  ["\u6CD5\u672F\u4F24\u5BB3", "mag"],
+  ["\u66B4\u51FB\u4F24\u5BB3", "crit"],
+  ["\u6700\u5927\u751F\u547D", "hp"],
+  ["\u6700\u5927\u6CD5\u529B", "mana"],
+  ["\u62A4\u7532\u7A7F\u900F", "armor"],
+  ["\u6CD5\u672F\u7A7F\u900F", "mr"],
+  ["\u653B\u51FB\u529B", "phys"],
+  ["\u66B4\u51FB\u7387", "crit"],
+  ["\u62A4\u76FE\u503C", "shield"],
+  ["\u751F\u547D\u503C", "hp"],
+  ["\u6CD5\u529B\u503C", "mana"],
+  ["\u653B\u901F", "as"],
+  ["\u79FB\u901F", "ms"],
+  ["\u7269\u653B", "phys"],
+  ["\u6CD5\u5F3A", "mag"],
+  ["\u66B4\u51FB", "crit"],
+  ["\u62A4\u7532", "armor"],
+  ["\u9B54\u6297", "mr"],
+  ["\u62A4\u76FE", "shield"],
+  ["\u751F\u547D", "hp"],
+  ["\u6CD5\u529B", "mana"],
+  ["\u84DD\u91CF", "mana"],
+  ["\u56DE\u84DD", "mana"],
+  ["\u56DE\u8840", "hp"],
+  ["\u5438\u8840", "lifesteal"],
+  ["\u6CBB\u7597", "heal"],
+  ["\u97E7\u6027", "tenacity"],
+  ["\u51B7\u5374", "skill"],
+  ["\u4F24\u5BB3", "dmg"]
+];
+var DESC_ICON = {
+  armor: "armor",
+  mr: "mr",
+  phys: "ad",
+  mag: "ap",
+  as: "attackSpeedPct",
+  ms: "moveSpeed",
+  crit: "critChance",
+  hp: "hp",
+  mana: "mana",
+  shield: "shieldPower",
+  skill: "cdr",
+  lifesteal: "lifesteal",
+  heal: "healPower",
+  tenacity: "tenacity"
+};
+var DESC_KEY = /* @__PURE__ */ Object.create(null);
+for (const [w, k] of DESC_STATS) DESC_KEY[w] = k;
+var DESC_WORDS = DESC_STATS.map((r) => r[0]).join("|");
+var DESC_RE = new RegExp(`\\(\\+[^)]*\\)|\\d+(?:\\.\\d+)?%?|${DESC_WORDS}`, "g");
+var DESC_STAT_RE = new RegExp(DESC_WORDS, "g");
+function descHtml(n) {
+  if (n === null || n === void 0) return "";
+  const src = ks(String(n));
+  const seen = /* @__PURE__ */ new Set();
+  const stat = (tok, noIcon) => {
+    const key = DESC_KEY[tok];
+    const ico = !noIcon && DESC_ICON[key] && !seen.has(key) ? `<i class="sf-ti">${traitIcon(DESC_ICON[key])}</i>` : "";
+    if (ico) seen.add(key);
+    return `<i class="t-${key}">${ico}${tok}</i>`;
+  };
+  let lastKey = "", out = "", at = 0, m;
+  DESC_RE.lastIndex = 0;
+  while (m = DESC_RE.exec(src)) {
+    const gap = src.slice(at, m.index);
+    if (/[。；，]/.test(gap)) lastKey = "";
+    out += gap;
+    const tok = m[0];
+    if (tok.charCodeAt(0) === 40) {
+      out += `<em class="sf-dv">${tok.replace(DESC_STAT_RE, (w) => stat(w, true))}</em>`;
+    } else if (tok.charCodeAt(0) >= 48 && tok.charCodeAt(0) <= 57) {
+      const rest = src.slice(DESC_RE.lastIndex);
+      const unit = /^\s*([秒米码层次个发名人])/.exec(rest);
+      let key = unit ? "" : lastKey;
+      if (!unit) {
+        const fwd = /^\s*(?:\(\+[^)]*\))?\s*[点的]?\s*/.exec(rest);
+        const head = rest.slice(fwd ? fwd[0].length : 0);
+        for (const [w, k] of DESC_STATS)
+          if (head.startsWith(w)) {
+            key = k;
+            break;
+          }
+      }
+      out += `<b class="t-num${key ? ` t-${key}` : ""}">${tok}</b>`;
+      if (src.charCodeAt(DESC_RE.lastIndex) === 47) out += "<wbr>";
+    } else {
+      lastKey = DESC_KEY[tok];
+      out += stat(tok);
+    }
+    at = DESC_RE.lastIndex;
+  }
+  return out + src.slice(at);
+}
 function Qx(n, t) {
   Jx();
   const sp2 = kartSpec(n), e = Se[sp2?.kit ?? n], s = z("small", "sf-heroname__role", ` \xB7 ${e.roleName}`), i = z("span", `sf-heroname${t ? ` ${t}` : ""}`, sp2?.name ?? e.name, s);
@@ -68434,7 +68564,7 @@ var gH = Jn(`
 `);
 function fk(n, t) {
   Zn("sf-hud-itemtip", gH);
-  const e = n.brief ? `<div class="sf-tip__brief">${ks(n.brief)}</div>` : "", s = ek(n.stats).map((r) => `<span>${ks(r.label)}</span><b class="sf-num">${ks(r.value)}</b>`).join(""), i = s ? `<div class="sf-tip__statgrid">${s}</div>` : "", a = n.passive ? `<div class="sf-tip__passive"><b>\u88AB\u52A8 \xB7 ${ks(n.passive.name)}</b>\u3000${ks(n.passive.desc)}</div>` : "", o = n.active ? `<div class="sf-tip__active"><b>\u4E3B\u52A8 \xB7 ${ks(n.active.name)}<i class="sf-num">${n.active.cd} \u79D2</i></b>\u3000${ks(n.active.desc)}</div>` : "";
+  const e = n.brief ? `<div class="sf-tip__brief">${ks(n.brief)}</div>` : "", s = ek(n.stats).map((r) => `<span>${ks(r.label)}</span><b class="sf-num">${ks(r.value)}</b>`).join(""), i = s ? `<div class="sf-tip__statgrid">${s}</div>` : "", a = n.passive ? `<div class="sf-tip__passive"><b>\u88AB\u52A8 \xB7 ${ks(n.passive.name)}</b>\u3000${descHtml(n.passive.desc)}</div>` : "", o = n.active ? `<div class="sf-tip__active"><b>\u4E3B\u52A8 \xB7 ${ks(n.active.name)}<i class="sf-num">${n.active.cd} \u79D2</i></b>\u3000${descHtml(n.active.desc)}</div>` : "";
   return `<div class="sf-tip__title"><span>${ks(n.name)}</span><span class="sf-tip__meta sf-num">${n.cost} \u91D1\u5E01</span></div>${e}${i}${a}${o}`;
 }
 function ey() {
@@ -69897,8 +70027,8 @@ function d$(n) {
   return 1;
 }
 function h$(n, t) {
-  const e = Math.max(1, t);
-  return ks(n.desc).replace(/\{(\w+)(%?)\}/g, (s, i, a) => {
+  const e = Math.max(1, t), vals = [];
+  const plain = n.desc.replace(/\{(\w+)(%?)\}/g, (s, i, a) => {
     if (n.values[i] === void 0) return "";
     const o = Nh(n, i, e);
     let txt;
@@ -69908,12 +70038,17 @@ function h$(n, t) {
     } else {
       txt = Number.isInteger(o) ? String(o) : Math.abs(o) < 0.1 ? String(Math.round(o * 1e4) / 1e4) : String(Math.round(o * 100) / 100);
     }
-    return `<span class="sf-hud-v sf-num">${txt}</span>`;
+    vals.push(txt);
+    return String.fromCharCode(57344 + vals.length - 1);
   });
+  return descHtml(plain).replace(
+    /[\ue000-\ue8ff]/g,
+    (c) => `<span class="sf-hud-v sf-num">${vals[c.charCodeAt(0) - 57344]}</span>`
+  );
 }
 function u$(n) {
   const t = n.passive;
-  return `<div class="sf-tip__title"><span>${ks(t.name)}</span><span class="sf-tip__meta">\u88AB\u52A8</span></div><div class="sf-hud-tiptags">${ty("passive", t.tags)}</div>` + (t.brief ? `<div class="sf-hud-tipbrief">${ks(t.brief)}</div>` : "") + `<div class="sf-hud-tipdesc">${ks(t.desc)}</div>`;
+  return `<div class="sf-tip__title"><span>${ks(t.name)}</span><span class="sf-tip__meta">\u88AB\u52A8</span></div><div class="sf-hud-tiptags">${ty("passive", t.tags)}</div>` + (t.brief ? `<div class="sf-hud-tipbrief">${descHtml(t.brief)}</div>` : "") + `<div class="sf-hud-tipdesc">${descHtml(t.desc)}</div>`;
 }
 
 // src/37-ui-5.js
@@ -70001,10 +70136,10 @@ function p$(n) {
     const g = n.me.skills[p], y = n.mode === "kbm" ? `<span class="sf-kbd">${N2[p]}</span>` : "", v = g.cd > 0.05 ? `<span class="is-warn">\u5269\u4F59 ${g.cd >= 10 ? Math.ceil(g.cd) : g.cd.toFixed(1)} \u79D2</span>` : "";
     if (p === "s1" || p === "s2" || p === "ult") {
       const M = e.skills[p], S = g.level, b = Math.max(0, Math.min(M.maxLevel, Math.max(1, S)) - 1), w = S > 0 && g.cdMax > 0 && g.cd > 0 ? g.cdMax : M.cooldown[b] * (1 - n.me.stats.cdr), T = S > 0 ? g.cost : M.manaCost[b], E = S > 0 ? `Lv.${S}/${M.maxLevel}` : `${d$(p)} \u7EA7\u89E3\u9501`, A = S > 0 && n.me.mana < T ? '<span class="is-warn">\u6CD5\u529B\u4E0D\u8DB3</span>' : "", C = M.brief || M.tags?.length ? `<div class="sf-hud-tiptags">${ty(p, M.tags)}<span class="sf-hud-tipcast">${X1(M.cast)}</span></div>` : "", R = C ? Y1(M.cast) : OB(M.cast);
-      return `<div class="sf-tip__title"><span>${ks(M.name)}</span><span class="sf-tip__meta sf-num">${z4[p]} \xB7 ${E}</span></div>` + C + (M.brief ? `<div class="sf-hud-tipbrief">${ks(M.brief)}</div>` : "") + `<div class="sf-hud-tipline"><span>\u51B7\u5374 <b class="sf-num">${Math.round(w * 10) / 10}</b> \u79D2</span><span>\u6D88\u8017 <b class="sf-num">${T}</b> \u6CD5\u529B</span>${R ? `<span>${R}</span>` : ""}${v}${A}${y}</div><div class="sf-hud-tipdesc">${h$(M, S)}</div>`;
+      return `<div class="sf-tip__title"><span>${ks(M.name)}</span><span class="sf-tip__meta sf-num">${z4[p]} \xB7 ${E}</span></div>` + C + (M.brief ? `<div class="sf-hud-tipbrief">${descHtml(M.brief)}</div>` : "") + `<div class="sf-hud-tipline"><span>\u51B7\u5374 <b class="sf-num">${Math.round(w * 10) / 10}</b> \u79D2</span><span>\u6D88\u8017 <b class="sf-num">${T}</b> \u6CD5\u529B</span>${R ? `<span>${R}</span>` : ""}${v}${A}${y}</div><div class="sf-hud-tipdesc">${h$(M, S)}</div>`;
     }
     const _ = ea[p], k = Y1(J8[p]);
-    return `<div class="sf-tip__title"><span>${ks(_.name)}</span><span class="sf-tip__meta">\u901A\u7528\u6280\u80FD</span></div><div class="sf-hud-tipbrief">${ks(_.brief)}</div><div class="sf-hud-tipline"><span>\u51B7\u5374 <b class="sf-num">${_.cooldown}</b> \u79D2</span>${k ? `<span>${k}</span>` : ""}${v}${y}</div><div class="sf-hud-tipdesc">${ks(_.desc)}</div>`;
+    return `<div class="sf-tip__title"><span>${ks(_.name)}</span><span class="sf-tip__meta">\u901A\u7528\u6280\u80FD</span></div><div class="sf-hud-tipbrief">${descHtml(_.brief)}</div><div class="sf-hud-tipline"><span>\u51B7\u5374 <b class="sf-num">${_.cooldown}</b> \u79D2</span>${k ? `<span>${k}</span>` : ""}${v}${y}</div><div class="sf-hud-tipdesc">${descHtml(_.desc)}</div>`;
   }
   return {
     el: s,
@@ -74355,36 +74490,6 @@ var Z4 = (n) => {
 };
 var K2 = (n) => ln[n].name.slice(-2);
 
-// src/48-item-icons.js
-var TI2 = {
-  ad: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.5 L9.5 4 L9.5 11 L8 12.5 L6.5 11 L6.5 4 Z" fill="#fb923c" stroke="#c2410c" stroke-width="0.9" /> <path d="M5 12 H11 M8 12 V15" stroke="#9a3412" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
-  ap: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1 L9.8 6.2 L15 8 L9.8 9.8 L8 15 L6.2 9.8 L1 8 L6.2 6.2 Z" fill="#60a5fa" stroke="#1d4ed8" stroke-width="0.9" /> <circle cx="8" cy="8" r="1.5" fill="#eff6ff" /> </svg>`,
-  hp: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.8 C8 13.8 2.5 10 2.5 6 C2.5 3.8 4.2 2.2 6 2.2 C7.2 2.2 8 3 8 3 C8 3 8.8 2.2 10 2.2 C11.8 2.2 13.5 3.8 13.5 6 C13.5 10 8 13.8 8 13.8 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="0.9" /> <path d="M4.5 5 C4.5 4.2 5.2 3.5 6 3.5" stroke="#fecaca" stroke-width="0.8" stroke-linecap="round" fill="none" /> </svg>`,
-  mana: `<svg viewBox="0 0 16 16" fill="none"> <path d="M6.5 2 H9.5 M8 2 V4.5 L11.5 11 C12.2 12.2 11.4 13.8 10 13.8 H6 C4.6 13.8 3.8 12.2 4.5 11 L8 4.5" stroke="#3b82f6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none" /> <path d="M5.5 11.5 C6.5 11 9.5 11 10.5 11.5 C11 12.5 10.5 13.2 9.5 13.2 H6.5 C5.5 13.2 5 12.5 5.5 11.5 Z" fill="#60a5fa" /> <circle cx="7.5" cy="8.5" r="0.8" fill="#93c5fd" /> <circle cx="8.5" cy="11.5" r="0.6" fill="#ffffff" /> </svg>`,
-  armor: `<svg viewBox="0 0 16 16" fill="none"> <rect x="2.5" y="3.5" width="11" height="9" rx="1" fill="#94a3b8" stroke="#475569" stroke-width="0.9" /> <line x1="2.5" y1="8" x2="13.5" y2="8" stroke="#334155" stroke-width="0.8" /> <line x1="8" y1="3.5" x2="8" y2="8" stroke="#334155" stroke-width="0.8" /> <line x1="5.5" y1="8" x2="5.5" y2="12.5" stroke="#334155" stroke-width="0.8" /> <line x1="10.5" y1="8" x2="10.5" y2="12.5" stroke="#334155" stroke-width="0.8" /> </svg>`,
-  mr: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.8 L13 4 V8.2 C13 11.5 10.8 13.8 8 14.5 C5.2 13.8 3 11.5 3 8.2 V4 L8 1.8 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="0.9" /> <path d="M8 3.2 L11.5 4.8 V8.2 C11.5 10.5 10 12.2 8 12.8 C6 12.2 4.5 10.5 4.5 8.2 V4.8 L8 3.2 Z" fill="#bae6fd" /> <path d="M8 3.2 V12.8" stroke="#0284c7" stroke-width="0.8" /> </svg>`,
-  attackSpeedPct: `<svg viewBox="0 0 16 16" fill="none"> <path d="M2.5 13.5 L7.5 9.5 M7.5 9.5 L14 3 L10 13 L8 10 L4.5 10.5 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="0.9" stroke-linejoin="round" /> <path d="M14 3 L9 7" stroke="#0369a1" stroke-width="0.8" /> </svg>`,
-  moveSpeed: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="6" fill="#f8fafc" stroke="#dc2626" stroke-width="1" /> <polygon points="8,3.5 10,8 8,7 6,8" fill="#ef4444" /> <polygon points="8,12.5 10,8 8,9 6,8" fill="#64748b" /> <circle cx="8" cy="8" r="1.2" fill="#b91c1c" /> </svg>`,
-  critChance: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.5 L9.5 6 L14 7.5 L9.5 9 L8 13.5 L6.5 9 L2 7.5 L6.5 6 Z" fill="#fbbf24" stroke="#d97706" stroke-width="0.8" /> <circle cx="8" cy="7.5" r="1.2" fill="#fffbeb" /> </svg>`,
-  critDamage: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="5.5" stroke="#ea580c" stroke-width="1" fill="none" /> <circle cx="8" cy="8" r="3.2" stroke="#ea580c" stroke-width="0.8" fill="none" /> <circle cx="8" cy="8" r="1.5" fill="#f97316" /> <path d="M8 1.5 V4 M8 12 V14.5 M1.5 8 H4 M12 8 H14.5" stroke="#c2410c" stroke-width="1" stroke-linecap="round" /> </svg>`,
-  lifesteal: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.5 C8 13.5 2.5 9.8 2.5 6 C2.5 3.8 4.2 2.5 6 2.5 C7.2 2.5 8 3.2 8 3.2 C8 3.2 8.8 2.5 10 2.5 C11.8 2.5 13.5 3.8 13.5 6 C13.5 9.8 8 13.5 8 13.5 Z" fill="#22c55e" stroke="#15803d" stroke-width="0.9" /> <path d="M8 5 V9 M6 7 H10" stroke="#f0fdf4" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
-  armorPen: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="2" fill="#818cf8" stroke="#4338ca" stroke-width="0.8" /> <path d="M8 2.5 V4.5 M8 11.5 V13.5 M2.5 8 H4.5 M11.5 8 H13.5 M4 4 L5.5 5.5 M10.5 10.5 L12 12 M4 12 L5.5 10.5 M10.5 5.5 L12 4" stroke="#6366f1" stroke-width="1" stroke-linecap="round" /> </svg>`,
-  magicPen: `<svg viewBox="0 0 16 16" fill="none"> <path d="M9 1.5 L3.5 8.5 H8 L7 14.5 L12.5 7.5 H8 Z" fill="#f59e0b" stroke="#b45309" stroke-width="0.8" stroke-linejoin="round" /> </svg>`,
-  cdr: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="5.5" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /> <path d="M8 5 V8.5 H10.5" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
-  hpRegen: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.5 C8 13.5 2.5 9.8 2.5 6 C2.5 3.8 4.2 2.5 6 2.5 C7.2 2.5 8 3.2 8 3.2 C8 3.2 8.8 2.5 10 2.5 C11.8 2.5 13.5 3.8 13.5 6 C13.5 9.8 8 13.5 8 13.5 Z" fill="#22c55e" stroke="#15803d" stroke-width="0.9" /> <path d="M8 5 V9 M6 7 H10" stroke="#f0fdf4" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
-  manaRegen: `<svg viewBox="0 0 16 16" fill="none"> <path d="M6.5 2 H9.5 M8 2 V4.5 L11.5 11 C12.2 12.2 11.4 13.8 10 13.8 H6 C4.6 13.8 3.8 12.2 4.5 11 L8 4.5" stroke="#3b82f6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none" /> <path d="M5.5 11.5 C6.5 11 9.5 11 10.5 11.5 C11 12.5 10.5 13.2 9.5 13.2 H6.5 C5.5 13.2 5 12.5 5.5 11.5 Z" fill="#60a5fa" /> <circle cx="7.5" cy="8.5" r="0.8" fill="#93c5fd" /> <circle cx="8.5" cy="11.5" r="0.6" fill="#ffffff" /> </svg>`,
-  shieldPower: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 2 L12.5 4.2 V7.8 C12.5 10.8 10.4 12.8 8 13.5 C5.6 12.8 3.5 10.8 3.5 7.8 V4.2 L8 2 Z" fill="#6366f1" stroke="#3730a3" stroke-width="0.9" /> <rect x="6" y="7" width="4" height="3" rx="0.5" fill="#fef08a" stroke="#854d0e" stroke-width="0.6" /> <path d="M6.8 7 V5.8 C6.8 5.2 7.3 4.8 8 4.8 C8.7 4.8 9.2 5.2 9.2 5.8 V7" stroke="#854d0e" stroke-width="0.6" fill="none" /> </svg>`,
-  healPower: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.5 C8 13.5 2.5 9.8 2.5 6 C2.5 3.8 4.2 2.5 6 2.5 C7.2 2.5 8 3.2 8 3.2 C8 3.2 8.8 2.5 10 2.5 C11.8 2.5 13.5 3.8 13.5 6 C13.5 9.8 8 13.5 8 13.5 Z" fill="#22c55e" stroke="#15803d" stroke-width="0.9" /> <path d="M8 5 V9 M6 7 H10" stroke="#f0fdf4" stroke-width="1.2" stroke-linecap="round" /> </svg>`,
-  hpToAdPct: `<svg viewBox="0 0 16 16" fill="none"> <polygon points="9,1.5 4,8.5 8,8.5 7,14.5 12,7.5 8,7.5" fill="#f59e0b" stroke="#b45309" stroke-width="0.8" stroke-linejoin="round" /> <polygon points="8.5,3 5,8 7.5,8 6.8,13 10.5,7.5 7.8,7.5" fill="#fde68a" /> </svg>`,
-  spellVamp: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 13.8 C8 13.8 2.5 10 2.5 6 C2.5 3.8 4.2 2.2 6 2.2 C7.2 2.2 8 3 8 3 C8 3 8.8 2.2 10 2.2 C11.8 2.2 13.5 3.8 13.5 6 C13.5 10 8 13.8 8 13.8 Z" fill="#ec4899" stroke="#9d174d" stroke-width="0.9" /> <path d="M8 4.6 L9.1 7 L11.5 8 L9.1 9 L8 11.4 L6.9 9 L4.5 8 L6.9 7 Z" fill="#fdf2f8" /> </svg>`,
-  tenacity: `<svg viewBox="0 0 16 16" fill="none"> <path d="M8 1.8 L13.2 4.2 V8.4 C13.2 11.4 10.9 13.6 8 14.4 C5.1 13.6 2.8 11.4 2.8 8.4 V4.2 L8 1.8 Z" fill="#14b8a6" stroke="#0f766e" stroke-width="0.9" /> <path d="M5.5 8.2 L7.3 10 L10.8 6.3" stroke="#f0fdfa" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /> </svg>`,
-  gold: `<svg viewBox="0 0 16 16" fill="none"> <circle cx="8" cy="8" r="5.5" fill="#facc15" stroke="#ca8a04" stroke-width="1" /> <circle cx="8" cy="8" r="3.8" stroke="#eab308" stroke-width="0.6" stroke-dasharray="1 1" fill="none" /> <text x="8" y="10.2" textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="#854d0e" fontFamily="sans-serif">G</text> </svg>`
-};
-var TI_FALLBACK = `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor" opacity=".55"/></svg>`;
-function traitIcon(k) {
-  return TI2[k] ?? TI_FALLBACK;
-}
-
 // src/48-codex.js
 var HERO_GUIDES = {};
 function getHeroGuide2(heroId) {
@@ -74999,10 +75104,7 @@ function fmtRange(arr) {
   return a === b ? String(a) : `${a}~${b}`;
 }
 function formatSkillRich(text) {
-  return ks(text).replace(
-    /\(\+[^)]*\)|\d+(?:\.\d+)?%?(?:\/\d+(?:\.\d+)?%?)*/g,
-    (t) => t.startsWith("(") ? `<i data-k="${t.includes("\u7269\u653B") ? "ad" : t.includes("\u6CD5\u5F3A") ? "ap" : "hp"}">${t}</i>` : `<b>${t.replace(/\//g, "/<wbr>")}</b>`
-  );
+  return descHtml(text);
 }
 function pickBuildItems(heroDef) {
   const hasTier2Boots = heroDef.build.some((id2) => ln[id2]?.category === "boots" && ln[id2]?.tier === 2);
@@ -75594,8 +75696,12 @@ var CODEX_CSS = Jn(`
 .sf-cdx__bpreset .sf-build .sf-slot { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
 .sf-cdx__bpreset .sf-build .sf-slot:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #6d28d9; }
 
-@media (max-width: 780px) {
+/* \u9876\u90E8\u300C\u5DF2\u5B9E\u88C5 22 \u82F1\u96C4 \xB7 100 \u4EF6\u88C5\u5907 \xB7 \u5B9E\u65F6\u540C\u6B65\u300D\u5728 844 \u5BBD\u7684\u624B\u673A\u6A2A\u5C4F\u4E0A\u4F1A\u88AB
+   .sf-cdx__bar \u7684 overflow \u76F4\u63A5\u5207\u6389\u534A\u53E5\u2014\u2014\u5B81\u53EF\u6574\u6761\u4E0D\u663E\u793A\uFF0C\u4E5F\u4E0D\u7559\u534A\u622A\u5B57\u3002 */
+@media (max-width: 900px) {
   .sf-cdx__sync { display: none; }
+}
+@media (max-width: 780px) {
   .sf-cdx__split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .sf-cdx__list {
     flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8u 10u;
@@ -75910,7 +76016,11 @@ function openCodex(root2, opts = {}) {
                 z("span", "sf-cdx__sk-slot", SLOT_LABEL[sk2.slot] || sk2.slot),
                 z("span", "sf-cdx__sk-name", sk2.name)
               ),
-              z("p", "sf-cdx__sk-desc", sk2.desc)
+              (() => {
+                const dp2 = z("p", "sf-cdx__sk-desc");
+                dp2.innerHTML = formatSkillRich(sk2.desc);
+                return dp2;
+              })()
             )
           )
         );
@@ -76296,7 +76406,11 @@ function openCodex(root2, opts = {}) {
             "div",
             "sf-cdx__itbox is-passive",
             z("div", "sf-cdx__itbox-h", it.passive.name),
-            z("p", null, it.passive.desc)
+            (() => {
+              const dp2 = z("p");
+              dp2.innerHTML = descHtml(it.passive.desc);
+              return dp2;
+            })()
           )
         );
       }
@@ -76312,7 +76426,11 @@ function openCodex(root2, opts = {}) {
               z("span", null, it.active.name),
               it.stack > 1 ? null : z("span", "sf-cdx__itbox-cd", `\u51B7\u5374 ${it.active.cd} \u79D2`)
             ),
-            z("p", null, it.active.desc)
+            (() => {
+              const dp2 = z("p");
+              dp2.innerHTML = descHtml(it.active.desc);
+              return dp2;
+            })()
           )
         );
       }
@@ -76543,7 +76661,11 @@ function openCodex(root2, opts = {}) {
               "div",
               null,
               z("div", "sf-cdx__bhead", z("b", null, b.name), z("span", "sf-cdx__bkind", kindLabel), heroBtn),
-              z("p", "sf-cdx__beff", b.desc)
+              (() => {
+                const dp2 = z("p", "sf-cdx__beff");
+                dp2.innerHTML = descHtml(b.desc);
+                return dp2;
+              })()
             )
           );
           card.dataset.buff = b.id;
@@ -77111,6 +77233,11 @@ function AG(n) {
       );
     }
     const sec = (cls, label, ...kids) => z("div", `sf-hud__dt-sec ${cls}`, z("div", "sf-dt-label", label), ...kids);
+    const dsc = (txt) => {
+      const el2 = z("p", "sf-hud__dt-p");
+      el2.innerHTML = descHtml(txt);
+      return el2;
+    };
     const qs = z(
       "div",
       "sf-hud__dt-body sf-scroll",
@@ -77118,7 +77245,7 @@ function AG(n) {
     );
     if (Zt.passive)
       qs.appendChild(
-        sec("is-passive", "\u88AB\u52A8", z("b", "sf-hud__dt-h", Zt.passive.name), z("p", "sf-hud__dt-p", Zt.passive.desc))
+        sec("is-passive", "\u88AB\u52A8", z("b", "sf-hud__dt-h", Zt.passive.name), dsc(Zt.passive.desc))
       );
     if (Zt.active)
       qs.appendChild(
@@ -77131,7 +77258,7 @@ function AG(n) {
             Zt.active.name,
             Zt.category === "consumable" ? null : z("span", "sf-hud__dt-active-cd sf-num", `\u51B7\u5374 ${Zt.active.cd} \u79D2`)
           ),
-          z("p", "sf-hud__dt-p", Zt.active.desc),
+          dsc(Zt.active.desc),
           z(
             "small",
             "sf-hud__dt-tip",
@@ -77794,7 +77921,7 @@ function IG(n) {
   }
   function $(N) {
     const J = n.me.buffs.find((at) => at.id === N), Z11 = T3[N], ot = J && Number.isFinite(J.timeLeft) ? `${J.timeLeft >= 10 ? Math.ceil(J.timeLeft) : J.timeLeft.toFixed(1)} \u79D2` : "\u6301\u7EED", j = J && J.stacks > 1 ? ` \xD7${J.stacks}` : "";
-    return `<div class="sf-tip__title"><span>${ks(Z11.name)}${j}</span><span class="sf-tip__meta sf-num">${ot}</span></div><div>${J ? ks(UB(J)) : ""}</div>`;
+    return `<div class="sf-tip__title"><span>${ks(Z11.name)}${j}</span><span class="sf-tip__meta sf-num">${ot}</span></div><div>${J ? descHtml(UB(J)) : ""}</div>`;
   }
   function ut(N) {
     C.length = 0;
@@ -88317,10 +88444,7 @@ var A4 = (n) => {
   return t === e ? String(t) : `${t}~${e}`;
 };
 function R4(n) {
-  return ks(n).replace(
-    /\(\+[^)]*\)|\d+(?:\.\d+)?%?(?:\/\d+(?:\.\d+)?%?)*/g,
-    (t) => t.startsWith("(") ? `<i data-k="${t.includes("\u7269\u653B") ? "ad" : t.includes("\u6CD5\u5F3A") ? "ap" : "hp"}">${t}</i>` : `<b>${t.replace(/\//g, "/<wbr>")}</b>`
-  );
+  return descHtml(n);
 }
 function uk(n) {
   return fk(n);
@@ -88568,7 +88692,7 @@ function RH(n) {
       at.tabIndex = 0, r.push(
         M0(
           at,
-          () => `<div class="sf-tip__title"><span>${j.name}</span><span class="sf-tip__meta sf-num">\u901A\u7528\u6280\u80FD \xB7 \u51B7\u5374 ${j.cooldown} \u79D2</span></div><div style="font-weight:700;color:var(--sf-c-text)">${ks(j.brief)}</div><div>${ks(j.desc)}</div>`
+          () => `<div class="sf-tip__title"><span>${j.name}</span><span class="sf-tip__meta sf-num">\u901A\u7528\u6280\u80FD \xB7 \u51B7\u5374 ${j.cooldown} \u79D2</span></div><div style="font-weight:700;color:var(--sf-c-text)">${descHtml(j.brief)}</div><div>${descHtml(j.desc)}</div>`
         )
       ), ut.appendChild(at);
     }
@@ -114073,70 +114197,29 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
 }
 
 /* \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 15. \u7EC6\u8282\u6DF1\u5316\uFF1A\u6D45\u5E95\u516C\u5F0F\u8BED\u4E49\u8272\u3001BUFF\u5FBD\u6807\u3001\u6218\u7EE9\u60AC\u6D6E\u62C6\u89E3\u4E0E\u4EA4\u4E92\u5FAE\u8C03 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
-.sf-root .sf-skilldesc__text .t-phys,
-.sf-root .sf-cdx__sk-desc .t-phys,
-.sf-root .sf-hud__dt-p .t-phys,
-.sf-root .sf-cdx__itbox p .t-phys { color: #c2410c; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-mana,
-.sf-root .sf-cdx__sk-desc .t-mana,
-.sf-root .sf-hud__dt-p .t-mana,
-.sf-root .sf-cdx__itbox p .t-mana { color: #0284c7; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-mag,
-.sf-root .sf-cdx__sk-desc .t-mag,
-.sf-root .sf-hud__dt-p .t-mag,
-.sf-root .sf-cdx__itbox p .t-mag { color: #7c3aed; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-mr,
-.sf-root .sf-cdx__sk-desc .t-mr,
-.sf-root .sf-hud__dt-p .t-mr,
-.sf-root .sf-cdx__itbox p .t-mr { color: #6d28d9; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-hp,
-.sf-root .sf-cdx__sk-desc .t-hp,
-.sf-root .sf-hud__dt-p .t-hp,
-.sf-root .sf-cdx__itbox p .t-hp { color: #047857; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-shield,
-.sf-root .sf-cdx__sk-desc .t-shield,
-.sf-root .sf-hud__dt-p .t-shield,
-.sf-root .sf-cdx__itbox p .t-shield { color: #b45309; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-armor,
-.sf-root .sf-cdx__sk-desc .t-armor,
-.sf-root .sf-hud__dt-p .t-armor,
-.sf-root .sf-cdx__itbox p .t-armor { color: #475569; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-as,
-.sf-root .sf-cdx__sk-desc .t-as,
-.sf-root .sf-hud__dt-p .t-as,
-.sf-root .sf-cdx__itbox p .t-as { color: #0d9488; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-ms,
-.sf-root .sf-cdx__sk-desc .t-ms,
-.sf-root .sf-hud__dt-p .t-ms,
-.sf-root .sf-cdx__itbox p .t-ms { color: #0f766e; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-crit,
-.sf-root .sf-cdx__sk-desc .t-crit,
-.sf-root .sf-hud__dt-p .t-crit,
-.sf-root .sf-cdx__itbox p .t-crit { color: #d97706; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-dmg,
-.sf-root .sf-cdx__sk-desc .t-dmg,
-.sf-root .sf-hud__dt-p .t-dmg,
-.sf-root .sf-cdx__itbox p .t-dmg { color: #be123c; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-skill,
-.sf-root .sf-cdx__sk-desc .t-skill,
-.sf-root .sf-hud__dt-p .t-skill,
-.sf-root .sf-cdx__itbox p .t-skill { color: #3730a3; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-true,
-.sf-root .sf-cdx__sk-desc .t-true,
-.sf-root .sf-hud__dt-p .t-true,
-.sf-root .sf-cdx__itbox p .t-true {
+/* \u8BED\u4E49\u6570\u503C\u914D\u8272\u3002\u539F\u6765\u8FD9\u5957\u89C4\u5219\u6309\u5BB9\u5668\u9010\u4E2A\u5217\u4E3E\uFF08\u6280\u80FD\u8BF4\u660E / \u56FE\u9274 / \u88C5\u5907\u8BE6\u60C5 / \u56FE\u9274\u88C5\u5907\u5757\uFF09\uFF0C
+   \u65B0\u589E\u4E00\u5904\u8BF4\u660E\u5C31\u5F97\u8865\u56DB\u6761\u9009\u62E9\u5668\uFF0C\u6F0F\u4E00\u5904\u90A3\u6BB5\u6587\u5B57\u5C31\u662F\u4E00\u7247\u7070\u3002\u73B0\u5728 descHtml\uFF0834-ui-2\uFF09\u628A
+   \u6240\u6709\u8BF4\u660E\u90FD\u8FC7\u540C\u4E00\u4E2A\u683C\u5F0F\u5316\u5668\uFF0C\u914D\u8272\u4E5F\u6539\u6210\u5168\u5C40\u4E00\u4EFD\uFF1A
+     \u5C5E\u6027\u8BCD \u2192 \u8BED\u4E49\u8272\uFF1B\u6570\u5B57 \u2192 \u7EE7\u627F\u5C5E\u6027\u8272\uFF1B(+\u2026) \u6D3E\u751F\u9879 \u2192 \u5F31\u5316\u3002
+   \u516C\u5F0F\u9875\u91CC\u7684\u6DF1\u8272\u4EE3\u7801\u5757\uFF08.sf-cdx__expr / .sf-stat-ftip__expr\uFF09\u53E6\u6709\u4E09\u6BB5\u66F4\u9AD8\u4F18\u5148\u7EA7\u7684
+   \u89C4\u5219\u8986\u76D6\uFF0C\u4E0D\u53D7\u8FD9\u91CC\u5F71\u54CD\u3002 */
+.sf-root .t-phys { color: #c2410c; font-weight: 800; }
+.sf-root .t-mana { color: #0284c7; font-weight: 800; }
+.sf-root .t-mag { color: #7c3aed; font-weight: 800; }
+.sf-root .t-mr { color: #6d28d9; font-weight: 800; }
+.sf-root .t-hp { color: #047857; font-weight: 800; }
+.sf-root .t-shield { color: #b45309; font-weight: 800; }
+.sf-root .t-armor { color: #475569; font-weight: 800; }
+.sf-root .t-as { color: #0d9488; font-weight: 800; }
+.sf-root .t-ms { color: #0f766e; font-weight: 800; }
+.sf-root .t-crit { color: #d97706; font-weight: 800; }
+.sf-root .t-dmg { color: #be123c; font-weight: 800; }
+.sf-root .t-skill { color: #3730a3; font-weight: 800; }
+.sf-root .t-lifesteal { color: #15803d; font-weight: 800; }
+.sf-root .t-heal { color: #059669; font-weight: 800; }
+.sf-root .t-tenacity { color: #0f766e; font-weight: 800; }
+.sf-root .t-lv { color: #334155; font-weight: 800; }
+.sf-root .t-true {
   color: #161d36;
   background: rgba(226, 232, 240, 0.72);
   padding: 0 4px;
@@ -114144,14 +114227,34 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
   font-weight: 800;
 }
 
-.sf-root .sf-skilldesc__text .t-lv,
-.sf-root .sf-cdx__sk-desc .t-lv,
-.sf-root .sf-hud__dt-p .t-lv,
-.sf-root .sf-cdx__itbox p .t-lv { color: #334155; font-weight: 800; }
-
 .sf-root .t-num {
   font-family: var(--sf-font-num);
   font-variant-numeric: tabular-nums;
+}
+
+/* \u8BF4\u660E\u6B63\u6587\u91CC\u7684\u5C0F\u56FE\u6807\uFF1A\u8DDF\u7740\u5B57\u53F7\u8D70\uFF081em\uFF09\uFF0C\u57FA\u7EBF\u7565\u4E0B\u538B\uFF0C\u548C\u6C49\u5B57\u91CD\u5FC3\u5BF9\u9F50\u3002
+   \u53EA\u5728\u4E00\u6BB5\u91CC\u67D0\u4E2A\u5C5E\u6027\u7B2C\u4E00\u6B21\u51FA\u73B0\u65F6\u6302\uFF0C\u907F\u514D\u6574\u6BB5\u53D8\u6210\u56FE\u6807\u5899\u3002 */
+.sf-root .sf-ti {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.14em;
+  vertical-align: -0.13em;
+  flex: none;
+}
+
+.sf-root .sf-ti > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* \u6D3E\u751F\u9879 (+\u6BCF\u7EA7 60)\uFF1A\u4E0D\u62A2\u4E3B\u6570\u503C\u7684\u6CE8\u610F\u529B\uFF0C\u964D\u4E00\u6863\u7070\u3001\u7F29\u4E00\u70B9\u5B57 */
+.sf-root .sf-dv {
+  font-style: normal;
+  font-size: 0.92em;
+  color: #7b87a8;
+  font-weight: 600;
 }
 
 /* \u9009\u4EBA\u80FD\u529B\u8868 & \u56FE\u9274\u5C5E\u6027\u683C\u60AC\u505C\u9AD8\u4EAE */

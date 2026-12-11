@@ -9,7 +9,7 @@
 import { Se, US, eh, f5 } from './02-data.js';
 import { G8, Jn, M0, W8, X8, Zn, _e, ro, z, za } from './32-ui.js';
 import { IB, Ia, UB, X1, Y1, ek, ln, u4 } from './33-data-2.js';
-import { Ad, Ar, Jx, Ml, Po, S3, T3, T4, Tf, Vt, Zh, ck, dH, fH, fk, hH, k3, ks, lH, ty } from './34-ui-2.js';
+import { Ad, Ar, Jx, Ml, Po, S3, T3, T4, Tf, Vt, Zh, ck, dH, descHtml, fH, fk, hH, k3, ks, lH, ty } from './34-ui-2.js';
 import { _G, getBuildsInto, getHeroBuilds, renderCraftingTree } from './39-ui-7.js';
 import { kartSpec } from './47-kart.js';
 import { traitIcon } from './48-item-icons.js';
@@ -626,11 +626,9 @@ function fmtRange(arr) {
 }
 
 function formatSkillRich(text) {
-  return ks(text).replace(/\(\+[^)]*\)|\d+(?:\.\d+)?%?(?:\/\d+(?:\.\d+)?%?)*/g, (t) =>
-    t.startsWith('(')
-      ? `<i data-k="${t.includes('物攻') ? 'ad' : t.includes('法强') ? 'ap' : 'hp'}">${t}</i>`
-      : `<b>${t.replace(/\//g, '/<wbr>')}</b>`,
-  );
+  // 统一走 34-ui-2 的 descHtml：属性词上色挂图标、数字继承属性色。
+  // 早先这里只把裸数字包 <b>，(+) 派生项按物攻/法强/生命三选一染色，和图鉴公式页不是一套读法。
+  return descHtml(text);
 }
 
 function pickBuildItems(heroDef) {
@@ -1228,8 +1226,12 @@ const CODEX_CSS = Jn(`
 .sf-cdx__bpreset .sf-build .sf-slot { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
 .sf-cdx__bpreset .sf-build .sf-slot:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #6d28d9; }
 
-@media (max-width: 780px) {
+/* 顶部「已实装 22 英雄 · 100 件装备 · 实时同步」在 844 宽的手机横屏上会被
+   .sf-cdx__bar 的 overflow 直接切掉半句——宁可整条不显示，也不留半截字。 */
+@media (max-width: 900px) {
   .sf-cdx__sync { display: none; }
+}
+@media (max-width: 780px) {
   .sf-cdx__split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .sf-cdx__list {
     flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8u 10u;
@@ -1576,7 +1578,11 @@ export function openCodex(root, opts = {}) {
                 z('span', 'sf-cdx__sk-slot', SLOT_LABEL[sk.slot] || sk.slot),
                 z('span', 'sf-cdx__sk-name', sk.name),
               ),
-              z('p', 'sf-cdx__sk-desc', sk.desc),
+              (() => {
+                const dp = z('p', 'sf-cdx__sk-desc');
+                dp.innerHTML = formatSkillRich(sk.desc);
+                return dp;
+              })(),
             ),
           ),
         );
@@ -2012,7 +2018,11 @@ export function openCodex(root, opts = {}) {
             'div',
             'sf-cdx__itbox is-passive',
             z('div', 'sf-cdx__itbox-h', it.passive.name),
-            z('p', null, it.passive.desc),
+            (() => {
+              const dp = z('p');
+              dp.innerHTML = descHtml(it.passive.desc);
+              return dp;
+            })(),
           ),
         );
       }
@@ -2028,7 +2038,11 @@ export function openCodex(root, opts = {}) {
               z('span', null, it.active.name),
               it.stack > 1 ? null : z('span', 'sf-cdx__itbox-cd', `冷却 ${it.active.cd} 秒`),
             ),
-            z('p', null, it.active.desc),
+            (() => {
+              const dp = z('p');
+              dp.innerHTML = descHtml(it.active.desc);
+              return dp;
+            })(),
           ),
         );
       }
@@ -2293,7 +2307,11 @@ export function openCodex(root, opts = {}) {
               'div',
               null,
               z('div', 'sf-cdx__bhead', z('b', null, b.name), z('span', 'sf-cdx__bkind', kindLabel), heroBtn),
-              z('p', 'sf-cdx__beff', b.desc),
+              (() => {
+                const dp = z('p', 'sf-cdx__beff');
+                dp.innerHTML = descHtml(b.desc);
+                return dp;
+              })(),
             ),
           );
           card.dataset.buff = b.id;

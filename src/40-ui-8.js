@@ -12,7 +12,7 @@
 import { Nh, Se, kr, z0 } from './02-data.js';
 import { Hf, Jn, M0, Sf, T0, W8, Zn, _e, j8, po, qx, ro, z, zi } from './32-ui.js';
 import { BB, IB, Ia, UB, Yh, ek, ln, u4 } from './33-data-2.js';
-import { Ar, Po, T3, Tf, Vt, Zh, fk, ks, lH, ny } from './34-ui-2.js';
+import { Ar, Po, T3, Tf, Vt, Zh, descHtml, fk, ks, lH, ny } from './34-ui-2.js';
 import { Ef, Vn, a$, br, c$, e$, gk, i$, is, l$, o$, u$, uo, vo } from './36-ui-4.js';
 import { A$, D$, E$, N$, p$ } from './37-ui-5.js';
 import { fG, oG } from './38-ui-6.js';
@@ -495,6 +495,13 @@ function AG(n) {
     // 先看标签知道这是什么，再看内容。空块不渲染，不留空白。
     const sec = (cls, label, ...kids) =>
       z("div", `sf-hud__dt-sec ${cls}`, z("div", "sf-dt-label", label), ...kids);
+    // 被动/主动说明走语义渲染（34-ui-2 的 descHtml）：属性词上色挂图标、数字继承属性色。
+    // 这里早先是 z("p", cls, 纯文本)，所以 t-* 的配色规则一条都吃不到——面板里是一整段灰字。
+    const dsc = (txt) => {
+      const el = z("p", "sf-hud__dt-p");
+      el.innerHTML = descHtml(txt);
+      return el;
+    };
     // 消耗品没有常驻属性，属性块会空着——空块不渲染
     const qs = z(
       "div",
@@ -503,7 +510,7 @@ function AG(n) {
     );
     if (Zt.passive)
       qs.appendChild(
-        sec("is-passive", "被动", z("b", "sf-hud__dt-h", Zt.passive.name), z("p", "sf-hud__dt-p", Zt.passive.desc)),
+        sec("is-passive", "被动", z("b", "sf-hud__dt-h", Zt.passive.name), dsc(Zt.passive.desc)),
       );
     // 主动装备是"多一个技能"，所以冷却也要写清楚——它是计价的一部分。
     if (Zt.active)
@@ -517,7 +524,7 @@ function AG(n) {
             Zt.active.name,
             Zt.category === "consumable" ? null : z("span", "sf-hud__dt-active-cd sf-num", `冷却 ${Zt.active.cd} 秒`),
           ),
-          z("p", "sf-hud__dt-p", Zt.active.desc),
+          dsc(Zt.active.desc),
           z(
             "small",
             "sf-hud__dt-tip",
@@ -1529,7 +1536,7 @@ function IG(n) {
           ? `${J.timeLeft >= 10 ? Math.ceil(J.timeLeft) : J.timeLeft.toFixed(1)} 秒`
           : "持续",
       j = J && J.stacks > 1 ? ` ×${J.stacks}` : "";
-    return `<div class="sf-tip__title"><span>${ks(Z.name)}${j}</span><span class="sf-tip__meta sf-num">${ot}</span></div><div>${J ? ks(UB(J)) : ""}</div>`;
+    return `<div class="sf-tip__title"><span>${ks(Z.name)}${j}</span><span class="sf-tip__meta sf-num">${ot}</span></div><div>${J ? descHtml(UB(J)) : ""}</div>`;
   }
   function ut(N) {
     C.length = 0;

@@ -15,6 +15,7 @@ import { $8, EB, G8, Hf, Jn, V8, Wx, X8, Zn, _e, j8, po, z } from './32-ui.js';
 import { B0, C2, Hn, Ia, K1, KB, Kh, Ln, Mi, Mr, Pe, Vo, We, Wo, _4, ak, dn, ek, fn, hn, ik, je, ln, ok, sk, w3, w4, xe } from './33-data-2.js';
 import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
 import { renderItemArt } from './48-item-art.js';
+import { traitIcon } from './48-item-icons.js';
 import { openAudioStudio } from './54-hero-voice.js';
 
 // 装备图标的轮廓：本色压暗 45% 的软边，不是黑线。
@@ -1538,6 +1539,135 @@ function ks(n) {
   return n.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/* ── 语义描述渲染 ────────────────────────────────────────────────
+   装备被动、主动、技能、Buff 的说明原本是一句平铺文案，数字和属性词混在一起，
+   玩家要自己找「到底加了多少」。这里做一次机械切分，让它和图鉴的公式页同一套读法：
+
+     护甲提高 35 点  →  [盾图标]护甲 提高 35 点        （护甲=灰蓝，35 继承灰蓝）
+
+   三条规则，不做自然语言解析，所以永远不会猜错意思：
+     1) 属性词 → 语义色 t-armor/t-hp/…，同一段里第一次出现时挂一枚 16×16 小图标
+     2) 数字 → 数字字体 + 继承最近一个属性词的色；紧跟「秒」的算时长，退回中性色
+     3) (+…) 派生项 → 弱化的推导括号，不抢主数值的注意力
+   句子（。；）重置继承，避免上一句的护甲把下一句的暴击染成灰蓝。            */
+
+// 长的写前面：「最大生命」必须先于「生命」匹配，否则会切出「最大 + 生命」
+const DESC_STATS = [
+  ["冷却缩减", "skill"],
+  ["攻击速度", "as"],
+  ["移动速度", "ms"],
+  ["法术强度", "mag"],
+  ["真实伤害", "true"],
+  ["物理伤害", "phys"],
+  ["法术伤害", "mag"],
+  ["暴击伤害", "crit"],
+  ["最大生命", "hp"],
+  ["最大法力", "mana"],
+  ["护甲穿透", "armor"],
+  ["法术穿透", "mr"],
+  ["攻击力", "phys"],
+  ["暴击率", "crit"],
+  ["护盾值", "shield"],
+  ["生命值", "hp"],
+  ["法力值", "mana"],
+  ["攻速", "as"],
+  ["移速", "ms"],
+  ["物攻", "phys"],
+  ["法强", "mag"],
+  ["暴击", "crit"],
+  ["护甲", "armor"],
+  ["魔抗", "mr"],
+  ["护盾", "shield"],
+  ["生命", "hp"],
+  ["法力", "mana"],
+  ["蓝量", "mana"],
+  ["回蓝", "mana"],
+  ["回血", "hp"],
+  ["吸血", "lifesteal"],
+  ["治疗", "heal"],
+  ["韧性", "tenacity"],
+  ["冷却", "skill"],
+  ["伤害", "dmg"],
+];
+// 语义色 → 属性小图标键（48-item-icons.js 的 TI）。没有合适图标的留空，宁可不画也不乱画。
+const DESC_ICON = {
+  armor: "armor",
+  mr: "mr",
+  phys: "ad",
+  mag: "ap",
+  as: "attackSpeedPct",
+  ms: "moveSpeed",
+  crit: "critChance",
+  hp: "hp",
+  mana: "mana",
+  shield: "shieldPower",
+  skill: "cdr",
+  lifesteal: "lifesteal",
+  heal: "healPower",
+  tenacity: "tenacity",
+};
+const DESC_KEY = Object.create(null);
+for (const [w, k] of DESC_STATS) DESC_KEY[w] = k;
+const DESC_WORDS = DESC_STATS.map((r) => r[0]).join("|");
+const DESC_RE = new RegExp(`\\(\\+[^)]*\\)|\\d+(?:\\.\\d+)?%?|${DESC_WORDS}`, "g");
+const DESC_STAT_RE = new RegExp(DESC_WORDS, "g");
+
+// 纯文本 → 带语义标签的 HTML。返回的字符串可以直接进 innerHTML（内部已做转义）。
+function descHtml(n) {
+  if (n === null || n === void 0) return "";
+  const src = ks(String(n));
+  const seen = new Set();
+  // 属性词：上语义色，同一段里第一次出现时挂一枚小图标
+  const stat = (tok, noIcon) => {
+    const key = DESC_KEY[tok];
+    const ico = !noIcon && DESC_ICON[key] && !seen.has(key) ? `<i class="sf-ti">${traitIcon(DESC_ICON[key])}</i>` : "";
+    if (ico) seen.add(key);
+    return `<i class="t-${key}">${ico}${tok}</i>`;
+  };
+  let lastKey = "",
+    out = "",
+    at = 0,
+    m;
+  DESC_RE.lastIndex = 0;
+  while ((m = DESC_RE.exec(src))) {
+    const gap = src.slice(at, m.index);
+    // 分句重置继承：否则上一句的「护甲」会把下一句的暴击率染成灰蓝
+    if (/[。；，]/.test(gap)) lastKey = "";
+    out += gap;
+    const tok = m[0];
+    if (tok.charCodeAt(0) === 40) {
+      // (+80% 物攻)：派生项整体弱化，但里面的属性词仍然上色，不然「(+80%物攻)」
+      // 读不出这是物攻加成——这是最容易看漏的一处。
+      out += `<em class="sf-dv">${tok.replace(DESC_STAT_RE, (w) => stat(w, !0))}</em>`;
+    } else if (tok.charCodeAt(0) >= 48 && tok.charCodeAt(0) <= 57) {
+      // 数字后面跟的是量词/时长（秒/米/码/层/次/个/发/名/人）时，它描述的是时长或计数，
+      // 不是属性值——退回中性色，否则「持续 4 秒」会被上一句的护盾染成琥珀色。
+      const rest = src.slice(DESC_RE.lastIndex);
+      const unit = /^\s*([秒米码层次个发名人])/.exec(rest);
+      let key = unit ? "" : lastKey;
+      if (!unit) {
+        // 数字后紧跟属性词时以它为准：「600(+每级 60) 护盾」「回复 3.6% 最大生命」
+        const fwd = /^\s*(?:\(\+[^)]*\))?\s*[点的]?\s*/.exec(rest);
+        const head = rest.slice(fwd ? fwd[0].length : 0);
+        for (const [w, k] of DESC_STATS)
+          if (head.startsWith(w)) {
+            key = k;
+            break;
+          }
+      }
+      out += `<b class="t-num${key ? ` t-${key}` : ""}">${tok}</b>`;
+      // 「220/275/330/385/440/495」这种逐级数值串，斜杠后给一个可断点，
+      // 否则窄面板（手机选将、对局内装备详情）里会被当成一个长词顶出边界
+      if (src.charCodeAt(DESC_RE.lastIndex) === 47) out += "<wbr>";
+    } else {
+      lastKey = DESC_KEY[tok];
+      out += stat(tok);
+    }
+    at = DESC_RE.lastIndex;
+  }
+  return out + src.slice(at);
+}
+
 function Qx(n, t) {
   Jx();
   // n 可能是占位皮 id：定位/称号退回它借的英雄，名字用皮自己的
@@ -1608,16 +1738,18 @@ const gH = Jn(`
 
 function fk(n, t) {
   Zn("sf-hud-itemtip", gH);
+  // 被动/主动说明走语义渲染：属性词上色挂图标、数字继承属性色（见 descHtml）。
+  // 这里原本是 ks() 平铺文本，「护甲提高 35 点」读起来是一串灰字。
   const e = n.brief ? `<div class="sf-tip__brief">${ks(n.brief)}</div>` : "",
     s = ek(n.stats)
       .map((r) => `<span>${ks(r.label)}</span><b class="sf-num">${ks(r.value)}</b>`)
       .join(""),
     i = s ? `<div class="sf-tip__statgrid">${s}</div>` : "",
     a = n.passive
-      ? `<div class="sf-tip__passive"><b>被动 · ${ks(n.passive.name)}</b>　${ks(n.passive.desc)}</div>`
+      ? `<div class="sf-tip__passive"><b>被动 · ${ks(n.passive.name)}</b>　${descHtml(n.passive.desc)}</div>`
       : "",
     o = n.active
-      ? `<div class="sf-tip__active"><b>主动 · ${ks(n.active.name)}<i class="sf-num">${n.active.cd} 秒</i></b>　${ks(n.active.desc)}</div>`
+      ? `<div class="sf-tip__active"><b>主动 · ${ks(n.active.name)}<i class="sf-num">${n.active.cd} 秒</i></b>　${descHtml(n.active.desc)}</div>`
       : "";
   return `<div class="sf-tip__title"><span>${ks(n.name)}</span><span class="sf-tip__meta sf-num">${n.cost} 金币</span></div>${e}${i}${a}${o}`;
 }
@@ -2021,4 +2153,4 @@ function ny(n, t) {
     });
   return ((e.dialog = i), i);
 }
-export { Po, Vt, Ar, k3, S3, T3, rH, lH, cH, Ml, Tf, fH, Ad, dH, hH, hh, uH, Zh, pH, T4, rk, kl, ks, Qx, Jx, lk, ty, ck, fk, ey, yH, vH, ny };
+export { Po, Vt, Ar, k3, S3, T3, rH, lH, cH, Ml, Tf, fH, Ad, dH, hH, hh, uH, Zh, pH, T4, rk, kl, ks, descHtml, Qx, Jx, lk, ty, ck, fk, ey, yH, vH, ny };

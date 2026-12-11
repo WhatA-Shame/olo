@@ -3993,70 +3993,29 @@ const CSS = `/* === ui-sf-3d-tactile === */
 }
 
 /* ───────────── 15. 细节深化：浅底公式语义色、BUFF徽标、战绩悬浮拆解与交互微调 ───────────── */
-.sf-root .sf-skilldesc__text .t-phys,
-.sf-root .sf-cdx__sk-desc .t-phys,
-.sf-root .sf-hud__dt-p .t-phys,
-.sf-root .sf-cdx__itbox p .t-phys { color: #c2410c; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-mana,
-.sf-root .sf-cdx__sk-desc .t-mana,
-.sf-root .sf-hud__dt-p .t-mana,
-.sf-root .sf-cdx__itbox p .t-mana { color: #0284c7; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-mag,
-.sf-root .sf-cdx__sk-desc .t-mag,
-.sf-root .sf-hud__dt-p .t-mag,
-.sf-root .sf-cdx__itbox p .t-mag { color: #7c3aed; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-mr,
-.sf-root .sf-cdx__sk-desc .t-mr,
-.sf-root .sf-hud__dt-p .t-mr,
-.sf-root .sf-cdx__itbox p .t-mr { color: #6d28d9; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-hp,
-.sf-root .sf-cdx__sk-desc .t-hp,
-.sf-root .sf-hud__dt-p .t-hp,
-.sf-root .sf-cdx__itbox p .t-hp { color: #047857; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-shield,
-.sf-root .sf-cdx__sk-desc .t-shield,
-.sf-root .sf-hud__dt-p .t-shield,
-.sf-root .sf-cdx__itbox p .t-shield { color: #b45309; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-armor,
-.sf-root .sf-cdx__sk-desc .t-armor,
-.sf-root .sf-hud__dt-p .t-armor,
-.sf-root .sf-cdx__itbox p .t-armor { color: #475569; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-as,
-.sf-root .sf-cdx__sk-desc .t-as,
-.sf-root .sf-hud__dt-p .t-as,
-.sf-root .sf-cdx__itbox p .t-as { color: #0d9488; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-ms,
-.sf-root .sf-cdx__sk-desc .t-ms,
-.sf-root .sf-hud__dt-p .t-ms,
-.sf-root .sf-cdx__itbox p .t-ms { color: #0f766e; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-crit,
-.sf-root .sf-cdx__sk-desc .t-crit,
-.sf-root .sf-hud__dt-p .t-crit,
-.sf-root .sf-cdx__itbox p .t-crit { color: #d97706; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-dmg,
-.sf-root .sf-cdx__sk-desc .t-dmg,
-.sf-root .sf-hud__dt-p .t-dmg,
-.sf-root .sf-cdx__itbox p .t-dmg { color: #be123c; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-skill,
-.sf-root .sf-cdx__sk-desc .t-skill,
-.sf-root .sf-hud__dt-p .t-skill,
-.sf-root .sf-cdx__itbox p .t-skill { color: #3730a3; font-weight: 800; }
-
-.sf-root .sf-skilldesc__text .t-true,
-.sf-root .sf-cdx__sk-desc .t-true,
-.sf-root .sf-hud__dt-p .t-true,
-.sf-root .sf-cdx__itbox p .t-true {
+/* 语义数值配色。原来这套规则按容器逐个列举（技能说明 / 图鉴 / 装备详情 / 图鉴装备块），
+   新增一处说明就得补四条选择器，漏一处那段文字就是一片灰。现在 descHtml（34-ui-2）把
+   所有说明都过同一个格式化器，配色也改成全局一份：
+     属性词 → 语义色；数字 → 继承属性色；(+…) 派生项 → 弱化。
+   公式页里的深色代码块（.sf-cdx__expr / .sf-stat-ftip__expr）另有三段更高优先级的
+   规则覆盖，不受这里影响。 */
+.sf-root .t-phys { color: #c2410c; font-weight: 800; }
+.sf-root .t-mana { color: #0284c7; font-weight: 800; }
+.sf-root .t-mag { color: #7c3aed; font-weight: 800; }
+.sf-root .t-mr { color: #6d28d9; font-weight: 800; }
+.sf-root .t-hp { color: #047857; font-weight: 800; }
+.sf-root .t-shield { color: #b45309; font-weight: 800; }
+.sf-root .t-armor { color: #475569; font-weight: 800; }
+.sf-root .t-as { color: #0d9488; font-weight: 800; }
+.sf-root .t-ms { color: #0f766e; font-weight: 800; }
+.sf-root .t-crit { color: #d97706; font-weight: 800; }
+.sf-root .t-dmg { color: #be123c; font-weight: 800; }
+.sf-root .t-skill { color: #3730a3; font-weight: 800; }
+.sf-root .t-lifesteal { color: #15803d; font-weight: 800; }
+.sf-root .t-heal { color: #059669; font-weight: 800; }
+.sf-root .t-tenacity { color: #0f766e; font-weight: 800; }
+.sf-root .t-lv { color: #334155; font-weight: 800; }
+.sf-root .t-true {
   color: #161d36;
   background: rgba(226, 232, 240, 0.72);
   padding: 0 4px;
@@ -4064,14 +4023,34 @@ const CSS = `/* === ui-sf-3d-tactile === */
   font-weight: 800;
 }
 
-.sf-root .sf-skilldesc__text .t-lv,
-.sf-root .sf-cdx__sk-desc .t-lv,
-.sf-root .sf-hud__dt-p .t-lv,
-.sf-root .sf-cdx__itbox p .t-lv { color: #334155; font-weight: 800; }
-
 .sf-root .t-num {
   font-family: var(--sf-font-num);
   font-variant-numeric: tabular-nums;
+}
+
+/* 说明正文里的小图标：跟着字号走（1em），基线略下压，和汉字重心对齐。
+   只在一段里某个属性第一次出现时挂，避免整段变成图标墙。 */
+.sf-root .sf-ti {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.14em;
+  vertical-align: -0.13em;
+  flex: none;
+}
+
+.sf-root .sf-ti > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 派生项 (+每级 60)：不抢主数值的注意力，降一档灰、缩一点字 */
+.sf-root .sf-dv {
+  font-style: normal;
+  font-size: 0.92em;
+  color: #7b87a8;
+  font-weight: 600;
 }
 
 /* 选人能力表 & 图鉴属性格悬停高亮 */

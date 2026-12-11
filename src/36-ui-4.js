@@ -14,7 +14,7 @@ import { Nh, Se, lm, z0 } from './02-data.js';
 import { getActiveMapId, getMapById } from './21-core-4.js';
 import { AB, H8, Hf, Jn, Kx, M0, Sf, Wx, Xx, Zn, _e, po, qx, ro, z, za, zi } from './32-ui.js';
 import { NB, PB, ln } from './33-data-2.js';
-import { Ar, Ml, Po, Qx, S3, Tf, Vt, Zh, ey, hh, k3, kl, ks, rk, ty } from './34-ui-2.js';
+import { Ar, Ml, Po, Qx, S3, Tf, Vt, Zh, descHtml, ey, hh, k3, kl, ks, rk, ty } from './34-ui-2.js';
 import { WH, uk } from './35-ui-3.js';
 import { kartSpec, lookId, setPlayerSkin } from './47-kart.js';
 const EMPTY_HERO_GUIDE = { play: { strength: '', tips: [] }, counter: [] };
@@ -1466,8 +1466,13 @@ function d$(n) {
 }
 
 function h$(n, t) {
-  const e = Math.max(1, t);
-  return ks(n.desc).replace(/\{(\w+)(%?)\}/g, (s, i, a) => {
+  const e = Math.max(1, t),
+    // 先算出当前等级的真实数值，用不可见哨兵占位，整句过一遍语义渲染后再把哨兵换回
+    // 「当前等级数值」的高亮 span。这样属性词能上色挂图标，而 sf-hud-v 的原意（这是
+    // 本级的数，不是基础值）也不会丢——直接 descHtml 会把这段 HTML 转义掉。
+    vals = [];
+  // 注意：这里不能再套 ks()——descHtml 内部已经转义，提前转一次会变成 &amp;amp;
+  const plain = n.desc.replace(/\{(\w+)(%?)\}/g, (s, i, a) => {
     if (n.values[i] === void 0) return "";
     const o = Nh(n, i, e);
     let txt;
@@ -1481,16 +1486,23 @@ function h$(n, t) {
           ? String(Math.round(o * 10000) / 10000)
           : String(Math.round(o * 100) / 100);
     }
-    return `<span class="sf-hud-v sf-num">${txt}</span>`;
+    vals.push(txt);
+    // 哨兵不能用数字——descHtml 会把哨兵里的序号当成数值再包一层 <b>，替换就落空了。
+    // 用私用区单字符，既不参与分词也不会被转义。
+    return String.fromCharCode(0xe000 + vals.length - 1);
   });
+  return descHtml(plain).replace(
+    /[\ue000-\ue8ff]/g,
+    (c) => `<span class="sf-hud-v sf-num">${vals[c.charCodeAt(0) - 0xe000]}</span>`,
+  );
 }
 
 function u$(n) {
   const t = n.passive;
   return (
     `<div class="sf-tip__title"><span>${ks(t.name)}</span><span class="sf-tip__meta">被动</span></div><div class="sf-hud-tiptags">${ty("passive", t.tags)}</div>` +
-    (t.brief ? `<div class="sf-hud-tipbrief">${ks(t.brief)}</div>` : "") +
-    `<div class="sf-hud-tipdesc">${ks(t.desc)}</div>`
+    (t.brief ? `<div class="sf-hud-tipbrief">${descHtml(t.brief)}</div>` : "") +
+    `<div class="sf-hud-tipdesc">${descHtml(t.desc)}</div>`
   );
 }
 export { XH, QH, D2, Ef, vo, Vn, br, is, uo, gk, JH, Dl, Na, Rl, e$, i$, a$, o$, l$, z2, c$, A3, N2, z4, N4, F4, f$, d$, h$, u$ };
