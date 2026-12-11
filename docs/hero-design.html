@@ -178,6 +178,20 @@
   .why b{font-size:10px;letter-spacing:.24em;color:var(--c);font-weight:600}
   .why p{margin:4px 0 0;font-size:12.5px;color:#c4cdde;line-height:1.72}
 
+  .guides{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+  .guide{padding:11px 14px 12px;border-radius:10px;background:rgba(255,255,255,.024);
+         border:1px solid rgba(255,255,255,.05);border-left:2px solid var(--gc)}
+  .guide--play{--gc:#4ade80}
+  .guide--counter{--gc:#ff7a90}
+  .guide b{display:block;font-size:10px;letter-spacing:.24em;color:var(--gc);font-weight:650}
+  .guide__sum{margin:6px 0 6px;padding:5px 9px;border-radius:7px;background:rgba(74,222,128,.08);
+              font-size:12px;color:#e3f8ec;line-height:1.55;font-weight:600}
+  .guide__sum em{font-style:normal;font-size:10.5px;color:var(--gc);margin-right:6px;letter-spacing:.08em}
+  .guide__list{margin:6px 0 0;padding-left:18px;font-size:12px;color:#c4cdde;line-height:1.68}
+  .guide__list li{margin:2px 0}
+  .guide__list li::marker{color:var(--gc);font-weight:700}
+  .guide__empty{margin:6px 0 0;font-size:12px;color:var(--dim2);font-style:italic}
+
   /* ---------- Buff 页 ---------- */
   .bgroup{margin-top:26px}
   .bhead{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:14px;font-weight:650}
@@ -249,7 +263,7 @@
     .hero{grid-template-columns:1fr}
     .hero__side{display:grid;grid-template-columns:110px 1fr;gap:0 16px;align-items:start}
     .art{grid-row:1/span 6;margin-bottom:0}
-    .bgrid,.fgrid{grid-template-columns:1fr}
+    .bgrid,.fgrid,.guides{grid-template-columns:1fr}
     .tabs{overflow-x:auto}
   }
 </style>
@@ -340,6 +354,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.72"></b><em>7.2</em></div><div class="dim"><span>输出</span><b style="--v:0.76"></b><em>7.6</em></div><div class="dim"><span>控制</span><b style="--v:0.44000000000000006"></b><em>4.4</em></div><div class="dim"><span>机动</span><b style="--v:0.74"></b><em>7.4</em></div><div class="dim"><span>上手</span><b style="--v:0.7"></b><em>7.0</em></div></div></div>
     <div class="stat">生命 3450 · 法力 430 · 物攻 172 · 护甲 104 · 魔抗 55 · 攻速 0.90 · 移速 5.8 · 射程 2.3<i class="stat__grow">成长 生命 +310 · 法力 +95 · 物攻 +12 · 护甲 +21 · 魔抗 +8 · 攻速 +2.2%</i></div>
     <div class="why"><b>设计理念</b><p>用固定节拍做手感锚点：技能 → 重斧 → 技能 → 重斧，让"连招"变成肌肉记忆而不是背顺序。三个技能全是位移或范围，天然逼他进人堆；回血挂在被动而不是技能上——换血有回报，但不给他赖线续航，血线依旧要靠判断。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>技能穿插重斧换血扎实，越战越勇。</p><ol class="guide__list"><li>每次放完技能立刻接重斧普攻，稳定触发回血。</li><li>二技能冲撞后趁攻速加成追砍，拉满对拼伤害。</li><li>大招免减速带减伤，贴脸追击或扛伤收割。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>牛伟放技能后别硬接重斧，等强化过期再换血。</li><li>用硬控打断连招节奏，别让他连续触发重斧回血。</li><li>他开大招旋风时拉开距离，减速对他无效。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-panyue" style="--c:#ffcf70">
     <div class="hero__side">
@@ -368,6 +386,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.96"></b><em>9.6</em></div><div class="dim"><span>输出</span><b style="--v:0.45999999999999996"></b><em>4.6</em></div><div class="dim"><span>控制</span><b style="--v:0.9400000000000001"></b><em>9.4</em></div><div class="dim"><span>机动</span><b style="--v:0.54"></b><em>5.4</em></div><div class="dim"><span>上手</span><b style="--v:0.9"></b><em>9.0</em></div></div></div>
     <div class="stat">生命 3650 · 法力 440 · 物攻 158 · 护甲 120 · 魔抗 70 · 攻速 0.80 · 移速 5.6 · 射程 2.3<i class="stat__grow">成长 生命 +330 · 法力 +100 · 物攻 +10 · 护甲 +24 · 魔抗 +9 · 攻速 +1.5%</i></div>
     <div class="why"><b>设计理念</b><p>四个技能都在回答同一个问题：怎么把队友挡在身后。伤害全部挂最大生命，出装只能往血量和抗性走，避免坦克偷偷变成输出。1 → 3 是两段击飞的开团链，2 是抗压按钮；难度压到最低，让新手也能承担先手。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>身板最硬且双段击飞，开团保排兼备。</p><ol class="guide__list"><li>对拼前攒好两下普攻，第三下砸地减速留人。</li><li>一技能撞飞接大招连控，给队友创造输出窗口。</li><li>二技能护盾吃最大生命，优先堆血量与双抗。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>巨锹神大招跃起免控，等他落地后再交控制。</li><li>团战站位别扎堆，避免被他一三技能连续击飞。</li><li>他伤害靠最大生命加成，出百分比伤害或穿透装备。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-doll" style="--c:#f0a24a">
     <div class="hero__side">
@@ -396,6 +418,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>输出</span><b style="--v:0.55"></b><em>5.5</em></div><div class="dim"><span>控制</span><b style="--v:0.95"></b><em>9.5</em></div><div class="dim"><span>机动</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>上手</span><b style="--v:0.55"></b><em>5.5</em></div></div></div>
     <div class="stat">建议：生命 3200 · 远程 · 法伤成长</div>
     <div class="why"><b>设计理念</b><p>把"控制"从即时硬控改成布置 + 延迟生效：所有控制都有 1 秒左右的成型时间，对手有反应窗口，自己也能接后续连招。零件机制奖励走位和精算，而不是无脑丢技能；代价是爆发偏低，必须靠队友收尾。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>发条木娃娃阵地压制强，合体爆发控场高。</p><ol class="guide__list"><li>保持安全距离铺满三四只木娃娃，别顶着兵线对点。</li><li>一技能点在已有木娃娃上拧发条，回血超频打头槌。</li><li>被贴脸时把二技能点自己脚下，召回木娃娃撞退套盾。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>娃娃组装员脆且无位移，绕开木娃娃直接切本体。</li><li>别站在多只木娃娃中间，防止被二技能夹击触发眩晕。</li><li>见他合体大娃娃砸场后迅速拉散，防二段引爆炸裂。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-fengling" style="--c:#9df5d2">
     <div class="hero__side">
@@ -424,6 +450,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.38"></b><em>3.8</em></div><div class="dim"><span>输出</span><b style="--v:0.96"></b><em>9.6</em></div><div class="dim"><span>控制</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>机动</span><b style="--v:0.6799999999999999"></b><em>6.8</em></div><div class="dim"><span>上手</span><b style="--v:0.6599999999999999"></b><em>6.6</em></div></div></div>
     <div class="stat">生命 2900 · 法力 440 · 物攻 168 · 护甲 78 · 魔抗 50 · 攻速 0.95 · 移速 5.5 · 射程 8.2<i class="stat__grow">成长 生命 +205 · 法力 +100 · 物攻 +13 · 护甲 +14 · 魔抗 +6 · 攻速 +3%</i></div>
     <div class="why"><b>设计理念</b><p>越点越快，满层给移速和额外伤害，形成"停不下来"的正反馈——逼他保持输出节奏，而不是打一枪换一个地方。全身上下唯一的保命是后跃，所以走位必须靠普攻维持，站桩就会被抓。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>射程远攻速叠满极快，持续输出拉满。</p><ol class="guide__list"><li>保持普攻叠满五层连点，维持高攻速与额外伤害。</li><li>二技能后跃必暴击，先拉扯再补一箭打爆发。</li><li>大招箭雨范围减速，配合一技能封走位收残血。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>断掉他的输出节奏，别让他站桩叠满五层连点。</li><li>唯一保命只有二技能后跃，交完位移立刻集火。</li><li>刺客绕后或强开贴脸，逼他无法安心持续点人。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-yeque" style="--c:#a886ff">
     <div class="hero__side">
@@ -452,6 +482,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.54"></b><em>5.4</em></div><div class="dim"><span>输出</span><b style="--v:0.9199999999999999"></b><em>9.2</em></div><div class="dim"><span>控制</span><b style="--v:0.33999999999999997"></b><em>3.4</em></div><div class="dim"><span>机动</span><b style="--v:0.96"></b><em>9.6</em></div><div class="dim"><span>上手</span><b style="--v:0.36"></b><em>3.6</em></div></div></div>
     <div class="stat">生命 3050 · 法力 440 · 物攻 178 · 护甲 88 · 魔抗 52 · 攻速 0.92 · 移速 6 · 射程 2.2<i class="stat__grow">成长 生命 +250 · 法力 +100 · 物攻 +14 · 护甲 +16 · 魔抗 +6 · 攻速 +2.2%</i></div>
     <div class="why"><b>设计理念</b><p>收割型刺客的教科书：低血增伤 + 击杀刷新构成滚雪球，但不给硬控和长位移，进场时机全靠玩家判断。"纸箱"把不可选中做成有仪式感的入场，而不是无代价的逃生——现身之前，他什么也做不了。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>残血增伤加击杀刷新，收割滚雪球极强。</p><ol class="guide__list"><li>盯紧血量低于四成的目标，触发被动增伤秒杀。</li><li>一技能突刺命中英雄返冷却，先手留二技能减速。</li><li>大招钻纸箱躲关键控制，落地直接斩杀刷技能。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>血量低于四成极易被斩杀，残血尽早撤离或回城。</li><li>他钻进纸箱时无法行动，留好控制等现身瞬间秒。</li><li>团战别给残血人头，防止他刷新一二技能连杀。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-cedar" style="--c:#c9d18a">
     <div class="hero__side">
@@ -480,6 +514,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>输出</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>控制</span><b style="--v:0.95"></b><em>9.5</em></div><div class="dim"><span>机动</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>上手</span><b style="--v:0.5"></b><em>5.0</em></div></div></div>
     <div class="stat">生命 3050 · 法力 520 · 物攻 168 · 护甲 112 · 魔抗 68 · 攻速 0.90 · 移速 5.5 · 射程 5.6<i class="stat__grow">成长 生命 +270 · 法力 +105 · 物攻 +10 · 护甲 +18 · 魔抗 +8 · 攻速 +1.5%</i></div>
     <div class="why"><b>设计理念</b><p>四个技能没有一个是直接加血，全部在改地形、改站位：沙坑封路、撑篙给视野、颠勺把人搬走。辅助的价值从"数值"变成"空间"——队友能走的路、能站的位，就是她的输出。代价是自己几乎没有伤害，沙坑挖错还会坑队友。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>控地形给视野还能搬人，功能控制极强。</p><ol class="guide__list"><li>一技能在窄口挖沙坑封路，十秒内再抛沙致盲。</li><li>二技能撑篙躲爆发开大视野，跳下帮队友套盾。</li><li>大招颠勺压制两秒半，尽量往己方塔下或人堆扔。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>别在自家阵地外被他大招铲走，注意草丛视野。</li><li>他挖坑需原地读条两秒，趁机集火或打断走位。</li><li>他撑篙时无法移动，提前在周围架好技能等落地。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-horseman" style="--c:#b08a5a">
     <div class="hero__side">
@@ -508,6 +546,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.65"></b><em>6.5</em></div><div class="dim"><span>输出</span><b style="--v:0.85"></b><em>8.5</em></div><div class="dim"><span>控制</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>机动</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>上手</span><b style="--v:0.6"></b><em>6.0</em></div></div></div>
     <div class="stat">生命 3420 · 法力 440 · 物攻 162 · 护甲 102 · 魔抗 56 · 攻速 0.82 · 移速 5.95 · 射程 2.3<i class="stat__grow">成长 生命 +315 · 法力 +90 · 物攻 +12 · 护甲 +20 · 魔抗 +8 · 攻速 +1.8%</i></div>
     <div class="why"><b>设计理念</b><p>唯一"边跑边打"的战士：站桩弱、跑起来强，和牛伟的固定节拍正好相反。被动把移速直接变成伤害倍率（最高 +140%），1 技能给启动速度、大招给一段可控的蓄力爆发，三个技能串起来就是"加速—贴脸—蹬飞"。2 技能是唯一的魔法伤害与保命手段，让它不至于被纯堆护甲的对手完全锁死。操作核心只有一句：永远在动。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>移速越高冲锋越痛，高机动强冲击战士。</p><ol class="guide__list"><li>脱战持续跑满五秒攒冲锋，移速拉满再一刀撞人。</li><li>先开大招加速冲锋撞开，再转身蓄力一技能猛蹬。</li><li>被围攻或吃控前开二技能嘶鸣，免控减伤反打。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>半马人站桩极弱，用减速或硬控断掉他的奔跑。</li><li>见他转身举屁股蓄力，立刻侧移躲开长方形猛蹬。</li><li>二技能期间他免疫控制，等嘶鸣结束再交硬控。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-monkey" style="--c:#c98a4b">
     <div class="hero__side">
@@ -536,6 +578,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>输出</span><b style="--v:0.75"></b><em>7.5</em></div><div class="dim"><span>控制</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>机动</span><b style="--v:0.25"></b><em>2.5</em></div><div class="dim"><span>上手</span><b style="--v:0.6"></b><em>6.0</em></div></div></div>
     <div class="stat">生命 3350 · 法力 440 · 物攻 174 · 护甲 108 · 魔抗 56 · 攻速 0.84 · 移速 5.65 · 射程 2.6<i class="stat__grow">成长 生命 +345 · 法力 +90 · 物攻 +12 · 护甲 +21 · 魔抗 +9 · 攻速 +2%</i></div>
     <div class="why"><b>设计理念</b><p>用"陷阱"换"机动"的战士：跑得慢、没有位移，只能提前把战场铺成滑冰场——香蕉皮既是控制也是它唯一的回复与加速来源。2 技能把棍子变成地形，负责封路和隔阵型；3 技能是长手消耗窗口，而且带永久成长：每一次在大招期间拿到人头，棍子就真的变长一码，越往后越像一根会走路的防御塔。代价是全程移速 −15%，被贴脸没有任何逃生手段。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>香蕉皮铺场控人，大招长棍越打越长。</p><ol class="guide__list"><li>香蕉皮落地一秒才生效，提前铺在路口或草丛。</li><li>二技能立棍击飞并挡路，分割战场防敌方突进。</li><li>开大前三棍必暴击，尽量拿人头和补兵永久加棍长。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>香蕉皮刚落地一秒内踩上去可直接消除不吃晕。</li><li>轮椅大圣无位移且开大减速，拉扯风筝避开前三棍。</li><li>别让他在大招期间混人头，否则后期棍长极难处理。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-cow" style="--c:#d8c9b4">
     <div class="hero__side">
@@ -564,6 +610,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.95"></b><em>9.5</em></div><div class="dim"><span>输出</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>控制</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>机动</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>上手</span><b style="--v:0.95"></b><em>9.5</em></div></div></div>
     <div class="stat">生命 2944 · 法力 450 · 物攻 158 · 护甲 118 · 魔抗 62 · 攻速 0.78 · 移速 5.55 · 射程 2.35<i class="stat__grow">成长 生命 +355 · 法力 +90 · 物攻 +12 · 护甲 +22 · 魔抗 +9 · 攻速 +1.6%</i></div>
     <div class="why"><b>设计理念</b><p>把"腿长"和"蹲功"绑在一起的坦克：被动让它踩着地形抄近路，1 技能却要求它站着不动练功——两条腿一个用来跑、一个用来蹲，节奏完全相反。深蹲的永久叠层是它唯一的经济来源，练得越早越贪后期越硬，但每次都要用 8 秒力竭（移速 −40%）还债，等于把机动性先存进银行再取出来。2 技能拿移速换突进距离，正好吃满力竭解除后的那段加速；大招把"练废了"的状态一键清零，然后进入 8 秒跺脚连发窗口，是它从挨打变成压人的唯一时刻。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>无视薄墙切入，深蹲叠满后期又肉又痛。</p><ol class="guide__list"><li>移速越快跨墙越宽、飞踢越远，多用加速绕地形。</li><li>对线安全时多用深蹲叠永久属性，别贪到被白打。</li><li>深蹲后力竭走不动时开大招，立刻解力竭连环跺脚。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>大脚牛深蹲三秒不能动，趁他练功或力竭时猛打。</li><li>贴墙走位仍可能被他迈墙飞踢，注意墙后视野。</li><li>他开大招连环跺脚时分散站位，避免被连续震晕。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-dungbeetle" style="--c:#a8843f">
     <div class="hero__side">
@@ -592,6 +642,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>输出</span><b style="--v:0.65"></b><em>6.5</em></div><div class="dim"><span>控制</span><b style="--v:0.65"></b><em>6.5</em></div><div class="dim"><span>机动</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>上手</span><b style="--v:0.6"></b><em>6.0</em></div></div></div>
     <div class="stat">生命 3100 · 法力 380 · 物攻 126 · 护甲 82 · 魔抗 64 · 攻速 0.74 · 移速 5.5 · 射程 2.25<i class="stat__grow">成长 生命 +276 · 法力 +30 · 物攻 +9 · 护甲 +15 · 魔抗 +9 · 攻速 +1.6%</i></div>
     <div class="why"><b>设计理念</b><p>把「血条」做成可搬运的东西：球在手上时它是武器，丢出去是路障，钻进去是第二条命。三种用法共用同一份资源，于是所有决策都变成「这颗球现在最该干什么」。代价是转向极沉、推球时不能普攻，玩家必须提前想好路线——它是靠规划赢的坦克，不是靠反应。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>巨球挡弹道自带血条，四层金球团战霸主。</p><ol class="guide__list"><li>多推球跑图或贴粪污刨球，尽早滚出四层金色巨球。</li><li>二技能提前留备用球在侧翼，落到另一颗球秒刷冷却。</li><li>大招钻球拿盾且能自由转向，开着四层金球碾碎后排。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>粪球挡正面飞行道具，绕侧面打本体或先打爆粪球。</li><li>高层粪球滚得快但拐弯沉，直角走位躲开直线冲撞。</li><li>前期多骚扰压制他发育，别让他轻松滚出四层金球。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-stone" style="--c:#a8b0bd">
     <div class="hero__side">
@@ -620,6 +674,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.95"></b><em>9.5</em></div><div class="dim"><span>输出</span><b style="--v:0.65"></b><em>6.5</em></div><div class="dim"><span>控制</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>机动</span><b style="--v:0.35"></b><em>3.5</em></div><div class="dim"><span>上手</span><b style="--v:0.6"></b><em>6.0</em></div></div></div>
     <div class="stat">生命 4100 · 法力 440 · 物攻 160 · 护甲 128 · 魔抗 68 · 攻速 0.82 · 移速 5.25 · 射程 2.35<i class="stat__grow">成长 生命 +350 · 法力 +85 · 物攻 +10 · 护甲 +24 · 魔抗 +10 · 攻速 +1.5%</i></div>
     <div class="why"><b>设计理念</b><p>把"坦克的成长"做成了主动选择：1 技能用不能移动和 +30% 受伤换永久属性，练得越久收益越高，但每一次都是给对手一个集火窗口——敢不敢练、练多久，是这个英雄唯一的操作题。2 技能反过来利用敌人的机动性，敌人跑得越远就把石头拖得越远，既能拆阵型也可能把自己送进塔下；3 技能补上唯一的远程进场与撤退手段。整体是"前期贪练功、中期靠抓取开团"的慢热重装。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>练功无限成长坦度极高，抓人粘打难缠。</p><ol class="guide__list"><li>清兵收残血时开一技能练功，击杀额外多叠层数。</li><li>二技能抓人加攻速减速，击杀后抓尸体砸飞对手。</li><li>大招自重跳远距进场拿免伤，开团或脱身皆可用。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>小肥石练功时原地不动且易伤，直接集火或打断。</li><li>被二技能锁住时可交位移把他直接拖进己方塔下。</li><li>他天生减暴击伤，优先出穿透或百分比伤害装备。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-panda" style="--c:#e6e6e6">
     <div class="hero__side">
@@ -648,6 +706,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>输出</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>控制</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>机动</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>上手</span><b style="--v:0.7"></b><em>7.0</em></div></div></div>
     <div class="stat">建议：生命 3850 · 物攻 165 · 近战</div>
     <div class="why"><b>设计理念</b><p>从坦克转战士：标记 → 警棍增伤 → 逮捕收尾，是一条完整的单挑链。二技能还留着"挨打"的选项，但现在是用来等冷却，而不是纯扛。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
   <article class="hero plan" id="h-coconut" style="--c:#8a6a45">
     <div class="hero__side">
@@ -676,6 +738,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.6"></b><em>6.0</em></div><div class="dim"><span>输出</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>控制</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>机动</span><b style="--v:0.6"></b><em>6.0</em></div><div class="dim"><span>上手</span><b style="--v:0.45"></b><em>4.5</em></div></div></div>
     <div class="stat">建议：生命 3300 · 物攻 165 · 近战</div>
     <div class="why"><b>设计理念</b><p>保龄球的核心是线路：一技能直线、二技能曲线、大招反弹，玩的是几何而不是数值。三个技能的落点都可以预判，所以它的上限在"读走位"，下限在"滚空"。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
   <article class="hero plan" id="h-kangaroo" style="--c:#d98a5a">
     <div class="hero__side">
@@ -704,6 +770,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>输出</span><b style="--v:0.9199999999999999"></b><em>9.2</em></div><div class="dim"><span>控制</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>机动</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>上手</span><b style="--v:0.4"></b><em>4.0</em></div></div></div>
     <div class="stat">建议：生命 3000 · 物攻 180 · 近战</div>
     <div class="why"><b>设计理念</b><p>高机动拳击手：跳进去、打一套、尾扫弹出来。大招是唯一的站桩输出，用免控换"必须打完"——打不完整套，它就是送人头。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
   <article class="hero live" id="h-scallion" style="--c:#7fd48a">
     <div class="hero__side">
@@ -732,6 +802,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>输出</span><b style="--v:0.85"></b><em>8.5</em></div><div class="dim"><span>控制</span><b style="--v:0.55"></b><em>5.5</em></div><div class="dim"><span>机动</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>上手</span><b style="--v:0.55"></b><em>5.5</em></div></div></div>
     <div class="stat">生命 2900 · 法力 450 · 物攻 172 · 护甲 76 · 魔抗 50 · 攻速 0.96 · 移速 5.55 · 射程 4.2<i class="stat__grow">成长 生命 +200 · 法力 +100 · 物攻 +11 · 护甲 +14 · 魔抗 +6 · 攻速 +3.2%</i></div>
     <div class="why"><b>设计理念</b><p>唯一"远近双形态"的射手：被动让它在非战斗时越滑越快，先靠速度绕出角度，再开 2 技能把射程拉长、把攻速顶上去。1 技能的被动把破甲写进普攻节奏——每第 4 下自动补一发，输出曲线是"匀速加压"而不是爆发。大招是全场最高伤害也最危险的技能：3 秒站桩不可移动，位置一旦选错就没有第二次机会，所以它真正的操作难点不是连招，而是"什么时候允许自己停下来"。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>脱战高移速拉扯，远近双修激光爆发高。</p><ol class="guide__list"><li>脱战持续移动叠满移速，先抢站位角度再开火。</li><li>开二技能加射程攻速，配合普攻每四下自动破甲。</li><li>大招闪现喷激光时无法移动，危险时再按立刻取消。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>大招喷激光期间无法移动，绕到侧面或直接打断。</li><li>主动消耗让他进战，断掉被动脱战加速拉扯能力。</li><li>他二技能开启前手偏短，趁二技能空窗期强打。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-boxman" style="--c:#d9a441">
     <div class="hero__side">
@@ -760,6 +834,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>输出</span><b style="--v:0.35"></b><em>3.5</em></div><div class="dim"><span>控制</span><b style="--v:0.75"></b><em>7.5</em></div><div class="dim"><span>机动</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>上手</span><b style="--v:0.7"></b><em>7.0</em></div></div></div>
     <div class="stat">建议：生命 3400 · 近战 · 团队保护</div>
     <div class="why"><b>设计理念</b><p>所有技能都在处理"人在哪"这个问题：装进去、运走、放下来。保人方式是剥夺对方的输出目标，而不是拼治疗量；代价是自己变成活靶子，箱子被打爆友军就掉出来。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
 
     <div class="rowhead m">魔法 <span class="tag">MAGIC</span></div>
@@ -791,6 +869,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.85"></b><em>8.5</em></div><div class="dim"><span>输出</span><b style="--v:0.75"></b><em>7.5</em></div><div class="dim"><span>控制</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>机动</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>上手</span><b style="--v:0.8"></b><em>8.0</em></div></div></div>
     <div class="stat">建议：生命 3950 · 法伤 · 近战</div>
     <div class="why"><b>设计理念</b><p>血量既是伤害也是生存：越打越残、越残越疼。它不是靠控制赢，而是靠"打不死又打得疼"逼对手先崩；大招把最大生命顶上去，等于给自己续第二条血条。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
   <article class="hero live" id="h-mushroom" style="--c:#c4a2ff">
     <div class="hero__side">
@@ -819,6 +901,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.9400000000000001"></b><em>9.4</em></div><div class="dim"><span>输出</span><b style="--v:0.42000000000000004"></b><em>4.2</em></div><div class="dim"><span>控制</span><b style="--v:0.9199999999999999"></b><em>9.2</em></div><div class="dim"><span>机动</span><b style="--v:0.72"></b><em>7.2</em></div><div class="dim"><span>上手</span><b style="--v:0.86"></b><em>8.6</em></div></div></div>
     <div class="stat">生命 3920 · 法力 430 · 物攻 152 · 护甲 126 · 魔抗 72 · 攻速 0.72 · 移速 5.5 · 射程 2.4<i class="stat__grow">成长 生命 +350 · 法力 +95 · 物攻 +9 · 护甲 +25 · 魔抗 +10 · 攻速 +1.2%</i></div>
     <div class="why"><b>设计理念</b><p>唯一"全图支援"的坦克：一技能把移动变成武器，三技能把"到场"本身变成威胁，所以存在感不靠伤害，而靠"哪里打起来我就在哪"。菌丝护盾让他在人堆里越打越厚，但二技能要持续耗蓝——续航是有代价的。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>全图支援开团强，叠满菌丝越打越肉。</p><ol class="guide__list"><li>一技能滚菌冲锋绕后开团，撞飞后立刻喷孢子叠层。</li><li>盯紧全图小地图，随时大招蓄力跨图支援落地击飞。</li><li>二技能持续耗蓝，控好蓝量在人堆里刷出菌丝护盾。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>看见地面大招落点预警立刻交位移，越远圈越大。</li><li>尽量拉扯别让他叠满七层菌丝，否则他会炸盾回防。</li><li>他开二技能喷孢子很费蓝，长线拉扯耗干他的蓝量。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-xingli" style="--c:#a9d4ff">
     <div class="hero__side">
@@ -847,6 +933,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.42000000000000004"></b><em>4.2</em></div><div class="dim"><span>输出</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>控制</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>机动</span><b style="--v:0.26"></b><em>2.6</em></div><div class="dim"><span>上手</span><b style="--v:0.62"></b><em>6.2</em></div></div></div>
     <div class="stat">生命 3100 · 法力 520 · 物攻 150 · 护甲 80 · 魔抗 50 · 攻速 0.85 · 移速 5.5 · 射程 7.5<i class="stat__grow">成长 生命 +225 · 法力 +125 · 物攻 +8 · 护甲 +14 · 魔抗 +6 · 攻速 +1%</i></div>
     <div class="why"><b>设计理念</b><p>三叠才眩晕，意味着她的强不是单发爆发，而是"持续命中"——所有技能都要预判走位。2 技能拉人 + 3 技能铺场是标准连招，但全身上下没有位移，站位就是她的操作上限；想打出控制，先得站得住。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>三叠眩晕加范围铺场，团战控场爆发高。</p><ol class="guide__list"><li>一二技能配合普攻凑三叠，精准触发最大生命眩晕。</li><li>二技能延迟聚拢敌人后立刻铺大招，打满五波伤害。</li><li>没有位移技能，团战卡在最远射程靠队友掩护输出。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>身上叠了两层药性立刻躲技能，防第三下触发眩晕。</li><li>二技能有零点六秒延迟，看见圈立刻走出避免被拉。</li><li>天冬宝完全无位移，刺客直接绕后切死最有效。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-larva" style="--c:#9be15d">
     <div class="hero__side">
@@ -875,6 +965,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>输出</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>控制</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>机动</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>上手</span><b style="--v:0.5"></b><em>5.0</em></div></div></div>
     <div class="stat">生命 2950 · 法力 460 · 物攻 156 · 护甲 76 · 魔抗 54 · 攻速 0.92 · 移速 5.45 · 射程 6.5<i class="stat__grow">成长 生命 +205 · 法力 +105 · 物攻 +9 · 护甲 +12 · 魔抗 +6 · 攻速 +3.2%</i></div>
     <div class="why"><b>设计理念</b><p>把"ADC 站桩"换成"铺场型持续输出"：普攻按目标最大生命打魔法伤害，天生克坦克；但真正决定上限的是粪污——脚下有没有粪污，直接决定攻速和额外伤害。1 技能铺地、2 技能收拢合成、大招远程补一发，循环起来就是"边打边把战场改造成自己的地形"。代价是成型慢、怕被推离粪污，且和消耗品系统强绑定——不带药，被动就废一半。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>脚踩粪污打最大生命法伤，天生克制坦克。</p><ol class="guide__list"><li>随身带消耗品触发被动生粪污，开打前先铺好场地。</li><li>用二技能把散落粪污吸到脚下融合，大幅提攻速。</li><li>大招伤害随便便层数累乘但耗蓝剧增，算好蓝再砸。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>把活蛆推离粪污区域，脚下没粪污他输出掉一半。</li><li>打断或躲开他一技能持续喷吐，别让他把地铺满。</li><li>他身板脆且无位移，强开突脸秒杀比对耗更划算。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-dragon" style="--c:#7dd3fc">
     <div class="hero__side">
@@ -903,6 +997,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>输出</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>控制</span><b style="--v:0.4"></b><em>4.0</em></div><div class="dim"><span>机动</span><b style="--v:0.95"></b><em>9.5</em></div><div class="dim"><span>上手</span><b style="--v:0.35"></b><em>3.5</em></div></div></div>
     <div class="stat">建议：生命 3000 · 全魔法伤害 · 近战</div>
     <div class="why"><b>设计理念</b><p>靠"带电"把整套连招串起来：1 贴脸挂电、2 弹射铺开、3 收割并刷新位移。没有隐身，进场必须算好落雷的 0.8 秒——这 0.8 秒就是他的全部容错，也是对手唯一的反打窗口。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>钻地潜行切入极诡异，导电破盾持续缠斗强。</p><ol class="guide__list"><li>钻地藏头留尾借尾伤减免拉扯，找准时机破土暴击。</li><li>非钻地态用尾巴二技能精准命中英雄，回蓝续钻地。</li><li>出法力装撑长钻地时间，开大招放小电龙群殴破盾。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>优先集火龙头打额外四成伤害，别只追着龙尾打。</li><li>多段范围伤害能同时打中四节龙躯，团战多用范围技。</li><li>趁他钻地耗干蓝或尾巴落空时反打，护盾会被导电削弱。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-slime" style="--c:#f2d94e">
     <div class="hero__side">
@@ -931,6 +1029,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.9800000000000001"></b><em>9.8</em></div><div class="dim"><span>输出</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>控制</span><b style="--v:0.8800000000000001"></b><em>8.8</em></div><div class="dim"><span>机动</span><b style="--v:0.55"></b><em>5.5</em></div><div class="dim"><span>上手</span><b style="--v:0.8"></b><em>8.0</em></div></div></div>
     <div class="stat">建议：生命 4050 · 法伤 · 近战</div>
     <div class="why"><b>设计理念</b><p>纯身体型控制坦克：被动把物理伤害同时变成"回血 + 击退位移"，所以越被物理砍越滑、越难被贴死，但完全怕魔法；撞墙还能白嫖一次满蓄力弹球，地形是它的第二个技能。1 技能是锁人，2 技能是开团，大招摊开后能把一整片敌人变成自己的"挂件"。代价是伤害极低、必须用血量换控制，且所有控制都要求先贴上去。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>物伤回血弹性极滑，大招团控拖人极强。</p><ol class="guide__list"><li>被物理伤害撞到墙时，半秒内按二技能瞬发满蓄弹球。</li><li>一技能贴人若要被拖进塔，再次按下可主动滑开脱离。</li><li>大招摊开不可选取回血，期间按一技能反吸拖走全场。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>史莱姆被动只回物理伤害，用法师和魔法伤害克制。</li><li>别在墙边用物理攻击打他，以免送他瞬发满蓄弹球。</li><li>见他开大招摊成大滩立刻远离，别被一技能反吸走。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-frog" style="--c:#e8c84a">
     <div class="hero__side">
@@ -959,6 +1061,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.6"></b><em>6.0</em></div><div class="dim"><span>输出</span><b style="--v:0.6"></b><em>6.0</em></div><div class="dim"><span>控制</span><b style="--v:0.9"></b><em>9.0</em></div><div class="dim"><span>机动</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>上手</span><b style="--v:0.55"></b><em>5.5</em></div></div></div>
     <div class="stat">建议：生命 3250 · 法伤成长 · 近战</div>
     <div class="why"><b>设计理念</b><p>用舌头把"射程"变成"位移工具"：普攻就能把远程英雄拽进近战范围，这是它唯一的价值来源。大招是唯一的硬控，但吞人期间自己也不能动——是一把双刃剑，吃错人就是送。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
   <article class="hero plan" id="h-magnet" style="--c:#c86b6b">
     <div class="hero__side">
@@ -987,6 +1093,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.65"></b><em>6.5</em></div><div class="dim"><span>输出</span><b style="--v:0.65"></b><em>6.5</em></div><div class="dim"><span>控制</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>机动</span><b style="--v:0.5"></b><em>5.0</em></div><div class="dim"><span>上手</span><b style="--v:0.5"></b><em>5.0</em></div></div></div>
     <div class="stat">建议：生命 3150 · 法伤 · 近战</div>
     <div class="why"><b>设计理念</b><p>魔法战士的"抓人"逻辑：把远程拽到自己脸上打，而不是站在后面控。大招是开团按钮——吸过来的一瞬间队友的技能才有意义；但吸完自己也站在人堆中心，所以减伤和血量是它的第二条命。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>磁力棒强拽拉扯，外环眩晕与大招强开。</p><ol class="guide__list"><li>先用二技能粘中敌人再长按拉近，逼近后接甩臂。</li><li>一技能甩臂尽量用外环转过半圈命中，触发高伤眩晕。</li><li>磁力棒粘住脆皮直接开大招，强行吸上天暴击开团。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>躲开磁力棒或等标记消失，别被他长按拖进甩臂圈。</li><li>被他甩臂贴脸时往内圈贴身走，避开外环爆发眩晕。</li><li>他缺乏续航，打完一套技能后趁冷却空档反打。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-bighead" style="--c:#b9a0e0">
     <div class="hero__side">
@@ -1015,6 +1125,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.35"></b><em>3.5</em></div><div class="dim"><span>输出</span><b style="--v:0.85"></b><em>8.5</em></div><div class="dim"><span>控制</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>机动</span><b style="--v:0.6"></b><em>6.0</em></div><div class="dim"><span>上手</span><b style="--v:0.6"></b><em>6.0</em></div></div></div>
     <div class="stat">生命 2920 · 法力 560 · 物攻 142 · 护甲 76 · 魔抗 58 · 攻速 0.82 · 移速 5.05 · 射程 8.8<i class="stat__grow">成长 生命 +222 · 法力 +46 · 物攻 +7 · 护甲 +14 · 魔抗 +9 · 攻速 +1.5%</i></div>
     <div class="why"><b>设计理念</b><p>把「资源」做进手感里：上火度既是伤害倍率也是节奏表——火少只能连吐小口水，火高才配吐浓痰，玩家会自然学会先攒再喷。被动把消耗品变成弹药补给，连回城买药都变成一次上膛。射程 8.8 让它站得很远，但清线与保命全靠二技能一段翻墙，被抓就死，所以它强在「会算火」而不是「会点鼠标」。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>超远射程炮台消耗，上火越高爆发越恐怖。</p><ol class="guide__list"><li>多买廉价消耗品吃药涨火，快速跳过弱势清口水档。</li><li>上火度三十一以上连喷浓痰，找好掩体打持续压制。</li><li>留着二技能翻墙逃生，大招全图雷霆大痰支援收割。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>大脑袋极度依赖二技能翻墙，逼出位移后贴脸必死。</li><li>他大招蓄力零点七秒且直线飞行，听声看预警侧闪。</li><li>趁他火气低只能吐清口水时强压，别让他安心攒火。</li></ol></div>
+    </div>
   </article>
   <article class="hero plan" id="h-girlhead" style="--c:#e8a0c0">
     <div class="hero__side">
@@ -1043,6 +1157,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>输出</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>控制</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>机动</span><b style="--v:0.55"></b><em>5.5</em></div><div class="dim"><span>上手</span><b style="--v:0.5"></b><em>5.0</em></div></div></div>
     <div class="stat">建议：生命 2900 · 法伤 · 远程</div>
     <div class="why"><b>设计理念</b><p>精神系辅助：不挡伤害，专治"操作"——洗脑让 ADC 打不出输出，尖叫打乱节奏。数值低但时机价值高，属于"会玩的人手里很强、不会玩的人手里很废"的那一类。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__empty">待补充</p></div>
+      <div class="guide guide--counter"><b>对抗提示</b><p class="guide__empty">待补充</p></div>
+    </div>
   </article>
 
     <div class="rowhead t">混合 / 真伤 <span class="tag">MIXED · TRUE DMG</span></div>
@@ -1074,6 +1192,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.55"></b><em>5.5</em></div><div class="dim"><span>输出</span><b style="--v:0.95"></b><em>9.5</em></div><div class="dim"><span>控制</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>机动</span><b style="--v:0.8"></b><em>8.0</em></div><div class="dim"><span>上手</span><b style="--v:0.35"></b><em>3.5</em></div></div></div>
     <div class="stat">建议：生命 2900 · 物攻 185 · 近战</div>
     <div class="why"><b>设计理念</b><p>用"第二条命"换极限操作。碎骨是它唯一的真实伤害来源——用血量买穿透，打坦克也不吃亏，但残血时按下去就是自杀。物理负责清场，真伤负责啃硬骨头，两种伤害各管一段。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>四肢分伤机制多变，断头异地复活上限高。</p><ol class="guide__list"><li>满手进场先开一技能拆手横扫，二段砸出断臂留跳板。</li><li>团战前把大招头残躯丢在安全处，阵亡直接借头复活。</li><li>被打到只剩脑袋时拉远吐火球，找机会捡残躯续命。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>残躯落地需一点五秒才能捡，卡住位置阻止他回收。</li><li>优先打掉他丢在侧翼的头残躯，断掉无敌与异地复活。</li><li>剩一颗脑袋时伤害全靠法强火球，注意走位躲连吐。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-niumo" style="--c:#ff5a1f">
     <div class="hero__side">
@@ -1102,6 +1224,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.9199999999999999"></b><em>9.2</em></div><div class="dim"><span>输出</span><b style="--v:0.7"></b><em>7.0</em></div><div class="dim"><span>控制</span><b style="--v:0.42000000000000004"></b><em>4.2</em></div><div class="dim"><span>机动</span><b style="--v:0.45999999999999996"></b><em>4.6</em></div><div class="dim"><span>上手</span><b style="--v:0.8400000000000001"></b><em>8.4</em></div></div></div>
     <div class="stat">生命 3900 · 法力 420 · 物攻 168 · 护甲 110 · 魔抗 60 · 攻速 0.85 · 移速 5.6 · 射程 2.5<i class="stat__grow">成长 生命 +340 · 法力 +90 · 物攻 +11 · 护甲 +22 · 魔抗 +9 · 攻速 +1.8%</i></div>
     <div class="why"><b>设计理念</b><p>普攻是物理、火焰是魔法，两套伤害吃两种穿透——所以它既怕纯护甲也怕纯魔抗，出装必须两条腿走路。攻速惩罚把节奏拉到一秒一刀，让每一次普攻都变成决策；火焰层数是延迟结算的账本，大招是提现按钮。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>双伤混打身板厚，大招免控引爆续航强。</p><ol class="guide__list"><li>多叠血量提升被动重砍倍率，每次普攻都要砍实。</li><li>先用一二技能叠满七层火焰，再开大招一刀引爆。</li><li>二技能和大招都带免控，拿来顶掉对面关键控制。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>他二技能喷火时无法转向，侧身走位就能完全躲开。</li><li>别让他叠满火焰后开大招砍出引爆，及时出重伤装。</li><li>他攻速极慢且腿短，高机动远程英雄可以持续风筝。</li></ol></div>
+    </div>
   </article>
   <article class="hero live" id="h-paper" style="--c:#f5e6c8">
     <div class="hero__side">
@@ -1130,6 +1256,10 @@
       </div><div class="dims dims--wide"><div class="dim"><span>生存</span><b style="--v:0.45"></b><em>4.5</em></div><div class="dim"><span>输出</span><b style="--v:0.35"></b><em>3.5</em></div><div class="dim"><span>控制</span><b style="--v:0.6"></b><em>6.0</em></div><div class="dim"><span>机动</span><b style="--v:0.55"></b><em>5.5</em></div><div class="dim"><span>上手</span><b style="--v:0.45"></b><em>4.5</em></div></div></div>
     <div class="stat">生命 2400 · 法力 480 · 物攻 132 · 护甲 84 · 魔抗 58 · 攻速 0.85 · 移速 5.5 · 射程 6.4<i class="stat__grow">成长 生命 +176 · 法力 +110 · 物攻 +8 · 护甲 +14 · 魔抗 +7 · 攻速 +2%</i></div>
     <div class="why"><b>设计理念</b><p>极其危险的高仇恨自爆辅助。整套技能围绕「晦气」展开——唢呐持续叠层、点睛按伤害叠层、被动在替身碎裂时一次性引爆塔下所有人的层数（每层 = 目标最大生命 1% 的真实伤害，所以它其实是真伤辅助）。层数永久存在，只有爆发或回泉水才会消解，所以它越拖越强、越拖越招恨；代价是自己几乎没有自保，替身位置还固定在己方塔下，一旦被针对就会被迫用命去换层数。</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b><p class="guide__sum"><em>优势</em>晦气真实伤害极高，解控分伤功能独特。</p><ol class="guide__list"><li>路过己方防御塔刷新替身位置，方便塔下引爆晦气。</li><li>二技能纸鹤给队友解控加速，防强开或助队友追击。</li><li>吹唢呐靠护盾维持叠层，找准站位别让盾瞬间被打碎。</li></ol></div>
+      <div class="guide guide--counter"><b>对抗提示</b><ol class="guide__list"><li>见纸札人吹唢呐立刻打破他的护盾，直接中断叠晦气。</li><li>头上晦气层数高时千万别越塔追杀，防他替身炸真伤。</li><li>晦气回泉水才能消解，高血量脆皮被叠太高尽早回家。</li></ol></div>
+    </div>
   </article>
 
     <h2 class="sec">Versions · 版本记录</h2>

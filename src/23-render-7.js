@@ -540,7 +540,7 @@ function lF(n, t, e, s) {
         E = w * (1 - _),
         A = b ? g1 : Mn(wr + (un(g.s * 0.2, 3.3, 3, 15) - 0.5) * 0.8, wr, E),
         C = Mn(0.9 + (un(g.s * 0.45, 8.1, 2, 21) - 0.5) * 0.9, m3, E),
-        R = g.x - g.z > 0,
+        R = globalThis.__sfFlipTeams ? g.x - g.z <= 0 : g.x - g.z > 0,
         I = x[R ? 1 : 0];
       let P,
         F,
@@ -1090,8 +1090,9 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
     d = f.bound,
     h = [w_(0), w_(1)];
   for (const u of f.bases) {
-    const m = d3[u.team],
-      x = h[u.team],
+    const vt = globalThis.__sfFlipTeams ? 1 - u.team : u.team,
+      m = d3[vt],
+      x = h[vt],
       p = new ke(600 + u.team),
       g = [
         { ax: -d, az: -d, dx: 0, dz: 1, nx: -1, nz: 0 },
@@ -1200,8 +1201,9 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
   (a.forEach((u, m) => {
     const x = xf(u.poly),
       p = x.x - x.y < 0 ? 0 : 1,
-      g = d3[p],
-      y = h[p],
+      vp = globalThis.__sfFlipTeams ? 1 - p : p,
+      g = d3[vp],
+      y = h[vp],
       v = new ke(900 + m);
     for (const _ of u.poly) {
       if (s.baseDist(_.x, _.y, 12) > 6.5) continue;

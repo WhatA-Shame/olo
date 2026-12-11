@@ -1354,7 +1354,8 @@ const Lt = (n) => new Ut(n),
   ];
 
 function Fa(n) {
-  return Mb[n] ?? Mb[2];
+  const t = (n === 0 || n === 1) && globalThis.__sfFlipTeams ? 1 - n : n;
+  return Mb[t] ?? Mb[2];
 }
 
 const qe = {

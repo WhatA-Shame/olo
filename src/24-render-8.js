@@ -317,7 +317,7 @@ function SF(n) {
       { glow: yt(Yt.red.glow), stone: yt(6969440) },
     ];
   t.towers.forEach((i, a) => {
-    const o = s[i.team];
+    const o = s[globalThis.__sfFlipTeams ? 1 - i.team : i.team];
     e.push({
       type: 0,
       x: i.pos.x,
@@ -330,7 +330,7 @@ function SF(n) {
     });
   });
   for (const i of t.bases) {
-    const a = s[i.team];
+    const a = s[globalThis.__sfFlipTeams ? 1 - i.team : i.team];
     (e.push({
       type: 1,
       x: i.core.x,
@@ -1659,9 +1659,9 @@ function GF(n, t, e, s, i, a) {
         cStar: { value: u(10481919) },
         cLeaf: { value: [u(13208116), u(9145918), u(10704174)] },
         cPetal: { value: [u(d.petalPink), u(d.petalWhite)] },
-        cBaseStone: { value: [u(Yt.blue.plaza), u(Yt.red.plaza)] },
-        cBaseTrim: { value: [u(Yt.blue.trim), u(Yt.red.trim)] },
-        cBaseGlow: { value: [u(Yt.blue.glow), u(Yt.red.glow)] },
+        cBaseStone: { value: globalThis.__sfFlipTeams ? [u(Yt.red.plaza), u(Yt.blue.plaza)] : [u(Yt.blue.plaza), u(Yt.red.plaza)] },
+        cBaseTrim: { value: globalThis.__sfFlipTeams ? [u(Yt.red.trim), u(Yt.blue.trim)] : [u(Yt.blue.trim), u(Yt.red.trim)] },
+        cBaseGlow: { value: globalThis.__sfFlipTeams ? [u(Yt.red.glow), u(Yt.blue.glow)] : [u(Yt.blue.glow), u(Yt.red.glow)] },
         uBaseCore: { value: m },
         uBaseAxis: { value: x },
         uCamps: { value: p },

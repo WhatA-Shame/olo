@@ -143,7 +143,10 @@ function kartDef(id, opts = {}) {
   const d = DATA.get(id);
   if (!d) throw new Error(`角色模型没加载: ${id}`);
   const HR = d.rig,
-    N = HR.names.length;
+    N0 = HR.names.length,
+    BIND = HR.bindSpace,
+    tdExtra = id === 'thunderdragon' && !BIND && N0 >= 164 ? 9 : 0,
+    N = N0 + tdExtra;
   // 小兵/建筑要的是"渲染出来多高"，不是英雄那套归一化：Z 由渲染器按 kind 给（minion 1.28），
   // 所以这里直接用 opts.height 覆盖声明身高，别走 3.05/k 的换算。
   const MAX_H = opts.maxH ?? 3.15,
@@ -155,16 +158,55 @@ function kartDef(id, opts = {}) {
   //   · 纯节点动画（大多数）：顶点预变换到骨骼局部空间，蒙皮退化成 wp + R(wq)·S(s)·v_local
   //   · 带蒙皮网格（大肥蛆/杯杯菇/大脚牛…）：顶点必须留在**绑定世界空间**，
   //     否则同一根骨的两个权重没法共用一份顶点坐标 —— 这是 LBS 的硬性要求
-  const BIND = HR.bindSpace;
+  let names = HR.names,
+    parent = HR.parent,
+    localPos = HR.localPos;
+  let tdBoneSeg = null;
+  if (tdExtra > 0) {
+    names = HR.names.slice();
+    parent = new Int32Array(N);
+    parent.set(HR.parent);
+    localPos = new Float32Array(N * 3);
+    localPos.set(HR.localPos);
+    for (let m = 0; m < tdExtra; m++) {
+      names.push(`接肢组织_${m}`);
+      parent[N0 + m] = 2; // 直挂电光独龙体枢，和 10 节躯干同级便于精确沿曲线扭转定位
+    }
+    tdBoneSeg = new Uint8Array(N).fill(255);
+    const pivotSeg = new Map([
+      [3, 0],
+      [61, 0],
+      [162, 0],
+      [67, 1],
+      [95, 1],
+      [101, 2],
+      [129, 2],
+      [135, 2],
+      [143, 3],
+      [149, 3],
+      [155, 3],
+    ]);
+    for (let j = 0; j < N0; j++) {
+      let cur = j;
+      while (cur >= 0 && parent[cur] !== 2) cur = parent[cur];
+      if (cur >= 0 && pivotSeg.has(cur)) tdBoneSeg[j] = pivotSeg.get(cur);
+    }
+    for (let m = 0; m < tdExtra; m++) {
+      tdBoneSeg[N0 + m] = 4 + Math.floor(m / 3); // 4: 头↔胸, 5: 胸↔腹, 6: 腹↔尾
+    }
+  }
   const rig = {
-    names: HR.names,
-    parent: HR.parent,
+    names,
+    parent,
     bind: new Float32Array(N * 3),
     localVerts: !BIND,
     bindWorld: BIND ? HR.bindWorld : null,
     bindQW: BIND ? HR.bindWQ : null,
-    local: HR.localPos,
+    local: localPos,
     chains: [],
+    tdConnBase: tdExtra > 0 ? N0 : -1,
+    tdConnCount: tdExtra,
+    tdBoneSeg,
     get count() {
       return N;
     },
@@ -192,7 +234,7 @@ function kartDef(id, opts = {}) {
     rawW = Math.max(0.2, Math.max(maxX - minX, maxZ - minZ));
   // k = 几何最终缩放；height 声明成 3.05/k，渲染器算出来就是 k
   // 史莱姆尾部拖尾占了大部分深度（rawW=4.87），放宽横向限宽让本体大眼睛与大嘴清晰可辨
-  const maxW = id === 'slime' ? 3.55 : MAX_W;
+  const maxW = id === 'slime' ? 3.55 : id === 'thunderdragon' ? 6.4 : MAX_W;
   const k = Math.min(MAX_H / rawH, maxW / rawW, MAX_K);
 
   // 纯节点动画的模型：顶点从"绑定世界空间"搬到各自骨骼的局部空间
@@ -301,6 +343,98 @@ function kartDef(id, opts = {}) {
     // 而材质类别 cloth 的 mp.x 是 0 → 走 `hard = 0.08` 的硬边高光。两者叠起来就是
     // 一块又圆又亮的白斑，整只模型看着像打了蜡 —— 原版是平涂，这里要哑光。
     t.rawMesh(mesh, { mat: K.cloth, gloss: GLOSSY ? 0.34 : 0, ao: 1, line: 1 });
+    // 电光独龙：在头-胸-腹-尾（2-2-3-3）四块躯干之间插入 3 组可弯曲扭动的软组织电脉接肢（每组 3 节）
+    if (tdExtra > 0) {
+      const cPos = [],
+        cNor = [],
+        cCol = [],
+        cUv = [],
+        cSkin = [],
+        cSkin2 = [],
+        cIdx = [];
+      const radSeg = 10;
+      const zRings = [-0.56, -0.28, 0.0, 0.28, 0.56];
+      const rProf = [0.88, 0.74, 1.08, 0.74, 0.88];
+      const colProf = [
+        [0.03, 0.07, 0.18],
+        [0.05, 0.14, 0.32],
+        [0.2, 0.72, 0.99], // 中央鼓起的电脉软组织环，扭动时清晰可见
+        [0.05, 0.14, 0.32],
+        [0.03, 0.07, 0.18],
+      ];
+      for (let m = 0; m < tdExtra; m++) {
+        const bone = N0 + m;
+        const gIdx = Math.floor(m / 3);
+        const kIdx = m % 3;
+        const rBase = (gIdx === 0 ? 0.23 : gIdx === 1 ? 0.21 : 0.165) * (kIdx === 1 ? 0.86 : 0.98);
+        const vStart = cPos.length / 3;
+        for (let ri = 0; ri < zRings.length; ri++) {
+          const zz = zRings[ri];
+          const rr = rBase * rProf[ri];
+          // 微椭圆横截面，让轴向扭转（roll）在视觉上更明显
+          const rx = rr * 1.14;
+          const ry = rr * 0.86;
+          const cc = colProf[ri];
+          for (let si = 0; si < radSeg; si++) {
+            const ang = (si / radSeg) * Math.PI * 2;
+            const ca = Math.cos(ang),
+              sa = Math.sin(ang);
+            cPos.push(ca * rx, sa * ry, zz);
+            const nx = ca / 1.14,
+              ny = sa / 0.86,
+              nl = Math.hypot(nx, ny) || 1;
+            cNor.push(nx / nl, ny / nl, 0);
+            cCol.push(cc[0], cc[1], cc[2]);
+            // (0.008, 0.008) 是 thunderdragon.webp 的纯白基准像素，顶点色直接生效
+            cUv.push(0.008, 0.008);
+            cSkin.push(bone, 0, 1);
+            cSkin2.push(0, 0, 0, 0);
+          }
+        }
+        for (let ri = 0; ri < zRings.length - 1; ri++) {
+          const row0 = vStart + ri * radSeg;
+          const row1 = row0 + radSeg;
+          for (let si = 0; si < radSeg; si++) {
+            const s1 = (si + 1) % radSeg;
+            cIdx.push(row0 + si, row0 + s1, row1 + s1);
+            cIdx.push(row0 + si, row1 + s1, row1 + si);
+          }
+        }
+        // 两端封口，避免大角度扭转时看到中空截面
+        const capB = cPos.length / 3;
+        cPos.push(0, 0, zRings[0]);
+        cNor.push(0, 0, -1);
+        cCol.push(0.02, 0.05, 0.14);
+        cUv.push(0.008, 0.008);
+        cSkin.push(bone, 0, 1);
+        cSkin2.push(0, 0, 0, 0);
+        const capF = capB + 1;
+        cPos.push(0, 0, zRings[zRings.length - 1]);
+        cNor.push(0, 0, 1);
+        cCol.push(0.02, 0.05, 0.14);
+        cUv.push(0.008, 0.008);
+        cSkin.push(bone, 0, 1);
+        cSkin2.push(0, 0, 0, 0);
+        const lastRow = vStart + (zRings.length - 1) * radSeg;
+        for (let si = 0; si < radSeg; si++) {
+          const s1 = (si + 1) % radSeg;
+          cIdx.push(capB, vStart + s1, vStart + si);
+          cIdx.push(capF, lastRow + si, lastRow + s1);
+        }
+      }
+      t.rawMesh(
+        {
+          pos: new Float32Array(cPos),
+          nor: new Float32Array(cNor),
+          col: new Float32Array(cCol),
+          uv: new Float32Array(cUv),
+          skin: new Float32Array(cSkin),
+          skin2: new Float32Array(cSkin2),
+          idx: new Uint32Array(cIdx),
+        },
+        { mat: K.cloth, gloss: 0.24, ao: 1, line: 1 },
+      );
+    }
   }
   const geometry = t.build();
 
@@ -350,18 +484,45 @@ function kartDef(id, opts = {}) {
       for (const k of keys) if (A[k]) return A[k];
       return null;
     };
+  const resetExtra = (R) => {
+    for (let j = N0; j < N; j++) {
+      const p3 = j * 3,
+        p4 = j * 4;
+      R.t[p3] = 0;
+      R.t[p3 + 1] = 0;
+      R.t[p3 + 2] = 0;
+      R.q[p4] = 0;
+      R.q[p4 + 1] = 0;
+      R.q[p4 + 2] = 0;
+      R.q[p4 + 3] = 1;
+      // 非对局态（如立绘/图鉴）隐藏接肢组织，进局由姿态回调展开到真实位置
+      R.s[p3] = 0.0001;
+      R.s[p3 + 1] = 0.0001;
+      R.s[p3 + 2] = 0.0001;
+    }
+  };
+  const playN = (R, clip, time, isLoop) => {
+    if (clip) playClip(R, clip, time, isLoop, N0);
+    if (tdExtra > 0) resetExtra(R);
+  };
   // 一次性动作按状态时长铺满整段：片段时间 = p × 片段时长。
   // 写死秒数的话，状态比片段短就会播不完、定在末帧，看着像卡住再弹回去。
   const once = (R, clip, p) =>
-      clip && playClip(R, clip, Math.max(0, Math.min(1, p)) * (clip.dur || 1), false, N),
-    loop = (R, clip, t) => clip && playClip(R, clip, t, true, N),
+      clip && playN(R, clip, Math.max(0, Math.min(1, p)) * (clip.dur || 1), false),
+    loop = (R, clip, t) => clip && playN(R, clip, t, true),
     // 按"已经过了多少秒"播一次性动作：急停/转向/表情这三类是引擎按真实秒数驱动的，
     // 用 p 的话会被状态的时长拉伸，动作就不是原速了。超过片长就停在末帧。
-    hold = (R, clip, t) => clip && playClip(R, clip, Math.min(clip.dur || 1, Math.max(0, t)), false, N);
+    hold = (R, clip, t) => clip && playN(R, clip, Math.min(clip.dur || 1, Math.max(0, t)), false),
+    playByName = (R, key, t, isLoop = true) => {
+      const c = A[key];
+      if (!c) return false;
+      playN(R, c, t, isLoop);
+      return true;
+    };
 
   const specialPose = getSpecialPose(id),
     resetPose = (R, t) => {
-      if (A.idle) playClip(R, A.idle, t ?? 0, t != null, N);
+      if (A.idle) playN(R, A.idle, t ?? 0, t != null);
       else {
         R.t.fill(0);
         R.s.fill(1);
@@ -371,6 +532,7 @@ function kartDef(id, opts = {}) {
           R.q[j * 4 + 2] = 0;
           R.q[j * 4 + 3] = 1;
         }
+        if (tdExtra > 0) resetExtra(R);
       }
     };
 
@@ -381,7 +543,7 @@ function kartDef(id, opts = {}) {
     I.clip = null;
     if (st === 'dead') {
       const c = pick('die');
-      if (c) playClip(R, c, Math.min(c.dur || 1, I.t), false, N);
+      if (c) playN(R, c, Math.min(c.dur || 1, I.t), false);
       I.clip = 'die';
       out.glow = Math.max(0.15, 1 - I.t * 1.2);
       specialPose?.always?.(R, I, out, rig);
@@ -410,8 +572,8 @@ function kartDef(id, opts = {}) {
       specialPose?.always?.(R, I, out, rig);
       return;
     }
-    // 角色专属全身动作覆盖（如小肥石做俯卧撑练功）
-    if (specialPose?.override?.(R, I, out, rig, resetPose)) {
+    // 角色专属全身动作覆盖（如小肥石做俯卧撑练功、电光独龙钻地态播编辑器内置钻地动画）
+    if (specialPose?.override?.(R, I, out, rig, resetPose, playByName)) {
       specialPose.post?.(R, I, out, rig);
       return;
     }
@@ -516,6 +678,13 @@ function kartDef(id, opts = {}) {
         }
       }
       // 常规行走一律用"小加速"；只有被减速效果影响时才用"行走"（新包拆出来的真行走）
+      // 角色专属移动片段可覆盖（例如电光独龙地面行走用 walk，潜地游走才用 accelL）
+      const customMove = specialPose?.pickMoveClip?.(I, pick);
+      if (customMove) {
+        (loop(R, customMove.clip, I.time), (I.clip = customMove.key));
+        finish();
+        return;
+      }
       const k = I.slow
           ? 'walk'
           : I.tier >= 2
@@ -580,7 +749,7 @@ function kartDef(id, opts = {}) {
     spincursor: { head: 27, handL: 64, handR: 71, legL: 81, legR: 99 },
     stagbeetle: { head: 33, handL: 62, handR: 69, legL: 114, legR: 131 },
     stone: { head: 8, handL: 47, handR: 116, legL: 180, legR: 186 },
-    thunderdragon: { head: 122, handL: 35, handR: 45, legL: 69, legR: 79 },
+    thunderdragon: { head: 3, handL: 75, handR: 85, legL: 109, legR: 119 },
     tiandongbao: { head: 42, handL: 53, handR: 55, legL: 5, legR: 70 },
     wooddoll: { head: 36, handL: 68, handR: 60, legL: 90, legR: 79 },
   };

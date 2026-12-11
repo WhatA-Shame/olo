@@ -680,11 +680,13 @@ vec3 qrot(vec4 q, vec3 v) {
 // M = R(wq)·S(s)·R(bindQW)⁻¹。q2 让三轴缩放落在**骨骼自己的轴**上，
 // 不然转过 90° 的零件会往世界轴的方向压（看着像被拉断）。
 // 缩放必须逐轴取出来 —— 原版动作的挤压大量是"压扁同时横向变宽"，只留一个标量就没形变了。
-void boneXf(float idx, out vec4 ps, out vec4 q, out vec3 sc, out vec4 q2) {
+void boneXf(float idx, out vec4 ps, out vec4 q, out vec3 sc, out vec4 q2, out float red) {
   int x = int(idx + 0.5) * 4;
   ps = texelFetch(uBones, ivec2(x, gl_InstanceID), 0);
   q = texelFetch(uBones, ivec2(x + 1, gl_InstanceID), 0);
-  sc = texelFetch(uBones, ivec2(x + 2, gl_InstanceID), 0).xyz;
+  vec4 scW = texelFetch(uBones, ivec2(x + 2, gl_InstanceID), 0);
+  sc = scW.xyz;
+  red = scW.w;
   q2 = texelFetch(uBones, ivec2(x + 3, gl_InstanceID), 0);
 }
 vec4 qconj(vec4 q) {
@@ -696,11 +698,13 @@ vec4 qconj(vec4 q) {
   vec4 q0;
   vec3 sc0;
   vec4 q20;
+  float r0;
   vec4 psT;
   vec4 qT;
   vec3 scT;
   vec4 q2T;
-  boneXf(aSkin.x, ps0, q0, sc0, q20);
+  float rT;
+  boneXf(aSkin.x, ps0, q0, sc0, q20, r0);
   // 四骨混合，就是标准 LBS 的 Σ w_i·(ps_i + R_i·S_i·R2_i·position)。
   // 权重和恒为 1（骨B 按 1−wA−wC−wD 反推），所以两骨顶点和以前的 mix 完全等价。
   float wB = max(0.0, 1.0 - aSkin.z - aSkin2.z - aSkin2.w);
@@ -709,23 +713,27 @@ vec4 qconj(vec4 q) {
   // 法线：M 的逆转置 = R1·S⁻¹·R2⁻¹，顺序一样、缩放取倒数
   vec3 skinnedNormal = qrot(q0, qrot(qconj(q20), normal) / max(sc0, vec3(1e-4))) * aSkin.z;
   vec3 scAll = sc0 * aSkin.z;
+  float boneRed = r0 * aSkin.z;
   if (wB > 0.0005) {
-    boneXf(aSkin.y, psT, qT, scT, q2T);
+    boneXf(aSkin.y, psT, qT, scT, q2T, rT);
     skinnedPos += (psT.xyz + qrot(qT, qrot(q2T, position) * scT)) * wB;
     skinnedNormal += qrot(qT, qrot(qconj(q2T), normal) / max(scT, vec3(1e-4))) * wB;
     scAll += scT * wB;
+    boneRed += rT * wB;
   }
   if (aSkin2.z > 0.0005) {
-    boneXf(aSkin2.x, psT, qT, scT, q2T);
+    boneXf(aSkin2.x, psT, qT, scT, q2T, rT);
     skinnedPos += (psT.xyz + qrot(qT, qrot(q2T, position) * scT)) * aSkin2.z;
     skinnedNormal += qrot(qT, qrot(qconj(q2T), normal) / max(scT, vec3(1e-4))) * aSkin2.z;
     scAll += scT * aSkin2.z;
+    boneRed += rT * aSkin2.z;
   }
   if (aSkin2.w > 0.0005) {
-    boneXf(aSkin2.y, psT, qT, scT, q2T);
+    boneXf(aSkin2.y, psT, qT, scT, q2T, rT);
     skinnedPos += (psT.xyz + qrot(qT, qrot(q2T, position) * scT)) * aSkin2.w;
     skinnedNormal += qrot(qT, qrot(qconj(q2T), normal) / max(scT, vec3(1e-4))) * aSkin2.w;
     scAll += scT * aSkin2.w;
+    boneRed += rT * aSkin2.w;
   }
   // 描边着色器在后面还要用：q0 留着主导骨的旋转，sc0 换成混合后的尺度
   sc0 = scAll;
@@ -753,6 +761,7 @@ varying vec4 vObj;
 varying vec3 vObjN;
 varying vec2 vUv;
 varying vec2 vWorldXZ;
+varying float vBoneRed;
 flat varying vec4 vMat;
 void main() {
   #include <color_vertex>
@@ -764,6 +773,7 @@ void main() {
   vTint = aInstTint;
   vBody = aInstBody;
   ${_m}
+  vBoneRed = boneRed;
   vec3 objectNormal = skinnedNormal;
   vec4 worldPosition = vec4(skinnedPos, 1.0);
   // 环境染色在顶点采一次就够(贴图 1 米一个 texel)；vObj.w = 离地高度(冷边在脚底渐隐)
@@ -884,6 +894,7 @@ varying vec4 vObj;
 varying vec3 vObjN;
 varying vec2 vUv;
 varying vec2 vWorldXZ;
+varying float vBoneRed;
 flat varying vec4 vMat;
 
 // 各材质类别的参数：x = 高光强度，y = 高光锐度，z = 明暗交界的柔和倍率，w = 假环境反射强度
@@ -1053,6 +1064,11 @@ void main() {
   col += base * (vFx.y * uGlowBoost * vInstA.z * glowMul);
   // 受击闪白：整体提亮并叠一层暖白，但保留自身的明暗与配色(直接换成纯白的话，被集火的单位会连成一团白色剪影)
   col = mix(col, col * 1.45 + vec3(0.6, 0.58, 0.54), vInstA.y);
+  // 逐骨骼/分节受击变红（如电光独龙各节按受伤程度独立泛红）
+  if (vBoneRed > 0.004) {
+    float hr = clamp(vBoneRed, 0.0, 1.0);
+    col = mix(col, col * vec3(1.15, 0.2, 0.16) + vec3(0.96, 0.06, 0.04) * (0.5 + 0.65 * hr), hr * 0.9);
+  }
   col = kitApplyFow(col, vWorldXZ);
 
   float outAlpha = uShellAlpha < 0.995 ? clamp(mix(uShellAlpha, min(0.86, uShellAlpha + 0.36), fres) * opacity, 0.0, 1.0) : 1.0;
@@ -1565,6 +1581,14 @@ class WL {
   tallK = 0;
   zoomWant = 1;
   zoomK = 1;
+  userZoomWant = 1;
+  userZoomK = 1;
+  camLocked = !0;
+  camHoldCenter = !1;
+  freeFocus = new dt();
+  freeInit = !1;
+  edgePanX = 0;
+  edgePanZ = 0;
   aspect = 16 / 9;
   follow = new dt();
   peek = null;
@@ -1645,6 +1669,48 @@ class WL {
   setZoom(t) {
     this.zoomWant = t > 0 ? t : 1;
   }
+  // 玩家自定义视野缩放（1.0 为默认最近，最高 1.85 拉远视野）
+  setUserZoom(t) {
+    this.userZoomWant = Math.min(1.85, Math.max(1, Number.isFinite(t) ? t : 1));
+  }
+  adjustUserZoom(t) {
+    this.setUserZoom(this.userZoomWant + (Number.isFinite(t) ? t : 0));
+  }
+  getUserZoom() {
+    return this.userZoomWant;
+  }
+  // 视角锁定 / 解除锁定切换
+  setCameraLocked(t) {
+    const e = !!t;
+    if (e === this.camLocked) return;
+    this.camLocked = e;
+    if (!e) {
+      this.freeFocus.set(this.focus.x, 0, this.focus.z);
+      this.freeInit = !0;
+    } else {
+      this.edgePanX = 0;
+      this.edgePanZ = 0;
+    }
+  }
+  isCameraLocked() {
+    return this.camLocked;
+  }
+  setHoldCenter(t) {
+    this.camHoldCenter = !!t;
+  }
+  setEdgePan(t, e) {
+    this.edgePanX = Math.max(-1, Math.min(1, t || 0));
+    this.edgePanZ = Math.max(-1, Math.min(1, e || 0));
+  }
+  moveFreeCamera(t, e) {
+    const s = this.bounds;
+    this.freeFocus.set(
+      Math.min(s.maxX - 4, Math.max(s.minX + 4, t)),
+      0,
+      Math.min(s.maxZ - 4, Math.max(s.minZ + 4, e)),
+    );
+    this.freeInit = !0;
+  }
   // 大招这类"临时把镜头挪到别处"用的焦点，和指针拖拽的 peek 分开，避免互相抢
   setUltPeek(t, e) {
     t === null ? (this.ultPeek = null) : (this.ultPeek ??= new dt()).set(t, 0, e);
@@ -1671,6 +1737,7 @@ class WL {
   }
   snap() {
     this.snapped = !1;
+    this.freeInit = !1;
   }
   shake(t) {
     this.shakeEnabled && (this.trauma = Math.min(1, this.trauma + t));
@@ -1685,8 +1752,35 @@ class WL {
     const e = this.camera,
       s = this.bounds;
     let i, a;
+    const useFree = !this.camLocked && !this.camHoldCenter && !this.peek && !this.ultPeek && !this.topView && !this.override;
     if (this.topView) ((i = 0), (a = 0));
-    else {
+    else if (useFree) {
+      if (!this.freeInit) {
+        this.freeFocus.set(
+          this.snapped ? this.focus.x : this.follow.x,
+          0,
+          this.snapped ? this.focus.z : this.follow.z - this.lead,
+        );
+        this.freeInit = !0;
+      }
+      if (this.edgePanX !== 0 || this.edgePanZ !== 0) {
+        const sp = 38 * (0.85 + 0.35 * this.userZoomK);
+        this.freeFocus.x += this.edgePanX * sp * t;
+        this.freeFocus.z += this.edgePanZ * sp * t;
+      }
+      const x = this.tall,
+        padX = Math.min(this.halfWidthAt(0) * FL * 0.62, 22),
+        padTop = Math.min(-this.groundZ(rb + (zL - rb) * x) * 0.68, 22),
+        padBot = Math.min(this.groundZ(-(lb + (NL - lb) * x)) * 0.68, 22);
+      this.freeFocus.x = Math.min(Math.max(s.maxX - padX, 0), Math.max(Math.min(s.minX + padX, 0), this.freeFocus.x));
+      this.freeFocus.z = Math.min(Math.max(s.maxZ - padBot, 0), Math.max(Math.min(s.minZ + padTop, 0), this.freeFocus.z));
+      i = this.freeFocus.x;
+      a = this.freeFocus.z;
+      const decay = this.snapped ? 1 - Math.exp(-6 * t) : 1;
+      this.reachX += -this.reachX * decay;
+      this.reachZ += -this.reachZ * decay;
+      this.tallK += -this.tallK * decay;
+    } else {
       const f = this.peek ?? this.ultPeek ?? this.follow;
       if (((i = f.x), (a = f.z - (this.ultPeek || this.peek ? 0 : this.lead)), !this.override)) {
         let d = 0,
@@ -1715,6 +1809,10 @@ class WL {
           y = this.groundZ(-(lb + (NL - lb) * x));
         ((i = Math.min(Math.max(s.maxX - p, 0), Math.max(Math.min(s.minX + p, 0), i))),
           (a = Math.min(Math.max(s.maxZ - y, 0), Math.max(Math.min(s.minZ + g, 0), a))));
+        if (!this.camLocked && (this.peek || (this.camHoldCenter && !this.ultPeek))) {
+          this.freeFocus.set(i, 0, a);
+          this.freeInit = !0;
+        }
       }
     }
     if (!this.snapped) (this.focus.set(i, 0, a), (this.snapped = !0));
@@ -1723,14 +1821,20 @@ class WL {
         d = a - this.focus.z;
       if (f * f + d * d > 2025) this.focus.set(i, 0, a);
       else {
-        const h = 1 - Math.exp(-(this.peek ? 14 : this.ultPeek ? 5.5 : 9) * t);
+        const rate = useFree ? 20 : this.peek ? 14 : this.camHoldCenter ? 14 : this.ultPeek ? 5.5 : 9;
+        const h = 1 - Math.exp(-rate * t);
         ((this.focus.x += f * h), (this.focus.z += d * h));
       }
     }
     const o = this.override ? this.override.yaw * ua : 0;
     this.zoomK += (this.zoomWant - this.zoomK) * (1 - Math.exp(-5 * t));
+    this.userZoomK += (this.userZoomWant - this.userZoomK) * (1 - Math.exp(-9 * t));
+    const totalZoom =
+      this.topView || this.override
+        ? this.zoomK
+        : Math.min(2.35, Math.max(this.userZoomK, this.zoomK * (0.75 + 0.25 * this.userZoomK)));
     const r =
-      (this.topView || this.override ? this.distance : this.distance * (1 + VL * this.tallK)) * this.zoomK,
+      (this.topView || this.override ? this.distance : this.distance * (1 + VL * this.tallK)) * totalZoom,
       l = Math.cos(this.pitch) * r,
       c = Math.sin(this.pitch) * r;
     if (
@@ -2193,12 +2297,27 @@ class FowMap {
     tex.needsUpdate = !0;
     this.texture = tex;
   }
-  update(state, playerTeam, dt) {
+  update(state, playerTeam, dt, fullVision = !1) {
     const fog = state?.fog;
     if (!fog) return;
     const n = this.size,
-      total = n * n,
-      team = playerTeam === 1 ? 1 : 0;
+      total = n * n;
+    if (fullVision) {
+      if (this.lastTeam !== 2) {
+        this.target.fill(1);
+        this.cur.fill(1);
+        const b = this.bytes;
+        for (let i = 0; i < total; i++) {
+          const o = i * 4;
+          b[o] = b[o + 1] = b[o + 2] = 255;
+        }
+        this.lastTeam = 2;
+        this.initialized = !0;
+        this.texture.needsUpdate = !0;
+      }
+      return;
+    }
+    const team = playerTeam === 1 ? 1 : 0;
     if (fog.version !== this.lastVer || team !== this.lastTeam) {
       const raw = fog.gridFor(team),
         tmp = this.tmp,

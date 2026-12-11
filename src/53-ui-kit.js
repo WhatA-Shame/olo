@@ -1599,6 +1599,28 @@ const CSS = `/* === ui-sf-3d-tactile === */
   color: color-mix(in srgb, var(--hc) 55%, #1d4ed8);
 }
 
+.sf-cdx__guide {
+  background: #ffffff;
+  border: 1px solid rgba(45, 62, 128, 0.14);
+  border-top: 3px solid var(--gc);
+  box-shadow: 0 calc(var(--sf-u) * 4) calc(var(--sf-u) * 12) rgba(30, 38, 82, 0.06);
+}
+.sf-cdx__guide--play { --gc: #059669; }
+.sf-cdx__guide--counter { --gc: #dc2626; }
+.sf-cdx__guide-sum {
+  background: rgba(5, 150, 105, 0.08);
+  color: #14362a;
+}
+.sf-cdx__guide-list li {
+  color: #2c3452;
+}
+.sf-cdx__guide-list li i {
+  background: color-mix(in srgb, var(--gc) 13%, #f8fafc);
+}
+.sf-cdx__guide-empty {
+  color: #8892b0;
+}
+
 /* 矩阵 */
 .sf-cdx__matrix {
   background: rgba(45, 62, 128, 0.16);
@@ -5619,9 +5641,10 @@ const CSS = `/* === ui-sf-3d-tactile === */
 
 .sf-root .sf-loading__tip {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--sf-u) * 7);
+  gap: calc(var(--sf-u) * 4) calc(var(--sf-u) * 7);
   min-height: 1.8em;
   margin: 0;
   padding: calc(var(--sf-u) * 5) calc(var(--sf-u) * 14);
@@ -5644,11 +5667,42 @@ const CSS = `/* === ui-sf-3d-tactile === */
   color: #6d28d9;
 }
 
-.sf-root .sf-loading__tip span {
+.sf-root .sf-loading__tip span,
+.sf-root .sf-loading__tip-tag {
   transition: opacity 0.28s ease;
 }
 
-.sf-root .sf-loading__tip.is-out span:last-child {
+.sf-root .sf-loading__tip-tag {
+  flex: none;
+  font-style: normal;
+  font-size: max(11px, calc(var(--sf-u) * 11.5));
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: calc(var(--sf-u) * 1.5) calc(var(--sf-u) * 7);
+  border-radius: calc(var(--sf-u) * 5);
+  border: 1px solid rgba(45, 62, 128, 0.16);
+}
+
+.sf-root .sf-loading__tip-tag.is-play {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(5, 150, 105, 0.34);
+}
+
+.sf-root .sf-loading__tip-tag.is-counter {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.11);
+  border-color: rgba(220, 38, 38, 0.34);
+}
+
+.sf-root .sf-loading__tip-tag.is-general {
+  color: #5b21b6;
+  background: rgba(109, 40, 217, 0.11);
+  border-color: rgba(109, 40, 217, 0.3);
+}
+
+.sf-root .sf-loading__tip.is-out span:last-child,
+.sf-root .sf-loading__tip.is-out .sf-loading__tip-tag {
   opacity: 0;
 }
 

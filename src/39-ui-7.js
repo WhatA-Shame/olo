@@ -109,8 +109,9 @@ function mG(n) {
         (N.strokeStyle = "#b9a577"),
         (N.lineWidth = e.laneWidth * f * 0.5),
         N.stroke());
+    const visTeam = (t) => (!n.state.spectator && n.team === 1 && (t === 0 || t === 1)) ? 1 - t : t;
     for (const V of e.bases) {
-      const U = V.team === 0 ? "77, 163, 255" : "255, 93, 93";
+      const U = visTeam(V.team) === 0 ? "77, 163, 255" : "255, 93, 93";
       (T(N, V.area),
         (N.fillStyle = `rgba(${U}, 0.32)`),
         N.fill(),
@@ -131,6 +132,60 @@ function mG(n) {
         (N.strokeStyle = "#42557a"),
         (N.lineWidth = Math.max(1, 1.1 * d)),
         N.stroke());
+    if (e.platforms?.length) {
+      for (const pl of e.platforms) {
+        T(N, pl.poly);
+        N.fillStyle = "rgba(176, 152, 232, 0.38)";
+        N.fill();
+        N.strokeStyle = "#d9c6ff";
+        N.lineWidth = Math.max(1.2, 1.4 * d);
+        N.stroke();
+      }
+    }
+    if (e.ramps?.length) {
+      N.lineCap = "butt";
+      for (const rm of e.ramps) {
+        N.beginPath();
+        N.moveTo(b(rm.from.x), w(rm.from.y));
+        N.lineTo(b(rm.to.x), w(rm.to.y));
+        N.strokeStyle = "rgba(232, 214, 174, 0.92)";
+        N.lineWidth = Math.max(2, (rm.width || 4.8) * f * 0.85);
+        N.stroke();
+      }
+    }
+    if (e.conveyors?.length) {
+      N.lineCap = "round";
+      for (const cv of e.conveyors) {
+        const x0 = b(cv.from.x), y0 = w(cv.from.y), x1 = b(cv.to.x), y1 = w(cv.to.y);
+        N.beginPath();
+        N.moveTo(x0, y0);
+        N.lineTo(x1, y1);
+        N.strokeStyle = "rgba(56, 212, 240, 0.72)";
+        N.lineWidth = Math.max(2, (cv.width || 4.2) * f * 0.72);
+        N.stroke();
+      }
+    }
+    if (e.jumpPads?.length) {
+      for (const jp of e.jumpPads) {
+        const x0 = b(jp.pos.x), y0 = w(jp.pos.y), x1 = b(jp.target.x), y1 = w(jp.target.y);
+        N.save();
+        N.setLineDash([2 * d, 2 * d]);
+        N.beginPath();
+        N.moveTo(x0, y0);
+        N.lineTo(x1, y1);
+        N.strokeStyle = "rgba(255, 206, 86, 0.7)";
+        N.lineWidth = Math.max(1, 1.1 * d);
+        N.stroke();
+        N.restore();
+        N.beginPath();
+        N.arc(x0, y0, Math.max(2.4, (jp.radius || 2.2) * f), 0, Math.PI * 2);
+        N.fillStyle = "rgba(255, 206, 86, 0.85)";
+        N.fill();
+        N.strokeStyle = "#182235";
+        N.lineWidth = Math.max(1, 1.0 * d);
+        N.stroke();
+      }
+    }
     N.restore();
     const kt = N.createRadialGradient(c / 2, c / 2, c * 0.42, c / 2, c / 2, c * 0.74);
     (kt.addColorStop(0, "rgba(4, 8, 22, 0)"),
@@ -179,7 +234,8 @@ function mG(n) {
       : null;
   }
   function I(N, J) {
-    const Z = `${N.heroId}|${J ? "me" : N.team}`;
+    const vt = (!n.state.spectator && n.team === 1 && (N.team === 0 || N.team === 1)) ? 1 - N.team : N.team,
+      Z = `${N.heroId}|${J ? "me" : vt}`;
     let ot = p.get(Z);
     if (ot) return ot;
     const j = l(N.heroId);
@@ -203,7 +259,7 @@ function mG(n) {
         U.restore(),
         U.beginPath(),
         U.arc(V, V, at, 0, Math.PI * 2),
-        (U.strokeStyle = J ? Qe.me : W2[N.team]),
+        (U.strokeStyle = J ? Qe.me : W2[vt]),
         (U.lineWidth = Math.max(1.2, 1.7 * d)),
         U.stroke(),
         p.set(Z, ot),
@@ -233,8 +289,9 @@ function mG(n) {
         : P(N, Z, ot, j);
   }
   function B(N) {
-    const teamIdx = n.team === 1 ? 1 : 0,
-      J = n.state.fog ? n.state.fog.campKnown[teamIdx] : n.state.camps;
+    const spec = !!n.state.spectator,
+      vTeam = spec ? (n.state.spectateTeam ?? 2) : (n.team === 1 ? 1 : 0),
+      J = vTeam !== 2 && n.state.fog ? n.state.fog.campKnown[vTeam === 1 ? 1 : 0] : n.state.camps;
     for (const Z of e.camps) {
       const ot = J[Z.id] && J[Z.id].campId === Z.id ? J[Z.id] : J.find((Y) => Y.campId === Z.id),
         j = rn[Z.monsterType].epic,
@@ -292,10 +349,12 @@ function mG(n) {
     }
   }
   function G(N) {
+    const flip = !n.state.spectator && n.team === 1;
     for (const J of S) {
       const Z = b(J.pos.x),
         ot = w(J.pos.y),
-        j = W2[J.team === 1 ? 1 : 0];
+        vt = J.team === 1 ? (flip ? 0 : 1) : (flip ? 1 : 0),
+        j = W2[vt];
       if (J.kind === "core") {
         const at = 6.4 * d;
         (P(N, Z, ot, at + 2 * d),
@@ -323,7 +382,8 @@ function mG(n) {
       j = w(J.pos.y),
       at = J.id === n.state.playerId,
       Rt = (at ? 7.4 : 6.2) * d,
-      kt = at ? Qe.me : W2[J.team];
+      vt = (!n.state.spectator && n.team === 1 && (J.team === 0 || J.team === 1)) ? 1 - J.team : J.team,
+      kt = at ? Qe.me : W2[vt];
     if (at) {
       const U = 0.5 + 0.5 * Math.sin(Z * 4);
       (N.beginPath(),
@@ -514,16 +574,19 @@ function mG(n) {
     aimClickCb = null;
   function drawAim(N, J, me) {
     if (!aim || !me || !me.alive) return;
-    const px = b(me.pos.x),
-      py = w(me.pos.y);
+    const origSeg = aim.originSeg != null && me.tdSegs ? me.tdSegs[aim.originSeg] : null,
+      ox = origSeg ? origSeg.x : aim.origin ? aim.origin.x : me.pos.x,
+      oy = origSeg ? origSeg.y : aim.origin ? aim.origin.y : me.pos.y,
+      px = b(ox),
+      py = w(oy);
     N.save();
     if (aim.kind === "direction" && aim.dir) {
       const len = Math.hypot(aim.dir.x, aim.dir.y) || 1,
         dx = aim.dir.x / len,
         dy = aim.dir.y / len,
         far = s * 3,
-        ex = b(me.pos.x + dx * far),
-        ey = w(me.pos.y + dy * far);
+        ex = b(ox + dx * far),
+        ey = w(oy + dy * far);
       N.beginPath();
       N.moveTo(px, py);
       N.lineTo(ex, ey);
@@ -593,10 +656,12 @@ function mG(n) {
   function mt(N) {
     if (!o || c === 0) return;
     const J = n.state,
-      Z = n.team;
+      spec = !!J.spectator,
+      vTeam = spec ? (J.spectateTeam ?? 2) : n.team,
+      Z = vTeam === 2 ? 0 : vTeam;
     (o.setTransform(1, 0, 0, 1, 0, 0),
       o.drawImage(r, 0, 0),
-      drawFow(o, Z === 1 ? 1 : 0),
+      vTeam !== 2 && drawFow(o, vTeam === 1 ? 1 : 0),
       B(o),
       (M.length = 0),
       (S.length = 0));
@@ -608,11 +673,35 @@ function mG(n) {
           continue;
         }
         at.kind !== "monster" &&
-          ((at.team !== Z && !at.visible[Z]) ||
+          ((vTeam !== 2 && at.team !== vTeam && !at.visible[vTeam]) ||
             (at.kind === "hero"
               ? M.push(at)
-              : ((o.fillStyle = at.team === 0 ? "#7fc0ff" : "#ff8a8a"),
-                o.fillRect(b(at.pos.x) - ot / 2, w(at.pos.y) - ot / 2, ot, ot))));
+              : at.summon?.isWard
+                ? (() => {
+                    const wx = b(at.pos.x),
+                      wy = w(at.pos.y),
+                      wr = Math.max(2.6, 3.1 * d),
+                      isAlly = vTeam === 2 ? at.team === 0 : at.team === vTeam;
+                    o.save();
+                    o.beginPath();
+                    o.moveTo(wx, wy - wr);
+                    o.lineTo(wx + wr * 1.25, wy);
+                    o.lineTo(wx, wy + wr);
+                    o.lineTo(wx - wr * 1.25, wy);
+                    o.closePath();
+                    o.fillStyle = isAlly ? "#7cf5b2" : "#ff6b52";
+                    o.fill();
+                    o.lineWidth = Math.max(1, 1.2 * d);
+                    o.strokeStyle = "#08101c";
+                    o.stroke();
+                    o.beginPath();
+                    o.arc(wx, wy, Math.max(1, 1.15 * d), 0, Math.PI * 2);
+                    o.fillStyle = "#fff9cc";
+                    o.fill();
+                    o.restore();
+                  })()
+                : ((o.fillStyle = ((!n.state.spectator && n.team === 1) ? at.team === 1 : at.team === 0) ? "#7fc0ff" : "#ff8a8a"),
+                  o.fillRect(b(at.pos.x) - ot / 2, w(at.pos.y) - ot / 2, ot, ot))));
       }
     (G(o), et(o));
     let j = null;
@@ -647,7 +736,7 @@ function mG(n) {
     },
     it = (N) => {
       if ((N.preventDefault(), N.pointerType === "mouse" && N.button === 2)) {
-        n.inputBlocked() || t.command({ type: "moveTo", pos: st(N) });
+        !n.state.spectator && !n.inputBlocked() && t.command({ type: "moveTo", pos: st(N) });
         return;
       }
       if (!(N.pointerType === "mouse" && N.button !== 0)) {
@@ -794,6 +883,10 @@ function hasGearSpace(inv) {
   return !1;
 }
 
+function isItemBanned(unit, itemId) {
+  return !!(unit && unit.bannedItems && unit.bannedItems.has(itemId));
+}
+
 // 寻找当前推荐出装里下一个尚未完成的成品目标（同时返回已完成的格子集合，防止把成品当组件扣掉）
 function findNextBuildTarget(unit) {
   const plan = getHeroBuild(unit),
@@ -803,7 +896,7 @@ function findNextBuildTarget(unit) {
     canBuyCons = unit.inFountain !== !1 || !unit.alive;
   for (const id of plan) {
     const it = ln[id];
-    if (!it) continue;
+    if (!it || isItemBanned(unit, id)) continue;
     if (it.category === "boots") {
       if (wornBoots && (ln[wornBoots].tier >= 2 || it.tier === 1)) {
         const bi = inv.indexOf(wornBoots);
@@ -832,6 +925,28 @@ function findNextBuildTarget(unit) {
     }
     if (!found) return { targetId: id, doneMask };
   }
+  // 若 AI 的推荐装被禁掉导致装备栏仍有空位，自动从同定位未禁成品装里挑替代品
+  if (!unit.isPlayer && hasGearSpace(inv)) {
+    const role = Se[unit.heroId]?.role,
+      catOrder =
+        role === "mage"
+          ? ["magic", "defense", "support", "attack"]
+          : role === "support"
+            ? ["support", "defense", "magic", "attack"]
+            : role === "tank"
+              ? ["defense", "attack", "magic", "support"]
+              : ["attack", "defense", "magic", "support"];
+    for (const cat of catOrder) {
+      const cands = IB.filter(
+        (it) =>
+          it.category === cat &&
+          (it.tier || 1) >= 2 &&
+          !isItemBanned(unit, it.id) &&
+          !inv.includes(it.id),
+      ).sort((a, b) => (b.tier || 1) - (a.tier || 1) || b.cost - a.cost);
+      if (cands.length) return { targetId: cands[0].id, doneMask };
+    }
+  }
   return { targetId: null, doneMask };
 }
 
@@ -839,7 +954,7 @@ function findNextBuildTarget(unit) {
 // 先锁定当前推荐方案里下一件未完成的目标装；钱够直接买成品，钱不够就递归拆合成树买小件/中件！
 function $f(n) {
   const { targetId, doneMask } = findNextBuildTarget(n);
-  if (!targetId) return null;
+  if (!targetId || isItemBanned(n, targetId)) return null;
   if (zm(n, targetId) && n.gold >= Gf(n, targetId)) return targetId;
 
   const target = ln[targetId];
@@ -854,7 +969,7 @@ function $f(n) {
       if (!p || !p.from || !p.from.length) return;
       for (const cid of p.from) {
         const cItem = ln[cid];
-        if (!cItem) continue;
+        if (!cItem || isItemBanned(n, cid)) continue;
         // 已有同款组件（且未被占用）直接跳过
         let ownedIdx = -1;
         for (let i = 0; i < n.items.length; i++) {
@@ -922,6 +1037,8 @@ function hS(n) {
   if (n.kind === "skate_rush") return "直线越滑越快";
   if (n.kind === "cleat_anchor") return "原地站桩三秒免控";
   if (n.kind === "begging_share") return "把存钱分给身边队友";
+  if (n.kind === "ward_enoki") return "原地插眼提供视野 150 秒";
+  if (n.kind === "flash_egg") return "投掷探草并强光致盲敌人";
   const e = [];
   for (const b of n.buffs ?? []) {
     const f = XS[b.id];
@@ -998,7 +1115,7 @@ function Gf(n, t) {
 
 function zm(n, t) {
   const e = ln[t];
-  if (!e) return !1;
+  if (!e || isItemBanned(n, t)) return !1;
   if (isConsItem(e)) {
     if (e.stack > 1) {
       for (let i = 0; i < n.items.length; i++) {
@@ -1101,6 +1218,9 @@ function Ak(n) {
 
 function M1(n, t) {
   const e = ln[t];
+  if (!e || isItemBanned(n, t)) {
+    return { ok: !1, block: "banned", cost: getHeroItemCost(n, e), replaces: null, comb: null };
+  }
   if (isConsItem(e) && n.inFountain === !1 && n.alive) {
     return { ok: !1, block: "fountain", cost: getHeroItemCost(n, e), replaces: null, comb: null };
   }
@@ -1122,7 +1242,7 @@ function M1(n, t) {
     : { ok: !1, block: "full", cost: i, replaces: s, comb };
 }
 
-const Rk = { gold: "金币不足", full: "装备栏已满", boots_owned: "已有鞋子", boots_same: "已拥有", fountain: "回泉水才能买" };
+const Rk = { gold: "金币不足", full: "装备栏已满", boots_owned: "已有鞋子", boots_same: "已拥有", fountain: "回泉水才能买", banned: "本局已禁用" };
 
 function X2(n) {
   return $f(n);
@@ -1238,6 +1358,15 @@ const vG = Jn(`
 .sf-hud__sb-items .sf-slot--empty { box-shadow: inset 0 0 0 1px var(--sf-c-line); }
 .sf-hud__sb-items .sf-slot.is-cons { margin-left: 3u; box-shadow: 0 0 0 1px rgba(255, 196, 86, 0.78); }
 .sf-hud__sb-items .sf-slot.is-cons.sf-slot--empty { box-shadow: inset 0 0 0 1px rgba(255, 196, 86, 0.34); }
+.sf-hud__sb-net { display: inline-flex; align-items: center; gap: 6u; margin-left: 4u; }
+.sf-hud__sb-stat {
+  display: inline-flex; align-items: center; gap: 4u; height: 22u; padding: 0 8u; border-radius: 6u;
+  font-size: var(--sf-fs-xs); font-weight: 800; letter-spacing: 0.02em; white-space: nowrap;
+  background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.38); color: #059669;
+}
+.sf-hud__sb-stat.is-mid { background: rgba(245, 158, 11, 0.16); border-color: rgba(217, 119, 6, 0.42); color: #b45309; }
+.sf-hud__sb-stat.is-low { background: rgba(239, 68, 68, 0.16); border-color: rgba(220, 38, 38, 0.42); color: #dc2626; }
+.sf-hud__sb-stat.is-local { background: rgba(71, 85, 105, 0.12); border-color: rgba(71, 85, 105, 0.28); color: #475569; }
 
 @media (orientation: landscape) and (max-height: 470px) {
   .sf-hud__sb-row { height: 31u; }
@@ -1269,6 +1398,8 @@ function bG(n) {
     s = -1;
   const i = z("span", "sf-num", "00:00"),
     a = Vn(i, gk),
+    fpsEl = z("span", "sf-hud__sb-stat sf-num", "-- FPS"),
+    pingEl = z("span", "sf-hud__sb-stat sf-num is-local", "本地 0 ms"),
     o = T0({
       icon: Vt("close"),
       label: "关闭战况",
@@ -1282,6 +1413,7 @@ function bG(n) {
       "sf-hud__sb-head",
       z("h2", "sf-hud__sb-title sf-metal", "战况"),
       z("span", "sf-hud__sb-time", _e(Vt("clock")), i),
+      z("span", "sf-hud__sb-net", fpsEl, pingEl),
       z("span", "sf-hud__sb-hint", "松开 Tab 关闭"),
       o,
     ),
@@ -1307,14 +1439,15 @@ function bG(n) {
     f = [];
   function d(g) {
     // 玩家带角色皮时，战况里的名字也换成皮的；定位/图标仍按它借的那个英雄
-    const A = lookId(g.heroId, g.isPlayer),
+    const A = g.skin || lookId(g.heroId, g.id === n.state.playerId),
       C = kartSpec(A),
       y = Se[C?.kit ?? A],
       v = _e(Ar(y.role), "sf-hud__sb-rolei"),
-      _ = z("span", "sf-hud__sb-name", v, Qx(A));
+      labelText = g.playerName ? `${g.playerName} · ${C?.name ?? z0(y)}` : null,
+      _ = z("span", "sf-hud__sb-name", v, labelText ?? Qx(A));
     return (
       _.style.setProperty("--role", Tf[y.role]),
-      _.setAttribute("aria-label", C?.name ?? z0(y)),
+      _.setAttribute("aria-label", labelText ?? (C?.name ?? z0(y))),
       _
     );
   }
@@ -1332,15 +1465,16 @@ function bG(n) {
       const C = z("span", `sf-slot sf-slot--empty${A === CONSUMABLE_SLOT ? " is-cons" : ""}`);
       (T.push(C), w.appendChild(C));
     }
-    const E = z(
+    const isMeRow = g.id === n.state.playerId,
+      E = z(
       "div",
-      `sf-hud__sb-row${g.isPlayer ? " is-me" : ""}`,
+      `sf-hud__sb-row${isMeRow ? " is-me" : ""}`,
       z(
         "span",
         "sf-hud__sb-hero",
-        z("span", "sf-hud__sb-facebox", Na(n.host, g, n.team), y),
+        z("span", "sf-hud__sb-facebox", Na(n.host, g, n.team, "", isMeRow), y),
         d(g),
-        g.isPlayer ? z("span", "sf-badge sf-badge--me", "你") : null,
+        isMeRow ? z("span", "sf-badge sf-badge--me", "你") : g.isPlayer ? z("span", "sf-badge", "玩家") : null,
         z("span", "sf-hud__sb-respawn", _e(Vt("hourglass")), v),
       ),
       z("span", "sf-hud__sb-kda", _, z("i", null, "/"), k, z("i", null, "/"), M),
@@ -1362,17 +1496,22 @@ function bG(n) {
       items: g.items.map(() => null),
     };
   }
-  const u = n.team === 0 ? [0, 1] : [1, 0];
+  const u = n.state.spectator ? [0, 1] : n.team === 0 ? [0, 1] : [1, 0];
   for (const g of u) {
     const y = g === n.team,
+      teamLabel = n.state.spectator
+        ? g === 0
+          ? "蓝色方"
+          : "红色方"
+        : `${g === 0 ? "蓝色方" : "红色方"} · ${y ? "我方" : "敌方"}`,
       v = z("b", "sf-num"),
       _ = z("b", "sf-num"),
       k = z("b", "sf-num");
     (l.appendChild(
       z(
         "div",
-        `sf-hud__sb-team ${y ? "is-blue" : "is-red"}`,
-        y ? "我方" : "敌方",
+        `sf-hud__sb-team ${(!n.state.spectator && n.team === 1 ? g === 1 : g === 0) ? "is-blue" : "is-red"}`,
+        teamLabel,
         z("span", null, _e(Vt("kill")), v),
         z("span", null, _e(Vt("tower")), _),
         z("span", null, _e(Vt("gold")), k),
@@ -1395,6 +1534,22 @@ function bG(n) {
   function p() {
     const g = n.state;
     a(Math.floor(g.time));
+    const curFps = Math.round(n.host.getFps?.() || 0);
+    fpsEl.textContent = curFps > 0 ? `${curFps} FPS` : "-- FPS";
+    fpsEl.classList.toggle("is-low", curFps > 0 && curFps < 28);
+    fpsEl.classList.toggle("is-mid", curFps >= 28 && curFps < 50);
+    const curPing = n.host.getPing ? n.host.getPing() : null;
+    if (curPing === null) {
+      pingEl.textContent = "本地 0 ms";
+      pingEl.className = "sf-hud__sb-stat sf-num is-local";
+    } else if (curPing < 0) {
+      pingEl.textContent = "延迟 重连中";
+      pingEl.className = "sf-hud__sb-stat sf-num is-low";
+    } else {
+      const ms = Math.max(1, Math.round(curPing));
+      pingEl.textContent = `延迟 ${ms} ms`;
+      pingEl.className = `sf-hud__sb-stat sf-num${ms >= 160 ? " is-low" : ms >= 80 ? " is-mid" : ""}`;
+    }
     for (const y of u) {
       const v = g.teams[y];
       (f[y].kills(v.kills), f[y].towers(v.towersDestroyed));

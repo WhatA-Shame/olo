@@ -784,7 +784,7 @@ class of {
     const l = this.input,
       c = this.def;
     if (
-      (l.mgSpinOn
+      (l.mgSpinOn || l.tdSegs
         ? ((this.blendDur = 0), (this.blendT = 0))
         : this.lastAnim !== null &&
           (l.anim !== this.lastAnim || t !== this.lastKey) &&
@@ -1238,7 +1238,7 @@ class jO {
 const f0 = { hero: !1, minion: !1, monster: !1, tower: !0, core: !0 },
   qO = { hero: 1.32, minion: 1.28, monster: 1.17, tower: 1, core: 1 },
   Np = [3.05, 3.55],
-  XO = { panyue: 1.07, chijin: 0.97, mushroom: 1.02 },
+  XO = { panyue: 1.07, chijin: 0.97, mushroom: 1.02, thunderdragon: 0.8625 },
   n4 = 20,
   s4 = 0.16,
   YO = 0.25,
@@ -1272,16 +1272,19 @@ function nB(n) {
     case "minion": {
       if (n.summon) return `hero:${n.summon.modelId || "wooddoll"}`;
       // 编辑器做的新小兵：模型还没拉完就先用原来的程序化模型顶着
-      const k = `mob:minion:${n.minionType}:${n.team}`;
+      const vt = (n.team === 0 || n.team === 1) && globalThis.__sfFlipTeams ? 1 - n.team : n.team,
+        k = `mob:minion:${n.minionType}:${vt}`;
       return Zw(k) ? k : DO(n.minionType);
     }
     case "tower": {
-      const k = `mob:tower:${n.team}`;
-      return Zw(k) ? k : zO(n.tier, n.team);
+      const vt = (n.team === 0 || n.team === 1) && globalThis.__sfFlipTeams ? 1 - n.team : n.team,
+        k = `mob:tower:${vt}`;
+      return Zw(k) ? k : zO(n.tier, vt);
     }
     case "core": {
-      const k = `mob:core:${n.team}`;
-      return Zw(k) ? k : NO(n.team);
+      const vt = (n.team === 0 || n.team === 1) && globalThis.__sfFlipTeams ? 1 - n.team : n.team,
+        k = `mob:core:${vt}`;
+      return Zw(k) ? k : NO(vt);
     }
     case "monster":
       return UO(n.monsterType);
@@ -1330,6 +1333,8 @@ function oB(n) {
       ? 24
     : n === "hero:dungbeetle"
       ? 8
+    : n === "hero:thunderdragon"
+      ? 14
     : n.startsWith("hero:")
       ? 2
     : n === "minion:melee" || n === "mob:minion:melee:0" || n === "mob:minion:melee:1"
@@ -1410,7 +1415,11 @@ function lB(n) {
     xNeutral: new Ut(15911008),
   };
   let I = n.frame.playerTeam;
-  const P = (D) => (D === 0 ? R.blue : D === 1 ? R.red : R.neutral),
+  const visT = (D) => ((D === 0 || D === 1) && globalThis.__sfFlipTeams ? 1 - D : D),
+    P = (D) => {
+      const vt = visT(D);
+      return vt === 0 ? R.blue : vt === 1 ? R.red : R.neutral;
+    },
     F = new Map(),
     L = (D, Q) => {
       const $ = eB[m] ?? eB.low,
@@ -1461,7 +1470,7 @@ function lB(n) {
         ut = Zw($) ? qc($) : sB(D),
         N = (D.id * 0.618034) % 1,
         J = sh();
-      (J.team.copy(P(D.team)), D.kind === "minion" && !D.summon && D.team === 1 && J.body.copy(R.redIron));
+      (J.team.copy(P(D.team)), D.kind === "minion" && !D.summon && visT(D.team) === 1 && J.body.copy(R.redIron));
       let Z = qO[D.kind];
       if (D.kind === "hero") {
         const j = ut.height * ut.scale * Z;
@@ -1511,7 +1520,7 @@ function lB(n) {
         radius: Math.max(D.radius, ut.radius * ut.scale * Z),
         height: ut.height * ut.scale * Z,
         hp: 1,
-        ring: D.kind === "hero" ? (D.id === Q.playerId ? BO : OO) : D.summon ? (D.summon.mega ? OO : e4) : D.kind === "minion" ? e4 : -1,
+        ring: D.kind === "hero" ? (D.id === Q.playerId ? BO : OO) : D.summon ? (D.summon.noRing ? -1 : D.summon.mega ? OO : e4) : D.kind === "minion" ? e4 : -1,
         tintAmount: 0,
         tintColor: new Ut(1, 1, 1),
         pulseColor: new Ut(1, 1, 1),
@@ -1533,7 +1542,8 @@ function lB(n) {
       return ((ot.deathDur = iB(ot)), ot);
     },
     et = (D, Q, $, ut) => {
-      const N = FO($);
+      const vt = visT($),
+        N = FO(vt);
       if (!Zw(N)) return;
       const J = qc(N),
         Z = new of(J, (((D * 12.9898 + Q * 78.233) % 1) + 1) % 1),
@@ -1589,18 +1599,25 @@ function lB(n) {
       const J = Q.prevPos.x + (Q.pos.x - Q.prevPos.x) * N,
         Z = Q.prevPos.y + (Q.pos.y - Q.prevPos.y) * N,
         ot = D.alive;
+      const gh = n.terrain.heightAt(J, Z);
       ((D.alive = Q.alive),
         (D.x = J),
         (D.z = Z),
-        (D.y = f0[Q.kind] ? 0 : n.terrain.heightAt(J, Z) * 0.6),
+        (D.y = f0[Q.kind] ? Math.max(0, gh) : gh >= 0 ? gh : gh * 0.6),
         (D.hp = Q.stats.maxHp > 0 ? Q.hp / Q.stats.maxHp : 1),
         Q.alive && !ot && ((D.fresh = !0), (D.opacity = 0)));
-      const j = f0[Q.kind] ? 0 : Math.PI / 2 - Q.facing;
+      const isTdUnit = Q.heroId === "thunderdragon" || !!Q.summon?.tdMini;
+      let j = f0[Q.kind] ? 0 : Math.PI / 2 - Q.facing;
+      if (isTdUnit && Q.prevFacing !== void 0) {
+        let df = Q.facing - Q.prevFacing;
+        df -= Math.round(df / (Math.PI * 2)) * Math.PI * 2;
+        j = Math.PI / 2 - (Q.prevFacing + df * N);
+      }
       if (!D.hasYaw || D.fresh) ((D.yaw = j), (D.hasYaw = !0));
       else {
         let ft = j - D.yaw;
         ft -= Math.round(ft / (Math.PI * 2)) * Math.PI * 2;
-        const _t = Q.kind === "hero" ? 18 : Q.kind === "minion" ? 12 : 9;
+        const _t = isTdUnit ? 26 : Q.kind === "hero" ? 18 : Q.kind === "minion" ? 12 : 9;
         D.yaw += ft * (1 - Math.exp(-_t * $.dt));
       }
       // 转向角速度：给"左拐/右拐"用。
@@ -1644,7 +1661,8 @@ function lB(n) {
           D.x = J - Math.sin(D.yaw) * effOff;
           D.z = Z - Math.cos(D.yaw) * effOff;
         }
-        const baseGround = n.terrain.heightAt(D.x, D.z) * 0.6;
+        const bgRaw = n.terrain.heightAt(D.x, D.z),
+          baseGround = bgRaw >= 0 ? bgRaw : bgRaw * 0.6;
         if (pb > 0.002) {
           const ballSc = D.dbPushScSmooth || tgtSc,
             uSc = Math.max(0, Math.min(1, (ballSc - 0.88) / 3.16)),
@@ -1658,15 +1676,17 @@ function lB(n) {
           if (effOff > 0.005) D.y = baseGround;
         }
       }
-      const Rt = Q.team === $.playerTeam || f0[Q.kind] || Q.visible[$.playerTeam];
+      const Rt = $.fullVision || Q.team === $.playerTeam || f0[Q.kind] || Q.visible[$.playerTeam];
       let kt = Rt ? 1 : 0;
       if (Rt) {
         Q.bushId >= 0 && (kt = 0.62);
-        for (let ft = 0; ft < Q.buffs.length; ft++)
-          if (Q.buffs[ft].id === "untargetable") {
-            kt = Math.min(kt, 0.42);
-            break;
-          }
+        if (!Q.summon?.tdMini) {
+          for (let ft = 0; ft < Q.buffs.length; ft++)
+            if (Q.buffs[ft].id === "untargetable") {
+              kt = Math.min(kt, 0.42);
+              break;
+            }
+        }
       }
       const V = ut.time - (1 - N) * xo;
       if (Q.kind === "hero" && !Q.alive) {
@@ -1682,8 +1702,9 @@ function lB(n) {
           (D.flashStart = Q.lastHitTime));
       const ht = V - D.flashStart,
         lt = ht >= 0 && ht < s4 && Q.alive ? (1 - ht / s4) ** 2 : 0;
-      ((D.flashBoost = lt * KO),
-        (D.flash = lt * (f0[Q.kind] || (Q.kind === "monster" && Q.radius >= 1.2) ? QO : ZO)));
+      const tdFlashMul = Q.heroId === "thunderdragon" ? 0.1 : 1;
+      ((D.flashBoost = lt * KO * tdFlashMul),
+        (D.flash = lt * (f0[Q.kind] || (Q.kind === "monster" && Q.radius >= 1.2) ? QO : ZO) * tdFlashMul));
       const O = D.puppet.input,
         prevAnim = D.lastAnim,
         Y = Q.anim === "attack" && (Q.animStart !== D.lastStart || D.lastAnim !== "attack");
@@ -1704,14 +1725,13 @@ function lB(n) {
         speedTier = ratio >= 1.55 ? 2 : ratio >= 1.2 ? 1 : 0;
       }
       // 急停：从"走"切到"不动"那一刻开始计时，超过片长就不再播（由 animate 自己比时长）
-      if (Q.anim === "idle" && prevAnim === "move") D.stopT = 0;
+      if (isTdUnit) D.stopT = -1;
+      else if (Q.anim === "idle" && prevAnim === "move") D.stopT = 0;
       else if (D.stopT >= 0) D.stopT = D.stopT + $.dt > 1.5 ? -1 : D.stopT + $.dt;
       // 左拐 / 右拐：移动中航向转得够快就换成转向动作，进度跟着转的持续时间走。
-      // yawRate > 0 = 左拐（见上面 yaw 与 facing 的换算），反了就把这两个分支对调。
-      // 阈值别定太低：yaw 是按 18/s 的指数收敛追过去的，转 20° 就能瞬间到 5rad/s，
-      // 门槛一低就变成"每走两步扭一下"。5 只认 45° 以上的急转。
+      // 电光独龙（含大招小龙）由四节 IK 独立驱动转向，禁止 turnL/turnR 片段切入导致抖动。
       let turn = 0;
-      if (Q.anim === "move" && Math.abs(D.yawRate) > 5) {
+      if (!isTdUnit && Q.anim === "move" && Math.abs(D.yawRate) > 5) {
         turn = D.yawRate > 0 ? 1 : -1;
         if (D.turnSign !== turn) ((D.turnSign = turn), (D.turnT = 0));
         D.turnT += $.dt;
@@ -1723,7 +1743,7 @@ function lB(n) {
         (O.windup = D.windup),
         (O.deathT = -1),
         (O.variant = D.variant),
-        (O.team = D.team),
+        (O.team = visT(D.team)),
         (O.mode = 0),
         // 身上挂着「血怒」= 这一斧是重斧，动画那边换成劈砍
         (O.passive = Q.kind === "hero" && Q.buffs.length > 0 && Q.buffs.some((ft) => ft.id === "chijin_ember") ? 1 : 0),
@@ -1978,19 +1998,52 @@ function lB(n) {
         } else {
           O.dbBallScale = 1;
         }
+        D.tdAlpha = N;
+        D.tdSegs = sm.tdMini ? Q.tdSegs || null : null;
+        D.tdMini = !!sm.tdMini;
+        O.tdSegs = sm.tdMini ? Q.tdSegs || null : null;
+        O.tdMini = !!sm.tdMini;
+        O.tdAlpha = N;
+        O.tdDt = dtPole;
+        O.tdUnitX = J;
+        O.tdUnitZ = Z;
+        O.tdUnitYaw = D.yaw;
+        O.tdUnitScale = D.scale * (1 + 0.42 * (D.giantT ?? 0)) * (D.scaleMul ?? 1);
+        O.tdBurrowed = !!sm.tdMini;
+        O.tdShock = !!sm.tdMini;
+        D.tdExtraR = sm.tdMini ? 3.5 : 0;
         const swallowed = Q.buffs && Q.buffs.some((bf) => bf.id === "dungbeetle_swallowed");
+        const wardGrowthMul = sm.isWard
+          ? (() => {
+              const p = Math.max(0, Math.min(1, (sm.wardAge || 0) / Math.max(0.1, sm.wardGrowDur || 3)));
+              return 0.16 + 1.02 * (1 - (1 - p) * (1 - p));
+            })()
+          : 1;
         const targetMul = swallowed
           ? 0.52
-          : sm.skelPart
-            ? sm.scale ?? 0.96
-            : sm.dbBall
-              ? 1
-              : (oc ? 1.15 : 1) * (1 + 0.03 * odStacks) * (1 + 0.16 * detP);
-        D.scaleMul = (D.scaleMul ?? 1) + (targetMul - (D.scaleMul ?? 1)) * Math.min(1, dtPole * 10);
+          : sm.isWard
+            ? wardGrowthMul
+            : sm.skelPart
+              ? sm.scale ?? 0.96
+              : sm.dbBall || sm.tdMini
+                ? 1
+                : (oc ? 1.15 : 1) * (1 + 0.03 * odStacks) * (1 + 0.16 * detP);
+        D.scaleMul =
+          D.scaleMul == null && sm.isWard
+            ? wardGrowthMul
+            : (D.scaleMul ?? 1) + (targetMul - (D.scaleMul ?? 1)) * Math.min(1, dtPole * 10);
       } else {
         O.skelRemnant = null;
         O.dbInMatch = !0;
         O.dbBallOnly = !1;
+        D.tdAlpha = N;
+        D.tdSegs = null;
+        D.tdMini = !1;
+        O.tdSegs = null;
+        O.tdAlpha = N;
+        O.tdBurrowed = !1;
+        O.tdShock = !1;
+        D.tdExtraR = Q.heroId === "thunderdragon" ? 8.5 : 0;
         if (Q.heroId === "skeleton") {
           O.skelState = Q.skel ? Q.skel.state : 0;
           O.skelArmBuff = Q.buffs.some((bf) => bf.id === "skeleton_arm_buff");
@@ -2087,11 +2140,13 @@ function lB(n) {
           ? (D.lift = 2.65 * poleEase)
           : xsLifted
             ? (D.lift = 2.45)
-            : Q.anim === "leap"
-              ? (D.lift = 4 * 3.4 * O.p * (1 - O.p))
-              : Q.anim === "airborne"
-                ? (D.lift = 4 * Math.min(2.2, Math.max(0.8, Q.animDur * 1.7)) * O.p * (1 - O.p))
-                : (D.lift = 0);
+            : Q.jumpZ > 0.01
+              ? (D.lift = Q.jumpZ)
+              : Q.anim === "leap"
+                ? (D.lift = 4 * 3.4 * O.p * (1 - O.p))
+                : Q.anim === "airborne"
+                  ? (D.lift = 4 * Math.min(2.2, Math.max(0.8, Q.animDur * 1.7)) * O.p * (1 - O.p))
+                  : (D.lift = 0);
     },
     st = (D) => {
       ((D.dying = 0), (D.alive = !1), D.kind === "tower" && D.team !== 2 && et(D.x, D.z, D.team, 0));
@@ -2113,7 +2168,7 @@ function lB(n) {
           ((D.stride = (D.stride + Z / (D.def.stride * D.scale)) % 1),
           (D.speed += (Z / $ - D.speed) * Math.min(1, $ * 12))),
         D.spawnT >= 0 && (D.spawnT += $),
-        D.opacity <= 0.01 || !nt(D.x, D.z, D.radius, D.height + D.lift))
+        D.opacity <= 0.01 || !nt(D.x, D.z, D.radius + (D.tdExtraR || 0), D.height + D.lift))
       ) {
         ((D.culled = !0), (D.fresh = !1));
         return;
@@ -2164,7 +2219,7 @@ function lB(n) {
         at = D.puppet.output;
       ((j.opacity = D.opacity), (j.flash = D.flash), (j.glow = at.glow));
       const Rt = 1 + D.flashBoost;
-      (j.body.copy(D.kind === "minion" && !D.isSummon && D.team === 1 ? R.redIron : JO).multiplyScalar(Rt),
+      (j.body.copy(D.kind === "minion" && !D.isSummon && visT(D.team) === 1 ? R.redIron : JO).multiplyScalar(Rt),
         j.team.copy(P(D.team)).multiplyScalar(Rt));
       let kt = D.tintAmount,
         V = D.tintColor;
@@ -2226,9 +2281,10 @@ function lB(n) {
         D.ghostAcc = 0.04;
       }
       if (D.shield > 0 && D.team !== 2 && D.dying < 0) {
-        const lt = Math.max(0, D.shieldBreak);
+        const lt = Math.max(0, D.shieldBreak),
+          stCol = R.shield[visT(D.team)];
         D.kind === "core"
-          ? c.push(D.x, 0.95, D.z, 3.05, 5.4, 16, R.shield[D.team], D.shield * D.opacity, lt)
+          ? c.push(D.x, 0.95, D.z, 3.05, 5.4, 16, stCol, D.shield * D.opacity, lt)
           : c.push(
               D.x,
               0.36,
@@ -2236,13 +2292,13 @@ function lB(n) {
               D.height > 9.2 ? 2.1 : 1.9,
               D.height - 3.3,
               12,
-              R.shield[D.team],
+              stCol,
               D.shield * D.opacity,
               lt,
             );
       }
       if (!f0[D.kind] && D.dying < 0) {
-        const O = n.terrain.inWater(D.x, D.z) ? n.terrain.waterLevel + 0.03 : D.y / 0.6 + 0.05,
+        const O = n.terrain.inWater(D.x, D.z) ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(D.x, D.z) + 0.05,
           Y = D.opacity * (p ? 1 : 1.4),
           gt = 1 / (1 + D.lift * 0.35),
           ft = D.radius * 0.25 + D.lift * 0.5;
@@ -2273,6 +2329,37 @@ function lB(n) {
                 (ht < 5 ? 0.35 + 0.25 * Math.cos(g * 9) : 0.6) * Y,
                 e4,
               ));
+          if (D.tdSegs && D.tdSegs.length === 4 && !D.tdMini) {
+            // 电光独龙胸/腹/尾三节独立贴地阴影与脚环，让四节躯体如四个跟随单位一样落地清晰
+            const tdA = D.tdAlpha ?? 1;
+            const segScales = [1, 0.88, 0.82, 0.68];
+            for (let si = 1; si < 4; si++) {
+              const sg = D.tdSegs[si];
+              const sb = (sg.prevBurrow ?? sg.burrow ?? 0) + ((sg.burrow || 0) - (sg.prevBurrow ?? sg.burrow ?? 0)) * tdA;
+              const vis = 1 - sb * 0.72;
+              if (vis <= 0.08) continue;
+              const sx = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * tdA;
+              const sz = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * tdA;
+              const sy = n.terrain.inWater(sx, sz) ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(sx, sz) + 0.05;
+              const sr = D.radius * segScales[si];
+              const sft = sr * 0.25 + D.lift * 0.5;
+              l.push(sx, sy, sz, sr * 0.6 * gt, R.shadow, 0.42 * Y * gt * vis, t4);
+              l.push(sx + d * sft, sy, sz + h * sft, sr * 1.38 * gt, R.shadow, 0.26 * Y * gt * vis, t4, u, 1.45);
+              l.push(sx, sy + 0.01, sz, sr * 1.18, _t, 0.52 * Y * vis, e4, sg.yaw ?? Math.PI / 2 - D.yaw);
+            }
+          }
+        }
+        if (D.tdSegs && D.tdSegs.length === 4 && D.tdMini && D.alive) {
+          const tdA = D.tdAlpha ?? 1;
+          const segScales = [1, 0.88, 0.82, 0.68];
+          for (let si = 1; si < 4; si++) {
+            const sg = D.tdSegs[si];
+            const sx = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * tdA;
+            const sz = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * tdA;
+            const sy = n.terrain.inWater(sx, sz) ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(sx, sz) + 0.05;
+            const sr = D.radius * segScales[si];
+            l.push(sx, sy, sz, sr * 0.58 * gt, R.shadow, 0.34 * Y * gt, t4);
+          }
         }
       }
     },
@@ -2399,23 +2486,38 @@ function lB(n) {
           const Z = i[J];
           if (!Z.seen || !Z.alive || Z.id === $.playerId || Z.opacity < 0.3 || Z.culled) continue;
           const ot = Math.min(1.6, Z.height * 0.45);
-          if ((n.worldToScreen(Z.x, Z.y + Z.lift + ot, Z.z, Ed), !Ed.visible)) continue;
-          n.worldToScreen(Z.x + Z.radius + 0.3, Z.y + Z.lift + ot, Z.z, i4);
-          const j = Math.max(24, Math.abs(i4.x - Ed.x) * 1.2),
-            at = Math.max(j, j * Math.min(2.2, Z.height / (Z.radius * 2.6 + 0.4))),
-            Rt = Ed.x - D,
-            kt = Ed.y - Q,
-            V = Z.team !== I;
-          let U = (Rt / j) ** 2 + (kt / at) ** 2;
-          if (U > 1) {
-            if (!V) continue;
-            const lt = (Rt / (j + n4)) ** 2 + (kt / (at + n4)) ** 2;
-            if (lt > 1) continue;
-            U = 2 + lt;
+          const pickPts =
+            Z.tdSegs && Z.tdSegs.length === 4 && !Z.tdMini ? 4 : 1;
+          const tdA = Z.tdAlpha ?? 1;
+          for (let pi = 0; pi < pickPts; pi++) {
+            let px = Z.x,
+              pz = Z.z,
+              pr = Z.radius;
+            if (pi > 0) {
+              const sg = Z.tdSegs[pi];
+              if (!sg || sg.burrow >= 0.85) continue;
+              px = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * tdA;
+              pz = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * tdA;
+              pr = sg.r ?? Z.radius * 0.85;
+            }
+            if ((n.worldToScreen(px, Z.y + Z.lift + ot * (pi === 0 ? 1 : 0.72), pz, Ed), !Ed.visible)) continue;
+            n.worldToScreen(px + pr + 0.3, Z.y + Z.lift + ot * (pi === 0 ? 1 : 0.72), pz, i4);
+            const j = Math.max(24, Math.abs(i4.x - Ed.x) * 1.2),
+              at = Math.max(j, j * Math.min(2.2, Z.height / (pr * 2.6 + 0.4))),
+              Rt = Ed.x - D,
+              kt = Ed.y - Q,
+              V = Z.team !== I;
+            let U = (Rt / j) ** 2 + (kt / at) ** 2;
+            if (U > 1) {
+              if (!V) continue;
+              const lt = (Rt / (j + n4)) ** 2 + (kt / (at + n4)) ** 2;
+              if (lt > 1) continue;
+              U = 2 + lt;
+            }
+            let ht = V ? (Z.kind === "hero" ? 0.5 : 0.8) : 1.6;
+            (V && f0[Z.kind] && s.get(Z.id)?.invulnerable && (ht = 1.5),
+              U * ht < N && ((N = U * ht), (ut = Z.id)));
           }
-          let ht = V ? (Z.kind === "hero" ? 0.5 : 0.8) : 1.6;
-          (V && f0[Z.kind] && s.get(Z.id)?.invulnerable && (ht = 1.5),
-            U * ht < N && ((N = U * ht), (ut = Z.id)));
         }
         return ut;
       },

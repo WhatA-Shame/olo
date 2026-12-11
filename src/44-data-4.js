@@ -14,20 +14,29 @@ import { Nh, Se, kr } from './02-data.js';
 import { zT } from './04-audio-2.js';
 import { MI } from './16-render-5.js';
 import { xo } from './18-core.js';
-import { u8 } from './21-core-4.js';
+import { getActiveMapId, u8 } from './21-core-4.js';
 import { Hf, gB, q8, vB, xB, yB, zi } from './32-ui.js';
 import { pH, vH, yH } from './34-ui-2.js';
 import { $H } from './35-ui-3.js';
 import { QH, XH } from './36-ui-4.js';
 import { $a, E0, FG } from './40-ui-8.js';
-import { WG, rf } from './41-ai.js';
+import { WG, assignSmartLanes, draftBalancedTeam, rf } from './41-ai.js';
 import { Hl, JV, Jh, KV, NV, Oi, QV, RV, Ss, Ui, XV, Xk, Zo, createFogState, createSummonUnit, dy, eu, hW, hy, iu, jV, py, qV, ql, tu, x6 } from './42-ai-2.js';
 import { heroKartId, kartSpec, preloadKart } from './47-kart.js';
 import { preloadMobModels } from './51-mob-models.js';
 import { preloadMonsterModels } from './52-monster-models.js';
 import { screenFx } from './54-screen-fx.js';
 import { initMobilePwa, setLandscapeHintEnabled } from './49-mobile.js';
-import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
+import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, addPsychedelicStack, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
+
+function applyPoopFilter(sim, target, dmg, minIntensity = 0.22, accum = !1) {
+  if (!target || target.id !== sim.state.playerId) return;
+  const dealt = Math.max(0, Number(dmg) || 0),
+    hpFrac = dealt / Math.max(400, target.stats?.maxHp || 1500),
+    raw = 0.16 + Math.pow(Math.min(1, dealt / 650), 0.72) * 0.68 + Math.min(0.45, hpFrac * 1.45),
+    intensity = Math.max(minIntensity, Math.min(1.45, raw));
+  screenFx.add("poop", { dur: 4.0, intensity, accum });
+}
 
 Oi("panyue", "ult", {
   movement: !0,
@@ -89,10 +98,101 @@ function mushStack(t, e, s) {
     ds(t, "mushroom_passive_burst", e.pos, e.team, { unitId: e.id, targetId: s.id, amount: a }));
 }
 
+function mushHasCc(u) {
+  if (!u || !u.alive) return !0;
+  if (u.rt.stunned || u.rt.silenced || u.rt.airborne || u.rt.rooted) return !0;
+  if (Ba(u, "fear") || Ba(u, "charm") || Ba(u, "taunt") || Ba(u, "stasis")) return !0;
+  return !1;
+}
+
+function mushSteerAngle(cur, want, maxStep) {
+  let diff = want - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (diff > maxStep) diff = maxStep;
+  else if (diff < -maxStep) diff = -maxStep;
+  return cur + diff;
+}
+
+function mushStopRoll(sim, unit, reason = "arrived") {
+  const st = unit?.h?._mushRoll;
+  if (!st || st.stopped) return;
+  st.stopped = !0;
+  unit.h._mushRoll = null;
+  Ba(unit, "mushroom_s1_roll") && Va(sim, unit, "mushroom_s1_roll");
+  unit.chargeBar = null;
+  if (unit.skills?.s1) {
+    unit.skills.s1.cdMax = st.cdMax;
+    unit.skills.s1.cd = st.cdMax;
+  }
+  if (unit.rt.dash === st.dash) iu(sim, unit, reason);
+  if (reason === "wall" || reason === "cancel" || reason === "mana") unit.rt.path = null;
+  if (unit.alive && reason !== "death") {
+    vS(sim, unit, "roll_stop", 0.58, !1);
+    ds(sim, "mushroom_s1_stop", Cs(unit.pos), unit.team, {
+      unitId: unit.id,
+      dir: { x: Math.cos(unit.facing), y: Math.sin(unit.facing) },
+      wall: reason === "wall",
+    });
+  }
+}
+
 tu("mushroom", {
   // 叠满那一击的额外伤害统一由 mushStack 里的 wo() 结算，这里不再往普攻里加 bonusMagic，否则会算两遍
   onBasicAttackHit(n, t, e) {
     Ss(e) || mushStack(n, t, e);
+  },
+  onDeath(n, t) {
+    if (t.h._mushRoll) mushStopRoll(n, t, "death");
+    t.chargeBar = null;
+  },
+  onTick(n, t, e) {
+    const st = t.h._mushRoll;
+    if (!st || st.stopped) return;
+    const d = t.rt.dash,
+      dt = e || 0.05;
+    if (!t.alive) return void mushStopRoll(n, t, "death");
+    if (!d || d !== st.dash || d.anim !== "roll") return void mushStopRoll(n, t, "interrupted");
+    if (mushHasCc(t)) return void mushStopRoll(n, t, "cc");
+    const elapsed = n.state.time - st.startAt;
+    if (elapsed >= st.rollTime) return void mushStopRoll(n, t, "arrived");
+
+    // 血条下方黄条实时显示 1 技能剩余滚动时间
+    const ratio = Math.max(0.02, Math.min(1, 1 - elapsed / Math.max(0.1, st.rollTime)));
+    t.chargeBar = { ratio, full: !0 };
+    d.speed = Math.min(st.maxSpeed, st.dashSpeed + elapsed * st.accel);
+
+    // 参考史太郎 3 阶推球的角速度平滑转向（支持摇杆/WASD 与鼠标寻路）
+    let wantAng = null;
+    if (t.rt.moveMode === Jh && t.rt.dirX * t.rt.dirX + t.rt.dirY * t.rt.dirY > 0.01) {
+      wantAng = Math.atan2(t.rt.dirY, t.rt.dirX);
+    } else if (t.rt.path && t.rt.pathIdx < t.rt.path.length) {
+      const p = t.rt.path;
+      while (t.rt.pathIdx < p.length - 1 && Math.hypot(p[t.rt.pathIdx].x - t.pos.x, p[t.rt.pathIdx].y - t.pos.y) < 1.1) {
+        t.rt.pathIdx++;
+      }
+      const g = p[t.rt.pathIdx],
+        dx = g.x - t.pos.x,
+        dy = g.y - t.pos.y;
+      if (dx * dx + dy * dy > 0.25) wantAng = Math.atan2(dy, dx);
+    }
+    if (wantAng !== null) {
+      const curAng = Math.atan2(d.dirY, d.dirX),
+        nextAng = mushSteerAngle(curAng, wantAng, st.turnRate * dt);
+      d.dirX = Math.cos(nextAng);
+      d.dirY = Math.sin(nextAng);
+      t.facing = nextAng;
+    }
+
+    if (elapsed >= st.nextReset) {
+      d.hitIds.length = 0;
+      st.nextReset = elapsed + st.tickInterval;
+    }
+    st.trailAcc += dt;
+    if (st.trailAcc >= 0.16) {
+      st.trailAcc -= 0.16;
+      ds(n, "mushroom_s1_trail", t.pos, t.team, { unitId: t.id });
+    }
   },
 });
 
@@ -103,8 +203,13 @@ Oi("mushroom", "s1", {
   aimSpeed: $a("mushroom", "s1", "dashSpeed"),
   aimRange: 9,
   cast(n) {
-    const { sim: t, caster: e } = n,
-      s = n.val("rollTime"),
+    const { sim: t, caster: e } = n;
+    // 二段主动取消：立刻急停并触发停下专属动画，开始进入冷却
+    if (n.isRecast || Ba(e, "mushroom_s1_roll") || e.h._mushRoll) {
+      mushStopRoll(t, e, "cancel");
+      return;
+    }
+    const s = n.val("rollTime"),
       i = n.val("dashSpeed"),
       a = n.val("maxSpeed"),
       o = n.val("accel"),
@@ -112,63 +217,75 @@ Oi("mushroom", "s1", {
       l = n.val("impactRadius"),
       c = n.val("tickInterval"),
       weak = n.val("followRatio"),
-      // 冷却从滚动结束后才开始算：cast 里先把 cd 清掉，等滚动收尾再补上（cdMax 已经含 CDR）
+      knockupDur = n.val("knockup"),
+      followStun = n.val("followStun") || 0.35,
+      impactManaPct = n.val("impactManaPct") || 0.015,
+      turnRate = n.val("turnRate") || 1.35,
+      // 冷却从滚动结束后才开始算：先留 0.2 秒防误触，随后可随时再按 1 技能主动取消
       cdMax = e.skills.s1.cdMax,
       hitCount = new Map(),
       foe = ia(e.team),
       hitOk = (u) => u.kind !== "tower" && u.kind !== "core" && foe(u);
-    let settled = !1;
-    const settle = () => {
-      settled || ((settled = !0), (e.skills.s1.cd = cdMax));
-    };
-    e.skills.s1.cd = 0;
-    (ds(t, "mushroom_s1_dash", n.origin, e.team, { unitId: e.id, dir: Cs(n.dir) }),
-      Hm(t, e, {
-        dir: n.dir,
-        distance: 9999,
-        speed: i,
-        hitRadius: e.radius + 0.7,
-        filter: hitOk,
-        anim: "roll",
-        onHit(d) {
-          const h = Cs(d.pos);
-          ds(t, "mushroom_s1_impact", h, e.team, { unitId: e.id, radius: l });
-          for (const u of Pr(t, d.pos, l, hitOk)) {
-            // 每个单位第一次被撞：满额伤害 + 满额击飞；之后每次只有 40%
-            const m = hitCount.get(u.id) ?? 0;
-            hitCount.set(u.id, m + 1);
-            const x = m === 0 ? 1 : weak;
-            (wo(n, u, r * x, "physical"), u.alive && yS(t, u, n.val("knockup") * x, e), mushStack(t, e, u));
+
+    e.skills.s1.cd = 0.2;
+    Wn(t, e, "mushroom_s1_roll", {
+      duration: s + 0.5,
+      sourceId: e.id,
+      key: "mushroom_s1_roll",
+      merge: "replace",
+    });
+    e.chargeBar = { ratio: 1, full: !0 };
+    ds(t, "mushroom_s1_dash", n.origin, e.team, { unitId: e.id, dir: Cs(n.dir) });
+    Hm(t, e, {
+      dir: n.dir,
+      distance: 9999,
+      speed: i,
+      hitRadius: e.radius + 0.7,
+      filter: hitOk,
+      anim: "roll",
+      onHit(d) {
+        const h = Cs(d.pos),
+          manaCost = (e.stats?.maxMana || 0) * impactManaPct;
+        if (manaCost > 0) e.mana = Math.max(0, e.mana - manaCost);
+        ds(t, "mushroom_s1_impact", h, e.team, { unitId: e.id, radius: l });
+        for (const u of Pr(t, d.pos, l, hitOk)) {
+          // 每个单位第一次被撞：满额伤害 + 击飞；之后每次 25% 伤害且仅眩晕（不再击飞）
+          const m = hitCount.get(u.id) ?? 0;
+          hitCount.set(u.id, m + 1);
+          const x = m === 0 ? 1 : weak;
+          wo(n, u, r * x, "physical");
+          if (u.alive) {
+            if (m === 0) yS(t, u, knockupDur, e);
+            else Gj(t, u, followStun, e);
           }
-          return !1;
-        },
-      }),
-      vS(t, e, "roll", s, !1));
-    // 每 0.08 秒：加速、跟随移动指令转向、周期性清空命中记录（同一目标可被反复碾）
-    const f0 = t.state.time;
-    let resetAt = 0,
-      tick = 0;
-    const f = () => {
-      const d = e.rt.dash;
-      // 被打断（不再处于 roll 冲刺）也要把冷却补上，否则会白嫖一个 0cd 的滚
-      if (!e.alive || !d || d.anim !== "roll") return void settle();
-      const h = t.state.time - f0;
-      if (h >= s) return (settle(), void iu(t, e, "arrived"));
-      d.speed = Math.min(a, i + h * o);
-      const p = e.rt.path;
-      if (p && e.rt.pathIdx < p.length) {
-        const g = p[e.rt.pathIdx],
-          y = g.x - e.pos.x,
-          k = g.y - e.pos.y,
-          v = Math.hypot(y, k);
-        v > 0.5 && ((d.dirX = y / v), (d.dirY = k / v), (e.facing = Math.atan2(k, y)));
-      }
-      if (h >= resetAt) {
-        (d.hitIds.length = 0, (resetAt = h + c));
-      }
-      (tick++ % 2 === 0 && ds(t, "mushroom_s1_trail", e.pos, e.team, { unitId: e.id }), t.schedule(0.08, f));
+          mushStack(t, e, u);
+        }
+        if (manaCost > 0 && e.mana <= 0.01) {
+          e.mana = 0;
+          mushStopRoll(t, e, "mana");
+          return !0;
+        }
+        return !1;
+      },
+      onEnd(reason) {
+        mushStopRoll(t, e, reason);
+      },
+    });
+    e.h._mushRoll = {
+      dash: e.rt.dash,
+      startAt: t.state.time,
+      rollTime: s,
+      dashSpeed: i,
+      maxSpeed: a,
+      accel: o,
+      tickInterval: c,
+      turnRate,
+      cdMax,
+      nextReset: c,
+      trailAcc: 0,
+      stopped: !1,
     };
-    t.schedule(0.08, f);
+    vS(t, e, "roll", s, !1);
   },
 });
 
@@ -214,12 +331,19 @@ Oi("mushroom", "s2", {
         t.state.time >= u.nextTick &&
           ((u.nextTick = t.state.time + c),
           (() => {
-            // 每段（每 tick）最多叠 1 层被动，不管锥形里有几个目标
-            let stacked = !1;
-            for (const x of $j(t, e.pos, u.dir, n.range, n.angle, ia(e.team)))
-              (wo(n, x, a, "magic"),
-                tr(t, x, o, r, e, "mushroom_s2"),
-                stacked || ((stacked = !0), mushStack(t, e, x)));
+            // 每段（每 tick）最多叠 1 层被动，命中播放软绵孢子泡泡命中特效与音效
+            let stacked = !1,
+              hitFxCount = 0;
+            for (const x of $j(t, e.pos, u.dir, n.range, n.angle, ia(e.team))) {
+              wo(n, x, a, "magic");
+              tr(t, x, o, r, e, "mushroom_s2");
+              x.alive && addPsychedelicStack(t, x, e, 1);
+              if (hitFxCount < 2) {
+                hitFxCount++;
+                ds(t, "mushroom_s2_hit", Cs(x.pos), e.team, { unitId: e.id, targetId: x.id });
+              }
+              stacked || ((stacked = !0), mushStack(t, e, x));
+            }
           })()),
         t.state.time >= u.nextFx)
       ) {
@@ -2356,7 +2480,8 @@ Oi("maggot", "s1", {
       });
       const hits = scallionLineUnits(sim, unit.pos, dirX, dirY, len, halfW, enemyTeam);
       for (const u of hits) {
-        wo(n, u, tickDmg, "magic");
+        const dealt = wo(n, u, tickDmg, "magic");
+        applyPoopFilter(sim, u, dealt || tickDmg, 0.22, !0);
         if (u.alive) {
           const b = Wn(sim, u, "maggot_coated", {
             duration: 4,
@@ -2444,7 +2569,8 @@ Oi("maggot", "ult", {
         slowDur = n.val("slowDur");
       ds(t, "maggot_ult_splat", dst, e.team, { unitId: e.id, radius: rad });
       for (const u of Pr(t, dst, rad, ia(e.team))) {
-        wo(n, u, dmg, "magic");
+        const dealt = wo(n, u, dmg, "magic");
+        applyPoopFilter(t, u, dealt || dmg, 0.35, !1);
         u.alive && tr(t, u, slow, slowDur, e, "maggot_ult");
       }
       maggotSpawnPoop(t, e, dst, 1);
@@ -2481,7 +2607,10 @@ function horsemanReleaseKick(sim, unit, dir, level, chargeFrac, width) {
     nx = dir.x / dl,
     ny = dir.y / dl,
     ndir = { x: nx, y: ny };
-  // 蓄力时屁股已经对准目标方向，松手直接猛蹬
+  // 蓄力时屁股已经对准目标方向，松手直接猛蹬；学会大招后给予短暂衔接保护，不因松手僵直清零被动
+  if ((unit.skills?.ult?.level || 0) > 0) {
+    unit.h._hmKickGraceUntil = sim.state.time + 0.45;
+  }
   unit.facing = Math.atan2(-ny, -nx);
   vS(sim, unit, "cast_s1", 0.52, !0);
   ds(sim, "horseman_kick_blast", unit.pos, unit.team, {
@@ -2529,20 +2658,56 @@ function horsemanChargeImpact(sim, unit, target, dirX, dirY, mult, isPrimary) {
   }
 }
 
+function horsemanNeedDist() {
+  return Math.max(1, HMP.runDist || 32.7);
+}
+
 function horsemanSyncBar(t) {
   const full = Ba(t, "horseman_charge"),
-    ratio = full ? 1 : Math.max(0, Math.min(1, (t.h._hmMoveT || 0) / Math.max(0.1, HMP.runTime)));
+    ratio = full ? 1 : Math.max(0, Math.min(1, (t.h._hmMoveDist || 0) / horsemanNeedDist()));
   t.chargeBar = { ratio, full };
+}
+
+function horsemanAddCharge(sim, unit, distDelta) {
+  if (!unit || !unit.alive || distDelta <= 0 || Ba(unit, "horseman_charge")) return;
+  const need = horsemanNeedDist();
+  unit.h._hmMoveDist = Math.min(need, (unit.h._hmMoveDist || 0) + distDelta);
+  if (unit.h._hmMoveDist >= need) {
+    Va(sim, unit, "horseman_momentum");
+    Wn(sim, unit, "horseman_charge", {
+      duration: 1 / 0,
+      sourceId: unit.id,
+      key: "horseman_charge",
+      merge: "replace",
+    });
+    ds(sim, "horseman_charge_ready", unit.pos, unit.team, { unitId: unit.id });
+  } else {
+    const pct = Math.min(99, Math.floor((unit.h._hmMoveDist / need) * 100));
+    if (pct >= 1) {
+      const mb = Dh(unit, "horseman_momentum");
+      if (!mb || mb.stacks !== pct) {
+        Wn(sim, unit, "horseman_momentum", {
+          duration: 1 / 0,
+          stacks: pct,
+          maxStacks: 100,
+          sourceId: unit.id,
+          key: "horseman_momentum",
+          merge: "replace",
+        });
+      }
+    }
+  }
 }
 
 tu("horseman", {
   onSpawn(n, t) {
-    t.h._hmMoveT = 0;
+    t.h._hmMoveDist = 0;
     t.h._hmStopT = 0;
     t.h._hmLastX = t.pos.x;
     t.h._hmLastY = t.pos.y;
     t.h._hmStepAcc = 0;
     t.h._hmKickZone = null;
+    t.h._hmKickGraceUntil = 0;
     horsemanSyncBar(t);
   },
   statMods(n, t, e) {
@@ -2551,8 +2716,9 @@ tu("horseman", {
   onTick(n, t, e) {
     if (!t.alive) {
       horsemanClearKickZone(n, t);
-      t.h._hmMoveT = 0;
+      t.h._hmMoveDist = 0;
       t.h._hmStopT = 0;
+      t.h._hmKickGraceUntil = 0;
       t.chargeBar = { ratio: 0, full: !1 };
       return;
     }
@@ -2561,39 +2727,24 @@ tu("horseman", {
       dist = Math.hypot(t.pos.x - lx, t.pos.y - ly);
     t.h._hmLastX = t.pos.x;
     t.h._hmLastY = t.pos.y;
-    const moving =
-      dist > e * 0.65 &&
-      !t.rt.rooted &&
-      !t.rt.stunned &&
-      t.rt.windupLeft <= 0 &&
-      !Ba(t, "horseman_kick_charge");
+    const hasUlt = (t.skills?.ult?.level || 0) > 0,
+      kickCharging = Ba(t, "horseman_kick_charge"),
+      kickPreserved = hasUlt && (kickCharging || n.state.time < (t.h._hmKickGraceUntil || 0)),
+      moving =
+        dist > e * 0.65 &&
+        !t.rt.rooted &&
+        !t.rt.stunned &&
+        !t.rt.dash &&
+        !Ba(t, "horseman_dashing") &&
+        t.rt.windupLeft <= 0 &&
+        !kickCharging;
     if (moving) {
       t.h._hmStopT = 0;
       if (!Ba(t, "horseman_charge")) {
-        t.h._hmMoveT = Math.min(HMP.runTime, (t.h._hmMoveT || 0) + e);
-        const secs = Math.min(4, Math.floor(t.h._hmMoveT));
-        if (t.h._hmMoveT >= HMP.runTime) {
-          Va(n, t, "horseman_momentum");
-          Wn(n, t, "horseman_charge", {
-            duration: 1 / 0,
-            sourceId: t.id,
-            key: "horseman_charge",
-            merge: "replace",
-          });
-          ds(n, "horseman_charge_ready", t.pos, t.team, { unitId: t.id });
-        } else if (secs >= 1) {
-          const mb = Dh(t, "horseman_momentum");
-          if (!mb || mb.stacks !== secs) {
-            Wn(n, t, "horseman_momentum", {
-              duration: 1 / 0,
-              stacks: secs,
-              maxStacks: 5,
-              sourceId: t.id,
-              key: "horseman_momentum",
-              merge: "replace",
-            });
-          }
-        }
+        const maxStep = Math.max(t.stats.moveSpeed || 5.95, 5.95) * e * 1.6,
+          stepDist = Math.min(dist, maxStep),
+          chargeMult = hasUlt ? 1 + (Se.horseman.skills.ult.values.passiveChargeBoost || 0.4) : 1;
+        horsemanAddCharge(n, t, stepDist * chargeMult);
       }
       if (Ba(t, "horseman_trample") || Ba(t, "horseman_charge")) {
         t.h._hmStepAcc = (t.h._hmStepAcc || 0) + e;
@@ -2603,22 +2754,25 @@ tu("horseman", {
           ds(n, "horseman_trample_step", t.pos, t.team, { unitId: t.id, big: Ba(t, "horseman_trample") ? 1 : 0 });
         }
       }
+    } else if (kickPreserved) {
+      // 学会大招后，一技能蓄力及刚松手瞬间不掉被动充能与就绪状态
+      t.h._hmStopT = 0;
     } else {
       t.h._hmStopT = (t.h._hmStopT || 0) + e;
       if (Ba(t, "horseman_charge")) {
         if (t.h._hmStopT >= 0.95) {
           Va(n, t, "horseman_charge");
-          t.h._hmMoveT = 0;
+          t.h._hmMoveDist = 0;
         }
       } else if (t.h._hmStopT >= 0.35) {
-        t.h._hmMoveT = 0;
+        t.h._hmMoveDist = 0;
         Ba(t, "horseman_momentum") && Va(n, t, "horseman_momentum");
       }
     }
     horsemanSyncBar(t);
   },
   onBasicAttackStart(n, t, target) {
-    t.h._hmMoveT = 0;
+    t.h._hmMoveDist = 0;
     t.h._hmStopT = 0;
     Ba(t, "horseman_momentum") && Va(n, t, "horseman_momentum");
     if (!Ba(t, "horseman_charge")) {
@@ -2680,14 +2834,6 @@ tu("horseman", {
         }
       },
     });
-  },
-  onSkillCast(n, t, slot) {
-    if (slot !== "s1" && slot !== "s2" && slot !== "ult") return;
-    const ultLv = t.skills.ult.level;
-    if (ultLv <= 0) return;
-    const spd = Nh(Se.horseman.skills.ult, "passiveSpeed", ultLv),
-      dur = Nh(Se.horseman.skills.ult, "passiveDur", ultLv);
-    Vj(n, t, spd, dur, t, "horseman_stride");
   },
   onKill(n, t, victim) {
     if (!victim || victim.kind !== "hero" || t.skills.ult.level <= 0) return;
@@ -2787,8 +2933,9 @@ Oi("horseman", "s2", {
       dmg = oa(n, "damage", { ap: "apRatio", ad: "adRatio" }),
       weaken = n.val("weaken"),
       weakDur = n.val("weakDur"),
-      immuneDur = n.val("immuneDur");
-    // 立刻解除自身减速、定身与沉默，获得持续控制免疫
+      immuneDur = n.val("immuneDur"),
+      chargeGain = n.val("passiveChargeGain") || 0.2;
+    // 立刻解除自身减速、定身与沉默，获得持续霸体控制免疫
     qj(t, e, ["slow", "root", "silence"]);
     Wn(t, e, "horseman_neigh_guard", {
       duration: immuneDur,
@@ -2797,7 +2944,9 @@ Oi("horseman", "s2", {
       merge: "replace",
     });
     ds(t, "horseman_neigh", e.pos, e.team, { unitId: e.id, radius: rad });
+    let hitCount = 0;
     for (const u of Pr(t, e.pos, rad, ia(e.team))) {
+      if (!Ss(u)) hitCount++;
       wo(n, u, dmg, "magic");
       u.alive &&
         !Ss(u) &&
@@ -2808,6 +2957,11 @@ Oi("horseman", "s2", {
           key: "horseman_weak",
           merge: "replace",
         });
+    }
+    if (hitCount > 0) {
+      e.h._hmStopT = 0;
+      horsemanAddCharge(t, e, hitCount * chargeGain * horsemanNeedDist());
+      horsemanSyncBar(e);
     }
   },
 });
@@ -7174,6 +7328,7 @@ function dbSwallowUnit(sim, owner, carrierPos, swallowedSet, foe) {
   _o(sim, foe);
   foe.pos.x = carrierPos.x;
   foe.pos.y = carrierPos.y;
+  applyPoopFilter(sim, foe, 160, 0.58, !1);
   return !0;
 }
 
@@ -7204,7 +7359,8 @@ function dbCarrySwallowed(sim, owner, carrierPos, swallowedSet, dt, crushHolder,
     v.pos.x = carrierPos.x;
     v.pos.y = carrierPos.y;
     if (doCrush && crushDmg > 0) {
-      dbDamageUnit(sim, owner, v, crushDmg, slot);
+      const dealt = dbDamageUnit(sim, owner, v, crushDmg, slot);
+      applyPoopFilter(sim, v, dealt || crushDmg, 0.35, !0);
       if (!v.alive) swallowedSet.delete(vid);
     }
   }
@@ -7258,7 +7414,8 @@ function dbExplodeBall(sim, owner, pos, tier, ballHp, lv, slot, swallowedSet) {
     const foe = targets[i];
     if (!foe || !foe.alive || hitSet.has(foe.id)) continue;
     hitSet.add(foe.id);
-    zh(sim, owner, foe, dmg, "physical", slot);
+    const dealt = zh(sim, owner, foe, dmg, "physical", slot);
+    applyPoopFilter(sim, foe, dealt || dmg, 0.42, !1);
     if (foe.alive) {
       if (slot === "s1" && tier <= 1) tr(sim, foe, 0.35, 1.8, owner, "dungbeetle_ball_slow");
       else yS(sim, foe, knockDur, owner);
@@ -7396,7 +7553,17 @@ function dbStepBall(sim, u, dt) {
     }
 
     const s1v = Se.dungbeetle.skills.s1.values,
-      th = dbTierThresholds(owner);
+      th = dbTierThresholds(owner),
+      manaPerSec = Math.max(0, s1v.pushManaPerSec || 0);
+    // 推球期间持续少量耗蓝，蓝空自动停球留在原地，鼓励分批次推球、攒球
+    if (manaPerSec > 0 && !Ba(owner, "dungbeetle_ult")) {
+      owner.mana = Math.max(0, owner.mana - manaPerSec * dt);
+      if (owner.mana <= 0.01) {
+        owner.mana = 0;
+        dbParkBall(sim, owner, u, dbP.dropLockSec || 1.0, !0);
+        return;
+      }
+    }
     // 粪球位置在每帧 step 末尾统一跟紧 owner（消除随机遍历顺序造成的 0/2x 抖动），这里只同步半径与检查撞墙
     u.pos.x = owner.pos.x;
     u.pos.y = owner.pos.y;
@@ -7453,8 +7620,9 @@ function dbStepBall(sim, u, dt) {
       const lastBump = sm.bumpCds.get(foe.id) || -999;
       if (now - lastBump < 0.65) continue;
       sm.bumpCds.set(foe.id, now);
-      const bDmg = s1v.bumpDmgBase + u.hp * s1v.bumpBallHpPct;
-      zh(sim, owner, foe, bDmg, "physical", "s1");
+      const bDmg = s1v.bumpDmgBase + u.hp * s1v.bumpBallHpPct,
+        dealt = zh(sim, owner, foe, bDmg, "physical", "s1");
+      applyPoopFilter(sim, foe, dealt || bDmg, 0.28, !1);
       if (foe.alive) {
         const kx = foe.pos.x - u.pos.x || Math.cos(owner.facing),
           ky = foe.pos.y - u.pos.y || Math.sin(owner.facing);
@@ -7508,13 +7676,17 @@ function dbStepBall(sim, u, dt) {
         }
         if (!sm.hitIds.has(foe.id)) {
           sm.hitIds.add(foe.id);
-          zh(sim, owner, foe, 24 + u.hp * 0.09, "physical", "s1");
+          const hitDmg = 24 + u.hp * 0.09,
+            dealt = zh(sim, owner, foe, hitDmg, "physical", "s1");
+          applyPoopFilter(sim, foe, dealt || hitDmg, 0.38, !1);
           foe.alive && dbSwallowUnit(sim, owner, u.pos, sm.swallowed, foe);
         }
       } else {
         if (!sm.hitIds.has(foe.id)) {
           sm.hitIds.add(foe.id);
-          zh(sim, owner, foe, 30 + u.hp * 0.06, "physical", "s1");
+          const hitDmg = 30 + u.hp * 0.06,
+            dealt = zh(sim, owner, foe, hitDmg, "physical", "s1");
+          applyPoopFilter(sim, foe, dealt || hitDmg, 0.45, !1);
           foe.alive && dbSwallowUnit(sim, owner, u.pos, sm.swallowed, foe);
           ds(sim, "dungbeetle_ball_hit", foe.pos, owner.team, { unitId: owner.id, targetId: foe.id, radius: hitR });
         }
@@ -7539,7 +7711,8 @@ function dbStepBall(sim, u, dt) {
     !Ba(owner, "dungbeetle_ult") &&
     !Ba(owner, "dungbeetle_dig") &&
     !owner.rt.dash &&
-    now >= sm.pickupAfter
+    now >= sm.pickupAfter &&
+    owner.mana >= Math.max(10, Se.dungbeetle.skills.s1.values.pushManaPerSec || 15)
   ) {
     if (Math.hypot(owner.pos.x - u.pos.x, owner.pos.y - u.pos.y) <= owner.radius + u.radius + 0.85) {
       dbAdoptBall(sim, owner, u, !0);
@@ -7734,10 +7907,14 @@ tu("dungbeetle", {
             dbUltExplode(n, t);
             return;
           }
-          zh(n, t, foe, 28 + st.ballHp * 0.09, "physical", "ult");
+          const hitDmg = 28 + st.ballHp * 0.09,
+            dealt = zh(n, t, foe, hitDmg, "physical", "ult");
+          applyPoopFilter(n, foe, dealt || hitDmg, 0.45, !1);
           foe.alive && dbSwallowUnit(n, t, t.pos, st.swallowed, foe);
         } else {
-          zh(n, t, foe, 34 + st.ballHp * 0.06, "physical", "ult");
+          const hitDmg = 34 + st.ballHp * 0.06,
+            dealt = zh(n, t, foe, hitDmg, "physical", "ult");
+          applyPoopFilter(n, foe, dealt || hitDmg, 0.5, !1);
           foe.alive && dbSwallowUnit(n, t, t.pos, st.swallowed, foe);
           ds(n, "dungbeetle_ball_hit", foe.pos, t.team, { unitId: t.id, targetId: foe.id, radius: hitR });
         }
@@ -8841,49 +9018,94 @@ const vq = 6,
   bq = 5e4,
   _q = 0.2;
 
-// 双方阵容：蓝方 = 玩家 + 4 名英雄（沿用各自推荐分路，选将页展示的就是这个）；
-// 红方 = AI 自由选人（优先用蓝方没选的英雄，不够再从剩下里补）＋ 自由分路（模板打乱）。
-// 同一个 seed 结果稳定，方便复现；返回结果同时喂给加载界面和真正的对局，两边不会再对不上。
-const LINEUP_LANES = ["top", "mid", "bot", "bot", "jungle"];
-function lineupOf(seed, playerHero) {
-  let x = ((seed >>> 0) ^ 0x9e3779b9) >>> 0;
-  const rnd = () => ((x = (x * 1664525 + 1013904223) >>> 0), x / 4294967296),
-    shuffle = (arr) => {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = (rnd() * (i + 1)) | 0,
-          t = a[i];
-        ((a[i] = a[j]), (a[j] = t));
-      }
-      return a;
-    },
-    pool = kr.slice(),
-    me = pool.includes(playerHero) ? playerHero : pool[0],
-    blue = [me, ...shuffle(pool.filter((h) => h !== me)).slice(0, 4)],
-    // 红方先吃掉蓝方没用到的英雄，剩下的从全部英雄里随机补，凑满 5 人
-    red = shuffle(pool.filter((h) => !blue.includes(h))).slice(0, 2),
-    fill = shuffle(pool.filter((h) => !red.includes(h)));
-  while (red.length < 5 && fill.length) red.push(fill.shift());
-  while (red.length < 5) red.push(me);
-  const laneTpl = shuffle(LINEUP_LANES),
-    blueLanes = blue.map((h, i) => (i > 0 && h === "monkey" ? (rnd() < 0.5 ? "mid" : "bot") : Se[h].lane)),
-    redLanes = red.map((h, i) => laneTpl[i % laneTpl.length]),
-    redMk = red.indexOf("monkey");
-  if (redMk >= 0 && redLanes[redMk] !== "mid" && redLanes[redMk] !== "bot") {
-    const pref = rnd() < 0.5 ? "mid" : "bot",
-      alt = pref === "mid" ? "bot" : "mid",
-      swapIdx = redLanes.indexOf(pref) >= 0 ? redLanes.indexOf(pref) : redLanes.indexOf(alt);
-    if (swapIdx >= 0) {
-      const tmp = redLanes[redMk];
-      ((redLanes[redMk] = redLanes[swapIdx]), (redLanes[swapIdx] = tmp));
-    } else redLanes[redMk] = pref;
-  }
+// 双方阵容：普通模式随机分配玩家到蓝方或红方，双方按职能均衡选人并用最优分路算法配路；
+// 自定义模式支持 0~5 任意人数、自由选边/EVE 观战、每单位独立难度/开局经济/禁装。
+function buildCustomLineup(customCfg) {
+  const isMp = !!customCfg.multiplayer,
+    localPeerId = customCfg.localPeerId || null;
+  const normSlot = (s) => {
+    const isHuman = !!s.isPlayer;
+    const isLocal = isMp ? !!s.isLocal || (!!localPeerId && !!s.peerId && s.peerId === localPeerId) : isHuman;
+    return {
+      heroId: s.heroId && s.heroId in Se ? s.heroId : kr[0],
+      skin: s.skin ?? null,
+      isPlayer: isHuman,
+      isLocal,
+      peerId: s.peerId || null,
+      playerName: s.playerName || null,
+      playerAvatar: s.playerAvatar || null,
+      difficulty: s.difficulty || customCfg.difficulty || "normal",
+      startGold: Number.isFinite(s.startGold) ? Math.max(0, Math.min(999999, Math.floor(s.startGold))) : 500,
+      bannedItems: Array.isArray(s.bannedItems) ? s.bannedItems.slice() : [],
+    };
+  };
+  const blueSlots = (customCfg.blueSlots || []).slice(0, 5).map(normSlot),
+    redSlots = (customCfg.redSlots || []).slice(0, 5).map(normSlot),
+    blue = blueSlots.map((s) => s.heroId),
+    red = redSlots.map((s) => s.heroId),
+    blueLanes = assignSmartLanes(blue),
+    redLanes = assignSmartLanes(red);
+  let playerTeam = -1,
+    playerIdx = -1,
+    me = blue[0] || red[0] || kr[0];
+  blueSlots.forEach((s, i) => {
+    if (s.isLocal && playerTeam < 0) {
+      playerTeam = 0;
+      playerIdx = i;
+      me = s.heroId;
+    }
+  });
+  redSlots.forEach((s, i) => {
+    if (s.isLocal && playerTeam < 0) {
+      playerTeam = 1;
+      playerIdx = i;
+      me = s.heroId;
+    }
+  });
   return {
+    mode: isMp ? "mp" : "custom",
+    multiplayer: isMp,
     me,
+    playerTeam,
+    playerIdx,
+    spectator: playerTeam < 0,
     blue,
     red,
     blueLanes,
     redLanes,
+    blueSlots,
+    redSlots,
+    bpEnabled: !!customCfg.bpEnabled,
+  };
+}
+
+function lineupOf(seed, playerHero, opts = {}) {
+  if (opts && opts.custom) return buildCustomLineup(opts.custom);
+  let x = ((seed >>> 0) ^ 0x9e3779b9) >>> 0;
+  const rnd = () => ((x = (x * 1664525 + 1013904223) >>> 0), x / 4294967296),
+    pool = kr.slice(),
+    me = pool.includes(playerHero) ? playerHero : pool[0],
+    // 普通模式随机分边（蓝方 0 或 红方 1）
+    playerTeam = opts.playerTeam === 0 || opts.playerTeam === 1 ? opts.playerTeam : rnd() < 0.5 ? 0 : 1,
+    myTeam = draftBalancedTeam(pool, [me], 5, rnd),
+    oppPool = pool.filter((h) => !myTeam.includes(h)),
+    oppTeam = draftBalancedTeam(oppPool.length >= 5 ? oppPool : pool, [], 5, rnd),
+    blue = playerTeam === 0 ? myTeam : oppTeam,
+    red = playerTeam === 0 ? oppTeam : myTeam,
+    blueLanes = assignSmartLanes(blue),
+    redLanes = assignSmartLanes(red);
+  return {
+    mode: opts.mode || "normal",
+    me,
+    playerTeam,
+    playerIdx: 0,
+    spectator: !1,
+    blue,
+    red,
+    blueLanes,
+    redLanes,
+    blueSlots: null,
+    redSlots: null,
   };
 }
 
@@ -8919,7 +9141,7 @@ class wq {
     const s = kr.includes(t.playerHero) ? t.playerHero : kr[0];
     ((this.config = { ...t, playerHero: s }),
       (this.opts = e),
-      (this.map = u8()),
+      (this.map = u8(t.mapData || t.mapId || getActiveMapId())),
       (this.nav = new NV(this.map)),
       (this.fog = createFogState(this.map, this.nav)),
       (this.rng = new om(t.seed)),
@@ -8944,6 +9166,9 @@ class wq {
         ],
         camps: this.map.camps.map((c) => ({ campId: c.id, alive: !1, respawnIn: c.firstSpawn })),
         playerId: -1,
+        spectator: !1,
+        spectateTeam: 2,
+        spectateUnitId: -1,
         nextWaveIn: v0.firstAt,
         wave: 0,
         over: !1,
@@ -8955,25 +9180,37 @@ class wq {
         { top: !1, mid: !1, bot: !1 },
         { top: !1, mid: !1, bot: !1 },
       ]));
-    const a = () => Array.from({ length: 10 }, () => ({ x: 0, y: 0, time: -999 }));
-    this.lastSeen = [a(), a()];
     // 阵容：加载界面传来的那份优先（保证界面显示的就是真实参战名单），否则按 seed 现算
     const lu =
-      t.lineup && t.lineup.blue?.length === 5 && t.lineup.red?.length === 5
+      t.lineup && Array.isArray(t.lineup.blue) && Array.isArray(t.lineup.red) && t.lineup.blue.length + t.lineup.red.length > 0
         ? t.lineup
         : lineupOf(t.seed, s);
     this.lineup = lu;
+    const totalSlots = Math.max(10, lu.blue.length + lu.red.length),
+      a = () => Array.from({ length: totalSlots }, () => ({ x: 0, y: 0, time: -999 }));
+    this.lastSeen = [a(), a()];
+    const heroDiffMap = new Map();
+    this.peerToUnit = new Map();
     for (const c of [0, 1]) {
       const list = c === 0 ? lu.blue : lu.red,
-        lanes = (c === 0 ? lu.blueLanes : lu.redLanes) || [];
+        lanes = (c === 0 ? lu.blueLanes : lu.redLanes) || [],
+        slots = (c === 0 ? lu.blueSlots : lu.redSlots) || null;
       list.forEach((f, d) => {
-        const h = KV(this, c * 5 + d, c, f, c === 0 && d === 0, lanes[d]);
+        const slotCfg = slots ? slots[d] : null,
+          isPlayer = slotCfg
+            ? !!slotCfg.isPlayer
+            : !lu.spectator && c === (lu.playerTeam ?? 0) && d === (lu.playerIdx ?? 0),
+          isLocalHero = lu.multiplayer ? !!slotCfg?.isLocal : isPlayer,
+          h = KV(this, c * 5 + d, c, f, isPlayer, lanes[d], slotCfg);
         (this.addUnit(h),
           this.heroes.push(h),
           (this.state.teams[c].gold += h.goldEarned),
-          h.isPlayer && (this.state.playerId = h.id));
+          slotCfg?.difficulty && heroDiffMap.set(h.id, slotCfg.difficulty),
+          h.peerId && this.peerToUnit.set(h.peerId, h.id),
+          isLocalHero && (this.state.playerId = h.id));
       });
     }
+    this.state.spectator = this.state.playerId < 0;
     for (const c of this.map.towers) {
       const f = QV(this, c);
       ((this.towers[c.team][c.lane][c.tier - 1] = f),
@@ -8986,10 +9223,18 @@ class wq {
     });
     ((this.cores = [r[0], r[1]]), nS(this), AW(this));
     for (const c of this.heroes) Lj(this, c);
-    const l = new om((t.seed ^ 1540483477) >>> 0);
-    for (const c of this.heroes)
-      (this.views.set(c.id, new jV(this, c, WG(t.difficulty, c.team), l.fork())),
+    const l = new om((t.seed ^ 1540483477) >>> 0),
+      pTeam = lu.playerTeam ?? 0;
+    for (const c of this.heroes) {
+      const explicitDiff = heroDiffMap.get(c.id),
+        isOpp = lu.spectator ? !0 : c.team !== pTeam,
+        botDiff =
+          explicitDiff === "novice" || explicitDiff === "easy" || explicitDiff === "normal" || explicitDiff === "hard"
+            ? explicitDiff
+            : WG(t.difficulty || "normal", isOpp ? 1 : 0);
+      (this.views.set(c.id, new jV(this, c, botDiff, l.fork())),
         !e.noBots && (!c.isPlayer || t.autoPlay) && this.setBotControl(c.id, !0));
+    }
     (this.grid.rebuild(this.units), x6(this), this.emit({ type: "announce", key: "match_start", team: 2 }));
   }
   step() {
@@ -9029,7 +9274,7 @@ class wq {
       }
       if (t.over) break;
     }
-    (this.grid.rebuild(s), HW(this, e), XV(this, e), hW(this), dbPostStepSync(this, e), YW(this, e), t.tick % vq === 0 && x6(this));
+    (this.grid.rebuild(s), HW(this, e), XV(this, e), hW(this), dbPostStepSync(this, e), stepTerrainMechanics(this, e), YW(this, e), t.tick % vq === 0 && x6(this));
     for (let l = 0; l < s.length; l++) qV(this, s[l]);
     this.removeDead();
   }
@@ -9117,6 +9362,91 @@ class wq {
       this.frozen = !0;
       for (const t of this.units) ((t.prevPos.x = t.pos.x), (t.prevPos.y = t.pos.y));
       for (const t of this.projectiles) ((t.prevPos.x = t.pos.x), (t.prevPos.y = t.pos.y));
+    }
+  }
+}
+
+function stepTerrainMechanics(sim, dt) {
+  const terrain = sim.nav?.terrain;
+  if (!terrain) return;
+  const hasConveyors = terrain.conveyors.length > 0,
+    hasJumpPads = terrain.jumpPads.length > 0;
+  if (!hasConveyors && !hasJumpPads) return;
+  const now = sim.state.time,
+    units = sim.units;
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    if (!u.alive || (u.kind !== "hero" && u.kind !== "minion")) continue;
+    const rt = u.rt;
+    if (!rt) continue;
+    // 1. 弹跳板空中飞行状态（无视墙体与高台落差，沿抛物线飞向落点）
+    if (rt.jumpPad) {
+      const jp = rt.jumpPad;
+      jp.t += dt;
+      const p = Math.min(1, jp.t / jp.dur);
+      u.pos.x = jp.fromX + (jp.toX - jp.fromX) * p;
+      u.pos.y = jp.fromY + (jp.toY - jp.fromY) * p;
+      u.jumpZ = 4 * jp.arcHeight * p * (1 - p);
+      u.anim = "leap";
+      u.animStart = jp.startAt;
+      u.animDur = jp.dur;
+      rt.moved = !0;
+      if (p >= 1) {
+        const land = { x: jp.toX, y: jp.toY };
+        sim.nav.nearestFree(jp.toX, jp.toY, rt.navR || 0.5, land, 4);
+        u.pos.x = land.x;
+        u.pos.y = land.y;
+        u.jumpZ = 0;
+        rt.jumpPad = null;
+        sim.fx("buff_gain", u.pos, u.team, { unitId: u.id });
+      }
+      continue;
+    }
+    if (u.jumpZ) u.jumpZ = 0;
+    // 2. 踩中弹跳板触发起跳
+    if (hasJumpPads) {
+      const pad = terrain.jumpPadAt(u.pos.x, u.pos.y);
+      if (pad) {
+        if (!rt.jumpPadCd) rt.jumpPadCd = {};
+        if (now >= (rt.jumpPadCd[pad.id] ?? 0)) {
+          const dx = pad.target.x - u.pos.x,
+            dy = pad.target.y - u.pos.y,
+            dist = Math.hypot(dx, dy);
+          if (dist > 0.5) {
+            const dur = Math.max(0.36, Math.min(1.15, dist / 18));
+            rt.jumpPad = {
+              fromX: u.pos.x,
+              fromY: u.pos.y,
+              toX: pad.target.x,
+              toY: pad.target.y,
+              arcHeight: pad.arcHeight || 5.2,
+              t: 0,
+              dur,
+              startAt: now,
+            };
+            rt.jumpPadCd[pad.id] = now + (pad.cooldown || 5.0);
+            u.facing = Math.atan2(dy, dx);
+            if (u.h) {
+              u.h.path = null;
+              u.h.pathIdx = 0;
+            }
+            sim.fx("buff_gain", pad.pos, u.team, { unitId: u.id });
+            continue;
+          }
+        }
+      }
+    }
+    // 3. 传送带持续定向推动（定身/回城时不强推）
+    if (hasConveyors) {
+      const cv = terrain.conveyorAt(u.pos.x, u.pos.y);
+      if (cv) {
+        const rooted = u.buffs && u.buffs.some((b) => b.id === "root" || b.id === "stun" || b.id === "recall");
+        if (!rooted) {
+          const stepD = cv.speed * dt;
+          if (stepD > 1e-4) sim.nav.moveStraight(u.pos, cv.conveyor.ux, cv.conveyor.uy, stepD, rt.navR || 0.5);
+          rt.moved = !0;
+        }
+      }
     }
   }
 }
@@ -9246,6 +9576,164 @@ class Sq {
         (l.paused = this.isPaused),
         (l.simMs = a),
         (l.now = t),
+        this.frames++,
+        e.frame(l));
+    } catch (s) {
+      if ((this.stop(), e.error)) e.error(s);
+      else throw s;
+    }
+  }
+}
+
+// 确定性联机帧同步主循环：严格按服务端确认的 turn 批次推进模拟，客户端 60fps 平滑插值渲染
+class LockstepLoop {
+  speed = 1;
+  frames = 0;
+  ticks = 0;
+  gapResets = 0;
+  hooks;
+  env;
+  stepDt;
+  lockstepStep;
+  world;
+  rafId = 0;
+  active = !1;
+  isPaused = !1;
+  last = -1;
+  acc = 0;
+  turns = new Map();
+  nextTurnToConfirm = 0;
+  confirmedTick = 0;
+  appliedTurn = -1;
+  info = { alpha: 0, dt: 0, steps: 0, paused: !1, simMs: 0, now: 0 };
+  onRaf = () => {
+    ((this.rafId = 0),
+      this.active && ((this.rafId = this.env.raf(this.onRaf)), this.runFrame(this.env.now())));
+  };
+  constructor(hooks, env, opts) {
+    this.hooks = hooks;
+    this.env = env;
+    this.stepDt = opts.stepDt || xo;
+    this.lockstepStep = Math.max(1, opts.lockstepStep || 2);
+    this.world = opts.world;
+    if (Array.isArray(opts.initialTurns)) {
+      for (const t of opts.initialTurns) this.pushTurn(t);
+    }
+  }
+  get running() {
+    return this.active;
+  }
+  get paused() {
+    return !1;
+  }
+  pushTurn(turn) {
+    if (!turn || !Number.isInteger(turn.t) || turn.t < 0) return;
+    if (!this.turns.has(turn.t)) {
+      this.turns.set(turn.t, Array.isArray(turn.cmds) ? turn.cmds : []);
+    }
+    while (this.turns.has(this.nextTurnToConfirm)) {
+      this.nextTurnToConfirm++;
+    }
+    this.confirmedTick = this.nextTurnToConfirm * this.lockstepStep;
+  }
+  start() {
+    this.active || ((this.active = !0), this.resetClock(), (this.rafId = this.env.raf(this.onRaf)));
+  }
+  stop() {
+    ((this.active = !1), this.rafId && this.env.caf(this.rafId), (this.rafId = 0));
+  }
+  setPaused() {
+    // 联机对局不支持单人暂停
+  }
+  resetClock() {
+    this.last = -1;
+  }
+  applyTurnCommands(turnIdx) {
+    const cmds = this.turns.get(turnIdx);
+    this.turns.delete(turnIdx);
+    if (!cmds || cmds.length === 0) return;
+    const w = this.world;
+    for (let i = 0; i < cmds.length; i++) {
+      const pair = cmds[i];
+      if (!Array.isArray(pair) || pair.length < 2) continue;
+      const [peerId, cmd] = pair;
+      const uid = w.peerToUnit?.get(peerId);
+      if (uid === void 0 || !cmd) continue;
+      if (cmd.type === "botTakeover") {
+        w.setBotControl(uid, !!cmd.enabled);
+      } else {
+        w.command(uid, cmd);
+      }
+    }
+  }
+  runFrame(now) {
+    const e = this.hooks;
+    try {
+      let dt = this.last < 0 ? 0 : (now - this.last) / 1e3;
+      this.last = now;
+      if (dt < 0 || dt > 1) dt = 0;
+      const w = this.world,
+        curTick = w.state.tick,
+        backlog = this.confirmedTick - curTick;
+
+      let steps = 0,
+        simMs = 0,
+        evAll = null,
+        lastEvOffset = 0;
+
+      if (backlog > 0) {
+        // 平滑自适应追帧：轻微抖动 1.12x 柔顺追平，明显落后 1.45x，断线重连时每帧快进最多 24 tick
+        const catchRate =
+          backlog > 12 ? 12 : backlog > 5 ? 1.45 : backlog > 2 ? 1.12 : 1;
+        const maxStepsThisFrame = backlog > 12 ? 24 : backlog > 5 ? 4 : 2;
+        this.acc += dt * catchRate;
+        let want = Math.floor(this.acc / this.stepDt + 1e-9);
+        if (want < 1 && backlog >= 4) want = 1;
+        if (want > backlog) {
+          want = backlog;
+          this.acc = 0;
+        } else {
+          this.acc = Math.max(0, this.acc - want * this.stepDt);
+        }
+        want = Math.min(want, maxStepsThisFrame);
+
+        if (want > 0) {
+          const t0 = this.env.now();
+          for (let k = 0; k < want; k++) {
+            const tk = w.state.tick;
+            if (tk % this.lockstepStep === 0) {
+              const turnIdx = Math.floor(tk / this.lockstepStep);
+              if (turnIdx > this.appliedTurn) {
+                this.appliedTurn = turnIdx;
+                this.applyTurnCommands(turnIdx);
+              }
+            }
+            e.step();
+            steps++;
+            const ev = e.drain();
+            lastEvOffset = evAll ? evAll.length : 0;
+            if (ev.length > 0) {
+              if (!evAll) evAll = ev;
+              else for (let j = 0; j < ev.length; j++) evAll.push(ev[j]);
+            }
+            if (this.env.now() - t0 >= 80) break;
+          }
+          simMs = this.env.now() - t0;
+          this.ticks += steps;
+        }
+      } else {
+        this.acc = Math.min(this.acc + dt * 0.35, this.stepDt * 0.95);
+      }
+
+      if (evAll && evAll.length > 0) e.events(evAll, steps, lastEvOffset);
+      const alpha = Math.max(0, Math.min(0.999999, this.acc / this.stepDt));
+      const l = this.info;
+      ((l.alpha = alpha),
+        (l.dt = dt),
+        (l.steps = steps),
+        (l.paused = !1),
+        (l.simMs = simMs),
+        (l.now = now),
         this.frames++,
         e.frame(l));
     } catch (s) {
@@ -9485,7 +9973,7 @@ async function Uq(n, t, e, s) {
   const { app: i, audio: a, perf: o } = n;
   n.setPhase("loading");
   // 阵容先算出来：加载界面按它列人，进对局再把同一份传下去，界面和实际参战不会再对不上
-  const lu = lineupOf(e.seed, t.heroId),
+  const lu = t.custom ? buildCustomLineup(t.custom) : lineupOf(e.seed, t.heroId, { mode: t.mode || "normal" }),
     r = XH(i, t, n.menuHost, lu),
     l = to(),
     c = document.createElement("div");
@@ -9509,7 +9997,11 @@ async function Uq(n, t, e, s) {
   try {
     const needKarts = new Set();
     if (t.skin) needKarts.add(t.skin);
+    for (const sl of [...(lu?.blueSlots || []), ...(lu?.redSlots || [])]) {
+      if (sl?.skin) needKarts.add(sl.skin);
+    }
     for (const hid of [...(lu?.blue || []), ...(lu?.red || []), t.heroId]) {
+      if (!hid) continue;
       const kid = heroKartId(hid);
       if (kid) needKarts.add(kid);
     }
@@ -9522,18 +10014,23 @@ async function Uq(n, t, e, s) {
     }
     // 小兵 / 防御塔 / 主水晶 / 野怪：编辑器做的新模型，进对局前一起拉完，免得开局几秒还是旧模型
     r.setProgress(dl.world, "装载小兵与建筑…");
+    screenFx.warmUp();
     await Promise.all([preloadMobModels((msg) => r.setProgress(dl.world, msg)), preloadMonsterModels()]);
     if (p()) return null;
     if ((r.setProgress(dl.world, "集结双方英雄…"), await zc(), p())) return null;
-    const g = {
-        seed: e.seed,
-        playerHero: t.heroId,
+    const mp = t.mp || null,
+      g = {
+        seed: mp ? mp.seed : e.seed,
+        mode: t.mode || (t.custom ? "custom" : "normal"),
+        playerHero: lu.me,
         // 占位皮：玩家选的角色外观（技能包还是 heroId 那套）
         skin: t.skin ?? null,
-        difficulty: t.difficulty,
-        autoPlay: e.autoPlay,
-        autoBuy: n.getSettings().autoBuy,
+        difficulty: t.difficulty || "normal",
+        autoPlay: mp ? !1 : e.autoPlay,
+        autoBuy: mp ? !1 : n.getSettings().autoBuy,
         lineup: lu,
+        mapId: t.mapId ?? t.custom?.mapId ?? getActiveMapId(),
+        mapData: t.mapData ?? t.custom?.mapData ?? null,
       },
       y = Mq(g),
       v = y.state;
@@ -9581,14 +10078,15 @@ async function Uq(n, t, e, s) {
         S || ((S = !0), M(lt));
       },
       T = new Set();
-    let E = !1;
+    let E = !1,
+      Q = null;
     const A = () => {
         let lt = !1;
         for (const O of T) O !== "hud" && (lt = !0);
         u || h?.setInputEnabled(E && !lt);
       },
       C = (lt, O) => {
-        (O ? T.add(lt) : T.delete(lt), Q.setPaused(T.size > 0), A());
+        (O ? T.add(lt) : T.delete(lt), !mp && Q?.setPaused(T.size > 0), A());
       };
     let R = !1,
       I = 0,
@@ -9619,17 +10117,42 @@ async function Uq(n, t, e, s) {
       };
     let et = null;
     const ct = {
-        command: (lt) => y.command(v.playerId, lt),
+        command: (lt) => (mp ? (v.playerId >= 0 ? mp.sendCmd(lt) : void 0) : v.playerId >= 0 ? y.command(v.playerId, lt) : void 0),
         setAim: (lt) => d?.setAim(lt),
         screenToGround: (lt, O) => (d ? d.screenToGround(lt, O) : null),
         worldToScreen: (lt, O) => (d ? d.worldToScreen(lt, O) : { x: 0, y: 0, visible: !1 }),
         pickUnit: (lt, O) => (d ? d.pickUnit(lt, O, v) : -1),
         setCameraPeek: (lt) => d?.setCameraPeek(lt),
+        setCameraLocked: (lt) => d?.setCameraLocked?.(lt),
+        isCameraLocked: () => (d?.isCameraLocked ? d.isCameraLocked() : !0),
+        setCameraHoldCenter: (lt) => d?.setCameraHoldCenter?.(lt),
+        setCameraEdgePan: (lt, O) => d?.setCameraEdgePan?.(lt, O),
+        setCameraZoom: (lt) => d?.setCameraZoom?.(lt),
+        adjustCameraZoom: (lt) => (d?.adjustCameraZoom ? d.adjustCameraZoom(lt) : 1),
+        getCameraZoom: () => (d?.getCameraZoom ? d.getCameraZoom() : 1),
+        moveFreeCamera: (lt) => d?.moveFreeCamera?.(lt),
+        setSimSpeed: (lt) => {
+          if (!mp && Q) Q.speed = Math.max(0.5, Math.min(4, Number(lt) || 1));
+        },
+        getSimSpeed: () => (Q ? Q.speed : e.speed ?? 1),
+        isPaused: () => (Q ? Q.paused : !1),
+        isMultiplayer: () => !!mp,
+        setSpectateTeam: (lt) => {
+          v.spectateTeam = lt === 0 || lt === 1 ? lt : 2;
+        },
+        setSpectateUnit: (lt) => {
+          v.spectateUnitId = lt;
+          d?.setCameraLocked?.(lt >= 0);
+        },
         setPaused: (lt) => C("hud", lt),
-        quit: () => w({ kind: "quit" }),
+        quit: () => {
+          mp?.notifyQuit?.();
+          w({ kind: "quit" });
+        },
         getSettings: n.getSettings,
         updateSettings: n.updateSettings,
         getFps: () => o.fps,
+        getPing: () => (mp ? mp.getPing() : null),
         audio: a,
         portrait: n.portrait,
         setOverlayAvoid: (lt) => {
@@ -9650,57 +10173,66 @@ async function Uq(n, t, e, s) {
       st = -1,
       tt = -1,
       it = !1;
-    const D = e.speed > 1,
-      Q = new Sq(
-        {
-          step: () => y.step(),
-          drain: () => y.drainEvents(),
-          events(lt, O, Y) {
-            const gt = O > Dq ? Nq(lt, Y) : lt,
-              ft = to();
-            d?.handleEvents(gt, v);
-            const _t = to();
-            u || rt.handleEvents(lt, v);
-            const Dt = to();
-            (a.handleEvents(gt, v), (mt = _t - ft), (nt = Dt - _t), (H = to() - Dt));
-          },
-          frame(lt) {
-            const O = to();
-            (it && ((it = !1), d?.resize()),
-              // 屏幕滤镜（沙子 / 迷幻扭曲）要在 render 之前推，它写的是这一帧的 uniform
-              screenFx.tick(lt.dt, d?.engine),
-              v.over && screenFx.clear(),
-              q(lt.dt),
-              d?.render(v, lt.alpha, lt.dt));
-            const Y = to();
-            u || rt.update(v, lt.dt);
-            const gt = to();
-            lt.paused || a.update(v, lt.dt);
-            const ft = to(),
-              _t = st >= 0 && lt.dt > 0 ? lt.now - st : 0;
-            ((st = lt.now),
-              o.frame(lt.simMs, mt + (Y - O), nt + (gt - Y), H + (ft - gt), ft - lt.now, _t, lt.steps),
-              (mt = nt = H = 0),
-              v.over &&
-                (tt < 0
-                  ? ((tt = lt.now), (Q.speed = 1))
-                  : lt.now - tt >= Cq && w({ kind: "finished", state: v, endTime: v.endTime ?? v.time })));
-          },
-          error(lt) {
-            n.onLoopError(lt);
-          },
+    const D = e.speed > 1 || v.spectator,
+      loopHooks = {
+        step: () => y.step(),
+        drain: () => y.drainEvents(),
+        events(lt, O, Y) {
+          const gt = O > Dq ? Nq(lt, Y) : lt,
+            ft = to();
+          d?.handleEvents(gt, v);
+          const _t = to();
+          u || rt.handleEvents(lt, v);
+          const Dt = to();
+          (a.handleEvents(gt, v), (mt = _t - ft), (nt = Dt - _t), (H = to() - Dt));
         },
-        { now: to, raf: (lt) => requestAnimationFrame(lt), caf: (lt) => cancelAnimationFrame(lt) },
-        {
-          stepDt: xo,
-          maxFrameDt: D ? 1 : 0.25,
-          maxSteps: D ? 30 : _S,
-          speed: e.speed,
-          simBudgetMs: D ? 240 : 80,
-          gapResetSec: D ? 1 / 0 : 5,
+        frame(lt) {
+          const O = to();
+          (it && ((it = !1), d?.resize()),
+            // 屏幕滤镜（沙子 / 迷幻扭曲）要在 render 之前推，它写的是这一帧的 uniform
+            screenFx.tick(lt.dt, d?.engine),
+            v.over && screenFx.clear(),
+            q(lt.dt),
+            d?.render(v, lt.alpha, lt.dt));
+          const Y = to();
+          u || rt.update(v, lt.dt);
+          const gt = to();
+          lt.paused || a.update(v, lt.dt);
+          const ft = to(),
+            _t = st >= 0 && lt.dt > 0 ? lt.now - st : 0;
+          ((st = lt.now),
+            o.frame(lt.simMs, mt + (Y - O), nt + (gt - Y), H + (ft - gt), ft - lt.now, _t, lt.steps),
+            (mt = nt = H = 0),
+            v.over &&
+              (tt < 0
+                ? ((tt = lt.now), (Q.speed = 1), mp?.notifyOver?.(v.winner))
+                : lt.now - tt >= Cq && w({ kind: "finished", state: v, endTime: v.endTime ?? v.time })));
         },
-      ),
-      $ = () => {
+        error(lt) {
+          n.onLoopError(lt);
+        },
+      },
+      loopEnv = { now: to, raf: (lt) => requestAnimationFrame(lt), caf: (lt) => cancelAnimationFrame(lt) };
+    let unsubMpTurn = null;
+    if (mp) {
+      Q = new LockstepLoop(loopHooks, loopEnv, {
+        stepDt: xo,
+        lockstepStep: mp.lockstepStep || 1,
+        world: y,
+        initialTurns: mp.initialTurns || [],
+      });
+      unsubMpTurn = mp.onTurn((turn) => Q?.pushTurn(turn));
+    } else {
+      Q = new Sq(loopHooks, loopEnv, {
+        stepDt: xo,
+        maxFrameDt: D ? 1 : 0.25,
+        maxSteps: D ? 30 : _S,
+        speed: e.speed,
+        simBudgetMs: D ? 240 : 80,
+        gapResetSec: D ? 1 / 0 : 5,
+      });
+    }
+    const $ = () => {
         it = !0;
       },
       ut = typeof ResizeObserver == "function" ? new ResizeObserver($) : null;
@@ -9708,7 +10240,7 @@ async function Uq(n, t, e, s) {
     const N = () => Q.resetClock();
     document.addEventListener("visibilitychange", N);
     const J = n.onSettings((lt) => {
-      (lt.autoBuy !== void 0 && !v.over && y.command(v.playerId, { type: "autoBuy", enabled: lt.autoBuy }),
+      (lt.autoBuy !== void 0 && !v.over && v.playerId >= 0 && ct.command({ type: "autoBuy", enabled: lt.autoBuy }),
         (lt.inputMode !== void 0 || lt.touchScale !== void 0 || lt.extraAttackBtns !== void 0) &&
           rt.applySettings?.(n.getSettings()),
         d &&
@@ -9741,8 +10273,8 @@ async function Uq(n, t, e, s) {
           (lt.preventDefault(),
           C("context", !0),
           (Z = R1(c, {
-            title: "画面已中断",
-            lines: ["图形设备被系统收回(常见于切到后台过久或显存不足)。", "对局已暂停，战况完好无损。"],
+            title: "渲染已中断",
+            lines: ["图形上下文已被系统回收。", "对局已暂停，当前进度已保留。"],
             buttons: [
               {
                 label: "恢复画面",
@@ -9784,6 +10316,9 @@ async function Uq(n, t, e, s) {
         if (!kt) {
           ((kt = !0),
             Q.stop(),
+            unsubMpTurn?.(),
+            (unsubMpTurn = null),
+            mp?.detachMatch?.(),
             w({ kind: "quit" }),
             ut?.disconnect(),
             window.removeEventListener("resize", $),
@@ -9832,11 +10367,22 @@ async function Uq(n, t, e, s) {
     ((x = () => {
       (U.dispose(), r.close());
     }),
-      rt.update(v, 0),
-      r.setProgress(1, "进入战场"));
-    const ht = e.fastLoad ? 0 : Lq - (to() - l);
+      rt.update(v, 0));
+    if (mp) {
+      r.setProgress(1, "等待其他玩家加载完成…");
+      await mp.waitReady((loaded, total) => {
+        r.setProgress(1, `同步加载进度 (${loaded}/${total})…`);
+      });
+      if (p()) return null;
+      if (v.playerId >= 0 && n.getSettings().autoBuy) {
+        mp.sendCmd({ type: "autoBuy", enabled: !0 });
+      }
+    } else {
+      r.setProgress(1, "进入战场");
+      const ht = e.fastLoad ? 0 : Lq - (to() - l);
+      if (ht > 0) await X6(ht);
+    }
     return (
-      ht > 0 && (await X6(ht)),
       await zc(),
       p()
         ? null
@@ -10111,12 +10657,12 @@ function Xq() {
           },
         }),
         (c = R1(e, {
-          title: "出了点状况",
+          title: "运行异常",
           tone: "error",
           lines: [
             B
-              ? "游戏遇到无法继续的错误。点击「重新开始」回到标题页。"
-              : "游戏运行时出现了一个错误。可以尝试继续，或重新开始。",
+              ? "程序遇到无法恢复的错误，请点击「重新开始」返回主菜单。"
+              : "程序运行过程中出现异常，可尝试继续或重新开始。",
           ],
           detail: G,
           buttons: q,
@@ -10258,7 +10804,7 @@ function Xq() {
       const rt = await Uq(
         C,
         ct,
-        { seed: n.seed ?? qq(), autoPlay: n.auto, speed: n.speed, fastLoad: et === "direct" },
+        { seed: ct.mp ? ct.mp.seed : (n.seed ?? qq()), autoPlay: n.auto, speed: n.speed, fastLoad: et === "direct" },
         G,
       );
       if (B !== l) {
@@ -10270,7 +10816,7 @@ function Xq() {
       const mt = await rt.finished;
       if (B !== l) return;
       if (mt.kind === "quit") {
-        (x(rt), (o = null), (et = "title"));
+        (x(rt), (o = null), (et = ct.mode === "mp" ? "mp" : "title"));
         continue;
       }
       ((a = "result"), rt.disposeHud(), _.tutorial && !rt.config.autoPlay && b({ tutorial: !1 }));
@@ -10279,7 +10825,7 @@ function Xq() {
       (x(rt), (o = null));
       const H = await nt;
       if (B !== l) return;
-      et = H === "again" ? "select" : "title";
+      et = ct.mode === "mp" ? "mp" : H === "again" ? (ct.mode === "custom" ? "custom" : "select") : "title";
     }
   }
   function P(L) {
@@ -10287,6 +10833,13 @@ function Xq() {
       (console.error(B), g(B, !0));
     });
   }
+  const hasRoomInvite = (() => {
+    try {
+      return !!new URLSearchParams(location.search).get("room");
+    } catch {
+      return !1;
+    }
+  })();
   const F = () => {
     if (!Rq()) {
       ((a = "unsupported"),
@@ -10304,7 +10857,7 @@ function Xq() {
         }));
       return;
     }
-    if ((P(n.skipMenu ? "direct" : "title"), s1(), !n.skipMenu)) {
+    if ((P(n.skipMenu ? "direct" : hasRoomInvite ? "mp" : "title"), s1(), !n.skipMenu)) {
       const L = () => {
         T("chijin");
       };

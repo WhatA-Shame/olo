@@ -39,8 +39,8 @@ export function preloadMonsterModels(onStep) {
   if (started) return started;
   started = (async () => {
     onStep?.('装载野怪…');
-    await Promise.all(
-      MONSTERS.map(async ([type, h, file]) => {
+    await Promise.all([
+      ...MONSTERS.map(async ([type, h, file]) => {
         const ok = await preloadKartAs(file, {
           key: `monster:${type}`,
           height: h / Z,
@@ -52,7 +52,16 @@ export function preloadMonsterModels(onStep) {
         });
         if (ok) READY.add(type);
       }),
-    );
+      // 涅槃金针菇眼位模型（直接复用角色编辑器里的 npc_enoki）
+      preloadKartAs('npc_enoki', {
+        key: 'hero:npc_enoki',
+        height: 2.35,
+        maxH: 2.6,
+        maxW: 1e3,
+        maxK: 1e3,
+        override: true,
+      }),
+    ]);
     return true;
   })();
   return started;

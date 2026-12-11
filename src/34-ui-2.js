@@ -1061,6 +1061,7 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     panyue_passive: { name: "覆土震地", kind: "buff" },
     panyue_bulwark: { name: "竖锹怒目", kind: "buff" },
     mushroom_passive: { name: "菌丝缠缚", kind: "buff" },
+    mushroom_s1_roll: { name: "滚菌冲锋", kind: "buff" },
     chijin_ember: { name: "越砍越勇", kind: "buff" },
     chijin_blaze: { name: "半路杀出 · 攻速", kind: "buff" },
     chijin_spin: { name: "抡圆了砍", kind: "buff" },
@@ -1072,6 +1073,7 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     fengling_crit: { name: "双击必暴", kind: "buff" },
     yeque_shadow: { name: "得手", kind: "buff" },
     blind: { name: "致盲", kind: "debuff" },
+    flash_blind: { name: "闪光致盲", kind: "debuff" },
     xuesong_dig: { name: "铲沙子", kind: "buff" },
     xuesong_sand: { name: "满锹沙子", kind: "buff" },
     xuesong_pole: { name: "立定撑篙", kind: "buff" },
@@ -1270,6 +1272,7 @@ const k4 =
     panyue_passive: () => Ia("panyue", "passive"),
     panyue_bulwark: () => Ia("panyue", "s2"),
     mushroom_passive: () => Ia("mushroom", "passive"),
+    mushroom_s1_roll: () => Ia("mushroom", "s1"),
     chijin_ember: () => Ia("chijin", "passive"),
     chijin_blaze: () => Ia("chijin", "s2"),
     chijin_spin: () => Ia("chijin", "ult"),
@@ -1284,6 +1287,11 @@ const k4 =
       Hs(
         "#b58d3d",
         `<path d="M3 12q9-7 18 0q-9 7-18 0z" ${Eo(2)}/><path d="M4 20L20 4" ${Eo(2.5)}/>`,
+      ),
+    flash_blind: () =>
+      Hs(
+        "#e6c656",
+        `<circle cx="12" cy="12" r="4" fill="#ffffff"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5M5.3 5.3l2.5 2.5M16.2 16.2l2.5 2.5M18.7 5.3l-2.5 2.5M7.8 16.2l-2.5 2.5" ${Eo(2)}/>`,
       ),
     xuesong_dig: () => Ia("xuesong", "s1"),
     xuesong_sand: () => Ia("xuesong", "s1"),
@@ -1450,7 +1458,7 @@ const Ml = kr,
 
 function Zh(n, t, e) {
   // t 可能是占位皮 id（frog/boxman…）：配色/角色名要退回它借的那个英雄
-  const s = Se[kartSpec(t)?.kit ?? t],
+  const s = Se[kartSpec(t)?.kit ?? t] || Se[kr[0]],
     i = z("span", `sf-portrait${e ? ` ${e}` : ""}`, _e(Ar(s.role), "sf-portrait__fallback"));
   (i.style.setProperty("--sf-hero-a", s.palette.primary),
     i.style.setProperty("--sf-hero-b", s.palette.secondary),

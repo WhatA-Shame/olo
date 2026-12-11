@@ -1918,8 +1918,17 @@ class MP {
       this.kind && this.release();
       return;
     }
-    const a = e.a.x,
+    let a = e.a.x,
       o = e.a.z;
+    if (s.originSeg != null && e.a.unit.tdSegs && e.a.unit.tdSegs[s.originSeg]) {
+      const sg = e.a.unit.tdSegs[s.originSeg],
+        al = t.alpha ?? 1;
+      a = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * al;
+      o = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * al;
+    } else if (s.origin) {
+      a = s.origin.x;
+      o = s.origin.y;
+    }
     this.ensure(s.kind);
     const r = e.decals,
       l = s.cancel === !0,
@@ -2429,6 +2438,43 @@ const yc = ws.panyue,
       dispose(n, t) {
         mgDisposePoopZone(n, t);
       },
+    },
+    flash_egg_light: {
+      create(n, t) {
+        const ring = Gd(n, t, Xt.ring, 0.05);
+        n.decals.at(ring).params(1.0, 0.06).color(W.goldHot, 1.85, 0.68).under(W.white, 0.14);
+        const glow = Gd(n, t, Xt.glow, 0.04);
+        n.decals.at(glow).params(1.0, 0).color(W.white, 1.35, 0.36).under(W.goldHot, 0.08);
+        t._flAcc = 0;
+      },
+      update(n, t, e) {
+        const rem = Math.max(0, t.duration - t.age),
+          fade = rem < 0.7 ? rem / 0.7 : 1;
+        if (t.slots[0] >= 0) n.decals.at(t.slots[0]).color(W.goldHot, 1.85 * fade, 0.62 * fade);
+        if (t.slots[1] >= 0) n.decals.at(t.slots[1]).color(W.white, 1.35 * fade, 0.32 * fade);
+        t._flAcc = (t._flAcc || 0) + e;
+        if (t._flAcc >= 0.16 && fade > 0.15) {
+          t._flAcc = 0;
+          const rnd = n.rnd,
+            ang = rnd.next() * oe,
+            rad = t.radius * Math.sqrt(rnd.next()) * 0.86;
+          n.particles
+            .use(Mt.star)
+            .tint(W.white, W.goldHot)
+            .spawn(
+              t.x + Math.cos(ang) * rad,
+              rnd.range(0.3, 1.1),
+              t.z + Math.sin(ang) * rad,
+              rnd.signed() * 0.25,
+              rnd.range(0.65, 1.45),
+              rnd.signed() * 0.25,
+              0.7,
+              0.22,
+              0.04,
+            );
+        }
+      },
+      dispose() {},
     },
     niumo_trail: {
       create(n, t) {
@@ -4121,6 +4167,7 @@ class AP {
           ax = e.a.x;
           az = e.a.z;
           vis = e.a.visible;
+          if (!vis) continue;
         }
         if (!vis && !e.anchors.pointVisible(ax, az)) continue;
       }

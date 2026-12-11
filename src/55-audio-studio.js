@@ -1,20 +1,43 @@
-// 55-audio-studio.js — 原生页内嵌入式「英雄配音台 + BGM 音频试验台」
-// 直接挂载在当前页面 DOM 中，彻底规避嵌套 iframe 白屏/CSP/SW 拦截与跨帧自动播放限制，
-// 与游戏本体共用已解锁的 Web Audio AudioContext 和 Animalese 音库缓存。
+// 55-audio-studio.js — 原生页内嵌入式「英雄配音台 + 完整版 BGM 音频试验台」
+// 直接挂载在当前页面 DOM 中，规避嵌套 iframe 白屏/SW 拦截，
+// 支持 11 槽位台词编辑、可调触发概率与触发机制、大招/死亡强尾音变调预览与 WAV 导出，
+// 以及完整版 BGM 音频试验台。
 
-import { heroVoice } from './54-hero-voice.js';
+import {
+  DEFAULT_TRIGGERS,
+  SLOT_META,
+  heroVoice,
+  normalizeTriggers,
+} from './54-hero-voice.js';
+import { AUDIO_LAB_STYLES, mountAudioLabPanel } from './56-audio-lab-panel.js';
 
-const SLOT_OPTIONS = [
-  ['select', '选人'],
-  ['start', '开局'],
-  ['move', '走动'],
-  ['attack', '普攻'],
-  ['skill', '技能'],
-  ['kill', '击杀'],
-  ['hurt', '受击'],
-  ['death', '死亡'],
-  ['win', '胜利'],
+const getSlotOptions = () => [
+  ...SLOT_META.map((m) => [m.key, m.label]),
   ['', '通用'],
+];
+
+const TAIL_OPTIONS = [
+  ['auto', '尾音:跟随槽位'],
+  ['none', '尾音:无'],
+  ['ult_surge', '尾音:大招上扬'],
+  ['death_fall', '尾音:死亡下坠'],
+  ['rise', '尾音:轻上挑'],
+  ['drop', '尾音:轻下沉'],
+];
+
+const SLOT_TAIL_OPTIONS = [
+  ['none', '无'],
+  ['ult_surge', '大招激昂上扬 (+6.5st)'],
+  ['death_fall', '死亡凄厉下坠 (-10.5st)'],
+  ['rise', '轻微上挑 (+4.2st)'],
+  ['drop', '轻微下沉 (-5.5st)'],
+];
+
+const MODE_OPTIONS = [
+  ['prob', '概率触发'],
+  ['always', '冷却必发'],
+  ['everyN', '每N次触发'],
+  ['off', '关闭'],
 ];
 
 const FX_DEFS = {
@@ -58,13 +81,6 @@ function toBase64(u8) {
     s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
   }
   return btoa(s);
-}
-
-function fmtSec(sec) {
-  const n = Math.max(0, Math.floor(Number(sec) || 0));
-  const m = Math.floor(n / 60);
-  const s = n % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 function injectStudioStyles() {
@@ -112,7 +128,7 @@ function injectStudioStyles() {
 .sf-st-pane.is-on{display:grid}
 
 /* 配音台三栏 */
-.sf-st-voice{grid-template-columns:228px minmax(0,1fr) 304px}
+.sf-st-voice{grid-template-columns:220px minmax(0,1fr) 304px}
 .sf-st-col{display:flex;flex-direction:column;min-height:0;background:var(--st-panel)}
 .sf-st-chars{border-right:1px solid var(--st-line)}
 .sf-st-chead{
@@ -139,20 +155,32 @@ function injectStudioStyles() {
 
 .sf-st-mid{background:var(--st-bg)}
 .sf-st-mhead{
-  padding:11px 16px;border-bottom:1px solid var(--st-line);
-  display:flex;align-items:center;gap:10px;flex:0 0 auto;background:var(--st-panel);flex-wrap:wrap;
+  padding:10px 16px;border-bottom:1px solid var(--st-line);
+  display:flex;align-items:center;gap:8px;flex:0 0 auto;background:var(--st-panel);flex-wrap:wrap;
 }
 .sf-st-cname{font-size:15px;font-weight:700}
 .sf-st-cmeta{font-size:11.5px;color:var(--st-dim)}
+.sf-st-subtabs{display:inline-flex;gap:4px;padding:3px;border-radius:9px;background:var(--st-bg);border:1px solid var(--st-line)}
+.sf-st-subtab{
+  padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;color:var(--st-dim);
+}
+.sf-st-subtab:hover{color:#fff}
+.sf-st-subtab.is-on{background:rgba(166,120,255,.24);color:#f0e9ff}
+
 .sf-st-lines{flex:1;overflow-y:auto;padding:12px 16px 20px}
-.sf-st-line{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
-.sf-st-line .no{width:24px;flex:0 0 auto;text-align:right;font-size:11px;color:#685d90;padding-top:9px;font-variant-numeric:tabular-nums}
+.sf-st-line{display:flex;align-items:flex-start;gap:7px;margin-bottom:8px}
+.sf-st-line .no{width:22px;flex:0 0 auto;text-align:right;font-size:11px;color:#685d90;padding-top:9px;font-variant-numeric:tabular-nums}
 .sf-st-line select.slot{
   width:72px;flex:0 0 auto;margin-top:3px;
   background:var(--st-panel2);border:1px solid var(--st-line);border-radius:7px;
   padding:5px 4px;font-size:12px;color:#d6cbf5;outline:none;
 }
-.sf-st-line select.slot:focus{border-color:var(--st-accent)}
+.sf-st-line select.tail{
+  width:108px;flex:0 0 auto;margin-top:3px;
+  background:var(--st-panel2);border:1px solid var(--st-line);border-radius:7px;
+  padding:5px 4px;font-size:11.5px;color:#bfb2e8;outline:none;
+}
+.sf-st-line select.slot:focus,.sf-st-line select.tail:focus{border-color:var(--st-accent)}
 .sf-st-line textarea{
   flex:1;min-width:0;resize:none;min-height:36px;
   background:var(--st-panel2);border:1px solid var(--st-line);border-radius:8px;
@@ -170,10 +198,39 @@ function injectStudioStyles() {
 .sf-st-ibtn.play:hover{border-color:var(--st-accent);background:rgba(166,120,255,.16)}
 .sf-st-ibtn.del:hover{border-color:rgba(255,107,129,.65);color:#ffa3b1}
 .sf-st-addline{
-  margin:4px 0 0 32px;padding:8px 12px;border-radius:8px;border:1px dashed #3a2f5e;
-  color:#8f84b8;font-size:12.5px;width:calc(100% - 32px);text-align:center;
+  margin:4px 0 0 30px;padding:8px 12px;border-radius:8px;border:1px dashed #3a2f5e;
+  color:#8f84b8;font-size:12.5px;width:calc(100% - 30px);text-align:center;
 }
 .sf-st-addline:hover{border-color:var(--st-accent);color:#e2d7ff}
+
+/* 触发规则配置面板 */
+.sf-st-triggers{flex:1;overflow-y:auto;padding:14px 16px 24px;display:none;flex-direction:column;gap:12px}
+.sf-st-triggers.is-on{display:flex}
+.sf-st-trig-card{
+  background:var(--st-panel);border:1px solid var(--st-line);border-radius:11px;padding:12px 14px;
+}
+.sf-st-trig-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.sf-st-trig-head h4{margin:0;font-size:13px;font-weight:700;color:#e4dcfa}
+.sf-st-trig-desc{font-size:11.5px;color:var(--st-dim);line-height:1.55}
+.sf-st-trig-list{display:flex;flex-direction:column;gap:7px}
+.sf-st-trig-row{
+  display:grid;grid-template-columns:64px 104px minmax(115px,1fr) 92px 150px;
+  align-items:center;gap:8px;padding:8px 10px;border-radius:9px;
+  background:var(--st-panel2);border:1px solid var(--st-line);
+}
+.sf-st-trig-row.is-off{opacity:.52}
+.sf-st-trig-slot{font-size:12.5px;font-weight:700;color:#eae2ff}
+.sf-st-trig-slot small{display:block;font-size:10px;font-weight:500;color:#8175ad}
+.sf-st-trig-row select,.sf-st-trig-row input[type=number]{
+  background:var(--st-panel);border:1px solid var(--st-line);border-radius:6px;
+  padding:4px 6px;font-size:11.5px;color:var(--st-txt);outline:none;width:100%;
+}
+.sf-st-trig-row select:focus,.sf-st-trig-row input:focus{border-color:var(--st-accent)}
+.sf-st-trig-ctl{display:flex;align-items:center;gap:6px;min-width:0}
+.sf-st-trig-ctl input[type=range]{flex:1;min-width:54px;accent-color:var(--st-accent)}
+.sf-st-trig-ctl .tv{font-size:11.5px;color:#d0c4f0;width:40px;text-align:right;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.sf-st-trig-cd{display:flex;align-items:center;gap:4px}
+.sf-st-trig-cd span{font-size:11px;color:var(--st-dim);flex:0 0 auto}
 
 .sf-st-right{border-left:1px solid var(--st-line);overflow-y:auto;padding:12px 14px 24px}
 .sf-st-sec{font-size:11px;font-weight:700;letter-spacing:.9px;color:#897eb4;margin:14px 0 8px}
@@ -202,47 +259,18 @@ function injectStudioStyles() {
   font-size:12px;color:#d4cae9;font-weight:600;
 }
 .sf-st-btn:hover{border-color:#564589;color:#fff}
+.sf-st-btn:disabled{opacity:.42;cursor:not-allowed}
 .sf-st-btn.primary{background:rgba(166,120,255,.2);border-color:rgba(166,120,255,.6);color:#ede5ff}
 .sf-st-btn.green{background:rgba(74,222,128,.16);border-color:rgba(74,222,128,.45);color:#aaf5cd}
 .sf-st-btn.danger{border-color:rgba(255,107,129,.45);color:#ff9dad}
 .sf-st-btnrow{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .sf-st-note{font-size:11px;color:#786da1;line-height:1.55;margin-top:6px}
 .sf-st-preview-ta{
-  width:100%;min-height:54px;resize:vertical;
+  width:100%;min-height:52px;resize:vertical;
   background:var(--st-panel2);border:1px solid var(--st-line);border-radius:8px;
   padding:7px 9px;font-size:12.5px;line-height:1.5;outline:none;color:var(--st-txt);
 }
 .sf-st-preview-ta:focus{border-color:var(--st-accent)}
-
-/* BGM 试验台两栏 */
-.sf-st-lab{grid-template-columns:280px minmax(0,1fr)}
-.sf-st-labside{border-right:1px solid var(--st-line);display:flex;flex-direction:column;min-height:0;background:var(--st-panel)}
-.sf-st-labsearch{padding:10px 12px;border-bottom:1px solid var(--st-line);display:flex;flex-direction:column;gap:8px}
-.sf-st-labsearch input{
-  width:100%;background:var(--st-panel2);border:1px solid var(--st-line);
-  border-radius:7px;padding:6px 9px;font-size:12.5px;outline:none;color:var(--st-txt);
-}
-.sf-st-tags{display:flex;flex-wrap:wrap;gap:5px}
-.sf-st-tag{
-  padding:3px 8px;border-radius:6px;border:1px solid var(--st-line);
-  background:var(--st-panel2);font-size:11px;color:var(--st-dim);
-}
-.sf-st-tag.is-on{border-color:var(--st-accent);color:#eee6ff;background:rgba(166,120,255,.18)}
-.sf-st-tracks{flex:1;overflow-y:auto;padding:6px 0}
-.sf-st-track{
-  padding:9px 12px;cursor:pointer;border-left:2px solid transparent;
-  display:flex;align-items:center;gap:8px;
-}
-.sf-st-track:hover{background:#1f1736}
-.sf-st-track.is-on{background:rgba(166,120,255,.15);border-left-color:var(--st-accent)}
-.sf-st-track .tn{flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sf-st-track .td{font-size:11px;color:#7a6fa3;font-variant-numeric:tabular-nums}
-.sf-st-labmain{padding:20px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
-.sf-st-card{
-  background:var(--st-panel);border:1px solid var(--st-line);border-radius:12px;padding:16px 18px;
-}
-.sf-st-card h3{font-size:16px;margin-bottom:4px}
-.sf-st-card .sub{font-size:12px;color:var(--st-dim);margin-bottom:12px}
 
 .sf-st-toast{
   position:absolute;left:50%;bottom:20px;transform:translate(-50%,12px);
@@ -253,16 +281,19 @@ function injectStudioStyles() {
 .sf-st-toast.is-show{opacity:1;transform:translate(-50%,0)}
 .sf-st-toast.is-err{border-color:#8a2c44;color:#ffadb9}
 
+@media (max-width:1100px){
+  .sf-st-trig-row{grid-template-columns:60px 96px minmax(90px,1fr) 82px 128px}
+}
 @media (max-width:960px){
   .sf-st-voice{grid-template-columns:168px minmax(0,1fr) 254px}
+  .sf-st-trig-row{grid-template-columns:1fr 1fr;gap:6px}
 }
 @media (max-width:720px){
   .sf-st-voice{grid-template-columns:1fr;grid-template-rows:120px 1fr 220px}
   .sf-st-chars{border-right:0;border-bottom:1px solid var(--st-line)}
   .sf-st-right{border-left:0;border-top:1px solid var(--st-line)}
-  .sf-st-lab{grid-template-columns:1fr;grid-template-rows:180px 1fr}
-  .sf-st-labside{border-right:0;border-bottom:1px solid var(--st-line)}
 }
+${AUDIO_LAB_STYLES}
 `;
   document.head.appendChild(st);
 }
@@ -277,7 +308,6 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
   }
   injectStudioStyles();
 
-  // 先同步解锁音频上下文（当前正处于按钮点击手势中）
   heroVoice.unlockAudio(audioHost?.ctx || null);
 
   const backdrop = document.createElement('div');
@@ -289,7 +319,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
   backdrop.innerHTML = `
     <div class="sf-studio-bar">
       <span class="sf-studio-title">音频工作台</span>
-      <span class="sf-studio-sub">神人联盟 · 本地 Animalese 音库</span>
+      <span class="sf-studio-sub">神人联盟 · 本地 Animalese 音库 & 对局自适应混音</span>
       <button type="button" class="sf-studio-tab" data-tab="voice">英雄配音台</button>
       <button type="button" class="sf-studio-tab" data-tab="lab">BGM 音频试验台</button>
       <span class="sf-studio-grow"></span>
@@ -305,11 +335,16 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
           </div>
           <div class="sf-st-clist" data-el="clist"></div>
         </div>
+
         <div class="sf-st-col sf-st-mid">
           <div class="sf-st-mhead">
             <div>
               <div class="sf-st-cname" data-el="cName">载入角色中…</div>
               <div class="sf-st-cmeta" data-el="cMeta"></div>
+            </div>
+            <div class="sf-st-subtabs">
+              <button type="button" class="sf-st-subtab is-on" data-vview="lines">台词与试听</button>
+              <button type="button" class="sf-st-subtab" data-vview="triggers">⚙ 触发概率与机制</button>
             </div>
             <span class="sf-studio-grow"></span>
             <button type="button" class="sf-st-btn primary" data-el="playAll">▶ 顺序播放全部</button>
@@ -317,7 +352,9 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
             <button type="button" class="sf-st-btn green" data-el="exportChar">导出本角色 WAV</button>
           </div>
           <div class="sf-st-lines" data-el="lines"></div>
+          <div class="sf-st-triggers" data-el="triggers"></div>
         </div>
+
         <div class="sf-st-col sf-st-right">
           <div class="sf-st-sec">音色参数</div>
           <div class="sf-st-row"><label>音库</label>
@@ -345,7 +382,12 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
           <div class="sf-st-row"><label>强度</label><input type="range" data-el="fFxAmt" min="0" max="1" step="0.05"><span class="v" data-el="fFxAmtV"></span></div>
 
           <div class="sf-st-sec">自由试听</div>
-          <textarea class="sf-st-preview-ta" data-el="previewText">亮金双钳，一锹定乾坤！</textarea>
+          <textarea class="sf-st-preview-ta" data-el="previewText">巨锹天降，裂地碎山河！</textarea>
+          <div class="sf-st-row" style="margin-top:6px"><label>尾音</label>
+            <select data-el="previewTail">
+              ${SLOT_TAIL_OPTIONS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+            </select>
+          </div>
           <div class="sf-st-btnrow">
             <button type="button" class="sf-st-btn primary" data-el="btnPreview">▶ 试听这句</button>
             <button type="button" class="sf-st-btn" data-el="btnStop">■ 停止</button>
@@ -363,50 +405,11 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
           <div class="sf-st-btnrow">
             <button type="button" class="sf-st-btn green" data-el="btnExportAll">导出全部角色 WAV</button>
           </div>
-          <div class="sf-st-note">导出写入 voice_pack/&lt;角色名&gt;/ 并生成 manifest.json。所有台词与触发条件改动自动保存。</div>
+          <div class="sf-st-note">导出写入 voice_pack/&lt;角色名&gt;/ 并生成 manifest.json。所有台词、尾音变调与触发规则改动均实时生效并自动保存。</div>
         </div>
       </div>
 
-      <div class="sf-st-pane sf-st-lab" data-pane="lab">
-        <div class="sf-st-labside">
-          <div class="sf-st-labsearch">
-            <input type="text" data-el="labQuery" placeholder="搜索 BGM 曲名…">
-            <div class="sf-st-tags" data-el="labTags"></div>
-          </div>
-          <div class="sf-st-tracks" data-el="labTracks"></div>
-        </div>
-        <div class="sf-st-labmain">
-          <div class="sf-st-card">
-            <h3 data-el="labTitle">选择一首曲目开始试听</h3>
-            <div class="sub" data-el="labSub">来源：audio/bgm/manifest.json</div>
-            <div class="sf-st-btnrow" style="margin-bottom:12px">
-              <button type="button" class="sf-st-btn primary" data-el="labPlay">▶ 播放 / 暂停</button>
-              <button type="button" class="sf-st-btn" data-el="labPrev">⏮ 上一首</button>
-              <button type="button" class="sf-st-btn" data-el="labNext">⏭ 下一首</button>
-            </div>
-            <div class="sf-st-row">
-              <label>进度</label>
-              <input type="range" data-el="labSeek" min="0" max="100" step="0.2" value="0">
-              <span class="v" data-el="labTime">0:00</span>
-            </div>
-            <div class="sf-st-row">
-              <label>音量</label>
-              <input type="range" data-el="labVol" min="0" max="1" step="0.02" value="0.75">
-              <span class="v" data-el="labVolV">75%</span>
-            </div>
-            <div class="sf-st-row">
-              <label>低通</label>
-              <input type="range" data-el="labLp" min="400" max="20000" step="100" value="20000">
-              <span class="v" data-el="labLpV">全频</span>
-            </div>
-            <div class="sf-st-btnrow">
-              <button type="button" class="sf-st-btn" data-el="labMoodNormal">常态全频</button>
-              <button type="button" class="sf-st-btn" data-el="labMoodLowHp">低血闷音 (700Hz)</button>
-              <button type="button" class="sf-st-btn" data-el="labMoodDead">阵亡水下 (480Hz)</button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="sf-st-pane" data-pane="lab"></div>
 
       <div class="sf-st-toast" data-el="toast"></div>
     </div>
@@ -417,13 +420,13 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
 
   const el = (name) => backdrop.querySelector(`[data-el="${name}"]`);
 
-  // 静音游戏内音效与对局语音（不影响工作台直接播音通道）
   audioHost?.setStudioMuted?.(true);
   heroVoice.setMuted(true);
 
   let disposed = false;
   let curTab = '';
-  let data = { characters: [], lines: {} };
+  let voiceView = 'lines';
+  let data = { characters: [], lines: {}, triggers: normalizeTriggers(heroVoice.getTriggers()) };
   let curChar = null;
   let saveTimer = 0;
   let previewTimer = 0;
@@ -433,17 +436,6 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
   let activePlayHandle = null;
   let delArmedId = null;
   let delArmTimer = 0;
-
-  // BGM 试验台状态
-  let bgmLoaded = false;
-  let bgmTracks = [];
-  let bgmMarks = {};
-  let bgmFilterTag = 'all';
-  let bgmCurFile = null;
-  let bgmAudio = null;
-  let bgmSourceNode = null;
-  let bgmFilterNode = null;
-  let bgmGainNode = null;
 
   function showToast(msg, isErr = false) {
     const t = el('toast');
@@ -461,6 +453,14 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     if (s) s.textContent = text;
   }
 
+  // 挂载完整版 BGM 音频试验台
+  const labPane = backdrop.querySelector('[data-pane="lab"]');
+  const labCtl = mountAudioLabPanel(labPane, {
+    setStatus,
+    showToast,
+    getIsActive: () => curTab === 'lab' && !disposed,
+  });
+
   const charById = (id) => data.characters.find((c) => c.id === id) || null;
   const linesOf = (id) => data.lines[id] || (data.lines[id] = []);
 
@@ -477,7 +477,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     backdrop.querySelectorAll('.sf-st-line.is-playing').forEach((n) => n.classList.remove('is-playing'));
   }
 
-  async function speakText(text, charObj, onPlayingChange, fromBatch = false) {
+  async function speakText(text, charObj, onPlayingChange, fromBatch = false, tailKind = 'none') {
     if (!text || !text.trim() || !charObj || disposed) return;
     heroVoice.unlockAudio(audioHost?.ctx || null);
     stopVoicePlayback(!fromBatch);
@@ -499,9 +499,14 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
         return;
       }
       el('loadNote').textContent = '音库已就绪，点击任意台词或调整参数即可试听。';
-      const rendered = await heroVoice.synthesizePcm(text, charObj, (a, b) => {
-        if (mySeq === speakSeq) setStatus(`合成中 ${a}/${b} 字…`);
-      });
+      const rendered = await heroVoice.synthesizePcm(
+        text,
+        charObj,
+        (a, b) => {
+          if (mySeq === speakSeq) setStatus(`合成中 ${a}/${b} 字…`);
+        },
+        tailKind,
+      );
       if (!rendered || !rendered.pcm || !rendered.pcm.length || mySeq !== speakSeq || disposed) {
         if (mySeq === speakSeq) {
           showToast('未合成出有效音频', true);
@@ -509,7 +514,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
         }
         return;
       }
-      setStatus('播放中…');
+      setStatus(tailKind && tailKind !== 'none' ? `播放中（尾音：${tailKind}）…` : '播放中…');
       await new Promise((resolve) => {
         const handle = heroVoice.playPcmDirect(rendered.pcm, rendered.sr, {
           gain: Math.max(0.15, Math.min(1.2, charObj.volume ?? 0.9)),
@@ -551,7 +556,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
       } catch {
         setStatus('保存失败');
       }
-    }, 650);
+    }, 550);
   }
 
   function schedulePreview() {
@@ -559,9 +564,19 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     previewTimer = window.setTimeout(() => {
       const c = charById(curChar);
       if (c && curTab === 'voice' && !disposed) {
-        speakText(el('previewText').value, c);
+        speakText(el('previewText').value, c, null, false, el('previewTail').value || 'none');
       }
     }, 450);
+  }
+
+  function setVoiceView(nextView) {
+    voiceView = nextView === 'triggers' ? 'triggers' : 'lines';
+    backdrop.querySelectorAll('.sf-st-subtab').forEach((b) => {
+      b.classList.toggle('is-on', b.dataset.vview === voiceView);
+    });
+    el('lines').style.display = voiceView === 'lines' ? 'block' : 'none';
+    el('triggers').classList.toggle('is-on', voiceView === 'triggers');
+    if (voiceView === 'triggers') renderTriggers();
   }
 
   function renderChars() {
@@ -600,19 +615,25 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     updateMeta(c);
     const list = linesOf(c.id);
     if (list[0]?.text) el('previewText').value = list[0].text;
+    const slotOptions = getSlotOptions();
     el('lines').innerHTML =
       list
         .map((l, i) => {
           const curSlot = l.slot || '';
-          const opts = SLOT_OPTIONS.map(
+          const curTail = l.tail || 'auto';
+          const slotOpts = slotOptions.map(
             ([v, label]) => `<option value="${v}"${v === curSlot ? ' selected' : ''}>${label}</option>`,
+          ).join('');
+          const tailOpts = TAIL_OPTIONS.map(
+            ([v, label]) => `<option value="${v}"${v === curTail ? ' selected' : ''}>${label}</option>`,
           ).join('');
           return `<div class="sf-st-line" data-lid="${escHtml(l.id)}">
             <span class="no">${i + 1}</span>
-            <select class="slot" data-lid="${escHtml(l.id)}" title="触发条件">${opts}</select>
+            <select class="slot" data-lid="${escHtml(l.id)}" title="触发条件">${slotOpts}</select>
             <textarea rows="1" data-lid="${escHtml(l.id)}">${escHtml(l.text)}</textarea>
+            <select class="tail" data-lid="${escHtml(l.id)}" title="尾音变调（大招上扬/死亡下坠）">${tailOpts}</select>
             <span class="sf-st-acts">
-              <button type="button" class="sf-st-ibtn play" data-act="play" title="播放这句">▶</button>
+              <button type="button" class="sf-st-ibtn play" data-act="play" title="试听这句（含尾音变调）">▶</button>
               <button type="button" class="sf-st-ibtn del" data-act="del" title="删除">✕</button>
             </span>
           </div>`;
@@ -620,6 +641,75 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
         .join('') + '<button type="button" class="sf-st-addline" data-act="addLine">＋ 添加一句台词</button>';
 
     el('lines').querySelectorAll('textarea').forEach((ta) => autoGrow(ta));
+  }
+
+  function renderTriggers() {
+    const trig = (data.triggers = normalizeTriggers(data.triggers));
+    const rowsHtml = SLOT_META.map((meta) => {
+      const cfg = trig.slots[meta.key];
+      const modeOpts = MODE_OPTIONS.map(
+        ([v, label]) => `<option value="${v}"${v === cfg.mode ? ' selected' : ''}>${label}</option>`,
+      ).join('');
+      const tailOpts = SLOT_TAIL_OPTIONS.map(
+        ([v, label]) => `<option value="${v}"${v === cfg.tail ? ' selected' : ''}>${label}</option>`,
+      ).join('');
+
+      let ctlHtml = '';
+      if (cfg.mode === 'prob') {
+        const pct = Math.round(cfg.prob * 100);
+        ctlHtml = `<div class="sf-st-trig-ctl">
+          <input type="range" data-tact="prob" data-slot="${meta.key}" min="0" max="100" step="1" value="${pct}">
+          <span class="tv" data-tv="prob-${meta.key}">${pct}%</span>
+        </div>`;
+      } else if (cfg.mode === 'everyN') {
+        ctlHtml = `<div class="sf-st-trig-ctl">
+          <span style="font-size:11px;color:var(--st-dim)">每</span>
+          <input type="number" data-tact="everyN" data-slot="${meta.key}" min="1" max="50" step="1" value="${cfg.everyN}" style="width:58px">
+          <span style="font-size:11px;color:var(--st-dim)">次放1句</span>
+        </div>`;
+      } else if (cfg.mode === 'always') {
+        ctlHtml = `<div class="sf-st-trig-ctl"><span style="font-size:11.5px;color:#8ff0cb">冷却就绪即必发</span></div>`;
+      } else {
+        ctlHtml = `<div class="sf-st-trig-ctl"><span style="font-size:11.5px;color:#8a7ead">已静音此触发源</span></div>`;
+      }
+
+      return `<div class="sf-st-trig-row${cfg.mode === 'off' ? ' is-off' : ''}" data-tslot="${meta.key}">
+        <div class="sf-st-trig-slot">${meta.label}<small>${meta.bypassGlobal ? '高优先' : '受全局CD'}</small></div>
+        <select data-tact="mode" data-slot="${meta.key}" title="触发机制">${modeOpts}</select>
+        ${ctlHtml}
+        <div class="sf-st-trig-cd" title="该槽位最小间隔（秒）">
+          <span>CD</span>
+          <input type="number" data-tact="cd" data-slot="${meta.key}" min="0" max="120" step="0.5" value="${cfg.cd}">
+          <span>s</span>
+        </div>
+        <select data-tact="tail" data-slot="${meta.key}" title="该槽位默认尾音变调">${tailOpts}</select>
+      </div>`;
+    }).join('');
+
+    el('triggers').innerHTML = `
+      <div class="sf-st-trig-card">
+        <div class="sf-st-trig-head">
+          <h4>全局防刷屏间隔</h4>
+          <span class="sf-studio-grow"></span>
+          <button type="button" class="sf-st-btn" data-tact="resetDefaults">恢复推荐配置</button>
+        </div>
+        <div class="sf-st-row" style="margin-bottom:4px">
+          <label style="width:96px">全局最小间隔</label>
+          <input type="range" data-tact="globalCd" min="0" max="20" step="0.2" value="${trig.globalCd}">
+          <span class="v" data-tv="globalCd" style="width:54px">${trig.globalCd.toFixed(1)}s</span>
+        </div>
+        <div class="sf-st-trig-desc">
+          走动、普攻、1技能、2技能、受击 会遵守全局最小间隔，彻底杜绝技能连发刷屏；选人、开局、大招、击杀、死亡、嘲讽、笑话、胜利为高优先级事件，不受全局间隔阻塞（战斗状态下台词严格控制在 8 字以内）。
+        </div>
+      </div>
+
+      <div class="sf-st-trig-card">
+        <div class="sf-st-trig-head">
+          <h4>各事件触发概率、机制、冷却与默认尾音变调</h4>
+        </div>
+        <div class="sf-st-trig-list">${rowsHtml}</div>
+      </div>
+    `;
   }
 
   function renderFx(c) {
@@ -658,9 +748,14 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     renderChars();
     renderLines();
     renderRight();
+    if (voiceView === 'triggers') renderTriggers();
   }
 
   // ---- 配音台事件绑定 ----
+  backdrop.querySelectorAll('.sf-st-subtab').forEach((b) => {
+    b.addEventListener('click', () => setVoiceView(b.dataset.vview));
+  });
+
   el('clist').addEventListener('click', (e) => {
     const item = e.target.closest('.sf-st-citem');
     if (!item) return;
@@ -673,7 +768,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     const addBtn = e.target.closest('[data-act="addLine"]');
     const c = charById(curChar);
     if (addBtn && c) {
-      const nl = { id: 'l' + Date.now().toString(36), slot: 'move', text: '' };
+      const nl = { id: 'l' + Date.now().toString(36), slot: 'skill1', text: '' };
       linesOf(c.id).push(nl);
       renderAllVoice();
       scheduleSave();
@@ -690,7 +785,9 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     const idx = list.findIndex((x) => x.id === lid);
     if (idx < 0) return;
     if (actBtn.dataset.act === 'play') {
-      await speakText(list[idx].text, c, (on) => row.classList.toggle('is-playing', on));
+      const line = list[idx];
+      const tailKind = heroVoice.resolveTail(line, line.slot);
+      await speakText(line.text, c, (on) => row.classList.toggle('is-playing', on), false, tailKind);
     } else if (actBtn.dataset.act === 'del') {
       list.splice(idx, 1);
       renderAllVoice();
@@ -710,19 +807,80 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
   });
 
   el('lines').addEventListener('change', (e) => {
-    const sel = e.target.closest('select.slot[data-lid]');
-    if (!sel) return;
-    const l = linesOf(curChar).find((x) => x.id === sel.dataset.lid);
-    if (l) {
-      if (sel.value) l.slot = sel.value;
-      else delete l.slot;
+    const slotSel = e.target.closest('select.slot[data-lid]');
+    if (slotSel) {
+      const l = linesOf(curChar).find((x) => x.id === slotSel.dataset.lid);
+      if (l) {
+        if (slotSel.value) l.slot = slotSel.value;
+        else delete l.slot;
+        scheduleSave();
+      }
+      return;
+    }
+    const tailSel = e.target.closest('select.tail[data-lid]');
+    if (tailSel) {
+      const l = linesOf(curChar).find((x) => x.id === tailSel.dataset.lid);
+      if (l) {
+        if (tailSel.value && tailSel.value !== 'auto') l.tail = tailSel.value;
+        else delete l.tail;
+        scheduleSave();
+      }
+    }
+  });
+
+  // 触发规则面板事件
+  const onTriggerEdit = (e) => {
+    const target = e.target.closest('[data-tact]');
+    if (!target) return;
+    const act = target.dataset.tact;
+    const slot = target.dataset.slot;
+    const trig = (data.triggers = normalizeTriggers(data.triggers));
+
+    if (act === 'globalCd') {
+      trig.globalCd = Math.max(0, Math.min(60, Number(target.value) || 0));
+      const tv = el('triggers').querySelector('[data-tv="globalCd"]');
+      if (tv) tv.textContent = `${trig.globalCd.toFixed(1)}s`;
+      scheduleSave();
+      return;
+    }
+    if (!slot || !trig.slots[slot]) return;
+    const cfg = trig.slots[slot];
+    if (act === 'mode') {
+      cfg.mode = target.value;
+      renderTriggers();
+      scheduleSave();
+    } else if (act === 'prob') {
+      const pct = Math.max(0, Math.min(100, Number(target.value) || 0));
+      cfg.prob = +(pct / 100).toFixed(2);
+      const tv = el('triggers').querySelector(`[data-tv="prob-${slot}"]`);
+      if (tv) tv.textContent = `${pct}%`;
+      scheduleSave();
+    } else if (act === 'everyN') {
+      cfg.everyN = Math.max(1, Math.min(50, Math.round(Number(target.value) || 1)));
+      scheduleSave();
+    } else if (act === 'cd') {
+      cfg.cd = Math.max(0, Math.min(120, Number(target.value) || 0));
+      scheduleSave();
+    } else if (act === 'tail') {
+      cfg.tail = target.value;
       scheduleSave();
     }
+  };
+  el('triggers').addEventListener('input', onTriggerEdit);
+  el('triggers').addEventListener('change', onTriggerEdit);
+  el('triggers').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tact="resetDefaults"]');
+    if (!btn) return;
+    data.triggers = normalizeTriggers(DEFAULT_TRIGGERS);
+    renderTriggers();
+    scheduleSave();
+    showToast('已恢复推荐的触发概率、冷却与尾音变调配置');
   });
 
   el('playAll').addEventListener('click', async () => {
     const c = charById(curChar);
     if (!c) return;
+    setVoiceView('lines');
     heroVoice.unlockAudio(audioHost?.ctx || null);
     stopVoicePlayback(true);
     const myBatch = ++batchSeq;
@@ -731,7 +889,8 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
       if (disposed || myBatch !== batchSeq) break;
       const row = el('lines').querySelector(`.sf-st-line[data-lid="${l.id}"]`);
       if (row) row.classList.add('is-playing');
-      await speakText(l.text, c, null, true);
+      const tailKind = heroVoice.resolveTail(l, l.slot);
+      await speakText(l.text, c, null, true, tailKind);
       if (row) row.classList.remove('is-playing');
     }
   });
@@ -747,8 +906,9 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
 
   el('btnPreview').addEventListener('click', () => {
     const c = charById(curChar);
-    if (c) speakText(el('previewText').value, c);
+    if (c) speakText(el('previewText').value, c, null, false, el('previewTail').value || 'none');
   });
+  el('previewTail').addEventListener('change', () => schedulePreview());
 
   const onVoiceParamChange = () => {
     const c = charById(curChar);
@@ -826,6 +986,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     data.lines[id] = linesOf(c.id).map((l, idx) => ({
       id: `${id}_${idx}`,
       ...(l.slot ? { slot: l.slot } : {}),
+      ...(l.tail ? { tail: l.tail } : {}),
       text: l.text,
     }));
     curChar = id;
@@ -868,9 +1029,15 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     const files = [];
     for (let i = 0; i < list.length; i++) {
       setStatus(`导出 ${c.name} ${i + 1}/${list.length}`);
-      const rendered = await heroVoice.synthesizePcm(list[i].text, c, (a, b) => {
-        setStatus(`导出 ${c.name} ${i + 1}/${list.length} · ${a}/${b} 字`);
-      });
+      const tailKind = heroVoice.resolveTail(list[i], list[i].slot);
+      const rendered = await heroVoice.synthesizePcm(
+        list[i].text,
+        c,
+        (a, b) => {
+          setStatus(`导出 ${c.name} ${i + 1}/${list.length} · ${a}/${b} 字`);
+        },
+        tailKind,
+      );
       const wav = heroVoice.encodeWav(rendered.pcm, rendered.sr);
       const stem =
         String(i + 1).padStart(3, '0') +
@@ -923,178 +1090,15 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     setStatus('就绪');
   });
 
-  // ---- BGM 音频试验台 ----
-  function stopBgm() {
-    if (bgmAudio) {
-      try {
-        bgmAudio.pause();
-      } catch {}
-    }
-  }
-
-  function ensureBgmAudio() {
-    if (bgmAudio) return bgmAudio;
-    const au = new Audio();
-    au.crossOrigin = 'anonymous';
-    au.loop = true;
-    const ctx = heroVoice.unlockAudio(audioHost?.ctx || null);
-    if (ctx) {
-      try {
-        bgmSourceNode = ctx.createMediaElementSource(au);
-        bgmFilterNode = ctx.createBiquadFilter();
-        bgmFilterNode.type = 'lowpass';
-        bgmFilterNode.frequency.value = Number(el('labLp').value) || 20000;
-        bgmGainNode = ctx.createGain();
-        bgmGainNode.gain.value = Number(el('labVol').value) || 0.75;
-        bgmSourceNode.connect(bgmFilterNode);
-        bgmFilterNode.connect(bgmGainNode);
-        bgmGainNode.connect(ctx.destination);
-      } catch {
-        au.volume = Number(el('labVol').value) || 0.75;
-      }
-    } else {
-      au.volume = Number(el('labVol').value) || 0.75;
-    }
-    au.addEventListener('timeupdate', () => {
-      if (!au.duration || !Number.isFinite(au.duration)) return;
-      el('labSeek').value = String((au.currentTime / au.duration) * 100);
-      el('labTime').textContent = `${fmtSec(au.currentTime)} / ${fmtSec(au.duration)}`;
-    });
-    bgmAudio = au;
-    return au;
-  }
-
-  function getFilteredTracks() {
-    const q = (el('labQuery').value || '').trim().toLowerCase();
-    return bgmTracks.filter((tr) => {
-      if (bgmFilterTag !== 'all') {
-        const tags = bgmMarks[tr.file] || [];
-        if (!tags.includes(bgmFilterTag)) return false;
-      }
-      if (q && !tr.title.toLowerCase().includes(q) && !tr.file.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }
-
-  function renderBgmList() {
-    const list = getFilteredTracks();
-    el('labTracks').innerHTML = list.length
-      ? list
-          .map(
-            (tr) => `<div class="sf-st-track${tr.file === bgmCurFile ? ' is-on' : ''}" data-file="${escHtml(tr.file)}">
-              <span class="tn">${escHtml(tr.title)}</span>
-              <span class="td">${fmtSec(tr.duration)}</span>
-            </div>`,
-          )
-          .join('')
-      : '<div style="padding:14px;color:#7a6fa3;font-size:12px">没有匹配的曲目</div>';
-  }
-
-  async function playBgmTrack(file) {
-    const tr = bgmTracks.find((x) => x.file === file);
-    if (!tr) return;
-    bgmCurFile = tr.file;
-    renderBgmList();
-    el('labTitle').textContent = tr.title;
-    el('labSub').textContent = `${tr.file} · 标签：${(bgmMarks[tr.file] || ['olo']).join(' / ')}`;
-    const ctx = heroVoice.unlockAudio(audioHost?.ctx || null);
-    if (ctx && ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
-    const au = ensureBgmAudio();
-    au.src = `/audio?f=${encodeURIComponent(tr.file)}`;
-    try {
-      await au.play();
-      setStatus(`正在试听：${tr.title}`);
-    } catch (e) {
-      showToast('BGM 播放失败：' + (e?.message || e), true);
-    }
-  }
-
-  async function ensureBgmLoaded() {
-    if (bgmLoaded) return;
-    bgmLoaded = true;
-    try {
-      const res = await fetch('/api/tracks', { cache: 'no-store' });
-      const j = await res.json();
-      bgmTracks = Array.isArray(j.tracks) ? j.tracks : [];
-      bgmMarks = j.marks || {};
-      const tagSet = new Set(['all']);
-      for (const f of Object.keys(bgmMarks)) {
-        for (const t of bgmMarks[f] || []) tagSet.add(t);
-      }
-      el('labTags').innerHTML = [...tagSet]
-        .map(
-          (t) =>
-            `<button type="button" class="sf-st-tag${t === bgmFilterTag ? ' is-on' : ''}" data-tag="${escHtml(t)}">${t === 'all' ? '全部' : escHtml(t)}</button>`,
-        )
-        .join('');
-      renderBgmList();
-    } catch {
-      el('labTracks').innerHTML = '<div style="padding:14px;color:#ff9dad;font-size:12px">曲库读取失败</div>';
-    }
-  }
-
-  el('labQuery').addEventListener('input', renderBgmList);
-  el('labTags').addEventListener('click', (e) => {
-    const b = e.target.closest('.sf-st-tag');
-    if (!b) return;
-    bgmFilterTag = b.dataset.tag;
-    el('labTags').querySelectorAll('.sf-st-tag').forEach((x) => x.classList.toggle('is-on', x === b));
-    renderBgmList();
-  });
-  el('labTracks').addEventListener('click', (e) => {
-    const row = e.target.closest('.sf-st-track');
-    if (row) playBgmTrack(row.dataset.file);
-  });
-  el('labPlay').addEventListener('click', () => {
-    if (!bgmCurFile && bgmTracks[0]) {
-      playBgmTrack(bgmTracks[0].file);
-      return;
-    }
-    const au = ensureBgmAudio();
-    if (au.paused) au.play().catch(() => {});
-    else au.pause();
-  });
-  const stepBgm = (dir) => {
-    const list = getFilteredTracks();
-    if (!list.length) return;
-    const idx = list.findIndex((x) => x.file === bgmCurFile);
-    const next = list[(idx + dir + list.length) % list.length];
-    if (next) playBgmTrack(next.file);
-  };
-  el('labPrev').addEventListener('click', () => stepBgm(-1));
-  el('labNext').addEventListener('click', () => stepBgm(1));
-  el('labSeek').addEventListener('input', () => {
-    if (bgmAudio && Number.isFinite(bgmAudio.duration) && bgmAudio.duration > 0) {
-      bgmAudio.currentTime = (Number(el('labSeek').value) / 100) * bgmAudio.duration;
-    }
-  });
-  el('labVol').addEventListener('input', () => {
-    const v = Number(el('labVol').value);
-    el('labVolV').textContent = `${Math.round(v * 100)}%`;
-    if (bgmGainNode) bgmGainNode.gain.value = v;
-    else if (bgmAudio) bgmAudio.volume = v;
-  });
-  const setLabLp = (hz) => {
-    el('labLp').value = String(hz);
-    el('labLpV').textContent = hz >= 18000 ? '全频' : `${hz}Hz`;
-    if (bgmFilterNode) bgmFilterNode.frequency.value = hz;
-  };
-  el('labLp').addEventListener('input', () => setLabLp(Number(el('labLp').value)));
-  el('labMoodNormal').addEventListener('click', () => setLabLp(20000));
-  el('labMoodLowHp').addEventListener('click', () => setLabLp(700));
-  el('labMoodDead').addEventListener('click', () => setLabLp(480));
-
   // ---- Tab 切换与关闭 ----
   const setTab = (tab) => {
     const next = tab === 'lab' ? 'lab' : 'voice';
     curTab = next;
     if (next === 'lab') {
       stopVoicePlayback();
-      ensureBgmLoaded();
+      labCtl.ensureLoaded();
     } else {
-      stopBgm();
+      labCtl.pause();
     }
     backdrop.querySelectorAll('.sf-studio-tab').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === next));
     backdrop.querySelectorAll('.sf-st-pane').forEach((p) => p.classList.toggle('is-on', p.dataset.pane === next));
@@ -1113,7 +1117,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
     clearTimeout(toastTimer);
     clearTimeout(delArmTimer);
     stopVoicePlayback();
-    stopBgm();
+    labCtl.dispose();
     window.removeEventListener('keydown', onKey, true);
     backdrop.remove();
     heroVoice.setMuted(false);
@@ -1128,7 +1132,9 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
       close();
       return;
     }
-    // 阻止输入框按键泄漏给游戏快捷键
+    if (curTab === 'lab' && labCtl.handleKey(e)) {
+      return;
+    }
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
       e.stopPropagation();
@@ -1140,7 +1146,7 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
 
   setTab(initialTab);
 
-  // 立即拉取最新角色与台词数据并后台预热音库
+  // 拉取最新角色、台词与触发规则并预热音库
   (async () => {
     try {
       const res = await fetch('/api/voice', { cache: 'no-store' });
@@ -1157,7 +1163,9 @@ export function openAudioStudio(initialTab = 'voice', audioHost = null) {
             fxAmt: c.fxAmt ?? 0.8,
           })),
           lines: loaded.lines && typeof loaded.lines === 'object' ? loaded.lines : {},
+          triggers: normalizeTriggers(loaded.triggers || heroVoice.getTriggers()),
         };
+        heroVoice.syncData(data);
       }
       if (!data.characters.length) {
         data.characters.push({

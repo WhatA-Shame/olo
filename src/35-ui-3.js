@@ -19,6 +19,9 @@ import { KART_SPECS, kartSpec } from './47-kart.js';
 import { openCodex } from './48-codex.js';
 import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
 import { openAudioStudio } from './54-hero-voice.js';
+import { createCustomLobbyScreen, createDefaultCustomConfig, createDraftBpScreen } from './57-custom-mode.js';
+import { createMultiplayerScreen } from './58-multiplayer.js';
+import { createMapEditorScreen } from './59-map-editor.js';
 
 const I2 = { passive: "被动", s1: "一技能", s2: "二技能", ult: "大招" },
   MH = { s1: "Q", s2: "E", ult: "R" },
@@ -1154,22 +1157,34 @@ function BH(n) {
       e,
       t,
       z("div", "sf-logo__sub", z("i"), z("b", null, "OUTRAGEOUS LOSERS ONLINE"), z("i")),
-      z("p", "sf-logo__tag", "各路神人集结 · 5v5 整活大乱斗"),
+      z("p", "sf-logo__tag", "5v5 即时竞技对战"),
     ),
     i = po({
-      label: "开始对战",
+      label: "普通模式",
       variant: "primary",
       size: "lg",
       pulse: !0,
       sound: "confirm",
       onClick: () => n.onStart(),
     }),
+    customBtn = po({
+      label: "自定义模式",
+      size: "lg",
+      sound: "confirm",
+      onClick: () => n.onCustom && n.onCustom(),
+    }),
+    mpBtn = po({
+      label: "联机房间",
+      size: "lg",
+      sound: "confirm",
+      onClick: () => n.onMp && n.onMp(),
+    }),
     a = z(
       "button",
       "sf-home__guide",
       z("i", "sf-home__guide-box", _e(Vt("check"))),
       z("span", null, "新手引导"),
-      z("small", null, "(第一次玩建议打开)"),
+      z("small", null, "(推荐首次开启)"),
     );
   ((a.type = "button"), a.setAttribute("role", "checkbox"));
   const o = () => a.setAttribute("aria-checked", Xc(n.host.getSettings(), "tutorial") ? "true" : "false");
@@ -1186,6 +1201,11 @@ function BH(n) {
       label: "配音 / BGM",
       icon: Vt("music"),
       onClick: () => openAudioStudio("voice", n.host.audio),
+    }),
+    mapEdBtn = po({
+      label: "地图编辑器",
+      icon: Vt("settings"),
+      onClick: () => n.onMapEditor && n.onMapEditor(),
     }),
     r = po({ label: "操作说明", icon: Vt("keyboard"), onClick: () => zH(n.root) }),
     l = po({
@@ -1208,15 +1228,15 @@ function BH(n) {
       "div",
       "sf-screen sf-home",
       z("div", "sf-home__logo", s),
-      z("nav", "sf-home__menu", z("div", "sf-home__start", i, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, studioBtn), z("div", "sf-home__row", r, l)), mobBar),
+      z("nav", "sf-home__menu", z("div", "sf-home__start", i, mpBtn, customBtn, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, mapEdBtn), z("div", "sf-home__row", studioBtn, r), z("div", "sf-home__row", l)), mobBar),
       z(
         "p",
         "sf-home__foot",
-        z("span", null, "1 名玩家 + 9 名 AI"),
+        z("span", null, "普通模式随机蓝红分边"),
         z("i"),
-        z("span", null, "支持手机横屏触控与 PWA 安装"),
+        z("span", null, "支持多人联机 · 观战 · 断线重连"),
         z("i"),
-        z("span", null, "v0.1"),
+        z("span", null, "v0.2"),
       ),
     );
   let f = !1;
@@ -1269,6 +1289,7 @@ function $H(n, t, e = {}) {
         o = qx(i, t.audio);
       n.appendChild(i);
       let r = HH(),
+        customState = createDefaultCustomConfig(),
         l = null,
         c = !1,
         f = !1,
@@ -1298,7 +1319,7 @@ function $H(n, t, e = {}) {
           i.appendChild(v.el);
         },
         p = () => {
-          c || x(BH({ host: t, root: i, onStart: g }));
+          c || x(BH({ host: t, root: i, onStart: g, onCustom: openCustom, onMp: openMp, onMapEditor: openMapEditor }));
         },
         g = () => {
           c ||
@@ -1311,15 +1332,91 @@ function $H(n, t, e = {}) {
                 onChange: (v) => {
                   ((r = v), I4(v));
                 },
-                onConfirm: y,
+                onConfirm: (v) => y({ ...v, mode: "normal" }),
+              }),
+            );
+        },
+        openCustom = () => {
+          c ||
+            x(
+              createCustomLobbyScreen({
+                host: t,
+                root: i,
+                initial: customState,
+                onBack: p,
+                onChange: (next) => {
+                  customState = next;
+                },
+                onConfirm: (next) => {
+                  customState = next;
+                  if (next.bpEnabled) openBp(next);
+                  else launchCustom(next);
+                },
+              }),
+            );
+        },
+        openBp = (bpCfg) => {
+          c ||
+            x(
+              createDraftBpScreen({
+                host: t,
+                root: i,
+                config: bpCfg,
+                onBack: openCustom,
+                onConfirm: (finalCfg) => {
+                  customState = finalCfg;
+                  launchCustom(finalCfg);
+                },
+              }),
+            );
+        },
+        launchCustom = (finalCfg) => {
+          const playerSlot =
+            finalCfg.blueSlots.find((sl) => sl.isPlayer) || finalCfg.redSlots.find((sl) => sl.isPlayer) || null;
+          const firstSlot = playerSlot || finalCfg.blueSlots[0] || finalCfg.redSlots[0] || null;
+          y({
+            mode: "custom",
+            heroId: firstSlot?.heroId || "chijin",
+            skin: playerSlot?.skin ?? null,
+            difficulty: finalCfg.globalDiff || "normal",
+            custom: {
+              ...finalCfg,
+              difficulty: finalCfg.globalDiff || "normal",
+            },
+          });
+        },
+        openMp = () => {
+          c ||
+            x(
+              createMultiplayerScreen({
+                host: t,
+                root: i,
+                onBack: p,
+                onLaunchMatch: (cfg) => y(cfg),
+              }),
+            );
+        },
+        openMapEditor = () => {
+          c ||
+            x(
+              createMapEditorScreen({
+                host: t,
+                root: i,
+                onBack: p,
+                onPlayTest: (mapData) =>
+                  y({
+                    ...r,
+                    mode: "normal",
+                    mapId: mapData.id,
+                    mapData,
+                  }),
               }),
             );
         },
         y = (v) => {
           c ||
             ((c = !0),
-            (r = v),
-            I4(v),
+            v.mode !== "custom" && v.mode !== "mp" && ((r = v), I4(v)),
             zi(),
             l?.freeze(),
             (i.style.transition = "opacity 0.35s linear"),
@@ -1329,37 +1426,38 @@ function $H(n, t, e = {}) {
               (u(), s(v));
             }, 360)));
         };
-      (t.audio.setMusic("menu"), e.start === "select" ? g() : p());
+      (t.audio.setMusic("menu"),
+        e.start === "select" ? g() : e.start === "custom" ? openCustom() : e.start === "mp" ? openMp() : p());
     })
   );
 }
 
 const GH = [
-    "摧毁敌方水晶才算胜利——别只顾着击杀，记得带兵线推塔。",
-    "防御塔会优先攻击小兵：等己方兵线进塔，再去攻击塔下的敌人。",
-    "每条路要按 一塔 → 二塔 → 高地塔 的顺序拆，前面的没破，后面的塔和水晶打不动。",
-    "补到最后一击可获得全额金币，只是站在附近只能拿到三成多。",
-    "草丛可以隐藏身形，但在草里出手会暴露 1.5 秒。",
-    "金币够了会自动购买推荐装备；想自己挑，随时打开商店。",
-    "打掉蓝buff：技能冷却更短、回蓝更快；打掉红buff：普攻附带灼烧和减速。",
-    "河道巨龙给全队金币和经验；星陨巨灵让全队变强、小兵也更猛。别一个人去打，等队友一起。",
-    "残血别硬撑：回城要原地站 5 秒才能回到泉水，移动、攻击或受伤都会打断。",
-    "被防御塔连续命中，伤害会越打越高——及时退出攻击范围。",
-    "连杀会抬高你的赏金，被终结时对手将获得额外金币。",
-    "巨锹神最扛打：让他先侧锹开道顶人，其他人跟上输出。",
-    "牛伟放完技能后的下一下普攻会回血，换血别光放技能。",
-    "天冬宝的技能打中同一个人三次会触发药性眩晕，被连中两下就该躲了。",
-    "转转光标站着不动持续点击会越射越快，优先打断它。",
-    "心狠手辣喵专挑残血下手：血量低于四成时离他远一点。",
+    "摧毁敌方水晶即可获胜，推进兵线与防御塔是关键。",
+    "防御塔优先攻击小兵，待己方兵线入塔后再攻击塔下目标。",
+    "防御塔需按 一塔 → 二塔 → 高地塔 依次摧毁，前置建筑未破时后续目标处于无敌状态。",
+    "击杀小兵最后一击可获得全额金币，未补刀仅获得部分经验与金币。",
+    "草丛可隐匿身形，在草丛内发起攻击或施法将暴露视野 1.5 秒。",
+    "自动出装开启时金币充足将自动购入推荐装备，也可在商店手动调整。",
+    "蓝增益提供冷却缩减与回蓝加速；红增益使普攻附带灼烧与减速。",
+    "河道巨龙提供全队金币与经验；星陨巨灵强化全队属性与兵线，建议集结队友争夺。",
+    "回城需原地引导 5 秒，移动、攻击、施法或受到伤害均会打断。",
+    "防御塔对同一英雄的连续攻击会递增伤害，请注意及时脱离射程。",
+    "连续击杀会提升自身赏金，被终结时对手将获得额外金币奖励。",
+    "巨锹神承伤能力突出，适合先手开团控制并由队友跟进输出。",
+    "牛伟施放技能后的下一次强化普攻可回复生命，对拼时注意衔接普攻。",
+    "天冬宝的技能对同一目标累计命中 3 次将触发眩晕，注意规避叠加。",
+    "转转光标持续站立攻击会不断提升攻速，团战中建议优先限制。",
+    "心狠手辣喵对低生命值目标具高额斩杀威胁，血量低于 40% 时需保持距离。",
   ],
   VH = {
     kbm: [
-      "按住 Q / E / R 能看到技能范围，松开施放；按住时点鼠标右键或按 Esc 取消。",
-      "鼠标右键点地面移动、点敌人攻击；按空格会自动打最合适的目标。",
+      "按住 Q / E / R 可预览技能范围，松开施放；右键或 Esc 取消施法。",
+      "右键地面移动、右键敌人攻击；按空格键自动攻击范围内最优目标。",
     ],
     touch: [
-      "轻点技能键会自动瞄准；按住拖动可以自己瞄准，拖到「取消」圈里松手就不放。",
-      "原地按住技能键不动，可以看这个技能的说明。",
+      "轻点技能键自动瞄准；按住拖动可手动选向，移至取消区松手即可中断。",
+      "长按技能键原地不动可查看技能详情。",
     ],
   };
 

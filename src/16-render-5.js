@@ -207,36 +207,70 @@ float hash(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
+vec2 sfxFoldUv(vec2 uv) {
+  return abs(fract(uv * 0.5 + 0.5) * 2.0 - 1.0);
+}
+vec3 sfxHueShift(vec3 col, float ang) {
+  const vec3 k = vec3(0.577350269);
+  float c = cos(ang);
+  return col * c + cross(k, col) * sin(ang) + k * dot(k, col) * (1.0 - c);
+}
 void main() {
-  // 迷幻扭曲：采样前先把 uv 拧一遍。放在色调映射**之前**，所以亮度和后面
-  // 所有调色仍然一致，不会因为重采样一次就整体变亮。
+  // 迷幻扭曲：uSfxWarp = stacks / 15.0（15 层 = 1.0，30 层满层 = 2.0 逆天中毒状态）
   vec2 suv = vUv;
   float ca = 0.0;
+  float caY = 0.0;
+  float over = clamp(uSfxWarp - 1.0, 0.0, 1.0);
+  float over2 = over * over;
   if (uSfxWarp > 0.002) {
     vec2 p = vUv - 0.5;
     float r = length(p);
-    float amp = uSfxWarp * 0.062;
-    // 呼吸式胀缩（约 0.38Hz）+ 沿半径外推的同心波纹
-    float breathe = sin(uSfxTime * 2.4);
-    float ripple = sin(r * 15.0 - uSfxTime * 6.2);
-    suv = 0.5 + p * (1.0 + amp * (breathe * 0.55 + ripple * 0.4));
-    // 慢速流体扭动：让画面"流动"，而不是单纯一胀一缩
+    // 15~30 层追加漩涡拧转，整块画面像融化进万花筒漩涡里
+    if (over > 0.001) {
+      float swirl = over * (0.28 + r * 1.15) * sin(uSfxTime * 1.45 + r * 4.8)
+        + over2 * 0.55 * cos(uSfxTime * 2.3 - r * 7.2);
+      float cs = cos(swirl), sn = sin(swirl);
+      p = mat2(cs, -sn, sn, cs) * p;
+    }
+    float amp = uSfxWarp * 0.062 + over2 * 0.055;
+    // 呼吸式胀缩 + 沿半径外推的同心波纹
+    float breathe = sin(uSfxTime * (2.4 + over * 1.5));
+    float ripple = sin(r * (15.0 + over * 11.0) - uSfxTime * (6.2 + over * 4.5));
+    suv = 0.5 + p * (1.0 + amp * (breathe * 0.55 + ripple * 0.45));
+    // 慢速流体扭动 + 高层高频融化波纹
     suv.x += sin(suv.y * 7.5 + uSfxTime * 2.3) * amp * 0.55;
     suv.y += cos(suv.x * 6.5 - uSfxTime * 1.9) * amp * 0.55;
-    // 色散：越靠画面边缘错得越开，中心还能看清
-    ca = uSfxWarp * 0.016 * (0.35 + r * 1.7);
+    if (over > 0.001) {
+      suv.x += sin(suv.y * 19.0 - uSfxTime * 5.8) * over * 0.036;
+      suv.y += cos(suv.x * 17.0 + uSfxTime * 5.2) * over * 0.036;
+      suv = sfxFoldUv(suv);
+    }
+    // 色散：15 层内边缘轻微错色，15~30 层红绿蓝彻底劈叉飞出重影
+    ca = uSfxWarp * 0.016 * (0.35 + r * 1.7) + over * 0.028 * (0.45 + r * 1.2);
+    caY = over * 0.022 * sin(uSfxTime * 3.1 + r * 6.0);
   }
   vec3 c;
   if (ca > 0.0002) {
+    vec2 uvR = over > 0.001 ? sfxFoldUv(suv + vec2(ca, caY)) : suv + vec2(ca, 0.0);
+    vec2 uvB = over > 0.001 ? sfxFoldUv(suv - vec2(ca, caY)) : suv - vec2(ca, 0.0);
     c = vec3(
-      texture2D(tDiffuse, suv + vec2(ca, 0.0)).r,
+      texture2D(tDiffuse, uvR).r,
       texture2D(tDiffuse, suv).g,
-      texture2D(tDiffuse, suv - vec2(ca, 0.0)).b
+      texture2D(tDiffuse, uvB).b
     );
+    // 15~30 层双重/三重漂移幻影：画面分裂成互相错开的迷幻重影，30 层彻底看不清真身
+    if (over > 0.001) {
+      float gOff = 0.025 + over * 0.075;
+      vec2 d1 = vec2(cos(uSfxTime * 2.1), sin(uSfxTime * 1.7)) * gOff;
+      vec2 d2 = vec2(cos(-uSfxTime * 2.7 + 2.1), sin(-uSfxTime * 2.3 + 0.9)) * (gOff * 1.35);
+      vec3 g1 = texture2D(tDiffuse, sfxFoldUv(suv + d1)).gbr;
+      vec3 g2 = texture2D(tDiffuse, sfxFoldUv(suv + d2)).brg;
+      c = mix(c, (c + g1 * 0.95 + g2 * 0.85) * 0.42, over * 0.82);
+    }
   } else {
     c = texture2D(tDiffuse, suv).rgb;
   }
-  c += texture2D(tBloom, suv).rgb * uBloom;
+  c += texture2D(tBloom, suv).rgb * (uBloom * (1.0 + over * 1.4));
   c = CustomToneMapping(c);
   #ifdef GRADE
   // 对比：幂函数式，围绕支点(线性值)拉开；纯黑不动，暗部不会被整体减掉一截
@@ -260,12 +294,21 @@ void main() {
   float g = dot(max(c, 0.0), vec3(0.2126, 0.7152, 0.0722));
   c = mix(c, vec3(g) * vec3(0.92, 0.97, 1.08), uDesaturate);
   c *= 1.0 - uDim;
-  // 迷幻色偏：紫 ↔ 青绿之间慢慢摆。只在扭曲生效时出现，
-  // 和上面的 uv 拧动共用同一个强度，所以滤镜退场时两者一起消失。
+  // 迷幻色偏：15 层内紫 ↔ 青绿柔和摆动；15~30 层彩虹霓虹全色相狂转 + 局部负片闪烁
   if (uSfxWarp > 0.002) {
     float ph = sin(uSfxTime * 1.7) * 0.5 + 0.5;
     vec3 tint = mix(vec3(1.10, 0.90, 1.18), vec3(0.88, 1.12, 0.98), ph);
-    c *= mix(vec3(1.0), tint, uSfxWarp * 0.9);
+    c *= mix(vec3(1.0), tint, min(1.0, uSfxWarp) * 0.9);
+    if (over > 0.001) {
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // 过饱和酸液霓虹 + 随半径流动的彩虹色相旋转
+      c = max(mix(vec3(lum), c, 1.0 + over * 1.45), 0.0);
+      float hAng = uSfxTime * 2.8 + length(vUv - 0.5) * 5.2;
+      c = mix(c, clamp(sfxHueShift(c, hAng), 0.0, 1.2), over * 0.88);
+      // 22~30 层触发波纹式反色负片脉冲，满层直接“逆天中毒”
+      float invWave = smoothstep(0.15, 0.9, sin(uSfxTime * 3.4 - length(vUv - 0.5) * 9.0) * 0.5 + 0.5);
+      c = mix(c, abs(1.0 - c), over2 * invWave * 0.42);
+    }
   }
   gl_FragColor = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0));
   // 抖动：消除大面积渐变(雾/暗角/云海)的色带
@@ -1113,11 +1156,19 @@ function qM(n, t, e) {
     s.scene.add(a.terrain, a.units, a.fx));
   const o = (L) => {
       const B = L.heroes;
+      if (L.spectator) {
+        if (L.spectateUnitId >= 0) {
+          for (let G = 0; G < B.length; G++) if (B[G].id === L.spectateUnitId) return B[G];
+        }
+        return null;
+      }
       for (let G = 0; G < B.length; G++) if (B[G].id === L.playerId) return B[G];
       return null;
     },
-    r = (L) => o(L)?.team ?? 0,
-    l = { state: t, alpha: 1, dt: 0, time: 0, frame: 0, playerTeam: r(t) },
+    r = (L) => (L.spectator ? (L.spectateTeam === 1 ? 1 : 0) : (o(L)?.team ?? 0)),
+    fv = (L) => !!(L.spectator && (L.spectateTeam ?? 2) === 2),
+    flipInit = !t.spectator && r(t) === 1,
+    l = ((globalThis.__sfFlipTeams = flipInit), { state: t, alpha: 1, dt: 0, time: 0, frame: 0, playerTeam: r(t), fullVision: fv(t), flipTeams: flipInit }),
     c = new Map();
   let f = -1;
   const d = (L) => {
@@ -1132,11 +1183,11 @@ function qM(n, t, e) {
       getPosition(L, B) {
         const G = d(L);
         if (!G) return !1;
-        const q = l.alpha;
-        return (
-          B.set(G.prevPos.x + (G.pos.x - G.prevPos.x) * q, 0, G.prevPos.y + (G.pos.y - G.prevPos.y) * q),
-          !0
-        );
+        const q = l.alpha,
+          gx = G.prevPos.x + (G.pos.x - G.prevPos.x) * q,
+          gz = G.prevPos.y + (G.pos.y - G.prevPos.y) * q,
+          gy = Math.max(0, m.terrain ? m.terrain.heightAt(gx, gz) : 0) + (G.jumpZ || 0);
+        return (B.set(gx, gy, gz), !0);
       },
       getHeight(L) {
         const B = d(L);
@@ -1194,7 +1245,7 @@ function qM(n, t, e) {
     G &&
       s.rig.setFollow(G.prevPos.x + (G.pos.x - G.prevPos.x) * B, G.prevPos.y + (G.pos.y - G.prevPos.y) * B);
   };
-  (y(t, 1), s.rig.update(0));
+  (t.spectator ? (s.rig.setFollow(0, 0), s.rig.setCameraLocked(!1)) : y(t, 1), s.rig.update(0));
   const v = { x: 0, y: 0, visible: !1 },
     _ = { x: 0, y: 0, visible: !1 },
     k = new dt(),
@@ -1205,7 +1256,7 @@ function qM(n, t, e) {
         if (
           !ct.alive ||
           ct.id === G.playerId ||
-          (ct.team !== l.playerTeam && !ct.visible[l.playerTeam]) ||
+          (!l.fullVision && ct.team !== l.playerTeam && !ct.visible[l.playerTeam]) ||
           !m.unitQuery.getPosition(ct.id, k)
         )
           continue;
@@ -1243,8 +1294,16 @@ function qM(n, t, e) {
       G.setReach(null);
       return;
     }
-    const et = q.prevPos.x + (q.pos.x - q.prevPos.x) * B,
+    let et = q.prevPos.x + (q.pos.x - q.prevPos.x) * B,
       ct = q.prevPos.y + (q.pos.y - q.prevPos.y) * B;
+    if (b.originSeg != null && q.tdSegs && q.tdSegs[b.originSeg]) {
+      const sg = q.tdSegs[b.originSeg];
+      et = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * B;
+      ct = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * B;
+    } else if (b.origin) {
+      et = b.origin.x;
+      ct = b.origin.y;
+    }
     let rt, mt, nt;
     if (b.kind === "position") {
       ((rt = b.pos.x - et), (mt = b.pos.y - ct));
@@ -1261,7 +1320,7 @@ function qM(n, t, e) {
       if (B && B.alive) {
         const q = T ? 11.5 : 9.5;
         for (const et of L.units) {
-          if (et.kind !== "monster" || !et.alive || et.radius < 1.8 || !et.visible[l.playerTeam]) continue;
+          if (et.kind !== "monster" || !et.alive || et.radius < 1.8 || (!l.fullVision && !et.visible[l.playerTeam])) continue;
           const ct = et.pos.y - B.pos.y;
           ct < 3 && Math.hypot(et.pos.x - B.pos.x, ct) < q && (G = Math.max(G, et.radius >= 2.3 ? 1.5 : 1));
         }
@@ -1364,17 +1423,18 @@ function qM(n, t, e) {
     P = (L, B, G, q) => {
       if (S || g) return;
       const et = Math.min(Math.max(G, 0), 0.1);
-      (q && !p && ((l.state = L), (l.alpha = B), (l.playerTeam = r(L)), y(L, B), A()),
+      (q && !p && ((l.state = L), (l.alpha = B), (l.playerTeam = r(L)), (l.fullVision = fv(L)), y(L, B), A()),
         (l.state = L),
         (l.alpha = B),
         (l.dt = et),
         (l.time = s.time + et),
         (l.frame = s.frame + 1),
         (l.playerTeam = r(L)),
+        (l.fullVision = fv(L)),
         y(L, B),
         w(L, B),
         E(L),
-        s.fow.update(L, l.playerTeam, et),
+        s.fow.update(L, l.playerTeam, et, l.fullVision),
         s.updateCamera(et));
       for (const ct of u) ct.update(l);
       s.render(et, q);
@@ -1393,6 +1453,8 @@ function qM(n, t, e) {
         if (!S) {
           for (const L of u) L.reset?.();
           s.fow.reset();
+          s.rig.setEdgePan(0, 0);
+          s.rig.setHoldCenter(!1);
           s.rig.snap();
         }
       },
@@ -1421,6 +1483,31 @@ function qM(n, t, e) {
       },
       setCameraPeek(L) {
         L ? s.rig.setPeek(L.x, L.y) : s.rig.setPeek(null);
+      },
+      setCameraLocked(L) {
+        s.rig.setCameraLocked(L);
+      },
+      isCameraLocked() {
+        return s.rig.isCameraLocked();
+      },
+      setCameraHoldCenter(L) {
+        s.rig.setHoldCenter(L);
+      },
+      setCameraEdgePan(L, B) {
+        s.rig.setEdgePan(L, B);
+      },
+      setCameraZoom(L) {
+        s.rig.setUserZoom(L);
+      },
+      adjustCameraZoom(L) {
+        s.rig.adjustUserZoom(L);
+        return s.rig.getUserZoom();
+      },
+      getCameraZoom() {
+        return s.rig.getUserZoom();
+      },
+      moveFreeCamera(L) {
+        L && s.rig.moveFreeCamera(L.x, L.y);
       },
       getStats() {
         return s.getStats();

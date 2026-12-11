@@ -20,6 +20,7 @@ import { $I, Lt, W, Xt, ws } from './17-three-8.js';
 import { $n, AP, MP, PP } from './18-core.js';
 import { FP, HP, bD, vD, yD, zP } from './19-core-2.js';
 import { $D, Jr, QD, l8, rz } from './20-core-3.js';
+import { heroVoice } from './54-hero-voice.js';
 
 function cz(n) {
   const t = new l8(n),
@@ -52,20 +53,33 @@ function cz(n) {
       ((d = Math.abs(_ - d) <= k ? _ : d + Math.sign(_ - d) * k), (n.grade.desaturate = d));
     },
     u = (y) => {
-      ((o.state = y), (o.playerId = y.playerId));
+      ((o.state = y), (o.playerId = y.playerId), (o.fullVision = !!(y.spectator && (y.spectateTeam ?? 2) === 2)));
       let v = 0;
-      for (const _ of y.heroes) _.id === y.playerId && (v = _.team);
+      if (y.spectator) v = y.spectateTeam === 1 ? 1 : 0;
+      else for (const _ of y.heroes) _.id === y.playerId && (v = _.team);
       o.playerTeam = v;
     },
     m = (y) => {
+      if (o.fullVision) return !0;
       if (y.targetId !== void 0 && y.key.startsWith("hit_") && t.anchor(y.targetId)) {
         const v = t.a.unit;
         if (v && v.team !== o.playerTeam && v.id !== o.playerId && !v.visible[o.playerTeam])
           return !1;
       }
-      return y.team === o.playerTeam ||
-        (t.anchor(y.unitId) && t.a.visible) ||
-        (t.anchor(y.targetId) && t.a.visible) ||
+      if (y.team === o.playerTeam) return !0;
+      const hasCaster = y.unitId !== void 0 && t.anchor(y.unitId);
+      if (hasCaster) {
+        if (t.a.visible) return !0;
+        // 回城、蓄力、自身增益等贴在隐蔽施法者脚下的特效绝不从草丛边缘漏出
+        if (
+          y.targetId === void 0 &&
+          y.to == null &&
+          y.pos != null &&
+          Math.hypot(y.pos.x - t.a.x, y.pos.y - t.a.z) <= 1.6
+        )
+          return !1;
+      }
+      return (t.anchor(y.targetId) && t.a.visible) ||
         (y.pos != null && t.anchors.pointVisible(y.pos.x, y.pos.y))
         ? !0
         : y.to != null && t.anchors.pointVisible(y.to.x, y.to.y);
@@ -125,7 +139,7 @@ function cz(n) {
         case "death": {
           if (
             t.focusDist(y.pos.x, y.pos.y) > Jr ||
-            (y.team !== o.playerTeam && !t.anchors.pointVisible(y.pos.x, y.pos.y))
+            (!o.fullVision && y.team !== o.playerTeam && !t.anchors.pointVisible(y.pos.x, y.pos.y))
           )
             return;
           y.kind === "hero"
@@ -600,6 +614,7 @@ class yz {
   order = [];
   heroSlots = [];
   slotPool = [];
+  heroTops = new Map();
   constructor(t, e) {
     ((this.text = t), (this.icons = e));
   }
@@ -646,6 +661,7 @@ class yz {
       u = this.p,
       m = this.heroSlots;
     m.length = 0;
+    this.heroTops.clear();
     let x = this.avoid;
     if (!x) {
       x = this.defaults;
@@ -671,15 +687,41 @@ class yz {
     for (const p of d) {
       if (!p.alive) continue;
       const g = this.stateOf(p);
+      g.seen = l;
+      this.advance(p, g, c);
+      if (!s.get(p.id, h) || !h.visible) continue;
+      const S = h.opacity >= 0.4 ? 1 : h.opacity / 0.4;
+      if (S <= 0.02) continue;
+      const isTdHero = p.kind === "hero" && p.heroId === "thunderdragon" && p.tdSegs && p.tdSegs.length === 4;
+      if (isTdHero) {
+        // 电光独龙胸/腹/尾三节各自独立投影并绘制独立血条（从尾到胸绘制，避免近景遮挡）
+        const tdA = e.alpha ?? 1,
+          isAlly = p.team === e.playerTeam,
+          segHFrac = [1, 0.78, 0.72, 0.62];
+        for (let si = 3; si >= 1; si--) {
+          const sg = p.tdSegs[si];
+          const sb = (sg.prevBurrow ?? sg.burrow ?? 0) + ((sg.burrow || 0) - (sg.prevBurrow ?? sg.burrow ?? 0)) * tdA;
+          if (!isAlly && sb >= 0.85) continue;
+          const sx = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * tdA,
+            sz = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * tdA,
+            segY = h.y + h.height * segHFrac[si] + 0.16 - sb * 1.1;
+          if (!i(sx, segY, sz, this.foot)) continue;
+          if (this.foot.x < -70 || this.foot.x > a + 70 || this.foot.y < -30 || this.foot.y > o + 60) continue;
+          const bFade = sb > 0.1 ? (isAlly ? 1 - sb * 0.45 : Math.max(0, 1 - sb / 0.85)) : 1;
+          if (S * bFade <= 0.03) continue;
+          t.globalAlpha = S * bFade;
+          this.tdSegBar(t, p, g, Math.round(this.foot.x), Math.max(16 * r, this.foot.y), r, e, si, sb);
+        }
+      }
+      const headBurrow = isTdHero
+        ? (p.tdSegs[0].prevBurrow ?? p.tdSegs[0].burrow ?? 0) +
+          ((p.tdSegs[0].burrow || 0) - (p.tdSegs[0].prevBurrow ?? p.tdSegs[0].burrow ?? 0)) * (e.alpha ?? 1)
+        : 0;
       if (
-        ((g.seen = l),
-        this.advance(p, g, c),
-        !s.get(p.id, h) ||
-          !h.visible ||
-          !i(h.x, h.y + h.height + 0.22, h.z, u) ||
-          u.x < -70 ||
-          u.x > a + 70 ||
-          u.y > o + 60)
+        !i(h.x, h.y + h.height + 0.22 - headBurrow * 0.95, h.z, u) ||
+        u.x < -70 ||
+        u.x > a + 70 ||
+        u.y > o + 60
       )
         continue;
       const y = p.kind === "tower" || p.kind === "core",
@@ -703,9 +745,11 @@ class yz {
           if (!E) break;
         }
       }
-      const S = h.opacity >= 0.4 ? 1 : h.opacity / 0.4;
-      if (!(S <= 0.02))
-        switch (((t.globalAlpha = S), p.kind)) {
+      if (!(S <= 0.02)) {
+        const headFade = isTdHero && headBurrow > 0.1
+          ? (p.team === e.playerTeam ? 1 - headBurrow * 0.35 : Math.max(0.28, 1 - headBurrow * 0.68))
+          : 1;
+        switch (((t.globalAlpha = S * headFade), p.kind)) {
           case "hero": {
             const b =
               this.slotPool[m.length] ??
@@ -714,7 +758,7 @@ class yz {
               (b.bs = g),
               (b.x = k),
               (b.y = M),
-              (b.fade = S),
+              (b.fade = S * headFade),
               (b.self = p.id === f.playerId),
               m.push(b));
             break;
@@ -722,6 +766,43 @@ class yz {
           case "minion":
             if (p.summon) {
               const sm = p.summon;
+              if (sm.noHpBar) break;
+              if (sm.isWard) {
+                const ally = p.team === e.playerTeam,
+                  bw = 42 * r,
+                  bh = 5.5 * r,
+                  gap = Math.max(1.2, Math.round(1.6 * r)),
+                  pips = Math.max(1, Math.round(p.stats.maxHp || 3)),
+                  pipW = (bw - gap * (pips - 1)) / pips,
+                  curHp = Math.ceil(Math.max(0, p.hp)),
+                  fx = Math.round(k - bw / 2),
+                  fy0 = Math.round(M - bh),
+                  col = ally ? "#66e89e" : lr.enemy.fill;
+                t.fillStyle = s2;
+                t.fillRect(fx - 1.5, fy0 - 1.5, bw + 3, bh + 3);
+                for (let pi = 0; pi < pips; pi++) {
+                  const px0 = fx + pi * (pipW + gap);
+                  t.fillStyle = "rgba(18,24,38,0.92)";
+                  t.fillRect(px0, fy0, pipW, bh);
+                  if (pi < curHp) {
+                    t.fillStyle = col;
+                    t.fillRect(px0, fy0, pipW, bh);
+                    t.fillStyle = "rgba(255,255,255,0.32)";
+                    t.fillRect(px0, fy0, pipW, bh * 0.42);
+                  }
+                }
+                if (g.flash > 0) {
+                  t.fillStyle = `rgba(255,255,255,${Math.min(0.8, g.flash * 6)})`;
+                  t.fillRect(fx, fy0, bw, bh);
+                }
+                const frac = sm.maxLife > 0 ? Math.max(0, Math.min(1, (sm.expiresAt - f.time) / sm.maxLife)) : 0,
+                  ebH = Math.max(2, Math.round(2.2 * r));
+                t.fillStyle = "rgba(8,10,18,0.85)";
+                t.fillRect(fx - 1, Math.round(M) + 1, bw + 2, ebH + 1);
+                t.fillStyle = "#ffe580";
+                t.fillRect(fx, Math.round(M) + 1, bw * frac, ebH);
+                break;
+              }
               if (sm.skelPart) {
                 const pt = sm.skelPart,
                   ally = p.team === e.playerTeam,
@@ -729,17 +810,7 @@ class yz {
                   isLeg = pt === "leg",
                   bw = (isHead ? 64 : 46) * r,
                   bh = (isHead ? 6.5 : 5) * r,
-                  col = ally
-                    ? isHead
-                      ? "#ffe066"
-                      : pt === "body"
-                        ? "#5ce8be"
-                        : pt === "arm"
-                          ? "#ff845c"
-                          : "#66c0ff"
-                    : isHead
-                      ? "#ff8e52"
-                      : lr.enemy.fill,
+                  col = ally ? "#58d83e" : lr.enemy.fill,
                   prevA = t.globalAlpha;
                 if (isLeg) t.globalAlpha = prevA * 0.72;
                 this.simple(t, p, g, k, M, bw, bh, col, isHead);
@@ -758,7 +829,7 @@ class yz {
                 t.fillStyle = col;
                 t.fillRect(fx, Math.round(M) + 1, bw * frac, ebH);
                 const lblText = isHead ? "头分身" : pt === "body" ? "胸腔" : pt === "arm" ? "断臂" : "断腿",
-                  lblCol = ally ? (isHead ? "#fff0a8" : "#e8f4ff") : "#ffc6bc",
+                  lblCol = ally ? "#c4ff9a" : "#ffb8ad",
                   lbl = this.text.get(lblText, Math.round((isHead ? 11 : 9.5) * r), lblCol, "rgba(8,10,18,0.92)");
                 t.drawImage(lbl.canvas, k - lbl.w / 2, M - bh - 2.5 * r - lbl.h, lbl.w, lbl.h);
                 t.globalAlpha = prevA;
@@ -818,6 +889,7 @@ class yz {
             break;
           }
         }
+      }
     }
     this.declutter(m, r);
     for (const p of m) ((t.globalAlpha = p.fade), this.hero(t, p.u, p.bs, p.x, p.y, r, e));
@@ -891,23 +963,28 @@ class yz {
       rgHp = e.alive ? Math.max(0, Math.min(Math.max(0, g - e.hp), e.slimeRegenPool || 0)) : 0,
       y = Math.max(g, e.hp + rgHp + e.shield);
     const sk = e.heroId === "skeleton" ? e.skel : null,
-      skInv = sk && e.buffs && e.buffs.some((b) => b.id === "skeleton_invuln");
-    ((t.fillStyle = skInv ? "#ffd84d" : s2), t.fillRect(x - 2, p - 2, d + 4, barH + 4));
+      tdMode = e.heroId === "thunderdragon",
+      skInv = sk && e.buffs && e.buffs.some((b) => b.id === "skeleton_invuln"),
+      tdBurrow = tdMode && e.buffs && e.buffs.some((b) => b.id === "thunderdragon_burrow");
+    ((t.fillStyle = skInv ? "#ffd84d" : tdBurrow ? "#48d8ff" : s2), t.fillRect(x - 2, p - 2, d + 4, barH + 4));
     const v = (d * Math.max(0, e.hp)) / y,
       rg = (d * rgHp) / y,
       _ = (d * e.shield) / y;
     if (sk) {
-      // 暴走骷髅四段独立血条：头血更厚按上限比例分格，断掉的部位黑底画红叉
-      const cap = Math.max(1, sk.cap || g * 0.25),
+      // 暴走骷髅四段独立血条：友方全绿、敌方全红，断掉的部位黑底画叉
+      const isAlly = e.team === r.playerTeam,
+        cap = Math.max(1, sk.cap || g * 0.25),
         hCap = Math.max(cap, sk.headCap || cap),
         totalCap = hCap + cap * 3,
         gap = Math.max(1, Math.round(1.4 * o)),
         availW = Math.max(4, d - gap * 3),
+        headCol = isAlly ? (skInv ? "#9cff80" : "#68e64c") : skInv ? "#ff8c7d" : "#ff5a4c",
+        segCol = isAlly ? (skInv ? "#84f266" : "#58d83e") : skInv ? "#ff7a6b" : lr.enemy.fill,
         parts = [
-          [sk.head, hCap, skInv ? "#fff6b0" : "#f5e288"],
-          [sk.body, cap, "#5ce8be"],
-          [sk.arm, cap, "#ff825c"],
-          [sk.leg, cap, "#62b8ff"],
+          [sk.head, hCap, headCol],
+          [sk.body, cap, segCol],
+          [sk.arm, cap, segCol],
+          [sk.leg, cap, segCol],
         ];
       t.fillStyle = "rgba(8,12,24,0.95)";
       t.fillRect(x, p, d, h);
@@ -918,7 +995,7 @@ class yz {
           val = Math.max(0, parts[si][0] || 0),
           frac = Math.min(1, val / pCap),
           fw = segW * frac;
-        t.fillStyle = val > 0 ? "rgba(28,36,56,0.92)" : "rgba(24,10,14,0.96)";
+        t.fillStyle = val > 0 ? "rgba(28,36,56,0.92)" : "rgba(18,12,16,0.96)";
         t.fillRect(sx, p, segW, h);
         if (fw > 0.4) {
           t.fillStyle = parts[si][2];
@@ -926,11 +1003,11 @@ class yz {
           t.fillStyle = "rgba(255,255,255,0.28)";
           t.fillRect(sx, p, fw, h * 0.42);
         } else {
-          // 断肢槽位画醒目红叉
+          // 断肢槽位画醒目叉号（友方绿条配红叉，敌方红条配浅白叉避免和红血混淆）
           const padX = Math.max(1.2, segW * 0.18),
             padY = Math.max(1.0, h * 0.16);
           t.save();
-          t.strokeStyle = "#ff4d4f";
+          t.strokeStyle = isAlly ? "#ff4d4f" : "#d8dee8";
           t.lineWidth = Math.max(1.4, 1.55 * o);
           t.lineCap = "round";
           t.beginPath();
@@ -983,12 +1060,22 @@ class yz {
         }
       }
       t.fillStyle = Kb;
-      for (let R = 1e3; R < y; R += 1e3) {
+      // 电光独龙总血量由四节身体均分展示，每条血条按 1/4 总血量画刻度线，避免刻度过密
+      const tickY = tdMode ? y * 0.25 : y;
+      for (let R = 1e3; R < tickY; R += 1e3) {
         const I = R % 5e3 === 0;
-        t.fillRect(x + Math.round((d * R) / y) - (I ? 1 : 0), p, I ? 2 : 1, I ? h : h * 0.8);
+        t.fillRect(x + Math.round((d * R) / tickY) - (I ? 1 : 0), p, I ? 2 : 1, I ? h : h * 0.8);
       }
-      s.flash > 0 &&
-        ((t.fillStyle = `rgba(255,255,255,${Math.min(0.8, s.flash * 6)})`), t.fillRect(x, p, v, h));
+      if (tdMode) {
+        const headFlash = e.tdSegs?.[0] ? e.tdSegs[0].hitFlash || 0 : 0;
+        if (headFlash > 0.005) {
+          t.fillStyle = `rgba(255,255,255,${Math.min(0.85, headFlash * 5.8)})`;
+          t.fillRect(x, p, v, h);
+        }
+      } else if (s.flash > 0) {
+        t.fillStyle = `rgba(255,255,255,${Math.min(0.8, s.flash * 6)})`;
+        t.fillRect(x, p, v, h);
+      }
     }
     e.stats.maxMana > 0 &&
       ((t.fillStyle = "rgba(20,34,60,0.9)"),
@@ -998,7 +1085,7 @@ class yz {
     // 第三条蓄力条（蓝条下方）：平时黄色显示蓄力进度，蓄满变红提示强化就绪
     if (cH > 0) {
       const cy = p + h + u + 2,
-        cr = Math.max(0, Math.min(1, cb.ratio || 0)),
+        cr = Math.max(0, Math.min(1, cb.ratio ?? cb.pct ?? 0)),
         cw = d * cr;
       t.fillStyle = "rgba(28,22,12,0.92)";
       t.fillRect(x, cy, d, cH);
@@ -1032,26 +1119,53 @@ class yz {
       (s.lvKey = b));
     const w = s.lv;
     t.drawImage(w.canvas, k - w.w / 2, M - w.h / 2, w.w, w.h);
-    const T = (l ? 1 : e.team === r.playerTeam ? 2 : 3) * 4096 + Math.round(o * f * 100) + S;
-    (!s.name || s.nameKey !== T) &&
-      ((s.name = this.text.get(
-        xz(e.name),
-        Math.round((l ? 12 : 11) * o * f),
-        c.name,
-        "rgba(6,10,20,0.92)",
-        l ? 800 : 600,
-      )),
-      (s.nameKey = T));
-    const E = s.name,
-      A = p - 3 * o - E.h,
-      C = t.globalAlpha;
-    ((t.globalAlpha = C * (l ? 1 : 0.85)),
-      t.drawImage(E.canvas, i - E.w / 2, A, E.w, E.h),
-      (t.globalAlpha = C),
-      this.statusRow(t, e.buffs, i, A - 7 * o, o));
+    // 局内英雄头顶不再显示名字，状态图标紧贴血条上方，并记录头顶气泡锚点
+    const statusH = this.statusRow(t, e.buffs, i, p - 5 * o, o);
+    this.heroTops.set(e.id, { x: i, topY: p - 5 * o - statusH, fade: t.globalAlpha });
+  }
+  tdSegBar(t, e, s, i, a, o, r, segIdx, burrow) {
+    const isSelf = e.id === r.state.playerId,
+      c = isSelf ? lr.self : e.team === r.playerTeam ? lr.ally : lr.enemy,
+      f = isSelf ? 1.05 : 1,
+      wBase = segIdx === 1 ? 66 : segIdx === 2 ? 60 : 54,
+      d = Math.round(wBase * o * f),
+      h = Math.max(4, Math.round(6.5 * o * f)),
+      x = Math.round(i - d / 2),
+      p = Math.round(a - h),
+      g = Math.max(1, e.stats.maxHp),
+      y = Math.max(g, e.hp + e.shield),
+      v = (d * Math.max(0, e.hp)) / y,
+      sh = (d * e.shield) / y;
+    t.fillStyle = burrow > 0.25 ? "#48d8ff" : s2;
+    t.fillRect(x - 1.5, p - 1.5, d + 3, h + 3);
+    t.fillStyle = "rgba(10,14,26,0.94)";
+    t.fillRect(x, p, d, h);
+    if (s.trail > e.hp) {
+      t.fillStyle = Yb;
+      t.fillRect(x + v + sh, p, Math.min(d - v - sh, (d * (s.trail - e.hp)) / y), h);
+    }
+    t.fillStyle = c.fill;
+    t.fillRect(x, p, v, h);
+    if (sh > 0.5) {
+      t.fillStyle = pz;
+      t.fillRect(x + v, p, sh, h);
+    }
+    t.fillStyle = "rgba(255,255,255,0.24)";
+    t.fillRect(x, p, v + sh, h * 0.42);
+    t.fillStyle = Kb;
+    const tickY = y * 0.25;
+    for (let R = 1e3; R < tickY; R += 1e3) {
+      const major = R % 5e3 === 0;
+      t.fillRect(x + Math.round((d * R) / tickY) - (major ? 1 : 0), p, major ? 2 : 1, major ? h : h * 0.72);
+    }
+    const segFlash = e.tdSegs?.[segIdx] ? e.tdSegs[segIdx].hitFlash || 0 : 0;
+    if (segFlash > 0.005) {
+      t.fillStyle = `rgba(255,255,255,${Math.min(0.85, segFlash * 5.8)})`;
+      t.fillRect(x, p, v, h);
+    }
   }
   statusRow(t, e, s, i, a) {
-    if (e.length === 0) return;
+    if (e.length === 0) return 0;
     const o = vz;
     o.length = 0;
     let r = null,
@@ -1088,11 +1202,12 @@ class yz {
     const d = 15 * a,
       h = 2 * a,
       u = o.length + Math.min(3, l) + (c > 0 ? 1 : 0) + (f > 0 ? 1 : 0);
-    if (u === 0) return;
+    if (u === 0) return 0;
     let m = s - ((d + h) * u - h) / 2 + d / 2;
     const x = i - d / 2;
     for (const p of o) (this.icons.draw(t, p, m, x, d), (m += d + h));
     for (let p = 0; p < Math.min(3, l); p++) (this.icons.draw(t, "mark", m, x, d), (m += d + h));
+    let usedH = d + 3 * a;
     if (
       (c > 0 && (this.icons.draw(t, "focus", m, x, d), this.stackNum(t, c, m, x, a, "#ff8a78"), (m += d + h)),
       f > 0 && (this.icons.draw(t, "gale", m, x, d), this.stackNum(t, f, m, x, a, "#c8ffe8")),
@@ -1106,14 +1221,227 @@ class yz {
         t.fillRect(y - 1, v - 1, p + 2, g + 2),
         (t.fillStyle = "#ffd84a"),
         t.fillRect(y, v, p * Math.max(0, Math.min(1, r.timeLeft / r.duration)), g));
+      usedH = d + g + 9 * a;
     }
+    return usedH;
   }
   stackNum(t, e, s, i, a, o) {
     const r = this.text.get(String(e), Math.round(10 * a), o, "rgba(6,10,20,0.95)", 800, c3);
     t.drawImage(r.canvas, s + 2 * a, i + 1 * a, r.w, r.h);
   }
   reset() {
-    this.states.clear();
+    (this.states.clear(), this.heroTops.clear());
+  }
+}
+
+// 饥荒风格头顶逐字台词字幕层：支持玩家、队友与视野内敌人触发台词逐字弹出并渐变消失
+class HeroSpeechLayer {
+  active = new Map();
+  a = { x: 0, y: 0, z: 0, height: 2, radius: 0.6, visible: !1, opacity: 1, unit: null };
+  p = { x: 0, y: 0 };
+  unsub = null;
+  constructor() {
+    this.unsub = heroVoice.onSpeech((evt) => this.push(evt));
+  }
+  push(evt) {
+    if (!evt || evt.unitId === void 0 || evt.unitId === null || !evt.text) return;
+    const chars = Array.from(String(evt.text).trim());
+    if (chars.length === 0) return;
+    const charMs = Math.max(46, Math.min(100, Number(evt.charMs) || 72));
+    const isUlt = evt.slot === "ult" || evt.tailKind === "ult_surge";
+    const isDeath = evt.slot === "death" || evt.tailKind === "death_fall";
+    const holdMs = Math.max(1350, Math.min(2500, (isUlt || isDeath ? 1450 : 1150) + chars.length * 65));
+    const fadeMs = isDeath ? 820 : 680;
+    // 预先确定分行点，防止逐字打出时换行跳动
+    const lines = this.splitLines(chars);
+    this.active.set(evt.unitId, {
+      unitId: evt.unitId,
+      team: evt.team ?? 0,
+      isPlayer: Boolean(evt.isPlayer),
+      slot: evt.slot || "",
+      tailKind: evt.tailKind || "none",
+      chars,
+      lines,
+      startMs: performance.now(),
+      charMs,
+      holdMs,
+      fadeMs,
+      wx: evt.pos ? evt.pos.x : 0,
+      wy: 2.4,
+      wz: evt.pos ? evt.pos.y : 0,
+      hasWorld: Boolean(evt.pos),
+    });
+  }
+  splitLines(chars) {
+    if (chars.length <= 13) return [chars];
+    const mid = Math.ceil(chars.length / 2);
+    let cut = -1;
+    const punct = new Set(["，", ",", "。", "！", "!", "？", "?", "、", "；", ";", "…", "—", " "]);
+    for (let d = 0; d <= 4; d++) {
+      if (mid + d < chars.length - 2 && punct.has(chars[mid + d])) {
+        cut = mid + d + 1;
+        break;
+      }
+      if (mid - d > 3 && punct.has(chars[mid - d])) {
+        cut = mid - d + 1;
+        break;
+      }
+    }
+    if (cut < 0) cut = mid;
+    return [chars.slice(0, cut), chars.slice(cut)];
+  }
+  draw(ctx, frame, anchors, project, viewW, viewH, scale, heroTops) {
+    if (this.active.size === 0) return;
+    const now = performance.now();
+    const playerTeam = frame.playerTeam;
+    const playerId = frame.state.playerId;
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+
+    for (const [uid, item] of this.active) {
+      const elapsed = now - item.startMs;
+      const typeDur = item.chars.length * item.charMs;
+      const holdEnd = typeDur + item.holdMs;
+      const totalMs = holdEnd + item.fadeMs;
+      if (elapsed >= totalMs) {
+        this.active.delete(uid);
+        continue;
+      }
+
+      let alpha = elapsed < 80 ? Math.max(0.05, elapsed / 80) : 1;
+      let fadeT = 0;
+      if (elapsed > holdEnd) {
+        fadeT = Math.min(1, (elapsed - holdEnd) / item.fadeMs);
+        alpha = (1 - fadeT) * (1 - fadeT);
+      }
+      if (alpha <= 0.015) continue;
+
+      const ht = heroTops.get(uid);
+      let sx = 0;
+      let sy = 0;
+      if (ht) {
+        if (anchors.get(uid, this.a) && this.a.visible) {
+          item.wx = this.a.x;
+          item.wy = this.a.y + this.a.height + 0.35;
+          item.wz = this.a.z;
+          item.hasWorld = !0;
+        }
+        sx = ht.x;
+        sy = ht.topY - 4 * scale;
+        alpha *= ht.fade;
+      } else {
+        const unit = anchors.unit(uid);
+        // 严格遵守战争迷雾：活着的不可见敌人绝不暴露台词位置
+        if (!frame.fullVision && unit && unit.alive && unit.team !== playerTeam && !unit.visible[playerTeam]) continue;
+        if (anchors.get(uid, this.a) && this.a.visible) {
+          item.wx = this.a.x;
+          item.wy = this.a.y + this.a.height + 0.35;
+          item.wz = this.a.z;
+          item.hasWorld = !0;
+        }
+        if (!item.hasWorld || !project(item.wx, item.wy, item.wz, this.p)) continue;
+        sx = this.p.x;
+        sy = this.p.y - 10 * scale;
+      }
+
+      // 渐变消失阶段轻微上浮
+      sy -= fadeT * 12 * scale;
+      if (sx < -160 || sx > viewW + 160 || sy < -80 || sy > viewH + 80) continue;
+
+      const isUlt = item.slot === "ult" || item.tailKind === "ult_surge";
+      const isDeath = item.slot === "death" || item.tailKind === "death_fall";
+      const isSelf = item.isPlayer || uid === playerId;
+      const isEnemy = item.team !== playerTeam;
+
+      const fs = Math.round((isUlt ? 15 : isSelf ? 14 : 13) * scale);
+      ctx.font = `800 ${fs}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+
+      const rawChar = elapsed / item.charMs;
+      const shown = Math.min(item.chars.length, Math.max(1, Math.floor(rawChar) + 1));
+
+      // 按当前已经打出的字组装可见行
+      const visLines = [];
+      let rem = shown;
+      for (const ln of item.lines) {
+        if (rem <= 0) break;
+        const take = Math.min(rem, ln.length);
+        visLines.push(ln.slice(0, take));
+        rem -= take;
+      }
+      if (visLines.length === 0) continue;
+
+      const lineH = Math.round(fs * 1.28);
+      const lineWidths = visLines.map((ln) => ctx.measureText(ln.join("")).width);
+      const maxTextW = Math.max(...lineWidths, fs);
+      const textH = Math.round(visLines.length * lineH);
+
+      const bx = Math.max(8 * scale, Math.min(viewW - maxTextW - 8 * scale, Math.round(sx - maxTextW / 2)));
+      const by = Math.max(6 * scale, Math.min(viewH - textH - 6 * scale, Math.round(sy - textH)));
+
+      // 纯文字无气泡框：高对比深色描边 + 阵营/情绪明色文字，确保 3D 场景上清晰可读
+      const textFill = isUlt
+        ? "#ffe866"
+        : isDeath
+          ? "#cfd8e8"
+          : isSelf
+            ? "#fffef0"
+            : isEnemy
+              ? "#ffcbc2"
+              : "#d8f0ff";
+
+      ctx.globalAlpha = alpha;
+
+      // 逐字绘制（最新打出的字符带饥荒式轻微弹跳动效，大招/死亡末字更有表现力）
+      let globalIdx = 0;
+      ctx.strokeStyle = "rgba(4, 6, 14, 0.96)";
+      ctx.lineWidth = Math.max(3.2, 4.0 * scale);
+      ctx.fillStyle = textFill;
+      for (let li = 0; li < visLines.length; li++) {
+        const ln = visLines[li];
+        const lw = lineWidths[li];
+        let cx = bx + (maxTextW - lw) / 2;
+        const cy = by + lineH * li + lineH * 0.5;
+        for (let ci = 0; ci < ln.length; ci++) {
+          const ch = ln[ci];
+          const cw = ctx.measureText(ch).width;
+          const isNewest = globalIdx === shown - 1 && rawChar < item.chars.length + 0.8;
+          let oy = 0;
+          let sc = 1;
+          if (isNewest) {
+            const localT = Math.max(0, Math.min(1, (elapsed - globalIdx * item.charMs) / 95));
+            const pulse = Math.sin(localT * Math.PI);
+            oy = -pulse * (isUlt ? 4.2 : 2.8) * scale;
+            sc = 1 + pulse * (isUlt ? 0.22 : 0.14);
+          }
+          if (isDeath && globalIdx >= item.chars.length - 2) {
+            oy += (globalIdx - (item.chars.length - 3)) * 0.9 * scale;
+          }
+          if (sc !== 1) {
+            ctx.save();
+            ctx.translate(cx + cw / 2, cy + oy);
+            ctx.scale(sc, sc);
+            ctx.strokeText(ch, -cw / 2, 0);
+            ctx.fillText(ch, -cw / 2, 0);
+            ctx.restore();
+          } else {
+            ctx.strokeText(ch, cx, cy + oy);
+            ctx.fillText(ch, cx, cy + oy);
+          }
+          cx += cw;
+          globalIdx++;
+        }
+      }
+    }
+    ctx.restore();
+  }
+  reset() {
+    this.active.clear();
+  }
+  dispose() {
+    (this.unsub?.(), (this.unsub = null), this.active.clear());
   }
 }
 
@@ -1568,6 +1896,7 @@ function Nz(n) {
     r = new uz(1),
     l = new yz(o, r),
     c = new Ez(o, r, 1),
+    sp = new HeroSpeechLayer(),
     f = { bars: !0, floaters: !0, marks: !0 },
     d = n.getModule("fx")?.kit,
     h = d ? null : new l8(n),
@@ -1610,7 +1939,9 @@ function Nz(n) {
         e.setTransform(s, 0, 0, s, 0, 0),
         e.clearRect(0, 0, i, a));
       const S = Math.min(1.4, Math.max(0.7, Math.min(i / 1280, a / 720)));
-      (f.bars && l.draw(e, k, g(), _, i, a, S), f.floaters && c.draw(e, k.dt, k.state, g(), _, i, a, S));
+      (f.bars && l.draw(e, k, g(), _, i, a, S),
+        f.floaters && c.draw(e, k.dt, k.state, g(), _, i, a, S),
+        f.bars && sp.draw(e, k, g(), _, i, a, S, l.heroTops));
     },
     handleEvents(k, M) {
       f.floaters && c.handle(k, M, g(), n.frame.playerTeam);
@@ -1620,7 +1951,7 @@ function Nz(n) {
       ((f[k] = M), k === "marks" && (m.enabled = M));
     },
     reset() {
-      (l.reset(), c.reset(), m.reset());
+      (l.reset(), c.reset(), sp.reset(), m.reset());
     },
     setAvoid(k) {
       if (!k) {
@@ -1639,7 +1970,7 @@ function Nz(n) {
       const k = u.hooks.indexOf(x);
       k >= 0 && u.hooks.splice(k, 1);
       const M = u.onClear.indexOf(p);
-      (M >= 0 && u.onClear.splice(M, 1), m.dispose(), h?.dispose(), t.remove());
+      (M >= 0 && u.onClear.splice(M, 1), sp.dispose(), m.dispose(), h?.dispose(), t.remove());
     },
   };
 }
@@ -1786,20 +2117,345 @@ function Vz() {
   return n;
 }
 
-function u8() {
+const MAP_STORAGE_KEY = "starfall.maps.v1";
+const MAP_ACTIVE_KEY = "starfall.activeMap.v1";
+
+function buildClassicBaseMap() {
   return {
+    id: "classic",
+    name: "星陨高原（经典）",
+    desc: "标准 5v5 三路对称峡谷",
+    builtin: !0,
     bound: Fz,
     half: Uz,
-    lanes: Gz,
+    lanes: {
+      top: Gz.top.map((p) => ({ x: p.x, y: p.y })),
+      mid: Gz.mid.map((p) => ({ x: p.x, y: p.y })),
+      bot: Gz.bot.map((p) => ({ x: p.x, y: p.y })),
+    },
     laneWidth: 10,
-    bases: [i_(0), i_(1)],
-    towers: Vz(),
-    walls: Oz.flatMap(e_),
-    bushes: [...Bz.flatMap(e_), n_, n_.map(I0)],
-    camps: $z(),
+    bases: [i_(0), i_(1)].map((b) => ({
+      team: b.team,
+      core: { x: b.core.x, y: b.core.y },
+      fountain: { x: b.fountain.x, y: b.fountain.y },
+      fountainRadius: b.fountainRadius,
+      spawns: b.spawns.map((p) => ({ x: p.x, y: p.y })),
+      minionSpawn: {
+        top: { x: b.minionSpawn.top.x, y: b.minionSpawn.top.y },
+        mid: { x: b.minionSpawn.mid.x, y: b.minionSpawn.mid.y },
+        bot: { x: b.minionSpawn.bot.x, y: b.minionSpawn.bot.y },
+      },
+      area: b.area.map((p) => ({ x: p.x, y: p.y })),
+    })),
+    towers: Vz().map((t) => ({ team: t.team, lane: t.lane, tier: t.tier, pos: { x: t.pos.x, y: t.pos.y } })),
+    walls: Oz.flatMap(e_).map((poly) => poly.map((p) => ({ x: p.x, y: p.y }))),
+    bushes: [...Bz.flatMap(e_), n_, n_.map(I0)].map((poly) => poly.map((p) => ({ x: p.x, y: p.y }))),
+    camps: $z().map((c) => ({
+      ...c,
+      pos: { x: c.pos.x, y: c.pos.y },
+      spawns: c.spawns.map((p) => ({ x: p.x, y: p.y })),
+      ...(c.spawnTypes ? { spawnTypes: c.spawnTypes.slice() } : {}),
+    })),
     river: [$t(-52, -52), $t(0, 0), $t(52, 52)],
     riverWidth: 10.6,
+    platforms: [],
+    ramps: [],
+    jumpPads: [],
+    conveyors: [],
   };
+}
+
+function buildSkyPlateauMap() {
+  const base = buildClassicBaseMap();
+  base.id = "sky_plateau";
+  base.name = "云台机关（立体地形原型）";
+  base.desc = "包含高低差平台、上坡斜坡、弹跳板与传送带的对称测试地图";
+  base.builtin = !0;
+  // 去掉靠近新增中路高台和弹跳路径上的 2 块原野区小墙，让高台+斜坡空间舒展
+  base.walls = base.walls.filter((poly) => {
+    let cx = 0, cy = 0;
+    for (const p of poly) ((cx += p.x), (cy += p.y));
+    cx /= poly.length;
+    cy /= poly.length;
+    return Math.hypot(cx + 15, cy - 10) > 4.5 && Math.hypot(cx - 15, cy + 10) > 4.5;
+  });
+  // 对称高低差高台（步行必须走斜坡，位移/弹跳/飞行可直接跃上）
+  base.platforms = [
+    {
+      id: "plat_blue_high",
+      label: "蓝侧观星高台",
+      height: 2.1,
+      poly: [
+        { x: -23, y: 4 },
+        { x: -11, y: 4 },
+        { x: -9, y: 14 },
+        { x: -21, y: 16 },
+      ],
+    },
+    {
+      id: "plat_red_high",
+      label: "红侧观星高台",
+      height: 2.1,
+      poly: [
+        { x: 23, y: -4 },
+        { x: 11, y: -4 },
+        { x: 9, y: -14 },
+        { x: 21, y: -16 },
+      ],
+    },
+  ];
+  // 每个高台配两条上坡斜坡（基地侧入口 + 河道侧入口）
+  base.ramps = [
+    { id: "ramp_b1", from: { x: -26.5, y: 12 }, to: { x: -20.5, y: 11 }, width: 4.8, h0: 0, h1: 2.1 },
+    { id: "ramp_b2", from: { x: -15, y: -0.5 }, to: { x: -15, y: 5.0 }, width: 4.8, h0: 0, h1: 2.1 },
+    { id: "ramp_r1", from: { x: 26.5, y: -12 }, to: { x: 20.5, y: -11 }, width: 4.8, h0: 0, h1: 2.1 },
+    { id: "ramp_r2", from: { x: 15, y: 0.5 }, to: { x: 15, y: -5.0 }, width: 4.8, h0: 0, h1: 2.1 },
+  ];
+  // 4 块对称弹跳板：两块直飞高台，两块边路奇袭
+  base.jumpPads = [
+    { id: "pad_b_high", pos: { x: -25, y: 21 }, radius: 2.3, target: { x: -15, y: 10 }, arcHeight: 5.4, cooldown: 5.0 },
+    { id: "pad_r_high", pos: { x: 25, y: -21 }, radius: 2.3, target: { x: 15, y: -10 }, arcHeight: 5.4, cooldown: 5.0 },
+    { id: "pad_top_flank", pos: { x: -34, y: -24 }, radius: 2.2, target: { x: -22, y: -34 }, arcHeight: 4.8, cooldown: 6.0 },
+    { id: "pad_bot_flank", pos: { x: 34, y: 24 }, radius: 2.2, target: { x: 22, y: 34 }, arcHeight: 4.8, cooldown: 6.0 },
+  ];
+  // 4 条对称传送带：河道加速通道 + 上下路快进带
+  base.conveyors = [
+    { id: "conv_river_nw", from: { x: -12, y: -12 }, to: { x: -24, y: -24 }, width: 4.2, speed: 4.8 },
+    { id: "conv_river_se", from: { x: 12, y: 12 }, to: { x: 24, y: 24 }, width: 4.2, speed: 4.8 },
+    { id: "conv_mid_b", from: { x: -28, y: 28 }, to: { x: -18, y: 18 }, width: 4.0, speed: 4.4 },
+    { id: "conv_mid_r", from: { x: 28, y: -28 }, to: { x: 18, y: -18 }, width: 4.0, speed: 4.4 },
+  ];
+  return base;
+}
+
+function cloneMapData(m) {
+  return JSON.parse(JSON.stringify(m));
+}
+
+function normalizeMapData(raw) {
+  const base = buildClassicBaseMap();
+  if (!raw || typeof raw !== "object") return base;
+  const bound = Number.isFinite(raw.bound) ? Math.max(36, Math.min(72, raw.bound)) : base.bound;
+  const pt = (p) => ({ x: Number(p?.x) || 0, y: Number(p?.y) || 0 });
+  const polyArr = (arr) =>
+    Array.isArray(arr)
+      ? arr
+          .filter((pl) => Array.isArray(pl) && pl.length >= 3)
+          .map((pl) => pl.map(pt))
+      : [];
+  const platforms = Array.isArray(raw.platforms)
+    ? raw.platforms
+        .filter((p) => p && Array.isArray(p.poly) && p.poly.length >= 3)
+        .map((p, idx) => ({
+          id: String(p.id || `plat_${idx + 1}`),
+          label: String(p.label || `高台 ${idx + 1}`),
+          height: Math.max(0.6, Math.min(6, Number(p.height) || 2.0)),
+          poly: p.poly.map(pt),
+        }))
+    : [];
+  const ramps = Array.isArray(raw.ramps)
+    ? raw.ramps
+        .filter((r) => r && r.from && r.to)
+        .map((r, idx) => ({
+          id: String(r.id || `ramp_${idx + 1}`),
+          from: pt(r.from),
+          to: pt(r.to),
+          width: Math.max(2.0, Math.min(14, Number(r.width) || 4.8)),
+          h0: Math.max(0, Math.min(6, Number(r.h0) || 0)),
+          h1: Math.max(0.4, Math.min(6, Number(r.h1) || 2.0)),
+        }))
+    : [];
+  const jumpPads = Array.isArray(raw.jumpPads)
+    ? raw.jumpPads
+        .filter((j) => j && j.pos && j.target)
+        .map((j, idx) => ({
+          id: String(j.id || `pad_${idx + 1}`),
+          pos: pt(j.pos),
+          radius: Math.max(1.2, Math.min(6, Number(j.radius) || 2.2)),
+          target: pt(j.target),
+          arcHeight: Math.max(2.0, Math.min(12, Number(j.arcHeight) || 5.2)),
+          cooldown: Math.max(1.0, Math.min(30, Number(j.cooldown) || 5.0)),
+        }))
+    : [];
+  const conveyors = Array.isArray(raw.conveyors)
+    ? raw.conveyors
+        .filter((c) => c && c.from && c.to)
+        .map((c, idx) => ({
+          id: String(c.id || `conv_${idx + 1}`),
+          from: pt(c.from),
+          to: pt(c.to),
+          width: Math.max(1.8, Math.min(12, Number(c.width) || 4.2)),
+          speed: Math.max(1.0, Math.min(16, Number(c.speed) || 4.6)),
+        }))
+    : [];
+  return {
+    id: String(raw.id || `custom_${Date.now()}`),
+    name: String(raw.name || "自定义地图").slice(0, 32),
+    desc: String(raw.desc || "用户自定义地图").slice(0, 80),
+    builtin: !!raw.builtin,
+    bound,
+    half: bound,
+    lanes:
+      raw.lanes && Array.isArray(raw.lanes.top) && Array.isArray(raw.lanes.mid) && Array.isArray(raw.lanes.bot)
+        ? {
+            top: raw.lanes.top.map(pt),
+            mid: raw.lanes.mid.map(pt),
+            bot: raw.lanes.bot.map(pt),
+          }
+        : base.lanes,
+    laneWidth: Number.isFinite(raw.laneWidth) ? Math.max(5, Math.min(16, raw.laneWidth)) : base.laneWidth,
+    bases:
+      Array.isArray(raw.bases) && raw.bases.length === 2
+        ? raw.bases.map((b, i) => {
+            const fb = base.bases[i];
+            const ms = b.minionSpawn && typeof b.minionSpawn === "object" ? b.minionSpawn : null;
+            return {
+              team: i,
+              core: pt(b.core || fb.core),
+              fountain: pt(b.fountain || fb.fountain),
+              fountainRadius: Number.isFinite(b.fountainRadius) ? b.fountainRadius : fb.fountainRadius,
+              spawns:
+                Array.isArray(b.spawns) && b.spawns.length > 0
+                  ? b.spawns.map(pt)
+                  : fb.spawns.map((p) => ({ x: p.x, y: p.y })),
+              minionSpawn: {
+                top: pt(ms?.top || fb.minionSpawn.top),
+                mid: pt(ms?.mid || fb.minionSpawn.mid),
+                bot: pt(ms?.bot || fb.minionSpawn.bot),
+              },
+              area: Array.isArray(b.area) && b.area.length >= 3 ? b.area.map(pt) : fb.area,
+            };
+          })
+        : base.bases,
+    towers:
+      Array.isArray(raw.towers) && raw.towers.length > 0
+        ? raw.towers.map((t) => ({
+            team: t.team === 1 ? 1 : 0,
+            lane: t.lane === "top" || t.lane === "bot" ? t.lane : "mid",
+            tier: Math.max(1, Math.min(3, Math.round(Number(t.tier) || 1))),
+            pos: pt(t.pos),
+          }))
+        : base.towers,
+    walls: Array.isArray(raw.walls) ? polyArr(raw.walls) : base.walls,
+    bushes: Array.isArray(raw.bushes) ? polyArr(raw.bushes) : base.bushes,
+    camps:
+      Array.isArray(raw.camps) && raw.camps.length > 0
+        ? raw.camps.map((c, idx) => {
+            const fc = base.camps[idx] || base.camps[0];
+            return {
+              id: Number.isFinite(c.id) ? c.id : idx,
+              side: c.side === 0 || c.side === 1 || c.side === 2 ? c.side : (fc?.side ?? 2),
+              monsterType: String(c.monsterType || fc?.monsterType || "mossback"),
+              pos: pt(c.pos),
+              spawns:
+                Array.isArray(c.spawns) && c.spawns.length > 0
+                  ? c.spawns.map(pt)
+                  : fc?.spawns
+                    ? fc.spawns.map((p) => ({ x: p.x, y: p.y }))
+                    : [{ x: 0, y: 0 }],
+              ...(Array.isArray(c.spawnTypes) && c.spawnTypes.length > 0
+                ? { spawnTypes: c.spawnTypes.map(String) }
+                : fc?.spawnTypes
+                  ? { spawnTypes: fc.spawnTypes.slice() }
+                  : {}),
+              firstSpawn: Number.isFinite(c.firstSpawn) ? c.firstSpawn : (fc?.firstSpawn ?? 25),
+              respawn: Number.isFinite(c.respawn) ? c.respawn : (fc?.respawn ?? 55),
+              ...(Number.isFinite(c.leash) ? { leash: c.leash } : {}),
+            };
+          })
+        : base.camps,
+    river: Array.isArray(raw.river) && raw.river.length >= 2 ? raw.river.map(pt) : base.river,
+    riverWidth: Number.isFinite(raw.riverWidth) ? Math.max(4, Math.min(18, raw.riverWidth)) : base.riverWidth,
+    platforms,
+    ramps,
+    jumpPads,
+    conveyors,
+  };
+}
+
+function readCustomMaps() {
+  try {
+    const raw = globalThis.localStorage?.getItem(MAP_STORAGE_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.map((m) => ({ ...normalizeMapData(m), builtin: !1 }));
+  } catch {
+    return [];
+  }
+}
+
+function writeCustomMaps(list) {
+  try {
+    globalThis.localStorage?.setItem(MAP_STORAGE_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+function listMaps() {
+  return [buildClassicBaseMap(), buildSkyPlateauMap(), ...readCustomMaps()];
+}
+
+function getMapById(id) {
+  if (!id || id === "classic") return buildClassicBaseMap();
+  if (id === "sky_plateau") return buildSkyPlateauMap();
+  const custom = readCustomMaps().find((m) => m.id === id);
+  return custom ? cloneMapData(custom) : buildClassicBaseMap();
+}
+
+function saveCustomMap(mapObj) {
+  const norm = { ...normalizeMapData(mapObj), builtin: !1 };
+  if (norm.id === "classic" || norm.id === "sky_plateau") {
+    norm.id = `custom_${Date.now().toString(36)}`;
+  }
+  const list = readCustomMaps();
+  const idx = list.findIndex((m) => m.id === norm.id);
+  if (idx >= 0) list[idx] = norm;
+  else list.push(norm);
+  writeCustomMaps(list);
+  return cloneMapData(norm);
+}
+
+function deleteCustomMap(id) {
+  if (!id || id === "classic" || id === "sky_plateau") return !1;
+  const list = readCustomMaps().filter((m) => m.id !== id);
+  writeCustomMaps(list);
+  if (getActiveMapId() === id) setActiveMapId("classic");
+  return !0;
+}
+
+function getActiveMapId() {
+  try {
+    return globalThis.localStorage?.getItem(MAP_ACTIVE_KEY) || "classic";
+  } catch {
+    return "classic";
+  }
+}
+
+function setActiveMapId(id) {
+  try {
+    globalThis.localStorage?.setItem(MAP_ACTIVE_KEY, String(id || "classic"));
+  } catch {}
+}
+
+function exportMapJson(mapObj) {
+  return JSON.stringify(normalizeMapData(mapObj), null, 2);
+}
+
+function importMapJson(jsonStr) {
+  const parsed = JSON.parse(jsonStr);
+  const norm = normalizeMapData(parsed);
+  norm.builtin = !1;
+  if (norm.id === "classic" || norm.id === "sky_plateau") {
+    norm.id = `custom_${Date.now().toString(36)}`;
+  }
+  return norm;
+}
+
+function u8(spec) {
+  if (!spec) return buildClassicBaseMap();
+  if (typeof spec === "string") return getMapById(spec);
+  if (typeof spec === "object") return normalizeMapData(spec);
+  return buildClassicBaseMap();
 }
 
 function yo(n, t) {
@@ -1884,6 +2540,11 @@ class qz {
   walls;
   bushes;
   bases;
+  platforms = [];
+  ramps = [];
+  jumpPads = [];
+  conveyors = [];
+  hasElevation = !1;
   riverLine;
   laneSegs = [];
   pads = [];
@@ -1893,6 +2554,72 @@ class qz {
       (this.walls = t.walls.map(o2)),
       (this.bushes = t.bushes.map(o2)),
       (this.bases = t.bases.map((l) => o2(l.area))));
+    for (const p of t.platforms || []) {
+      const box = o2(p.poly);
+      this.platforms.push({ ...box, id: p.id, label: p.label, height: Number(p.height) || 2.0 });
+    }
+    for (const r of t.ramps || []) {
+      const dx = r.to.x - r.from.x,
+        dy = r.to.y - r.from.y,
+        len = Math.hypot(dx, dy) || 1,
+        ux = dx / len,
+        uy = dy / len,
+        nx = -uy,
+        ny = ux,
+        hw = (Number(r.width) || 4.8) * 0.5;
+      const xs = [r.from.x + nx * hw, r.from.x - nx * hw, r.to.x + nx * hw, r.to.x - nx * hw],
+        ys = [r.from.y + ny * hw, r.from.y - ny * hw, r.to.y + ny * hw, r.to.y - ny * hw];
+      this.ramps.push({
+        ...r,
+        ux,
+        uy,
+        nx,
+        ny,
+        len,
+        halfW: hw,
+        h0: Number(r.h0) || 0,
+        h1: Number(r.h1) || 2.0,
+        minX: Math.min(...xs) - 1,
+        maxX: Math.max(...xs) + 1,
+        minY: Math.min(...ys) - 1,
+        maxY: Math.max(...ys) + 1,
+      });
+    }
+    for (const j of t.jumpPads || []) {
+      this.jumpPads.push({
+        ...j,
+        radius: Number(j.radius) || 2.2,
+        arcHeight: Number(j.arcHeight) || 5.2,
+        cooldown: Number(j.cooldown) || 5.0,
+      });
+    }
+    for (const c of t.conveyors || []) {
+      const dx = c.to.x - c.from.x,
+        dy = c.to.y - c.from.y,
+        len = Math.hypot(dx, dy) || 1,
+        ux = dx / len,
+        uy = dy / len,
+        nx = -uy,
+        ny = ux,
+        hw = (Number(c.width) || 4.2) * 0.5;
+      const xs = [c.from.x + nx * hw, c.from.x - nx * hw, c.to.x + nx * hw, c.to.x - nx * hw],
+        ys = [c.from.y + ny * hw, c.from.y - ny * hw, c.to.y + ny * hw, c.to.y - ny * hw];
+      this.conveyors.push({
+        ...c,
+        ux,
+        uy,
+        nx,
+        ny,
+        len,
+        halfW: hw,
+        speed: Number(c.speed) || 4.6,
+        minX: Math.min(...xs) - 0.5,
+        maxX: Math.max(...xs) + 0.5,
+        minY: Math.min(...ys) - 0.5,
+        maxY: Math.max(...ys) + 0.5,
+      });
+    }
+    this.hasElevation = this.platforms.length > 0 || this.ramps.length > 0;
     for (const l of Object.values(t.lanes))
       for (let c = 1; c < l.length; c++) this.laneSegs.push([l[c - 1], l[c]]);
     const e = t.river,
@@ -1981,7 +2708,66 @@ class qz {
       s = Math.min(s, Math.hypot(t - i.fountain.x, e - i.fountain.y) - i.fountainRadius);
     return s;
   }
+  rampEval(t, e) {
+    for (let i = 0; i < this.ramps.length; i++) {
+      const r = this.ramps[i];
+      if (t < r.minX || t > r.maxX || e < r.minY || e > r.maxY) continue;
+      const rx = t - r.from.x,
+        ry = e - r.from.y,
+        along = rx * r.ux + ry * r.uy,
+        side = Math.abs(rx * r.nx + ry * r.ny);
+      if (side <= r.halfW + 0.25 && along >= -0.55 && along <= r.len + 0.55) {
+        const u = Math.max(0, Math.min(1, along / r.len));
+        return { inside: !0, u, height: r.h0 + (r.h1 - r.h0) * u, ramp: r };
+      }
+    }
+    return null;
+  }
+  platformHeightAt(t, e) {
+    if (this.platforms.length === 0) return 0;
+    const p = this.pt(t, e);
+    let h = 0;
+    for (let i = 0; i < this.platforms.length; i++) {
+      const pl = this.platforms[i];
+      if (t < pl.minX || t > pl.maxX || e < pl.minY || e > pl.maxY) continue;
+      if (yo(p, pl.poly) && pl.height > h) h = pl.height;
+    }
+    return h;
+  }
+  elevationAt(t, e) {
+    if (!this.hasElevation) return 0;
+    const re = this.rampEval(t, e);
+    if (re) return re.height;
+    return this.platformHeightAt(t, e);
+  }
+  conveyorAt(t, e) {
+    for (let i = 0; i < this.conveyors.length; i++) {
+      const c = this.conveyors[i];
+      if (t < c.minX || t > c.maxX || e < c.minY || e > c.maxY) continue;
+      const rx = t - c.from.x,
+        ry = e - c.from.y,
+        along = rx * c.ux + ry * c.uy,
+        side = Math.abs(rx * c.nx + ry * c.ny);
+      if (along >= 0 && along <= c.len && side <= c.halfW) {
+        return { vx: c.ux * c.speed, vy: c.uy * c.speed, speed: c.speed, conveyor: c };
+      }
+    }
+    return null;
+  }
+  jumpPadAt(t, e) {
+    for (let i = 0; i < this.jumpPads.length; i++) {
+      const j = this.jumpPads[i];
+      const dx = t - j.pos.x,
+        dy = e - j.pos.y;
+      if (dx * dx + dy * dy <= j.radius * j.radius) return j;
+    }
+    return null;
+  }
   heightAt(t, e) {
+    if (this.hasElevation) {
+      const elev = this.elevationAt(t, e);
+      if (elev > 0.01) return elev;
+    }
     const s = this.riverDist(t, e);
     if (s > 0.4) return 0;
     const i = $1(1, -1.5, this.laneDist(t, e));
@@ -1991,6 +2777,8 @@ class qz {
     return this.heightAt(t, e) < Fn && this.boundDist(t, e) > -1;
   }
   clutterOk(t, e, s = 0.3) {
+    if (this.hasElevation && (this.elevationAt(t, e) > 0.05 || this.rampEval(t, e))) return !1;
+    if (this.conveyorAt(t, e) || this.jumpPadAt(t, e)) return !1;
     return !(
       this.solidDist(t, e) < 0.15 ||
       this.laneDist(t, e) < s ||
@@ -2612,4 +3400,4 @@ function y8(n, t, e, s, i, a) {
   }
   return (a && n.setRank(Ir), r);
 }
-export { cz, Nz, u8, yo, Ah, p8, Fn, mn, H1, Bf, Rx, Sm, Cx, f3, Er, qz, Yz, Kz, yt, Pt, Ht, Mn, ci, Lx, Ir, li, x8, gs, Zz, Be, c_, xf, Jz, Px, y8 };
+export { cz, Nz, u8, buildClassicBaseMap, buildSkyPlateauMap, cloneMapData, normalizeMapData, listMaps, getMapById, saveCustomMap, deleteCustomMap, getActiveMapId, setActiveMapId, exportMapJson, importMapJson, yo, Ah, p8, Fn, mn, H1, Bf, Rx, Sm, Cx, f3, Er, qz, Yz, Kz, yt, Pt, Ht, Mn, ci, Lx, Ir, li, x8, gs, Zz, Be, c_, xf, Jz, Px, y8 };

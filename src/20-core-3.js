@@ -279,75 +279,117 @@ const AD = (n, t, e) => {
     }
     (n.light(e, s, 1, Mu.glow, 6, i * 2.4, 0.35), n.shake(0.16, e, s));
   },
-  mJD = (n, t) => {
+  mPD = (n, t) => {
     const e = t.pos.x,
       s = t.pos.y,
       i = t.dir?.x ?? 1,
       a = t.dir?.y ?? 0,
       o = Math.atan2(a, i),
-      r = t.radius ?? 6.2,
-      l = t.angle ?? 1.6,
+      r = n.rnd,
+      wall = !!t.wall;
+    n.decals.add(Xt.ring, e, s, wall ? 2.1 : 1.55, 0.36).params(1, 0.1).color(Mu.accent, wall ? 1.8 : 1.35).under(W.shadow, 0.28);
+    const d = n.particles.use(Mt.dust);
+    for (let c = 0; c < 10; c++) {
+      const f = o + (r.next() - 0.5) * (wall ? 2.6 : 1.8),
+        rad = r.range(0.25, 1.0);
+      d.spawn(
+        e + Math.cos(f) * rad,
+        r.range(0.15, 0.65),
+        s + Math.sin(f) * rad,
+        Math.cos(f) * r.range(1.2, 3.6),
+        r.range(0.5, 1.8),
+        Math.sin(f) * r.range(1.2, 3.6),
+        0.42,
+        0.5,
+        1.35,
+      );
+    }
+    const b = n.particles.use(Mt.bubble).tint(Mu.accent, Mu.glow);
+    for (let c = 0; c < 6; c++) {
+      const f = r.next() * Math.PI * 2;
+      b.spawn(
+        e + Math.cos(f) * r.range(0.2, 0.7),
+        r.range(0.8, 1.6),
+        s + Math.sin(f) * r.range(0.2, 0.7),
+        Math.cos(f) * r.range(0.8, 2.2),
+        r.range(0.9, 2.1),
+        Math.sin(f) * r.range(0.8, 2.2),
+        r.range(0.32, 0.54),
+        r.range(0.18, 0.34),
+        r.range(0.75, 1.25),
+      );
+    }
+    (n.light(e, s, 1, Mu.accent, 4.2, 4.5, 0.3), n.shake(wall ? 0.2 : 0.07, e, s));
+  },
+  mJD = (n, t) => {
+    // 取消生硬扇形边框，只保留饱满飘散的多层孢子气泡
+    const e = t.pos.x,
+      s = t.pos.y,
+      i = t.dir?.x ?? 1,
+      a = t.dir?.y ?? 0,
+      o = Math.atan2(a, i),
+      r = t.radius ?? 9.2,
+      l = t.angle ?? 1.0,
       h = l / 2,
       f = n.rnd;
-    (n.decals.add(Xt.cone, e, s, r, 0.85).rot(o).params(h, 0.12).color(Mu.glow, 2.1).under(W.shadow, 0.36),
-      n.decals.add(Xt.cone, e, s, r * 0.6, 0.7).rot(o).params(h * 0.92, 0.04).color(Mu.hot, 1.3).under(W.shadow, 0.24));
-    const c = n.particles.use(Mt.streak).tint(W.white, Mu.accent),
-      u = n.n(12);
-    for (let d = 0; d < u; d++) {
-      const m = f.next(),
-        x = o + h - l * m,
-        p = r * f.range(0.3, 0.95);
-      c.spawn(
-        e + Math.cos(x) * p,
-        f.range(0.4, 1.2),
-        s + Math.sin(x) * p,
-        Math.cos(x) * f.range(4, 9),
-        f.range(0.2, 0.9),
-        Math.sin(x) * f.range(4, 9),
-        0.3,
-        0.09,
-        0.05,
-        m * 0.1,
-      );
-    }
-    const g = n.particles.use(Mt.dust),
-      y = n.n(9);
-    for (let d = 0; d < y; d++) {
-      const m = f.next(),
-        x = o + h - l * m,
-        p = r * f.range(0.25, 0.8);
-      g.spawn(
-        e + Math.cos(x) * p,
-        f.range(0.5, 1.4),
-        s + Math.sin(x) * p,
-        Math.cos(x) * f.range(0.8, 2),
-        f.range(0.2, 0.8),
-        Math.sin(x) * f.range(0.8, 2),
-        0.8,
-        0.55,
-        1.6,
-      );
-    }
-    // 孢子气泡：从嘴里滚出来、边飘边胀破的一串半透明泡泡
-    const P = n.particles.use(Mt.bubble),
-      O = n.n(7);
+    const P = n.particles.use(Mt.bubble).tint(Mu.accent, Mu.glow),
+      O = n.n(18);
     for (let d = 0; d < O; d++) {
       const m = f.next(),
-        x = o + h * 0.75 - l * 0.75 * m,
-        p = r * f.range(0.15, 0.8);
+        x = o + h * 0.94 - l * 0.94 * m,
+        p = r * f.range(0.1, 0.92);
       P.spawn(
         e + Math.cos(x) * p,
-        f.range(0.55, 1.7),
+        f.range(0.5, 1.85),
         s + Math.sin(x) * p,
-        Math.cos(x) * f.range(1.2, 3.4),
-        f.range(0.2, 1.1),
-        Math.sin(x) * f.range(1.2, 3.4),
-        f.range(0.35, 0.62),
-        f.range(0.22, 0.5),
-        f.range(0.9, 1.5),
+        Math.cos(x) * f.range(1.4, 4.2),
+        f.range(0.25, 1.15),
+        Math.sin(x) * f.range(1.4, 4.2),
+        f.range(0.38, 0.68),
+        f.range(0.22, 0.54),
+        f.range(0.95, 1.55),
       );
     }
-    n.light(e + i * r * 0.45, s + a * r * 0.45, 1.4, Mu.glow, 5, r * 1.5, 0.34);
+    const Q = n.particles.use(Mt.bubble).tint(Mu.hot, Mu.accent),
+      S = n.n(10);
+    for (let d = 0; d < S; d++) {
+      const m = f.next(),
+        x = o + h * 0.72 - l * 0.72 * m,
+        p = r * f.range(0.06, 0.58);
+      Q.spawn(
+        e + Math.cos(x) * p,
+        f.range(0.65, 1.45),
+        s + Math.sin(x) * p,
+        Math.cos(x) * f.range(2.6, 5.8),
+        f.range(0.15, 0.85),
+        Math.sin(x) * f.range(2.6, 5.8),
+        f.range(0.3, 0.52),
+        f.range(0.13, 0.3),
+        f.range(0.85, 1.35),
+      );
+    }
+    n.light(e + i * r * 0.42, s + a * r * 0.42, 1.3, Mu.glow, 4.2, r * 1.25, 0.32);
+  },
+  mHD = (n, t) => {
+    // 2 技能孢子气泡软绵命中：目标身边轻柔爆开几颗小孢子泡
+    const e = t.pos.x,
+      s = t.pos.y,
+      f = n.rnd,
+      P = n.particles.use(Mt.bubble).tint(Mu.hot, Mu.glow);
+    for (let d = 0; d < 4; d++) {
+      const ang = f.next() * Math.PI * 2;
+      P.spawn(
+        e + Math.cos(ang) * f.range(0.12, 0.55),
+        f.range(0.65, 1.35),
+        s + Math.sin(ang) * f.range(0.12, 0.55),
+        Math.cos(ang) * f.range(0.5, 1.6),
+        f.range(0.5, 1.4),
+        Math.sin(ang) * f.range(0.5, 1.6),
+        f.range(0.24, 0.4),
+        f.range(0.14, 0.3),
+        f.range(0.8, 1.25),
+      );
+    }
   },
   mZD = (n, t, e) => {
     const s = t.pos.x,
@@ -428,7 +470,9 @@ const AD = (n, t, e) => {
     mushroom_s1_dash: mSD,
     mushroom_s1_trail: mTD,
     mushroom_s1_impact: mQD,
+    mushroom_s1_stop: mPD,
     mushroom_s2_spray: mJD,
+    mushroom_s2_hit: mHD,
     mushroom_passive_burst: mBD,
     mushroom_ult_land: mZD,
     mushroom_ult_charge: mXD,
@@ -2150,6 +2194,75 @@ const AD = (n, t, e) => {
         n.light(s, i, a, ItemC.smGlow, 4.5, 5.5, 0.2),
         n.shake(bo(t, e) ? 0.14 : 0.05, s, i));
     },
+    ward_enoki_plant(n, t) {
+      const s = t.pos.x,
+        i = t.pos.y,
+        rnd = n.rnd,
+        dur = (t.growSec ?? 3) + 2.5;
+      // 脚下留一小坨棕褐便便底印，金针菇从里头慢慢顶出来
+      n.decals.add(Xt.scorch, s, i, 1.15, dur).color(MgBrownC.hot, 0.55).under(MgBrownC.deep, 0.82);
+      n.decals.add(Xt.ring, s, i, 1.6, 0.55).params(1, 0.14).color(W.goldHot, 1.8).under(MgGoldC.deep, 0.25);
+      const poop = n.particles.use(Mt.debris).tint(MgBrownC.hot, MgBrownC.deep);
+      for (let k = 0; k < n.n(10); k++) {
+        const a = rnd.next() * oe,
+          sp = rnd.range(1.2, 3.0);
+        poop.spawn(s, rnd.range(0.18, 0.55), i, Math.cos(a) * sp, rnd.range(1.4, 3.2), Math.sin(a) * sp, 0.46, 0.19, 0.06);
+      }
+      const spk = n.particles.use(Mt.star).tint(W.goldHot, W.white);
+      for (let k = 0; k < n.n(8); k++) {
+        const a = rnd.next() * oe;
+        spk.spawn(s + Math.cos(a) * 0.45, rnd.range(0.25, 0.75), i + Math.sin(a) * 0.45, Math.cos(a) * 0.6, rnd.range(1.6, 3.1), Math.sin(a) * 0.6, 0.68, 0.22, 0.05);
+      }
+      n.light(s, i, 0.9, W.goldHot, le.lightMax * 0.45, 5.5, 0.42);
+    },
+    ward_enoki_die(n, t) {
+      const s = t.pos.x,
+        i = t.pos.y,
+        rnd = n.rnd;
+      n.decals.add(Xt.ring, s, i, 1.4, 0.32).params(1, 0.16).color(W.goldHot, 1.4).under(W.ink, 0.2);
+      const puff = n.particles.use(Mt.puff).tint(W.goldHot, W.dust);
+      for (let k = 0; k < n.n(8); k++) {
+        const a = rnd.next() * oe;
+        puff.spawn(s, rnd.range(0.4, 1.3), i, Math.cos(a) * rnd.range(0.8, 2.2), rnd.range(0.9, 2.2), Math.sin(a) * rnd.range(0.8, 2.2), 0.5, 0.34, 0.8);
+      }
+    },
+    flash_egg_throw(n, t) {
+      const a = t.from ?? t.pos,
+        b = t.to ?? t.pos,
+        dur = Math.max(0.15, t.duration ?? 0.25),
+        rnd = n.rnd;
+      n.ribbons.trace($n.thin, a.x, 1.25, a.y, b.x, 0.85, b.y, dur + 0.14, W.white, W.goldHot);
+      const sp = n.particles.use(Mt.star).tint(W.white, W.goldHot);
+      for (let k = 0; k < n.n(10); k++) {
+        const u = k / 10,
+          arc = Math.sin(u * Math.PI) * 1.65;
+        sp.spawn(
+          a.x + (b.x - a.x) * u + rnd.signed() * 0.15,
+          0.95 + arc,
+          a.y + (b.y - a.y) * u + rnd.signed() * 0.15,
+          rnd.signed() * 0.5,
+          rnd.range(0.4, 1.2),
+          rnd.signed() * 0.5,
+          0.32,
+          0.22,
+          0.04,
+        );
+      }
+      n.light(a.x, a.y, 1.2, W.white, le.lightMax * 0.45, 5, 0.18);
+    },
+    flash_egg_burst(n, t, e) {
+      const s = t.pos.x,
+        i = t.pos.y,
+        r = t.radius ?? 5.4,
+        rr = t.revealRadius ?? 9;
+      (n.particles.use(Mt.hitFlash).tint(W.white, W.goldHot).spawn(s, 1.1, i, 0, 0, 0, 0.24, 2.6, 5.2),
+        vs(n, s, 1.0, i, 2.4, W.white, W.goldHot, 0, 0, 7, 0.26, 6),
+        Lr(n, s, i, 0.4, rr, 0.42, W.white, 2.6, 0.95),
+        bn(n, s, i, r, 0.36, W.goldHot, 2.2, 0.08, 0.35),
+        U0(n, s, 1.05, i, 18, 6.5, 11.5, W.white, W.goldHot, 0.38),
+        n.light(s, i, 2.2, W.white, le.lightMax * 1.25, rr * 1.6, 0.45),
+        n.shake(bo(t, e) ? 0.22 : 0.09, s, i));
+    },
   },
   dlMD = {
     doll_assemble(n, t, e) {
@@ -2622,7 +2735,7 @@ function WD(n, t) {
     get(l, c) {
       const f = e.get(l);
       if (!f) return !1;
-      const d = f.team === a.playerTeam || f.visible[a.playerTeam];
+      const d = a.fullVision || f.team === a.playerTeam || f.visible[a.playerTeam];
       if (((c.radius = f.radius), (c.unit = f), o?.getInfo && o.getInfo(l, r)))
         return (
           (c.x = r.x),
@@ -2651,6 +2764,7 @@ function WD(n, t) {
       return e.get(l);
     },
     pointVisible(l, c) {
+      if (a.fullVision) return !0;
       if (a.state && a.state.fog) return a.state.fog.pointVisible(a.playerTeam, l, c);
       for (let f = 0; f < i; f++) {
         const d = s[f * 3] - l,
@@ -5419,6 +5533,60 @@ const d8 = {
         }
       },
     },
+    horseman_neigh_guard: {
+      create(n, t) {
+        const rune = Ks(n, t, Xt.rune, 0.1);
+        n.decals.at(rune).y(0.08).params(6, 1.8).color(W.goldHot, 2.7, 0.92).under(HmC.deep, 0.45);
+        const outer = Ks(n, t, Xt.ring, 0.1);
+        n.decals.at(outer).y(0.09).params(1, 0.22).color(HmC.glow, 2.5, 0.9).under(HmC.accent, 0.4);
+        const h1 = n.glow.hold(qe.hoop, sn.hoop);
+        h1.color(W.goldHot, 2.35, 0.9);
+        h1.add = 0.72;
+        t.meshes.push(h1);
+        const h2 = n.glow.hold(qe.hoop, sn.hoop);
+        h2.color(HmC.hot, 2.0, 0.82);
+        h2.add = 0.65;
+        t.meshes.push(h2);
+      },
+      update(n, t, e, s, i) {
+        const pulse = 1 + 0.1 * Math.sin(t.age * 13),
+          baseR = e.radius + 0.58;
+        n.decals.at(t.slots[0]).at(e.x, e.z).radius(baseR * 1.15).rot(t.age * 2.4, 1);
+        n.decals.at(t.slots[1]).at(e.x, e.z).radius(baseR * 1.32 * pulse);
+        const cy = e.y + Math.max(0.85, e.height * 0.54);
+        t.meshes[0]
+          .at(e.x, cy, e.z)
+          .scale((e.radius + 0.46) * pulse)
+          .rot(0.45, t.age * 3.8, 0.22);
+        t.meshes[1]
+          .at(e.x, cy + 0.14, e.z)
+          .scale((e.radius + 0.36) * (2 - pulse * 0.92))
+          .rot(-0.55, -t.age * 4.4, -0.35);
+        for (let k = oi(n, t, i, 22); k > 0; k--) {
+          const o = n.rnd,
+            a = o.next() * oe;
+          o.chance(0.55)
+            ? n.particles
+                .use(Mt.glint)
+                .tint(W.goldHot, HmC.glow)
+                .orbit(e.x, e.y + o.range(0.25, Math.max(1.4, e.height * 0.95)), e.z, e.radius + 0.22, e.radius + 0.55, a, 6.8, o.range(1.4, 3.0), 0.42, 0.22, 0.05)
+            : n.particles
+                .use(Mt.spark)
+                .tint(W.goldHot, HmC.hot)
+                .spawn(
+                  e.x + Math.cos(a) * (e.radius + 0.25),
+                  e.y + o.range(0.15, 0.9),
+                  e.z + Math.sin(a) * (e.radius + 0.25),
+                  Math.cos(a) * 0.85,
+                  o.range(1.6, 3.2),
+                  Math.sin(a) * 0.85,
+                  0.36,
+                  0.17,
+                  0.04,
+                );
+        }
+      },
+    },
     dungbeetle_pushing: {
       update(n, t, e, s, i) {
         for (let k = oi(n, t, i, 8); k > 0; k--) {
@@ -5750,6 +5918,92 @@ const d8 = {
         }
       },
     },
+    thunderdragon_conductive: {
+      create(n, t) {
+        const s = Ks(n, t, Xt.rings, 0.12);
+        n.decals.at(s).params(2, 0.18).color(Lt(0x28a8ff), 1.4, 0.65).under(Lt(0x0b2c68), 0.35);
+        for (let k = 0; k < 2; k++) {
+          const h = n.glow.spawn(qe.hoop, sn.hoop, 1e4).color(k === 0 ? Lt(0x28b8ff) : Lt(0x88f4ff), 1.6, 0.45);
+          t.meshes.push(h);
+        }
+      },
+      update(n, t, e, s, i) {
+        const stacks = Math.max(1, Math.min(100, (s && s.stacks) || 1)),
+          // 1~100 层非线性映射：4~8 层即可清楚看到蓝色静电，20~40 层明显涌动电弧，60~100 层高压蓝白雷笼
+          p = Math.min(1, Math.pow(stacks / 45, 0.68)),
+          blueDeep = Lt(0x1478ff),
+          blueMid = Lt(0x2ad0ff),
+          blueHot = Lt(0x9cf7ff),
+          pulse = 0.85 + 0.25 * Math.sin(t.age * (8 + p * 12) + t.phase);
+        if (t.slots[0] !== void 0) {
+          n.decals
+            .at(t.slots[0])
+            .at(e.x, e.z)
+            .radius(e.radius + 0.35 + p * 0.58)
+            .rot(t.age * (1.2 + p * 2.4))
+            .color(p > 0.55 ? blueMid : blueDeep, (0.9 + p * 2.3) * pulse, 0.32 + p * 0.6);
+        }
+        // 环绕敌人的蓝电环：层数越高转速越快、光环越亮越粗
+        const hgt = Math.max(1.1, e.height || 1.4);
+        for (let k = 0; k < t.meshes.length; k++) {
+          const m = t.meshes[k];
+          if (!m) continue;
+          const show = k === 0 || stacks >= 12;
+          if (!show) {
+            m.a = 0;
+            continue;
+          }
+          const ph = (t.age * (1.2 + p * 1.9) + k * 0.5) % 1,
+            hy = 0.22 + ph * (hgt * 0.92),
+            sc = (e.radius + 0.16 + p * 0.32) * (0.86 + 0.22 * Math.sin(ph * Math.PI));
+          m.at(e.x, e.y + hy, e.z)
+            .scale(sc)
+            .rot(0.18 * (k === 0 ? 1 : -1) * Math.sin(t.age * 7 + k), t.age * (k === 0 ? 3.5 + p * 5 : -(3.0 + p * 4.5)), 0.15 * Math.cos(t.age * 6 + k))
+            .color(k === 0 ? blueMid : blueHot, (1.1 + p * 2.4) * pulse, (0.28 + p * 0.62) * Math.sin(ph * Math.PI));
+        }
+        // 蓝色电火花粒子 + 立体缠身电弧（数量、宽度、跃动频率随层数显著升级）
+        const rate = 6 + p * 36;
+        for (let c = oi(n, t, i, rate); c > 0; c--) {
+          const r = n.rnd,
+            ang = r.next() * oe,
+            rr = e.radius * r.range(0.55, 1.15 + p * 0.25),
+            px = e.x + Math.cos(ang) * rr,
+            pz = e.z + Math.sin(ang) * rr,
+            py = e.y + r.range(0.15, hgt * 0.95);
+          n.particles
+            .use(Mt.bolt)
+            .tint(p > 0.5 ? blueHot : blueMid, blueDeep)
+            .spawn(px, py, pz, r.signed() * (0.8 + p * 2.2), r.range(0.4, 1.6 + p * 1.4), r.signed() * (0.8 + p * 2.2), 0.14 + p * 0.12, 0.16 + p * 0.22, 0.35 + p * 0.35);
+          if (r.chance(0.32 + p * 0.45)) {
+            n.particles
+              .use(Mt.spark)
+              .tint(W.white, blueMid)
+              .spawn(px, py, pz, r.signed() * (1.8 + p * 3.2), r.range(0.5, 2.2 + p * 1.5), r.signed() * (1.8 + p * 3.2), 0.16 + p * 0.1, 0.1 + p * 0.12, 0.03);
+          }
+          // 高压缠身锯齿蓝电弧：低层偶发小弧，高层频发跨全身强电弧
+          if (r.chance(0.14 + p * 0.56)) {
+            const ang2 = ang + r.range(0.9, 2.4) * (r.chance(0.5) ? 1 : -1),
+              rr2 = e.radius * r.range(0.5, 1.1 + p * 0.35),
+              qx = e.x + Math.cos(ang2) * rr2,
+              qz = e.z + Math.sin(ang2) * rr2,
+              qy = e.y + r.range(0.18, hgt * 1.05);
+            n.ribbons.trace(
+              $n.bolt,
+              px,
+              py,
+              pz,
+              qx,
+              qy,
+              qz,
+              0.08 + p * 0.12,
+              p > 0.6 ? W.white : blueHot,
+              p > 0.35 ? blueMid : blueDeep,
+              r.signed() * (0.18 + p * 0.25),
+            );
+          }
+        }
+      },
+    },
   },
   az = Object.keys(d8),
   oz = new Map(az.map((n, t) => [n, t]));
@@ -5776,7 +6030,7 @@ class rz {
       s = ++this.stamp,
       i = t.dt;
     for (const o of t.state.units) {
-      if (o.buffs.length === 0 || !o.alive || (o.team !== t.playerTeam && !o.visible[t.playerTeam])) continue;
+      if (o.buffs.length === 0 || !o.alive || (!t.fullVision && o.team !== t.playerTeam && !o.visible[t.playerTeam])) continue;
       let r = !1;
       for (const l of o.buffs) {
         const c = oz.get(l.id);

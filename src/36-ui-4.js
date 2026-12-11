@@ -11,11 +11,14 @@
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { rn } from './01-audio.js';
 import { Nh, Se, lm, z0 } from './02-data.js';
+import { getActiveMapId, getMapById } from './21-core-4.js';
 import { AB, H8, Hf, Jn, Kx, M0, Sf, Wx, Xx, Zn, _e, po, qx, ro, z, za, zi } from './32-ui.js';
 import { NB, PB, ln } from './33-data-2.js';
 import { Ar, Ml, Po, Qx, S3, Tf, Vt, Zh, ey, hh, k3, kl, ks, rk, ty } from './34-ui-2.js';
 import { WH, uk } from './35-ui-3.js';
 import { kartSpec, lookId, setPlayerSkin } from './47-kart.js';
+const EMPTY_HERO_GUIDE = { play: { strength: '', tips: [] }, counter: [] };
+const getHeroGuide = () => EMPTY_HERO_GUIDE;
 
 const jH = Jn(`
 .sf-loading { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10u; padding: max(18u, var(--sf-safe-t)) max(36u, var(--sf-safe-r)) max(22u, var(--sf-safe-b)) max(36u, var(--sf-safe-l)); background: rgba(3, 6, 16, 0.5); }
@@ -68,10 +71,14 @@ const jH = Jn(`
 @keyframes sf-vs-pulse { 0%, 100% { transform: scale(0.9); opacity: 0.7; } 50% { transform: scale(1.15); opacity: 1; } }
 
 .sf-loading__foot { display: flex; flex-direction: column; align-items: center; gap: 10u; animation: sf-rise-in 0.6s 0.3s var(--sf-ease-out) both; }
-.sf-loading__tip { display: block; min-height: 3em; margin: 0; max-width: 760u; font-size: var(--sf-fs-md); line-height: 1.5; color: var(--sf-c-text); text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
-.sf-loading__tip .sf-i { margin-right: 0.4em; color: var(--sf-c-gold-300); }
+.sf-loading__tip { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4u 8u; min-height: 2.2em; margin: 0; max-width: 820u; font-size: var(--sf-fs-md); line-height: 1.5; color: var(--sf-c-text); text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.sf-loading__tip .sf-i { flex: none; margin-right: 0; color: var(--sf-c-gold-300); }
+.sf-loading__tip-tag { flex: none; font-style: normal; font-size: var(--sf-fs-xs); font-weight: 800; letter-spacing: 0.06em; padding: 1u 7u; border-radius: 4u; border: 1px solid rgba(255, 255, 255, 0.22); transition: opacity 0.35s linear; text-shadow: none; }
+.sf-loading__tip-tag.is-play { color: #7ef2b0; background: rgba(16, 185, 129, 0.2); border-color: rgba(74, 222, 128, 0.45); }
+.sf-loading__tip-tag.is-counter { color: #ff9eab; background: rgba(239, 68, 68, 0.2); border-color: rgba(255, 122, 144, 0.48); }
+.sf-loading__tip-tag.is-general { color: var(--sf-c-gold-200); background: rgba(232, 199, 122, 0.16); border-color: rgba(232, 199, 122, 0.4); }
 .sf-loading__tip span { transition: opacity 0.35s linear; }
-.sf-loading__tip.is-out span { opacity: 0; }
+.sf-loading__tip.is-out span, .sf-loading__tip.is-out .sf-loading__tip-tag { opacity: 0; }
 .sf-loading__bar { width: min(100%, 900u); display: grid; grid-template-columns: 1fr auto; gap: 6u 12u; align-items: baseline; }
 .sf-loading__bar .sf-progress { grid-column: 1 / -1; }
 /* 进度条不走缓动：加载的每一步都是同步的重活，两步之间主线程只让出一帧，缓动根本来不及播——百分比到了 100%，条还停在开头 */
@@ -153,52 +160,80 @@ function XH(n, t, e, lu) {
   // 玩家选的占位皮要在这里登记一次：后面加载卡、HUD 头像、战绩表、结算都靠 lookId() 查
   setPlayerSkin(t.skin ?? null);
   (Hf(), Zn("sf-menu-loading", jH));
-  // 只列真实参战的 5 人，不是整本花名册；没传阵容时退回蓝/红各 5 个
-  const roster = (y) => (y === 0 ? lu?.blue : lu?.red) || Ml.slice(0, 5),
-    me = lu?.me || t.heroId;
-  const s = (y) =>
-      z(
+  const isSpec = !!lu?.spectator,
+    pTeam = lu?.playerTeam ?? 0,
+    pIdx = lu?.playerIdx ?? 0,
+    roster = (y) => (y === 0 ? (lu?.blue ?? Ml.slice(0, 5)) : (lu?.red ?? Ml.slice(0, 5))),
+    me = lu?.me || t.heroId || roster(0)[0] || roster(1)[0] || Ml[0],
+    diffLabel = hh[t.difficulty]?.label ?? "普通",
+    blueN = roster(0).length,
+    redN = roster(1).length;
+  const s = (y) => {
+      const list = roster(y),
+        subText = isSpec
+          ? `AI 战队 · ${list.length} 人`
+          : y === pTeam
+            ? "我方"
+            : `敌方 · AI ${diffLabel}`;
+      return z(
         "section",
         `sf-loading__team sf-loading__team--${y === 0 ? "blue" : "red"}`,
-        z(
-          "h3",
-          "sf-loading__team-name",
-          y === 0 ? "蓝色方" : "红色方",
-          z("small", null, y === 0 ? "我方" : `敌方 · AI ${hh[t.difficulty].label}`),
-        ),
+        z("h3", "sf-loading__team-name", y === 0 ? "蓝色方" : "红色方", z("small", null, subText)),
         z(
           "div",
           "sf-loading__cards",
-          ...roster(y).map((v, _) => {
-            const isMe = y === 0 && v === me;
-            // 玩家选了角色皮或英雄原生用原版模型：头像与名字按 lookId 解析
-            return qH(e, lookId(v, isMe), y, isMe, _, (y === 0 ? lu?.blueLanes : lu?.redLanes)?.[_]);
-          }),
+          ...(list.length
+            ? list.map((v, _) => {
+                const isMe = !isSpec && y === pTeam && _ === pIdx;
+                return qH(e, lookId(v, isMe), y, isMe, _, (y === 0 ? lu?.blueLanes : lu?.redLanes)?.[_]);
+              })
+            : [z("div", "sf-lcard", z("div", "sf-lcard__meta", z("span", "sf-lcard__title", "本方无参战英雄")))]),
         ),
-      ),
-    i = z("span"),
-    a = z("p", "sf-loading__tip", _e(Vt("info")), i),
+      );
+    },
+    tipTag = z("em", "sf-loading__tip-tag"),
+    i = z("span", "sf-loading__tip-text"),
+    a = z("p", "sf-loading__tip", _e(Vt("info")), tipTag, i),
     o = z("span", "sf-loading__label", "正在准备战场…"),
     r = z("span", "sf-loading__pct sf-num", "0%"),
     l = AB(),
+    modeTag =
+      t.mode === "mp"
+        ? isSpec
+          ? `${blueN}v${redN} 联机观战`
+          : `${blueN}v${redN} 联机房间`
+        : isSpec
+          ? `${blueN}v${redN} EVE 观战`
+          : t.mode === "custom"
+            ? `${blueN}v${redN} 自定义模式`
+            : `${blueN}v${redN} 普通模式`,
+    sideText = isSpec
+      ? "上帝视角 · 全图视野"
+      : `你的阵营：${pTeam === 0 ? "蓝色方" : "红色方"} · ${(() => {
+          const sp = kartSpec(lookId(me, !0));
+          return sp ? `${sp.name} · ${Se[sp.kit].roleName}` : z0(me);
+        })()}`,
     c = z(
       "div",
       "sf-screen sf-loading",
       z(
         "header",
         "sf-loading__head",
-        z("h2", "sf-title sf-metal", "星陨高原"),
+        z("h2", "sf-title sf-metal", t.mapData?.name || getMapById(t.mapId || t.custom?.mapId || getActiveMapId()).name || "星陨高原"),
         z(
           "p",
           "sf-loading__mode",
-          "5v5 对战",
+          modeTag,
           z("i"),
-          `你的英雄：${(() => {
-            const sp = kartSpec(lookId(me, !0));
-            return sp ? `${sp.name} · ${Se[sp.kit].roleName}` : z0(me);
-          })()}`,
+          sideText,
           z("i"),
-          `对手难度：${hh[t.difficulty].label}`,
+          t.mode === "mp"
+            ? "实时帧同步联机"
+            : t.mode === "custom"
+              ? lu?.bpEnabled
+                ? "模拟排位 BP"
+                : "自由配置"
+              : `对手难度：${diffLabel}`,
         ),
       ),
       z(
@@ -213,16 +248,69 @@ function XH(n, t, e, lu) {
     f = z("div", "sf-root sf-loading-root", c),
     d = Kx(f, "menu");
   n.appendChild(f);
-  const h = WH(ey());
-  let u = (Ml.indexOf(t.heroId) * 5 + Math.floor(Math.random() * h.length)) % h.length;
-  i.textContent = h[u];
+  // 构建本局专属提示池：己方所选英雄的「玩法推荐」 + 敌方阵容英雄的「对抗提示」
+  const resolveKitId = (hid) => kartSpec(hid)?.kit ?? hid,
+    myKitId = resolveKitId(me),
+    myHeroName = Se[myKitId]?.name || myKitId,
+    myGuide = getHeroGuide(myKitId),
+    playPool = [];
+  if (!isSpec) {
+    if (myGuide.play.strength) {
+      playPool.push({ kind: "play", tag: `玩法推荐 · ${myHeroName}`, text: myGuide.play.strength });
+    }
+    for (const tip of myGuide.play.tips) {
+      playPool.push({ kind: "play", tag: `玩法推荐 · ${myHeroName}`, text: tip });
+    }
+  }
+  const counterPool = [],
+    seenEnemies = new Set(),
+    enemySide = isSpec ? 1 : pTeam === 0 ? 1 : 0;
+  for (const rawEnemy of roster(enemySide)) {
+    const eid = resolveKitId(rawEnemy);
+    if (!eid || seenEnemies.has(eid)) continue;
+    seenEnemies.add(eid);
+    const ename = Se[eid]?.name || eid,
+      eg = getHeroGuide(eid);
+    for (const tip of eg.counter) {
+      counterPool.push({ kind: "counter", tag: `对抗提示 · ${ename}`, text: tip });
+    }
+  }
+  const fallbackPool = WH(ey()).map((txt) => ({ kind: "general", tag: "战场提示", text: txt })),
+    pickFrom = (pool, prev) => {
+      if (!pool.length) return null;
+      if (pool.length === 1) return pool[0];
+      const cands = prev ? pool.filter((item) => item.text !== prev.text || item.tag !== prev.tag) : pool;
+      const src = cands.length ? cands : pool;
+      return src[Math.floor(Math.random() * src.length)];
+    },
+    pickNextTip = (prev) => {
+      if (playPool.length && counterPool.length) {
+        const choosePlay = prev
+          ? prev.kind === "play"
+            ? Math.random() < 0.4
+            : Math.random() < 0.55
+          : Math.random() < 0.5;
+        return pickFrom(choosePlay ? playPool : counterPool, prev);
+      }
+      if (playPool.length) return pickFrom(playPool, prev);
+      if (counterPool.length) return pickFrom(counterPool, prev);
+      return pickFrom(fallbackPool, prev);
+    },
+    applyTip = (item) => {
+      if (!item) return;
+      tipTag.textContent = item.tag;
+      tipTag.className = `sf-loading__tip-tag is-${item.kind}`;
+      i.textContent = item.text;
+    };
+  let curTip = pickNextTip(null);
+  applyTip(curTip);
   let m = 0;
   const x = window.setInterval(() => {
     (a.classList.add("is-out"),
       (m = window.setTimeout(() => {
-        ((u = (u + 1) % h.length), (i.textContent = h[u]), a.classList.remove("is-out"));
+        ((curTip = pickNextTip(curTip)), applyTip(curTip), a.classList.remove("is-out"));
       }, 360)));
-  }, 4200);
+  }, 8000);
   let p = !1,
     g = 0;
   return {
@@ -442,10 +530,13 @@ function ll(n, t, e, s, i) {
 function QH(n, t, e, s = {}) {
   if (s.signal?.aborted) return new Promise(() => {});
   (Hf(), Zn("sf-menu-result", ZH));
-  const i = t.heroes.find((E) => E.isPlayer) ?? t.heroes[0],
+  const playerHero =
+      t.playerId >= 0 ? t.heroes.find((E) => E.id === t.playerId) : t.spectator ? null : t.heroes.find((E) => E.isPlayer),
+    isSpec = !playerHero,
+    i = playerHero ?? t.heroes[0],
     a = i ? i.team : 0,
     o = t.winner ?? (t.teams[0].kills >= t.teams[1].kills ? 0 : 1),
-    r = o === a,
+    r = isSpec ? !0 : o === a,
     l = KH({ ...t, winner: o }),
     c = [],
     f = (E) => {
@@ -461,7 +552,15 @@ function QH(n, t, e, s = {}) {
     h = f(o === 0 ? 1 : 0),
     u = Math.max(1, ...t.heroes.map((E) => E.dmgDealt)),
     m = Math.max(1, ...t.heroes.map((E) => E.dmgTaken)),
-    x = z("h1", "sf-result__title sf-metal", r ? "胜利" : "失败"),
+    titleStr = isSpec ? (o === 0 ? "蓝色方胜利" : "红色方胜利") : r ? "胜利" : "失败",
+    subStr = isSpec
+      ? o === 0
+        ? "红色方水晶已被摧毁"
+        : "蓝色方水晶已被摧毁"
+      : r
+        ? "敌方水晶已被摧毁"
+        : "我方水晶被摧毁",
+    x = z("h1", "sf-result__title sf-metal", titleStr),
     p = z(
       "div",
       "sf-result__titlewrap",
@@ -476,7 +575,7 @@ function QH(n, t, e, s = {}) {
       "sf-result__banner",
       z("div", "sf-result__rays"),
       p,
-      z("p", "sf-result__sub", r ? "敌方水晶已被摧毁" : "我方水晶被摧毁"),
+      z("p", "sf-result__sub", subStr),
       z(
         "div",
         "sf-result__summary",
@@ -531,7 +630,7 @@ function QH(n, t, e, s = {}) {
         "div",
         "sf-rt__team",
         z("b", null, E === 0 ? "蓝色方" : "红色方"),
-        z("span", null, E === a ? "我方" : "敌方"),
+        isSpec ? null : z("span", null, E === a ? "我方" : "敌方"),
         z("span", null, _e(Vt("kill")), z("span", "sf-num", String(A.kills))),
         z("span", null, _e(Vt("tower")), z("span", "sf-num", String(A.towersDestroyed))),
         z("span", null, _e(Vt("gold")), z("span", "sf-num", kl(I))),
@@ -542,23 +641,28 @@ function QH(n, t, e, s = {}) {
       const L = l.get(F.id)?.score ?? 0,
         B = F.id === d,
         G = F.id === h,
+        isMeHero = t.playerId >= 0 ? F.id === t.playerId : F.isPlayer,
+        heroLook = F.skin || lookId(F.heroId, isMeHero),
         q = z(
           "span",
           "sf-rt__badges",
-          F.isPlayer ? za("你", "me") : null,
+          isMeHero ? za("你", "me") : F.isPlayer ? za("玩家", "mute") : null,
           B ? za("MVP", "solid", Vt("crown")) : null,
           G ? za("败方最佳", "mute") : null,
         ),
+        nameEl = F.playerName
+          ? z("span", "sf-rt__name", `${F.playerName} · ${kartSpec(heroLook)?.name ?? z0(Se[F.heroId])}`)
+          : Qx(heroLook, "sf-rt__name"),
         et = z(
           "span",
           "sf-rt__hero",
           z(
             "span",
             "sf-rt__pic-wrap",
-            Zh(e, lookId(F.heroId, F.isPlayer), "sf-rt__pic"),
+            Zh(e, heroLook, "sf-rt__pic"),
             z("span", "sf-rt__lv", String(F.level)),
           ),
-          Qx(lookId(F.heroId, F.isPlayer), "sf-rt__name"),
+          nameEl,
           q,
         ),
         ct = ll("kda", "战绩", "");
@@ -583,7 +687,7 @@ function QH(n, t, e, s = {}) {
       nt.classList.add("sf-rt__score");
       const H = z(
         "div",
-        `sf-rt__row${F.isPlayer ? " is-me" : ""}${B ? " is-mvp" : ""}`,
+        `sf-rt__row${isMeHero ? " is-me" : ""}${B ? " is-mvp" : ""}`,
         et,
         ct,
         ll("cs", "补兵", String(F.cs)),
@@ -723,9 +827,10 @@ function Dl(n, t, e = !1) {
   return e ? "is-me" : n === t ? "is-blue" : "is-red";
 }
 
-function Na(n, t, e, s = "") {
-  // 玩家带了角色皮：HUD 头像也换成皮的（AI 永远没有皮）
-  return Zh(n, lookId(t.heroId, t.isPlayer), `sf-hud__face ${Dl(t.team, e, t.isPlayer)}${s ? ` ${s}` : ""}`);
+function Na(n, t, e, s = "", isMe = null) {
+  const meFlag = isMe === null ? !!t.isPlayer : !!isMe,
+    look = t.skin || lookId(t.heroId, meFlag);
+  return Zh(n, look, `sf-hud__face ${Dl(t.team, e, meFlag)}${s ? ` ${s}` : ""}`);
 }
 
 function Rl(n, t = "") {
@@ -1029,8 +1134,10 @@ function o$(n) {
       const l = n.host.getSettings().showFps;
       if ((e(l), !l || r.now - o < 0.5)) return;
       o = r.now;
-      const c = Math.round(n.host.getFps());
-      (a(`${c} FPS`), i(c < 28), s(c >= 28 && c < 50));
+      const c = Math.round(n.host.getFps()),
+        pg = n.host.getPing ? n.host.getPing() : null,
+        txt = pg === null ? `${c} FPS` : pg < 0 ? `${c} FPS · 重连中` : `${c} FPS · ${Math.max(1, Math.round(pg))}ms`;
+      (a(txt), i(c < 28 || (pg !== null && (pg < 0 || pg >= 160))), s((c >= 28 && c < 50) || (pg !== null && pg >= 80 && pg < 160)));
     },
   };
 }

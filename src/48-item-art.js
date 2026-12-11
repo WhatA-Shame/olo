@@ -1300,6 +1300,31 @@ const DRAW = {
       `<path d="M47 12a5 5 0 0 1 5 5 4 4 0 0 1-4 4" stroke="#d9a8ff" stroke-width="2.2" fill="none" stroke-linecap="round"/>` +
       `<circle cx="47" cy="9" r="1.6" fill="#d9a8ff"/><circle cx="52" cy="17" r="1.3" fill="#8ef0dc"/>` +
     `</g>`,
+
+  // 涅槃金针菇：小粪堆上长出一簇高挑发光的金白金针菇 + 视野星芒
+  enoki_ward: () =>
+    `<g>` +
+      `<ellipse cx="32" cy="52" rx="18" ry="6.5" fill="url(#gBrown)" ${O(2.2)}/>` +
+      `<path d="M21 50c2-5 6-7 11-7s9 2 11 7z" fill="url(#gBrown)" ${O(2)}/>` +
+      `<path d="M24 47c-1-9-2-18-3-24M32 47V16M40 47c1-9 2-17 3-22" fill="none" stroke="#fff6d4" stroke-width="4.4" stroke-linecap="round"/>` +
+      `<path d="M24 47c-1-9-2-18-3-24M32 47V16M40 47c1-9 2-17 3-22" fill="none" stroke="#18120e" stroke-width="6.6" stroke-linecap="round" opacity=".32"/>` +
+      `<path d="M24 47c-1-9-2-18-3-24M32 47V16M40 47c1-9 2-17 3-22" fill="none" stroke="url(#gCream)" stroke-width="3.6" stroke-linecap="round"/>` +
+      `<ellipse cx="20.5" cy="21" rx="6.2" ry="4.5" fill="url(#gGold)" ${O(2.1)}/>` +
+      `<ellipse cx="32" cy="14" rx="7.8" ry="5.4" fill="url(#gGold)" ${O(2.2)}/>` +
+      `<ellipse cx="43.5" cy="23" rx="5.8" ry="4.2" fill="url(#gGold)" ${O(2.1)}/>` +
+      `<circle cx="32" cy="13.5" r="2.1" fill="#ffffff" opacity=".88"/>` +
+      `<path d="M51 11v6M48 14h6M12 14v5M9.5 16.5h5" stroke="#ffe98a" stroke-width="2" stroke-linecap="round"/>` +
+    `</g>`,
+
+  // 闪光蛋：白金蛋体 + 刺眼裂纹 + 四周迸射强光芒线
+  flash_egg: () =>
+    `<g>` +
+      `<path d="M32 5v7M32 52v7M5 32h7M52 32h7M12 12l5 5M47 47l5 5M52 12l-5 5M17 47l-5 5" stroke="#fff6b8" stroke-width="2.6" stroke-linecap="round"/>` +
+      `<path d="M32 12c10 0 16 11 16 22 0 10.5-6.8 18-16 18s-16-7.5-16-18c0-11 6-22 16-22z" fill="url(#gCream)" ${O(2.5)}/>` +
+      `<ellipse cx="27" cy="25" rx="4.2" ry="7.2" transform="rotate(-16 27 25)" fill="#ffffff" opacity=".85"/>` +
+      `<path d="M22 33l6-3 4 4 6-5 4 3" fill="none" stroke="#ffbe2e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<circle cx="32" cy="32" r="5" fill="#ffffff" opacity=".78"/>` +
+    `</g>`,
 };
 
 // 兜底图形

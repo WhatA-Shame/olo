@@ -1309,6 +1309,8 @@ class DT {
   hbTimer = 0;
   stepTimer = 0;
   recallVoice = null;
+  tdBurrowVoice = null;
+  tdBurrowTimer = 0;
   frame = 0;
   debug = {
     play: (t, e) => {
@@ -1426,6 +1428,9 @@ class DT {
       (this.breathVoice = null),
       this.recallVoice?.stop(0.1),
       (this.recallVoice = null),
+      this.tdBurrowVoice?.stop(0.14),
+      (this.tdBurrowVoice = null),
+      (this.tdBurrowTimer = 0),
       (this.hbTimer = 0),
       (this.heat = 0),
       (this.shadowLeft = 0));
@@ -1471,9 +1476,46 @@ class DT {
       (this.shadowLeft = 0),
       this.recallVoice?.stop(0.1),
       (this.recallVoice = null),
+      this.tdBurrowVoice?.stop(0.14),
+      (this.tdBurrowVoice = null),
+      (this.tdBurrowTimer = 0),
       (this.heat = 0),
       (this.annFreeAt = 0),
-      (this.hbTimer = 0));
+      (this.hbTimer = 0),
+      (this.npcMoveVoiceTimer = 0),
+      heroVoice.resetMatchState());
+  }
+  heroVoiceId(u, e) {
+    if (!u) return null;
+    if (u.id === e?.playerId) return e.config?.skin || u.heroId;
+    return u.heroId;
+  }
+  triggerUnitVoice(u, slot, e, extraOpts = {}) {
+    if (!u || this.hidden || this.studioMuted || this.disposed) return;
+    const isPlayer = u.id === e?.playerId;
+    if (!isPlayer && !extraOpts.allowPosSeen && !this.seen(u)) return;
+    const hid = this.heroVoiceId(u, e);
+    if (!hid) return;
+    const pos = extraOpts.pos || (u.pos ? { x: u.pos.x, y: u.pos.y } : null);
+    let gain = extraOpts.gain;
+    if (gain === undefined) {
+      if (isPlayer) {
+        gain = 1;
+      } else if (pos && this.locate(pos, 32, 0)) {
+        gain = Math.min(0.72, this.spGain * 0.72);
+      } else {
+        gain = 0;
+      }
+    }
+    this.playHeroVoice(hid, slot, {
+      ...extraOpts,
+      unitId: u.id,
+      team: u.team ?? 0,
+      isPlayer,
+      inCombat: Boolean(u.inCombat),
+      pos,
+      gain,
+    });
   }
   refreshUnits(t) {
     const e = t.config;
@@ -1586,7 +1628,7 @@ class DT {
             h = c.targetId === i;
           f.kind === "hero"
             ? (this.at(ET[f.heroId], f.pos, d ? 1 : 0.6, { prio: d ? 2 : 1 }),
-              d && pv && this.playHeroVoice(pv, "attack"))
+              this.triggerUnitVoice(f, "attack", e))
             : f.kind === "minion"
               ? (f.minionType === "melee" || f.minionType === "super") &&
                 this.at("minion_swing", f.pos, h ? 0.8 : 0.45, { pitch: f.minionType === "super" ? 0.7 : 1 })
@@ -1609,9 +1651,12 @@ class DT {
             const p = c.amount / Math.max(1, a.stats.maxHp);
             p >= 0.1
               ? (s.play("player_hurt_heavy", { gain: Math.min(1, 0.7 + p * 1.5) }),
-                p >= 0.14 && pv && this.playHeroVoice(pv, "hurt"))
+                p >= 0.14 && this.triggerUnitVoice(a, "hurt", e))
               : p >= 0.008 &&
                 s.play("player_hurt", { gain: Math.min(1, 0.55 + p * 4), v: Math.min(1, p * 10) });
+          } else if (!f && u && u.kind === "hero" && !m && c.amount > 0) {
+            const p = c.amount / Math.max(1, u.stats.maxHp);
+            p >= 0.16 && this.triggerUnitVoice(u, "hurt", e);
           }
           if (c.skill) {
             d && u && u.kind === "hero" && !m && s.play("skill_hit");
@@ -1646,9 +1691,10 @@ class DT {
               ? `cast_${c.slot}`
               : `cast_${c.heroId}_${c.slot}`;
           this.at(h, c.pos, f ? 1 : 0.7, { prio: f ? 3 : 2 });
-          if (f && pv && (c.slot === "s1" || c.slot === "s2" || c.slot === "ult")) {
+          if (c.slot === "s1" || c.slot === "s2" || c.slot === "ult") {
             const voiceSlot = c.slot === "s1" ? "skill1" : c.slot === "s2" ? "skill2" : "ult";
-            this.playHeroVoice(pv, voiceSlot);
+            const castHero = d || (f ? a : { id: c.unitId, kind: "hero", heroId: c.heroId, team: c.team ?? 0, pos: c.pos });
+            this.triggerUnitVoice(castHero, voiceSlot, e, { pos: c.pos, allowPosSeen: !d });
           }
           break;
         }
@@ -1686,9 +1732,12 @@ class DT {
           const u = c.visual === "tower_bolt" || c.visual === "core_bolt",
             m = u && f ? "tower_hit_player" : CT[c.visual],
             x = c.visual === "minion_ranged" || c.visual === "minion_siege" || c.visual === "monster_spit",
-            p = h !== void 0 && h.kind === "hero",
+            p = h !== void 0 && (h.kind === "hero" || !!h.isHeroClone),
             g = f || d ? 1 : x ? (p ? 0.5 : 0.32) : u ? 0.65 : 0.6,
             y = c.visual === "fengling_s1" && p ? 1 : 0;
+          // 独龙站立2技能命中英雄由 fx_thunderdragon_arc_hit_reward 负责完整奖励音；回旋接回由 fx_thunderdragon_arc_catch 负责
+          if (c.visual === "thunderdragon_arc_blade" && p) break;
+          if (c.visual === "thunderdragon_arc_boomerang" && c.targetId === this.projOwner.get(c.id)) break;
           this.at(m, c.pos, g, {
             pitch: c.visual === "core_bolt" ? 0.8 : 1,
             prio: f || d ? 2 : void 0,
@@ -1726,19 +1775,33 @@ class DT {
           break;
         }
         case "death": {
-          if (c.kind === "hero")
-            c.unitId === i
-              ? (s.play("death_player"),
+          if (c.kind === "hero") {
+            const deadUnit = this.unit(c.unitId) || {
+              id: c.unitId,
+              kind: "hero",
+              heroId: c.heroId || (c.unitId === i ? pv : null),
+              team: c.team,
+              pos: c.pos,
+            };
+            const pt = a?.team ?? 0;
+            if (c.unitId === i) {
+              (s.play("death_player"),
                 this.recallVoice?.stop(0.1),
                 (this.recallVoice = null),
-                pv && this.playHeroVoice(pv, "death"))
-              : c.team === 0
-                ? this.at("death_hero_ally", c.pos, 0.9)
-                : (c.killerId === i || this.posSeen(e, c.pos)) &&
-                  this.at("death_hero_enemy", c.pos, c.killerId === i ? 1 : 0.8, {
-                    prio: c.killerId === i ? 3 : 2,
-                  });
-          else if (c.kind === "minion") {
+                this.tdBurrowVoice?.stop(0.12),
+                (this.tdBurrowVoice = null),
+                (this.tdBurrowTimer = 0),
+                this.triggerUnitVoice(deadUnit, "death", e, { pos: c.pos, allowPosSeen: !0 }));
+            } else if (c.team === pt) {
+              (this.at("death_hero_ally", c.pos, 0.9),
+                this.triggerUnitVoice(deadUnit, "death", e, { pos: c.pos, allowPosSeen: !0 }));
+            } else if (c.killerId === i || this.posSeen(e, c.pos)) {
+              (this.at("death_hero_enemy", c.pos, c.killerId === i ? 1 : 0.8, {
+                prio: c.killerId === i ? 3 : 2,
+              }),
+                this.triggerUnitVoice(deadUnit, "death", e, { pos: c.pos, allowPosSeen: !0 }));
+            }
+          } else if (c.kind === "minion") {
             if (c.killerId !== i && !this.posSeen(e, c.pos)) break;
             const f = this.unit(c.unitId),
               d =
@@ -1758,7 +1821,10 @@ class DT {
           break;
         }
         case "heroKill": {
-          if (c.killerId === i && pv) this.playHeroVoice(pv, "kill");
+          const killerU = this.unit(c.killerId);
+          if (killerU && killerU.kind === "hero" && (c.killerId === i || this.seen(killerU))) {
+            this.triggerUnitVoice(killerU, "kill", e);
+          }
           if (o) break;
           if (c.killerId === i) s.play("kill_player");
           else if (c.victimId !== i) {
@@ -1797,18 +1863,49 @@ class DT {
         case "announce":
           ((l ??= []).push({ key: c.key, team: c.team }),
             c.key === "match_start" &&
-              pv &&
-              window.setTimeout(() => this.playHeroVoice(pv, "start", { force: !0 }), 700));
+              (a &&
+                window.setTimeout(
+                  () => this.triggerUnitVoice(a, "start", e, { force: !0 }),
+                  700,
+                ),
+              (() => {
+                const pt = a?.team ?? 0;
+                const allies = (e.heroes || []).filter((h) => h.team === pt && h.id !== i && h.alive);
+                let delay = 1450;
+                for (let ai = 0; ai < Math.min(2, allies.length); ai++) {
+                  const ally = allies[ai];
+                  window.setTimeout(
+                    () => this.triggerUnitVoice(ally, "start", e, { force: !0, gain: 0.42 }),
+                    delay,
+                  );
+                  delay += 900;
+                }
+              })()));
           break;
+        case "emote": {
+          const emUnit = this.unit(c.unitId) || {
+            id: c.unitId,
+            kind: "hero",
+            heroId: c.heroId,
+            team: c.team ?? 0,
+            pos: c.pos,
+          };
+          const voiceSlot = c.name === "taunt" || c.name === "cheer" ? "taunt" : "joke";
+          this.triggerUnitVoice(emUnit, voiceSlot, e, { pos: c.pos, allowPosSeen: !this.unit(c.unitId) });
+          break;
+        }
         case "reject":
           c.unitId === i && s.play("reject");
           break;
         case "gameOver":
           (this.recallVoice?.stop(0.1),
             (this.recallVoice = null),
+            this.tdBurrowVoice?.stop(0.12),
+            (this.tdBurrowVoice = null),
+            (this.tdBurrowTimer = 0),
             c.winner === (a?.team ?? 0) &&
-              pv &&
-              window.setTimeout(() => this.playHeroVoice(pv, "win", { force: !0 }), 500),
+              a &&
+              window.setTimeout(() => this.triggerUnitVoice(a, "win", e, { force: !0 }), 500),
             this.music?.track === "battle" && this.setMusic(c.winner === 0 ? "victory" : "defeat"));
           break;
       }
@@ -1864,6 +1961,9 @@ class DT {
       case "drake_breath":
         this.onBreath(t, e, s, i);
         return;
+      case "thunderdragon_arc_return":
+        o = t.catch ? "fx_thunderdragon_arc_catch" : "fx_thunderdragon_arc_hit_reward";
+        break;
     }
     if (!r && t.team !== 0) {
       const f = t.unitId !== void 0 ? this.unit(t.unitId) : void 0;
@@ -1872,6 +1972,18 @@ class DT {
     if (t.targetId !== void 0 && t.targetId !== s) {
       const f = this.unit(t.targetId);
       if (f && !this.seen(f)) return;
+    }
+    if (t.key === "thunderdragon_shock_pulse" && t.mini) {
+      this.at(o, t.pos, r ? 0.56 : 0.42, { pitch: 1.35, prio: 1 });
+      return;
+    }
+    if (t.key === "thunderdragon_burrow_trail" && t.mini) {
+      this.at(o, t.pos, r ? 0.34 : 0.24, { pitch: 1.45, prio: 0 });
+      return;
+    }
+    if (t.key === "thunderdragon_arc_return" && !t.catch && t.unitId === s) {
+      this.at(o, t.pos, 1, { prio: 3, floor: 0.78 });
+      return;
     }
     const l = t.key === "hit_physical" || t.key === "hit_magic" || t.key === "hit_tower",
       c = l ? (r ? 0.8 : 0.45) : r ? 1 : 0.75;
@@ -1942,7 +2054,14 @@ class DT {
             t.time - f.lastHitTime < 2.5 && (o = Math.max(o, 0.45)),
             (o = Math.max(o, this.heat)),
             this.tickPlayerBeds(s, f, a, t.config?.skin || f.heroId));
-        } else ((l = !0), (o = 0.1));
+        } else {
+          ((l = !0), (o = 0.1));
+          if (this.tdBurrowVoice) {
+            this.tdBurrowVoice.stop(0.12);
+            this.tdBurrowVoice = null;
+            this.tdBurrowTimer = 0;
+          }
+        }
       r = Math.max(0, Math.min(0.5, (t.time - 420) / 400));
       for (const d of this.cores) {
         if (!d.alive) continue;
@@ -1951,6 +2070,21 @@ class DT {
         h < 0.6 && (r = Math.max(r, 0.65 + ((0.6 - h) / 0.6) * 0.35));
       }
       (++this.frame & 3) === 0 && this.trackAreas(t);
+      // 定期让视野内走动中的队友/敌人偶发闲聊台词（受配音台 move 规则与冷却控制）
+      this.npcMoveVoiceTimer = (this.npcMoveVoiceTimer || 0) - a;
+      if (this.npcMoveVoiceTimer <= 0 && t.heroes && t.heroes.length > 1) {
+        this.npcMoveVoiceTimer = 2.6 + Math.random() * 1.8;
+        const cands = [];
+        for (const h of t.heroes) {
+          if (h.id === t.playerId || !h.alive || h.inCombat || !this.seen(h)) continue;
+          const sd = Math.hypot(h.pos.x - h.prevPos.x, h.pos.y - h.prevPos.y);
+          if (sd > 0.06) cands.push(h);
+        }
+        if (cands.length > 0) {
+          const pick = cands[Math.floor(Math.random() * cands.length)];
+          this.triggerUnitVoice(pick, "move", t);
+        }
+      }
     }
     this.heat *= Math.exp(-a / 3);
     const c = o > this.intensity ? 0.7 : 4;
@@ -1968,21 +2102,47 @@ class DT {
         (t.play("heartbeat", { gain: 0.6 + 0.4 * r }), (this.hbTimer = 0.95 - 0.25 * r));
       }
     } else this.hbTimer = 0;
+    let a = 0,
+      o = 0,
+      tdBurrowed = !1;
+    for (const r of e.buffs) {
+      if (r.id === "recall") a = r.timeLeft;
+      else if (r.id === "yeque_shadow") o = r.timeLeft;
+      else if (r.id === "thunderdragon_burrow" || r.id === "thunderdragon_diving") tdBurrowed = !0;
+    }
     const stepD = Math.hypot(e.pos.x - e.prevPos.x, e.pos.y - e.prevPos.y);
-    if (stepD > 0.09 && e.anim !== "dash" && e.anim !== "leap" && e.anim !== "airborne") {
+    if (!tdBurrowed && stepD > 0.09 && e.anim !== "dash" && e.anim !== "leap" && e.anim !== "airborne") {
       this.stepTimer -= s;
       if (this.stepTimer <= 0) {
         t.play("hero_footstep", { gain: 0.34 });
         this.stepTimer = Math.max(0.24, Math.min(0.42, 0.38 - stepD * 0.12));
-        if (pv && !e.inCombat) this.playHeroVoice(pv, "move");
+        if (pv && !e.inCombat)
+          this.playHeroVoice(pv, "move", {
+            unitId: e.id,
+            team: e.team,
+            isPlayer: !0,
+            pos: { x: e.pos.x, y: e.pos.y },
+            gain: 1,
+          });
       }
     } else if (this.stepTimer > 0.08) {
       this.stepTimer = 0.08;
     }
-    let a = 0,
-      o = 0;
-    for (const r of e.buffs)
-      r.id === "recall" ? (a = r.timeLeft) : r.id === "yeque_shadow" && (o = r.timeLeft);
+    // 独龙处于钻地状态时的专属持续潜行底噪（静止闷压 + 游动增强，破土即淡出）
+    if (tdBurrowed) {
+      const wantGain = stepD > 0.06 ? 0.92 : 0.68;
+      this.tdBurrowTimer -= s;
+      if (!this.tdBurrowVoice || this.tdBurrowTimer <= 0) {
+        this.tdBurrowVoice = t.play("fx_thunderdragon_burrow_state", { dur: 4.4, gain: wantGain, prio: 2 });
+        this.tdBurrowTimer = 3.55;
+      } else {
+        this.tdBurrowVoice.set(wantGain, 0);
+      }
+    } else if (this.tdBurrowVoice) {
+      this.tdBurrowVoice.stop(0.14);
+      this.tdBurrowVoice = null;
+      this.tdBurrowTimer = 0;
+    }
     (o > this.shadowLeft + 0.2 && t.play("yeque_refresh"),
       (this.shadowLeft = o),
       a > 0.3 && !this.recallVoice

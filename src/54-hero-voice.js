@@ -44,8 +44,21 @@ export const SLOT_META = [
   { key: 'kill', label: '击杀', prio: 3, bypassGlobal: true },
   { key: 'hurt', label: '受击', prio: 2, bypassGlobal: false },
   { key: 'death', label: '死亡', prio: 4, bypassGlobal: true },
+  { key: 'taunt', label: '嘲讽', prio: 3, bypassGlobal: true },
+  { key: 'joke', label: '笑话', prio: 3, bypassGlobal: true },
   { key: 'win', label: '胜利', prio: 5, bypassGlobal: true },
 ];
+
+const COMBAT_SLOTS = new Set(['attack', 'skill1', 'skill2', 'ult', 'kill', 'hurt', 'death']);
+const EMOTE_SLOTS = new Set(['taunt', 'joke']);
+const COMBAT_MAX_CHARS = 8;
+
+function clampCombatText(text) {
+  const clean = String(text || '').trim();
+  const chars = Array.from(clean);
+  if (chars.length <= COMBAT_MAX_CHARS) return clean;
+  return chars.slice(0, COMBAT_MAX_CHARS).join('').replace(/[，,、；;：:\s]+$/, '');
+}
 
 const SLOT_META_MAP = new Map(SLOT_META.map((m) => [m.key, m]));
 
@@ -62,6 +75,8 @@ export const DEFAULT_TRIGGERS = {
     kill: { mode: 'prob', prob: 0.72, cd: 5.0, everyN: 1, tail: 'rise' },
     hurt: { mode: 'prob', prob: 0.22, cd: 12.0, everyN: 4, tail: 'drop' },
     death: { mode: 'prob', prob: 0.90, cd: 3.5, everyN: 1, tail: 'death_fall' },
+    taunt: { mode: 'always', prob: 1.0, cd: 2.0, everyN: 1, tail: 'rise' },
+    joke: { mode: 'always', prob: 1.0, cd: 2.0, everyN: 1, tail: 'none' },
     win: { mode: 'always', prob: 1.0, cd: 2.0, everyN: 1, tail: 'ult_surge' },
   },
 };
@@ -448,15 +463,43 @@ class HeroVoiceEngine {
   slotCursor = new Map();
   slotHits = new Map();
   lastPlayedAt = new Map();
+  lastUnitVoiceAt = new Map();
   lastAnyVoiceAt = 0;
+  lastNpcVoiceAt = 0;
+  speechListeners = new Set();
   audioCtx = null;
   gainNode = null;
   activeSrc = null;
   activePrio = 0;
   activeUntil = 0;
+  activeIsPlayer = false;
   volume = 0.72;
   muted = false;
   playToken = 0;
+
+  onSpeech(fn) {
+    if (typeof fn !== 'function') return () => {};
+    this.speechListeners.add(fn);
+    return () => this.speechListeners.delete(fn);
+  }
+
+  emitSpeech(evt) {
+    if (!this.speechListeners.size) return;
+    for (const fn of this.speechListeners) {
+      try {
+        fn(evt);
+      } catch {}
+    }
+  }
+
+  resetMatchState() {
+    this.slotHits.clear();
+    this.lastPlayedAt.clear();
+    this.lastUnitVoiceAt.clear();
+    this.lastAnyVoiceAt = 0;
+    this.lastNpcVoiceAt = 0;
+    this.ensureData().catch(() => {});
+  }
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -626,7 +669,7 @@ class HeroVoiceEngine {
     return this.byHero.get(key) || this.byHero.get(mapped) || null;
   }
 
-  pickLine(charObj, slot) {
+  pickLine(charObj, slot, strictShort = false) {
     const list = (this.data.lines[charObj.id] || []).filter(
       (l) => l && typeof l.text === 'string' && l.text.trim(),
     );
@@ -635,7 +678,11 @@ class HeroVoiceEngine {
     if (!matched.length && (slot === 'skill1' || slot === 'skill2' || slot === 'ult')) {
       matched = list.filter((l) => l.slot === 'skill');
     }
-    const pool = matched.length ? matched : list;
+    let pool = matched.length ? matched : list;
+    if (strictShort) {
+      const shortPool = pool.filter((l) => Array.from(l.text.trim()).length <= COMBAT_MAX_CHARS);
+      if (shortPool.length) pool = shortPool;
+    }
     const cursorKey = `${charObj.id}|${slot || '*'}`;
     const idx = this.slotCursor.get(cursorKey) || 0;
     this.slotCursor.set(cursorKey, (idx + 1) % pool.length);
@@ -865,7 +912,13 @@ class HeroVoiceEngine {
   }
 
   async play(heroId, slot = 'select', opts = {}) {
-    if (typeof window === 'undefined' || this.muted || this.volume <= 0.01) return false;
+    if (typeof window === 'undefined') return false;
+    const hasUnit = opts.unitId !== undefined && opts.unitId !== null;
+    const isPlayer = opts.isPlayer !== false;
+    const gainVal = opts.gain !== undefined ? Math.max(0, Math.min(1.5, Number(opts.gain) || 0)) : 1;
+    const wantAudio = !this.muted && this.volume > 0.01 && gainVal > 0.02 && opts.speechOnly !== true;
+    if (!wantAudio && !hasUnit) return false;
+
     const meta = SLOT_META_MAP.get(slot) || { prio: 2, bypassGlobal: false };
     const cfg = this.getSlotRule(slot);
     const force = Boolean(opts.force);
@@ -873,20 +926,34 @@ class HeroVoiceEngine {
 
     if (!force && cfg.mode === 'off') return false;
 
-    // 正在播更高优先级台词时，低优先级绝不打断
-    if (!force && now < this.activeUntil && meta.prio < this.activePrio) {
-      return false;
-    }
-
-    // 全局说话冷却：防止 1技能/2技能/普攻/走动 连续刷屏说话
     const globalCdMs = (this.triggers.globalCd ?? 4.2) * 1000;
-    if (!force && !meta.bypassGlobal && globalCdMs > 0 && now - this.lastAnyVoiceAt < globalCdMs) {
-      return false;
+    if (isPlayer) {
+      // 玩家正在播更高优先级台词时，低优先级绝不打断
+      if (!force && now < this.activeUntil && this.activeIsPlayer && meta.prio < this.activePrio) {
+        return false;
+      }
+      // 玩家全局说话冷却
+      if (!force && !meta.bypassGlobal && globalCdMs > 0 && now - this.lastAnyVoiceAt < globalCdMs) {
+        return false;
+      }
+    } else {
+      // 队友/敌人单位各自独立全局冷却，避免单英雄刷屏，同时大招/击杀/死亡立即触发
+      const unitLast = this.lastUnitVoiceAt.get(opts.unitId) || 0;
+      const npcUnitCdMs = Math.max(4600, globalCdMs * 1.25);
+      if (!force && !meta.bypassGlobal && now - unitLast < npcUnitCdMs) {
+        return false;
+      }
+      // 跨 NPC 常规台词防并发节流（1.1s），避免 4 个队友同帧刷出日常对话
+      if (!force && !meta.bypassGlobal && now - this.lastNpcVoiceAt < 1100) {
+        return false;
+      }
     }
 
-    const cdKey = `${heroId}|${slot}`;
+    const cdKey = hasUnit ? `u${opts.unitId}|${slot}` : `${heroId}|${slot}`;
     const prev = this.lastPlayedAt.get(cdKey) || 0;
-    const cdMs = (opts.cooldown !== undefined ? opts.cooldown : (cfg.cd ?? 8) * 1000);
+    const isRoutineSlot = slot === 'move' || slot === 'attack' || slot === 'skill1' || slot === 'skill2' || slot === 'hurt';
+    const baseCdMs = opts.cooldown !== undefined ? opts.cooldown : (cfg.cd ?? 8) * 1000;
+    const cdMs = !isPlayer && isRoutineSlot && opts.cooldown === undefined ? baseCdMs * 1.3 : baseCdMs;
     if (!force && now - prev < cdMs) return false;
 
     if (!force) {
@@ -896,7 +963,8 @@ class HeroVoiceEngine {
         const n = Math.max(1, cfg.everyN || 3);
         if (hits % n !== 0) return false;
       } else if (cfg.mode === 'prob') {
-        const prob = opts.prob ?? cfg.prob ?? 0.2;
+        const rawProb = opts.prob ?? cfg.prob ?? 0.2;
+        const prob = !isPlayer && isRoutineSlot && opts.prob === undefined ? rawProb * 0.8 : rawProb;
         if (prob <= 0) return false;
         if (prob < 1 && Math.random() > prob) {
           // 未中签也给一段短防抖冷却，避免高频事件每帧刷随机数
@@ -908,26 +976,60 @@ class HeroVoiceEngine {
     }
 
     this.lastPlayedAt.set(cdKey, now);
-    this.lastAnyVoiceAt = now;
+    if (isPlayer) {
+      this.lastAnyVoiceAt = now;
+    } else {
+      this.lastUnitVoiceAt.set(opts.unitId, now);
+      this.lastNpcVoiceAt = now;
+    }
 
-    const ctx = this.unlockAudio();
-    if (!ctx) return false;
-
-    const token = ++this.playToken;
     try {
       await this.ensureData();
       const c = this.resolveChar(heroId);
       if (!c) return false;
-      const line = this.pickLine(c, slot);
+      const isCombatShort = COMBAT_SLOTS.has(slot) || (Boolean(opts.inCombat) && !EMOTE_SLOTS.has(slot));
+      const line = this.pickLine(c, slot, isCombatShort);
       if (!line || !line.text.trim()) return false;
+      const text = isCombatShort ? clampCombatText(line.text) : line.text.trim();
       const tailKind = this.resolveTail(line, slot);
 
+      // 只要在局内触发台词（无论玩家/队友/敌人），立即通知头顶逐字气泡层显示
+      if (hasUnit) {
+        const spd = Math.max(4, Math.min(18, Number(c.speed) || 10));
+        const charMs = Math.max(48, Math.min(96, Math.round(760 / spd)));
+        this.emitSpeech({
+          unitId: opts.unitId,
+          heroId,
+          charId: c.id,
+          team: opts.team ?? 0,
+          isPlayer,
+          slot,
+          text,
+          tailKind,
+          charMs,
+          pos: opts.pos || null,
+          at: performance.now(),
+        });
+      }
+
+      if (!wantAudio) return true;
+
+      // NPC 语音绝不打断正在播放的玩家语音或更高优先级语音（头顶字幕照常显示）
+      const playNow = performance.now();
+      if (!isPlayer && playNow < this.activeUntil && (this.activeIsPlayer || meta.prio < this.activePrio)) {
+        return true;
+      }
+
+      const ctx = this.unlockAudio();
+      if (!ctx) return hasUnit;
+
+      const token = ++this.playToken;
       const ok = await this.ensureLib();
-      if (!ok || token !== this.playToken || this.muted) return false;
+      if (!ok || token !== this.playToken || this.muted) return hasUnit;
 
       const cacheKey = JSON.stringify([
         c.id,
-        line.text,
+        text,
         tailKind,
         c.bank,
         c.preset,
@@ -942,9 +1044,9 @@ class HeroVoiceEngine {
       ]);
       let cached = this.pcmCache.get(cacheKey);
       if (!cached) {
-        cached = await this.renderPcm(line.text, c, null, tailKind);
+        cached = await this.renderPcm(text, c, null, tailKind);
         if (!cached || !cached.pcm || !cached.pcm.length || token !== this.playToken || this.muted) {
-          return false;
+          return hasUnit;
         }
         if (this.pcmCache.size >= 100) {
           const oldest = this.pcmCache.keys().next().value;
@@ -953,7 +1055,7 @@ class HeroVoiceEngine {
         this.pcmCache.set(cacheKey, cached);
       }
 
-      if (token !== this.playToken || this.muted) return false;
+      if (token !== this.playToken || this.muted) return hasUnit;
       if (ctx.state === 'suspended') {
         await ctx.resume().catch(() => {});
       }
@@ -972,17 +1074,19 @@ class HeroVoiceEngine {
       src.buffer = buf;
 
       const slotGain = ctx.createGain();
-      slotGain.gain.value = Math.max(0, Math.min(1.5, opts.gain ?? 1));
+      slotGain.gain.value = gainVal;
       src.connect(slotGain);
       slotGain.connect(this.gainNode || ctx.destination);
 
       this.activeSrc = src;
       this.activePrio = meta.prio;
+      this.activeIsPlayer = isPlayer;
       this.activeUntil = performance.now() + (cached.pcm.length / (cached.sr || 48000)) * 1000;
       src.onended = () => {
         if (this.activeSrc === src) {
           this.activeSrc = null;
           this.activePrio = 0;
+          this.activeIsPlayer = false;
           this.activeUntil = 0;
         }
         try {
@@ -992,7 +1096,7 @@ class HeroVoiceEngine {
       src.start(0);
       return true;
     } catch {
-      return false;
+      return hasUnit;
     }
   }
 }

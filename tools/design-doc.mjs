@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+const getHeroGuide = () => ({ play: { strength: '', tips: [] }, counter: [] });
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ART = path.join(root, '.kart', 'art.json');
@@ -789,6 +790,17 @@ const heroHTML = (h, i) => {
         : `<span class="state plan">待设计</span>`,
     h.art ? `<span class="mok">模型 ✓</span>` : `<span class="mno">模型 —</span>`,
   ].join('');
+  const g = getHeroGuide(h.kit || h.id);
+  const playBody = [
+    g.play.strength ? `<p class="guide__sum"><em>优势</em>${esc(g.play.strength)}</p>` : '',
+    g.play.tips.length
+      ? `<ol class="guide__list">${g.play.tips.map((tip) => `<li>${esc(tip)}</li>`).join('')}</ol>`
+      : '',
+    !g.play.strength && !g.play.tips.length ? `<p class="guide__empty">待补充</p>` : '',
+  ].join('');
+  const counterBody = g.counter.length
+    ? `<ol class="guide__list">${g.counter.map((tip) => `<li>${esc(tip)}</li>`).join('')}</ol>`
+    : `<p class="guide__empty">待补充</p>`;
   return `
   <article class="hero ${h.state}" id="h-${h.id}" style="--c:${h.c}">
     <div class="hero__side">
@@ -801,6 +813,10 @@ const heroHTML = (h, i) => {
     <div class="hero__kit">${skills}<div class="dims dims--wide">${dims}</div></div>
     <div class="stat">${h.stats}${h.grow ? `<i class="stat__grow">${h.grow}</i>` : ''}</div>
     <div class="why"><b>设计理念</b><p>${h.why}</p></div>
+    <div class="guides">
+      <div class="guide guide--play"><b>玩法推荐</b>${playBody}</div>
+      <div class="guide guide--counter"><b>对抗提示</b>${counterBody}</div>
+    </div>
   </article>`;
 };
 
@@ -1042,6 +1058,20 @@ const HTML = `<!DOCTYPE html>
   .why b{font-size:10px;letter-spacing:.24em;color:var(--c);font-weight:600}
   .why p{margin:4px 0 0;font-size:12.5px;color:#c4cdde;line-height:1.72}
 
+  .guides{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+  .guide{padding:11px 14px 12px;border-radius:10px;background:rgba(255,255,255,.024);
+         border:1px solid rgba(255,255,255,.05);border-left:2px solid var(--gc)}
+  .guide--play{--gc:#4ade80}
+  .guide--counter{--gc:#ff7a90}
+  .guide b{display:block;font-size:10px;letter-spacing:.24em;color:var(--gc);font-weight:650}
+  .guide__sum{margin:6px 0 6px;padding:5px 9px;border-radius:7px;background:rgba(74,222,128,.08);
+              font-size:12px;color:#e3f8ec;line-height:1.55;font-weight:600}
+  .guide__sum em{font-style:normal;font-size:10.5px;color:var(--gc);margin-right:6px;letter-spacing:.08em}
+  .guide__list{margin:6px 0 0;padding-left:18px;font-size:12px;color:#c4cdde;line-height:1.68}
+  .guide__list li{margin:2px 0}
+  .guide__list li::marker{color:var(--gc);font-weight:700}
+  .guide__empty{margin:6px 0 0;font-size:12px;color:var(--dim2);font-style:italic}
+
   /* ---------- Buff 页 ---------- */
   .bgroup{margin-top:26px}
   .bhead{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:14px;font-weight:650}
@@ -1113,7 +1143,7 @@ const HTML = `<!DOCTYPE html>
     .hero{grid-template-columns:1fr}
     .hero__side{display:grid;grid-template-columns:110px 1fr;gap:0 16px;align-items:start}
     .art{grid-row:1/span 6;margin-bottom:0}
-    .bgrid,.fgrid{grid-template-columns:1fr}
+    .bgrid,.fgrid,.guides{grid-template-columns:1fr}
     .tabs{overflow-x:auto}
   }
 </style>

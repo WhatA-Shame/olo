@@ -2201,6 +2201,35 @@ function bBg() {
         (P.glow = 2.4));
       return;
     }
+    if (st === "roll_stop") {
+      // 1 技能急停专属动画：先从横滚态弹跳翻正站起，落地后厚菌盖像弹簧不倒翁一样甩头摇晃卸力
+      const dur = Math.max(0.2, I.dur || 0.58),
+        p = Math.max(0, Math.min(1, (I.t || 0) / dur));
+      rest(R);
+      if (p < 0.42) {
+        const u = p / 0.42,
+          eu = u * u * (3 - 2 * u),
+          tilt = 90 * (1 - eu),
+          spin = (1 - eu) * 160,
+          hop = Math.sin(u * Math.PI) * 0.46;
+        (R.add(rootJ, Math.sin(u * Math.PI) * 16, tilt, spin),
+          R.move(rootJ, -1.04 * (1 - eu), 1.02 * (1 - eu) + hop, 0),
+          R.add(chestJ, -14 * Math.sin(u * Math.PI), 0, 0),
+          R.add(headJ, 18 * Math.sin(u * Math.PI), 0, 0));
+      } else {
+        const q = (p - 0.42) / 0.58,
+          damp = Math.exp(-q * 3.1),
+          wob = Math.sin(q * Math.PI * 3.4) * damp,
+          nod = Math.cos(q * Math.PI * 2.8) * damp,
+          squash = -Math.abs(Math.sin(q * Math.PI * 2.0)) * 0.12 * damp;
+        (R.add(rootJ, nod * 18, 0, wob * 22),
+          R.move(rootJ, 0, squash, 0),
+          R.add(chestJ, nod * 12, 0, wob * 18),
+          R.add(headJ, -nod * 14, wob * 24, -wob * 20));
+      }
+      P.glow = 1 + 1.2 * (1 - p);
+      return;
+    }
     if (st === "attack" || st === "attack2") {
       (play(R, "box_01", I.t * 2.2, false), (P.glow = 1 + 1.4 * ho(I.p, 0.36, 0.2)));
       return;

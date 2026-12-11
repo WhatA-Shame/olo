@@ -656,7 +656,9 @@ function AG(n) {
               ? (be.classList.add("is-warn"), be.append("装备栏已满，先卖掉一件再买"))
               : Ze.block === "boots_owned"
                 ? (be.classList.add("is-warn"), be.append("已经有鞋了，可以直接买进阶鞋替换"))
-                : Ze.block === "boots_same" && (be.classList.add("is-warn"), be.append("已经穿着这双鞋了")),
+                : Ze.block === "boots_same"
+                  ? (be.classList.add("is-warn"), be.append("已经穿着这双鞋了"))
+                  : Ze.block === "banned" && (be.classList.add("is-warn"), be.append("本局自定义规则已禁用该装备")),
       Kt && (Kt.textContent = String(Ze.cost)),
       Jt && ue)
     ) {
@@ -682,14 +684,14 @@ function AG(n) {
     let be,
       ce = !1;
     if (H) ((be = H.text), (ce = H.warn));
-    else if (!Zt) ((be = st ? "卖了推荐装，本局已关闭" : "已关闭，自己点购买"), (ce = st));
+    else if (!Zt) ((be = st ? "已出售推荐装，自动出装已暂停" : "手动出装"), (ce = st));
     else {
       const Ze = q2(Tt);
       Ze === "paused"
         ? ((be = "装备栏已满，已暂停"), (ce = !0))
         : Ze === "done"
-          ? (be = "推荐出装已买齐")
-          : (be = "钱够自动买下一件");
+          ? (be = "推荐出装已完成")
+          : (be = "金币充足时自动购买");
     }
     (ct(be), nt(ce));
     const acOn = Tt.autoBuyCons === !0,
@@ -756,7 +758,13 @@ function AG(n) {
       }
       const vt = X ? M1(Tt, X) : null,
         St = !!Oe && Oe.stage === "done",
-        Et = !!vt && (vt.block === "full" || vt.block === "boots_owned" || vt.block === "boots_same" || vt.block === "fountain"),
+        Et =
+          !!vt &&
+          (vt.block === "full" ||
+            vt.block === "boots_owned" ||
+            vt.block === "boots_same" ||
+            vt.block === "fountain" ||
+            vt.block === "banned"),
         wt =
           a?.kind === "card"
             ? a.order === Re.order && Re.order > 0
@@ -1111,6 +1119,8 @@ const RG = Jn(`
 .sf-hud__skel-x { position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none; }
 .sf-hud__skel-x > svg { display: block; width: 100%; height: 100%; }
 .sf-hud__skel-seg.is-broken > .sf-hud__skel-x { display: block; }
+/* 电光独龙四节身体（头 / 胸 / 腹 / 尾）四条小血条共享生命 */
+.sf-hud__bar.is-burrow { box-shadow: inset 0 0 0 1.5px #5ee8ff, 0 0 10u rgba(72, 216, 255, 0.55); }
 .sf-hud__bar.is-mp { height: 13u; }
 .sf-hud__bar.is-mp .sf-hud__bar-text { font-size: max(10px, 10.5u); }
 .sf-hud__xp { --p: 0; position: relative; height: max(3px, 4u); border-radius: 2u; overflow: hidden; background: rgba(3, 6, 16, 0.82); box-shadow: inset 0 0 0 1px rgba(150, 178, 235, 0.22); }
@@ -1225,17 +1235,18 @@ function IG(n) {
     d = z("em", "sf-num"),
     h = z("span", "sf-num"),
     skSegs = [
-      ["head", "头"],
-      ["body", "身"],
-      ["arm", "手"],
-      ["leg", "腿"],
-    ].map(([k0, lbl]) => {
+      ["head", "头", "头"],
+      ["body", "身", "胸"],
+      ["arm", "手", "腹"],
+      ["leg", "腿", "尾"],
+    ].map(([k0, lbl, tdLbl]) => {
       const fillEl = z("i"),
+        lblEl = z("b", null, lbl),
         xEl = z("span", "sf-hud__skel-x");
       xEl.innerHTML =
         '<svg viewBox="0 0 24 14" preserveAspectRatio="none"><path d="M3 2 L21 12 M21 2 L3 12" stroke="#ff4d4f" stroke-width="2.4" stroke-linecap="round"/></svg>';
-      const segEl = z("span", `sf-hud__skel-seg is-${k0}`, fillEl, z("b", null, lbl), xEl);
-      return { key: k0, el: segEl, lastGrow: "", setP: br(segEl, "--sp", 0.004), setBroken: is(segEl, "is-broken") };
+      const segEl = z("span", `sf-hud__skel-seg is-${k0}`, fillEl, lblEl, xEl);
+      return { key: k0, lbl, tdLbl, lblEl, el: segEl, lastGrow: "", setP: br(segEl, "--sp", 0.004), setBroken: is(segEl, "is-broken") };
     }),
     skWrap = z("span", "sf-hud__skel-segs", ...skSegs.map((s0) => s0.el)),
     u = z(
@@ -1401,7 +1412,9 @@ function IG(n) {
     nt = is(u, "is-mid"),
     H = is(u, "is-low"),
     skMode = is(u, "is-skel"),
-    skInvuln = is(u, "is-invuln");
+    skInvuln = is(u, "is-invuln"),
+    tdMode = is(u, "is-td"),
+    tdBurrowCls = is(u, "is-burrow");
   base === "skeleton" &&
     (u.setAttribute("data-hud-hit", ""),
     i.push(
@@ -1413,6 +1426,16 @@ function IG(n) {
           row = (nm, val, lim) =>
             `<span style="color:var(--sf-c-text-3)">${nm}</span><b class="sf-num" style="color:${val > 0 ? "var(--sf-c-text)" : "#ff7a6b"};text-align:right">${val > 0 ? `${Math.ceil(val)} / ${lim}` : "已断"}</b>`;
         return `<div class="sf-tip__title"><span>四段骨头血条</span><span class="sf-tip__meta">头空才死</span></div><div style="display:grid;grid-template-columns:auto auto auto auto;gap:2px 12px;margin-top:4px">${row("头", sk.head, hCap)}${row("胸腔", sk.body, cap)}${row("手臂", sk.arm, cap)}${row("腿", sk.leg, cap)}</div>`;
+      }),
+    ));
+  base === "thunderdragon" &&
+    (u.setAttribute("data-hud-hit", ""),
+    i.push(
+      M0(u, () => {
+        const me = n.me,
+          cur = Math.ceil(Math.max(0, me.hp)),
+          max = Math.round(me.stats.maxHp);
+        return `<div class="sf-tip__title"><span>四节身躯血条</span><span class="sf-tip__meta sf-num">${cur} / ${max}（共享）</span></div><div style="display:grid;grid-template-columns:auto auto auto auto;gap:2px 12px;margin-top:4px"><span style="color:#ffd866">头</span><b>受击 +40% 伤害</b><span style="color:#54e2ff">胸</span><b>100% · 免控/免减速</b><span style="color:#38c6ff">腹</span><b>100% · 免控/免减速</b><span style="color:#9eb2ff">尾</span><b>受击 -40% 伤害 · 免控</b></div>`;
       }),
     ));
   let st = -1,
@@ -1580,6 +1603,8 @@ function IG(n) {
           cap = Math.max(1, sk.cap || Z.maxHp * 0.25),
           hCap = Math.max(cap, sk.headCap || cap);
         skMode(!0);
+        tdMode(!1);
+        tdBurrowCls(!1);
         skInvuln(J.buffs.some((bf) => bf.id === "skeleton_invuln"));
         P(Math.min(1, ot / Math.max(1, Z.maxHp)));
         for (let si = 0; si < skSegs.length; si++) {
@@ -1587,11 +1612,18 @@ function IG(n) {
             pCap = seg.key === "head" ? hCap : cap,
             grow = (pCap / cap).toFixed(3),
             val = J.alive ? Math.max(0, sk[seg.key] || 0) : 0;
+          seg.lblEl.textContent !== seg.lbl && (seg.lblEl.textContent = seg.lbl);
           seg.lastGrow !== grow && ((seg.lastGrow = grow), (seg.el.style.flexGrow = grow));
           (seg.setP(Math.min(1, val / pCap)), seg.setBroken(val <= 0));
         }
+      } else if (J.heroId === "thunderdragon") {
+        // 下方 UI 共用一条完整血条，不分成 4 段；潜地时保留淡蓝边框提示
+        skMode(!1);
+        tdMode(!1);
+        skInvuln(!1);
+        tdBurrowCls(J.buffs.some((bf) => bf.id === "thunderdragon_burrow"));
       } else {
-        (skMode(!1), skInvuln(!1));
+        (skMode(!1), tdMode(!1), tdBurrowCls(!1), skInvuln(!1));
       }
       const kt = Math.round(j);
       kt !== st && ((st = kt), u.style.setProperty("--seg", `${((1e3 / j) * 100).toFixed(3)}%`));
@@ -1675,6 +1707,89 @@ const PG = Jn(`
 .sf-hud__tr .sf-iconbtn { width: max(38px, 40u); height: max(38px, 40u); }
 .sf-hud__tr .sf-hud__key { right: -4u; bottom: -8u; min-width: max(15px, 16u); height: max(14px, 15u); font-size: max(9px, 9.5u); }
 
+/* ── 小地图下方：视角锁定(Y) & 视野缩放(-/+) ── */
+.sf-hud__cam {
+  position: absolute;
+  left: var(--hud-l);
+  top: calc(var(--hud-t) + var(--hud-mini) + 7u);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4u;
+  padding: 3u 5u;
+  border-radius: 9u;
+  background: linear-gradient(180deg, rgba(16, 26, 52, 0.88), rgba(9, 15, 32, 0.92));
+  box-shadow: 0 4u 14u rgba(2, 4, 12, 0.52), inset 0 0 0 1px rgba(224, 177, 96, 0.34);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+.sf-hud__cam-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: max(26px, 28u);
+  height: max(24px, 26u);
+  padding: 0 5u;
+  border: 0;
+  border-radius: 6u;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--sf-c-text);
+  font-family: inherit;
+  font-size: max(12px, 13u);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+.sf-hud__cam-btn svg { width: max(14px, 15u); height: max(14px, 15u); display: block; }
+.sf-hud__cam-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); color: #fff; }
+.sf-hud__cam-btn:active:not(:disabled) { transform: scale(0.95); }
+.sf-hud__cam-btn:disabled { opacity: 0.32; cursor: default; }
+.sf-hud__cam-btn.is-lock {
+  gap: 4u;
+  padding: 0 7u;
+  font-size: max(10px, 11u);
+  letter-spacing: 0.04em;
+  color: var(--sf-c-gold-100);
+  background: rgba(224, 177, 96, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 130, 0.36);
+}
+.sf-hud__cam-btn.is-lock.is-free {
+  color: #8fe9ff;
+  background: rgba(56, 189, 248, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.55), 0 0 10u rgba(56, 189, 248, 0.25);
+}
+.sf-hud__cam-btn .sf-hud__key {
+  position: static;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  box-shadow: none;
+  background: rgba(6, 11, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.sf-hud__cam-sep { width: 1px; height: 14u; background: rgba(255, 255, 255, 0.14); margin: 0 1u; }
+.sf-hud__cam-val {
+  min-width: max(30px, 32u);
+  height: max(24px, 26u);
+  padding: 0 4u;
+  border: 0;
+  border-radius: 5u;
+  background: transparent;
+  color: var(--sf-c-text-2);
+  font-size: max(10.5px, 11.5u);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.sf-hud__cam-val:hover { color: var(--sf-c-gold-100); background: rgba(255, 255, 255, 0.08); }
+@media (orientation: portrait) {
+  .sf-hud__cam { gap: 2u; padding: 2u 4u; }
+  .sf-hud__cam-btn.is-lock .sf-hud__key { display: none; }
+}
+
 /* ── 表情下拉：挂在按钮下面，点外面或再点一次关掉 ── */
 .sf-hud__emote { position: relative; display: flex; align-items: center; }
 .sf-hud__emote-menu {
@@ -1695,6 +1810,108 @@ const PG = Jn(`
 .sf-hud__emote-item:hover, .sf-hud__emote-item:focus-visible { background: rgba(255, 255, 255, 0.1); }
 .sf-hud__emote-item > i { font-style: normal; color: var(--sf-c-text-3); font-size: max(10px, 10.5u); letter-spacing: 0.02em; }
 
+/* ── 左上小地图与中央比分牌之间：4 名队友头像 + 外围绿色血量环 + 底部大招冷却宝石 ── */
+.sf-hud__allies {
+  position: absolute;
+  top: calc(var(--hud-t) + 2u);
+  left: calc(var(--hud-l) + var(--hud-mini) + 12u);
+  right: calc(50% + 186u);
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 11u;
+  pointer-events: none;
+}
+@media (orientation: landscape) and (min-width: 921px) {
+  .sf-hud__allies {
+    right: calc(50% + 220u);
+    gap: 12u;
+  }
+}
+.sf-hud__ally {
+  position: relative;
+  flex: none;
+  width: max(38px, 46u);
+  height: max(38px, 46u);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 3u 8u rgba(2, 6, 16, 0.65));
+  transition: transform 0.14s var(--sf-ease-out);
+}
+.sf-hud__ally:hover, .sf-hud__ally.is-peeking { transform: translateY(-1u) scale(1.05); }
+.sf-hud__ally-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.sf-hud__ally-ring-bg {
+  fill: rgba(7, 13, 28, 0.88);
+  stroke: rgba(14, 24, 44, 0.94);
+  stroke-width: 4.4;
+}
+.sf-hud__ally-ring-hp {
+  fill: none;
+  stroke: #42e86b;
+  stroke-width: 3.7;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 24px 24px;
+  filter: drop-shadow(0 0 2.5px rgba(66, 232, 107, 0.55));
+  transition: stroke-dashoffset 0.14s linear, opacity 0.18s ease;
+}
+.sf-hud__ally.is-dead .sf-hud__ally-ring-hp { opacity: 0.12; filter: none; }
+.sf-hud__ally-face {
+  position: absolute;
+  inset: max(3.5px, 4.5u);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(4, 9, 20, 0.85);
+}
+.sf-hud__ally-face.sf-portrait { width: auto; height: auto; }
+.sf-hud__ally-face img { width: 100%; height: 100%; object-fit: cover; transition: filter 0.2s ease; }
+.sf-hud__ally.is-dead .sf-hud__ally-face { filter: grayscale(1) brightness(0.42); }
+.sf-hud__ally-dead {
+  position: absolute;
+  inset: max(3.5px, 4.5u);
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  font-size: max(13px, 15u);
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 8u rgba(255, 92, 92, 0.9);
+  pointer-events: none;
+}
+.sf-hud__ally.is-dead .sf-hud__ally-dead { display: grid; }
+.sf-hud__ally-gem {
+  position: absolute;
+  left: 50%;
+  bottom: -6.5u;
+  transform: translateX(-50%);
+  width: max(14px, 17u);
+  height: max(14px, 17u);
+  pointer-events: none;
+  transition: filter 0.22s ease, transform 0.22s var(--sf-ease-out);
+}
+.sf-hud__ally-gem svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.sf-hud__ally.is-ult-ready .sf-hud__ally-gem {
+  filter: drop-shadow(0 0 5px rgba(72, 224, 255, 0.95)) drop-shadow(0 0 2px rgba(205, 250, 255, 0.9));
+  animation: sf-hud-gem-ready 2.1s ease-in-out infinite;
+}
+@keyframes sf-hud-gem-ready {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.1); }
+}
+
 /* 横屏逐级收紧：屏越窄，比分牌与右上角越挤（按两位数击杀、五位数金币的最坏情况留位置） */
 /* ≤920px(主流手机横屏)：去掉队名与补兵 */
 @media (orientation: landscape) and (max-width: 920px) {
@@ -1703,6 +1920,9 @@ const PG = Jn(`
   .sf-hud__kda-cs { display: none; }
   .sf-hud__gold { min-width: 0; }
   .sf-hud__tr { gap: 5u; }
+  .sf-hud__allies { right: calc(50% + 156u); gap: 7u; }
+  .sf-hud__ally { width: max(32px, 38u); height: max(32px, 38u); }
+  .sf-hud__ally-gem { width: max(12px, 14u); height: max(12px, 14u); bottom: -5.5u; }
 }
 /* ≤700px(小手机)：比分牌只留击杀与计时，右上角再压一压 */
 @media (orientation: landscape) and (max-width: 700px) {
@@ -1711,11 +1931,15 @@ const PG = Jn(`
   .sf-hud__kda > .sf-i { display: none; }
   .sf-hud__tr { gap: 4u; }
   .sf-hud__tr .sf-hud__chip { padding: 0 8u; }
+  .sf-hud__allies { right: calc(50% + 108u); gap: 5u; left: calc(var(--hud-l) + var(--hud-mini) + 6u); }
+  .sf-hud__ally { width: max(28px, 33u); height: max(28px, 33u); }
+  .sf-hud__ally-gem { width: max(11px, 12u); height: max(11px, 12u); bottom: -4.5u; }
 }
 /* ≤620px(568 宽一类的极小屏)：居中已经放不下，比分牌改为紧贴小地图右侧 */
 @media (orientation: landscape) and (max-width: 620px) {
   .sf-hud { --hud-mini: 156u; }
   .sf-hud__score { left: calc(var(--hud-l) + var(--hud-mini) + 6u); transform: none; }
+  .sf-hud__allies { left: calc(var(--hud-l) + var(--hud-mini) + 8u); right: auto; top: calc(var(--hud-t) + 52u); justify-content: flex-start; gap: 6u; }
 }
 /* 竖屏：比分牌挪到小地图右侧，第二行放个人数据与按钮（宽度只有小地图右边那一截，数值牌用紧凑样式） */
 @media (orientation: portrait) {
@@ -1727,6 +1951,8 @@ const PG = Jn(`
   .sf-hud__kda > .sf-i, .sf-hud__kda-cs { display: none; }
   .sf-hud__gold { min-width: 0; }
   .sf-hud__tr .sf-iconbtn { width: max(36px, 40u); height: max(36px, 40u); }
+  .sf-hud__allies { left: calc(var(--hud-l) + var(--hud-mini) + 8u); right: var(--hud-r); top: calc(var(--hud-t) + 100u); justify-content: flex-start; gap: 7u; }
+  .sf-hud__ally { width: max(32px, 36u); height: max(32px, 36u); }
 }
 `);
 
@@ -1834,7 +2060,72 @@ function DG(n) {
   const _ = T0({ icon: Vt("pause"), label: "暂停 / 设置", onClick: () => n.actions.openSettings() });
   _.appendChild(z("span", "sf-hud__key", "Esc"));
   const k = z("div", "sf-hud__tr", p, y, v, codexBtn, emote, fsBtn, _),
-    M = Vn(e),
+    alliesEl = z("div", "sf-hud__allies"),
+    ICON_CAM_LOCK =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    ICON_CAM_FREE =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.4-2.1"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    camLockIcon = z("span", null),
+    camLockTxt = z("span", null, "锁定"),
+    camLockKey = z("span", "sf-hud__key", "Y"),
+    camLockBtn = z("button", "sf-hud__cam-btn is-lock", camLockIcon, camLockTxt, camLockKey),
+    camOutBtn = z("button", "sf-hud__cam-btn", "−"),
+    camValBtn = z("button", "sf-hud__cam-val sf-num", "1.0×"),
+    camInBtn = z("button", "sf-hud__cam-btn", "+"),
+    camBar = z("div", "sf-hud__cam", camLockBtn, z("i", "sf-hud__cam-sep"), camOutBtn, camValBtn, camInBtn);
+  ((camLockBtn.type = "button"),
+    (camLockBtn.tabIndex = -1),
+    camLockBtn.setAttribute("data-hud-hit", ""),
+    (camOutBtn.type = "button"),
+    (camOutBtn.tabIndex = -1),
+    camOutBtn.setAttribute("data-hud-hit", ""),
+    (camValBtn.type = "button"),
+    (camValBtn.tabIndex = -1),
+    camValBtn.setAttribute("data-hud-hit", ""),
+    (camInBtn.type = "button"),
+    (camInBtn.tabIndex = -1),
+    camInBtn.setAttribute("data-hud-hit", ""),
+    (camOutBtn.title = "拉远视野（滚轮向下）"),
+    (camInBtn.title = "拉近视野（滚轮向上）"),
+    (camValBtn.title = "当前视野倍率（点击切换预设）"));
+  camLockBtn.addEventListener("click", (ev) => {
+    (ev.stopPropagation(), n.actions.toggleCameraLock?.());
+  });
+  camOutBtn.addEventListener("click", (ev) => {
+    (ev.stopPropagation(), n.actions.adjustCameraZoom?.(0.17));
+  });
+  camInBtn.addEventListener("click", (ev) => {
+    (ev.stopPropagation(), n.actions.adjustCameraZoom?.(-0.17));
+  });
+  camValBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const cur = n.host.getCameraZoom ? n.host.getCameraZoom() : 1;
+    const next = cur < 1.25 ? 1.35 : cur < 1.65 ? 1.7 : 1;
+    n.actions.setCameraZoom?.(next);
+  });
+  let lastCamLocked = null,
+    lastCamZoom = -1;
+  function syncCamUi() {
+    const locked = n.host.isCameraLocked ? n.host.isCameraLocked() : !0;
+    const zoom = n.host.getCameraZoom ? n.host.getCameraZoom() : 1;
+    if (locked !== lastCamLocked) {
+      lastCamLocked = locked;
+      camLockBtn.classList.toggle("is-free", !locked);
+      camLockIcon.innerHTML = locked ? ICON_CAM_LOCK : ICON_CAM_FREE;
+      camLockTxt.textContent = locked ? "锁定" : "自由";
+      camLockBtn.title = locked
+        ? "视角已锁定英雄（按 Y 切换自由视角）"
+        : "自由视角（移鼠至屏边移屏，按住 Ctrl 锁定英雄，按 Y 重新锁定）";
+    }
+    if (Math.abs(zoom - lastCamZoom) > 0.005) {
+      lastCamZoom = zoom;
+      camValBtn.textContent = `${zoom.toFixed(1)}×`;
+      camInBtn.disabled = zoom <= 1.01;
+      camOutBtn.disabled = zoom >= 1.84;
+    }
+  }
+  syncCamUi();
+  const M = Vn(e),
     S = Vn(s),
     b = Vn(i),
     w = Vn(a),
@@ -1845,13 +2136,173 @@ function DG(n) {
     R = Vn(m),
     I = Vn(x),
     P = Vn(g);
+  alliesEl.setAttribute("aria-label", "队友状态");
+
+  // ── 4 名队友头像（外围绿色血量环 + 底部大招冷却宝石：灰 -> 渐蓝 -> 亮蓝） ──
+  const ALLY_RING_C = 2 * Math.PI * 21;
+  const allySlots = [];
+  let allySig = "";
+  let peekAllyId = null;
+  let peekPointerId = null;
+
+  function endAllyPeek() {
+    if (peekAllyId === null) return;
+    for (const sl of allySlots) sl.btn.classList.remove("is-peeking");
+    peekAllyId = null;
+    peekPointerId = null;
+    n.host.setCameraPeek?.(null);
+  }
+
+  function clearAllySlots() {
+    endAllyPeek();
+    for (const sl of allySlots) sl.off?.();
+    allySlots.length = 0;
+    alliesEl.replaceChildren();
+  }
+
+  function lerpRgb(c1, c2, t) {
+    const k0 = Math.max(0, Math.min(1, t));
+    const r0 = Math.round(c1[0] + (c2[0] - c1[0]) * k0);
+    const g0 = Math.round(c1[1] + (c2[1] - c1[1]) * k0);
+    const b0 = Math.round(c1[2] + (c2[2] - c1[2]) * k0);
+    return `rgb(${r0},${g0},${b0})`;
+  }
+
+  function gemColorAt(ratio, ready) {
+    if (ready) return { body: "#45dcff", top: "#ccf8ff", rim: "#84ecff", fill: "#5ce6ff" };
+    // 0 -> 1：从纯灰逐渐过渡到深蓝/天蓝
+    const cGray = [96, 104, 118];
+    const cMid = [72, 136, 206];
+    const cBlue = [46, 174, 255];
+    const body = ratio < 0.55 ? lerpRgb(cGray, cMid, ratio / 0.55) : lerpRgb(cMid, cBlue, (ratio - 0.55) / 0.45);
+    const top = lerpRgb([138, 146, 162], [176, 232, 255], ratio);
+    const fill = lerpRgb([112, 128, 152], [62, 198, 255], ratio);
+    const rim = lerpRgb([130, 140, 156], [122, 218, 255], ratio);
+    return { body, top, rim, fill };
+  }
+
+  function buildAllySlots(mates) {
+    clearAllySlots();
+    for (let idx = 0; idx < mates.length; idx++) {
+      const h0 = mates[idx];
+      const uid = h0.id;
+      const clipId = `sf-ally-gem-${uid}-${idx}`;
+      const btn = z("button", "sf-hud__ally");
+      btn.type = "button";
+      btn.tabIndex = -1;
+      btn.setAttribute("data-hud-hit", "");
+      btn.setAttribute("aria-label", `${z0(Se[h0.heroId]) || h0.name} 队友状态`);
+
+      const ringWrap = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      ringWrap.setAttribute("class", "sf-hud__ally-ring");
+      ringWrap.setAttribute("viewBox", "0 0 48 48");
+      const bgCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      bgCircle.setAttribute("class", "sf-hud__ally-ring-bg");
+      bgCircle.setAttribute("cx", "24");
+      bgCircle.setAttribute("cy", "24");
+      bgCircle.setAttribute("r", "21");
+      const hpCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      hpCircle.setAttribute("class", "sf-hud__ally-ring-hp");
+      hpCircle.setAttribute("cx", "24");
+      hpCircle.setAttribute("cy", "24");
+      hpCircle.setAttribute("r", "21");
+      hpCircle.setAttribute("stroke-dasharray", ALLY_RING_C.toFixed(2));
+      hpCircle.setAttribute("stroke-dashoffset", "0");
+      ringWrap.append(bgCircle, hpCircle);
+
+      const face = Zh(n.host, lookId(h0.heroId, !1), "sf-hud__ally-face");
+      const deadTxt = z("span", "sf-hud__ally-dead sf-num");
+
+      // 底部大招冷却宝石（菱形多面宝石：灰色底座 + 自底向上渐蓝充能 + 亮蓝就绪高光）
+      const gemWrap = z("span", "sf-hud__ally-gem");
+      gemWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true">
+        <defs>
+          <clipPath id="${clipId}"><rect class="sf-gem-clip" x="0" y="20" width="20" height="0"/></clipPath>
+        </defs>
+        <polygon class="sf-gem-base" points="10,1.5 18.2,10 10,18.5 1.8,10" fill="#5e6778" stroke="#081020" stroke-width="1.9" stroke-linejoin="round"/>
+        <polygon class="sf-gem-fill" points="10,1.5 18.2,10 10,18.5 1.8,10" fill="#3bb6ff" clip-path="url(#${clipId})"/>
+        <polygon class="sf-gem-top" points="10,2.7 15.8,9.6 10,11.2 4.2,9.6" fill="rgba(255,255,255,0.22)"/>
+        <polygon class="sf-gem-rim" points="10,1.5 18.2,10 10,18.5 1.8,10" fill="none" stroke="rgba(165,178,198,0.55)" stroke-width="0.95" stroke-linejoin="round"/>
+      </svg>`;
+      const gemBase = gemWrap.querySelector(".sf-gem-base");
+      const gemFill = gemWrap.querySelector(".sf-gem-fill");
+      const gemClip = gemWrap.querySelector(".sf-gem-clip");
+      const gemTop = gemWrap.querySelector(".sf-gem-top");
+      const gemRim = gemWrap.querySelector(".sf-gem-rim");
+
+      btn.append(ringWrap, face, deadTxt, gemWrap);
+
+      // 按住头像可临时切镜头查看该队友，松开自动回位
+      btn.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0) return;
+        ev.stopPropagation();
+        const cur = n.hero(uid);
+        if (!cur) return;
+        peekAllyId = uid;
+        peekPointerId = ev.pointerId;
+        btn.classList.add("is-peeking");
+        try {
+          btn.setPointerCapture(ev.pointerId);
+        } catch {}
+        n.host.setCameraPeek?.({ x: cur.pos.x, y: cur.pos.y });
+      });
+      const releasePeek = (ev) => {
+        if (peekPointerId !== null && ev.pointerId === peekPointerId) endAllyPeek();
+      };
+      btn.addEventListener("pointerup", releasePeek);
+      btn.addEventListener("pointercancel", releasePeek);
+
+      const off = M0(btn, () => {
+        const cur = n.hero(uid);
+        if (!cur) return "";
+        const heroDef = Se[cur.heroId];
+        const nm = heroDef ? z0(heroDef) : cur.name;
+        const hpPct = cur.alive ? Math.round((cur.hp / Math.max(1, cur.stats.maxHp)) * 100) : 0;
+        const hpLine = cur.alive
+          ? `生命 <span class="sf-num" style="color:#6cf58e">${Math.ceil(cur.hp)} / ${Math.round(cur.stats.maxHp)} (${hpPct}%)</span>`
+          : `<span style="color:#ff8d8d">阵亡 · 剩余 <b class="sf-num">${Math.ceil(cur.respawnIn)}</b> 秒复活</span>`;
+        const ult = cur.skills?.ult;
+        const learned = !!(ult && ult.level > 0);
+        const cd = learned ? Math.max(0, ult.cd || 0) : 0;
+        const ultLine = !learned
+          ? `<span style="color:#9aa4b8">大招：未习得</span>`
+          : cd <= 0.05
+            ? `<span style="color:#5ce8ff;font-weight:700">大招：已就绪</span>`
+            : `<span style="color:#7fc4ff">大招冷却中 · 剩余 <b class="sf-num">${cd >= 10 ? Math.ceil(cd) : cd.toFixed(1)}</b> 秒</span>`;
+        return `<div class="sf-tip__title"><span>${ks(nm)}</span><span class="sf-tip__meta sf-num">Lv.${cur.level}</span></div><div>${hpLine}</div><div style="margin-top:2px">${ultLine}</div><div style="margin-top:3px;font-size:0.9em;color:var(--sf-c-text-3)">按住可观察队友位置</div>`;
+      });
+
+      alliesEl.appendChild(btn);
+      allySlots.push({
+        uid,
+        btn,
+        hpCircle,
+        deadTxt,
+        gemBase,
+        gemFill,
+        gemClip,
+        gemTop,
+        gemRim,
+        setDead: is(btn, "is-dead"),
+        setUltReady: is(btn, "is-ult-ready"),
+        setDeadSec: vo(deadTxt),
+        lastHp: -1,
+        lastUlt: -1,
+        lastReady: null,
+        off,
+      });
+    }
+  }
+
   let F = -1,
     L = -1,
     B = -1,
     G = !1;
   return {
-    els: [d, k],
+    els: [d, alliesEl, k, camBar],
+    syncCamUi,
     update(q) {
+      syncCamUi();
       const et = q.state,
         ct = et.teams[q.team],
         rt = et.teams[q.team === 0 ? 1 : 0];
@@ -1870,9 +2321,63 @@ function DG(n) {
       (A(H.kills), C(H.deaths), R(H.assists), I(H.cs));
       const st = Math.floor(H.gold);
       (P(st), st !== B && (B >= 0 && st - B >= 15 && uo(y, "is-pop"), (B = st)));
+
+      // 更新 4 名队友头像的绿色血量环、复活倒计时与底部大招冷却宝石
+      const mates = [];
+      for (const hh of et.heroes) {
+        if (hh.team === q.team && hh.id !== H.id) {
+          mates.push(hh);
+          if (mates.length >= 4) break;
+        }
+      }
+      const sig = mates.map((hh) => `${hh.id}:${hh.heroId}`).join(",");
+      if (sig !== allySig) {
+        allySig = sig;
+        buildAllySlots(mates);
+      }
+      for (let idx = 0; idx < allySlots.length; idx++) {
+        const sl = allySlots[idx],
+          hh = mates[idx];
+        if (!hh) continue;
+        if (peekAllyId === hh.id) {
+          n.host.setCameraPeek?.({ x: hh.pos.x, y: hh.pos.y });
+        }
+        const dead = !hh.alive;
+        sl.setDead(dead);
+        if (dead) sl.setDeadSec(String(Math.max(1, Math.ceil(hh.respawnIn || 0))));
+
+        const hpRatio = dead ? 0 : Ef(hh.hp / Math.max(1, hh.stats.maxHp));
+        if (Math.abs(hpRatio - sl.lastHp) > 0.004 || (hpRatio === 0 && sl.lastHp !== 0) || (hpRatio === 1 && sl.lastHp !== 1)) {
+          sl.lastHp = hpRatio;
+          sl.hpCircle.setAttribute("stroke-dashoffset", (ALLY_RING_C * (1 - hpRatio)).toFixed(2));
+        }
+
+        const ult = hh.skills?.ult;
+        const learned = !!(ult && ult.level > 0);
+        const cd = learned ? Math.max(0, ult.cd || 0) : 0;
+        const cdFallback = Se[hh.heroId]?.skills?.ult?.cooldown?.[Math.max(0, (ult?.level || 1) - 1)] || 45;
+        const cdMax = learned ? Math.max(cd, ult.cdMax || cdFallback || 45) : 1;
+        const ready = learned && cd <= 0.05;
+        const ratio = !learned ? 0 : ready ? 1 : Ef(1 - cd / Math.max(1, cdMax));
+
+        if (sl.lastReady !== ready || Math.abs(ratio - sl.lastUlt) > 0.008) {
+          sl.lastReady = ready;
+          sl.lastUlt = ratio;
+          sl.setUltReady(ready);
+          const col = gemColorAt(ratio, ready);
+          sl.gemBase.setAttribute("fill", ready ? col.body : lerpRgb([86, 93, 108], [60, 128, 198], ratio * 0.72));
+          sl.gemFill.setAttribute("fill", col.fill);
+          const fillH = ready ? 20 : ratio * 17.2;
+          const fillY = ready ? 0 : 18.6 - fillH;
+          sl.gemClip.setAttribute("y", fillY.toFixed(2));
+          sl.gemClip.setAttribute("height", fillH.toFixed(2));
+          sl.gemTop.setAttribute("fill", ready ? "rgba(222,253,255,0.78)" : `rgba(220,244,255,${(0.16 + ratio * 0.34).toFixed(2)})`);
+          sl.gemRim.setAttribute("stroke", col.rim);
+        }
+      }
     },
     dispose() {
-      (fsOff(), setEmoteOpen(!1));
+      (clearAllySlots(), fsOff(), setEmoteOpen(!1));
     },
   };
 }
@@ -1880,13 +2385,171 @@ function DG(n) {
 const zG = 2,
   NG = Jn(`
 /* 对局结束：收起操作类部件，把画面留给终局演出与结算页 */
-.sf-hud__skills, .sf-hud__joy, .sf-hud__shopbar, .sf-hud__status { transition: opacity 0.5s linear; }
-.sf-hud.is-over .sf-hud__skills, .sf-hud.is-over .sf-hud__joy, .sf-hud.is-over .sf-hud__shopbar, .sf-hud.is-over .sf-hud__status { opacity: 0; pointer-events: none; }
-.sf-hud.is-over .sf-hud__skills *, .sf-hud.is-over .sf-hud__shopbar *, .sf-hud.is-over .sf-hud__status * { pointer-events: none; }
+.sf-hud__skills, .sf-hud__joy, .sf-hud__shopbar, .sf-hud__status, .sf-hud__allies, .sf-hud__cam { transition: opacity 0.5s linear; }
+.sf-hud.is-over .sf-hud__skills, .sf-hud.is-over .sf-hud__joy, .sf-hud.is-over .sf-hud__shopbar, .sf-hud.is-over .sf-hud__status, .sf-hud.is-over .sf-hud__allies, .sf-hud.is-over .sf-hud__cam { opacity: 0; pointer-events: none; }
+.sf-hud.is-over .sf-hud__skills *, .sf-hud.is-over .sf-hud__shopbar *, .sf-hud.is-over .sf-hud__status *, .sf-hud.is-over .sf-hud__allies *, .sf-hud.is-over .sf-hud__cam * { pointer-events: none; }
 /* 宿主关闭了输入(加载页还盖着 / 提示层开着)：控件与战场都不接指针，暂停对话框除外 */
 .sf-hud.is-locked .sf-hud__field, .sf-hud.is-locked button, .sf-hud.is-locked [data-hud-hit] { pointer-events: none; }
 .sf-hud.is-locked .sf-dialog-scrim, .sf-hud.is-locked .sf-dialog-scrim button { pointer-events: auto; }
+/* EVE 观战模式：隐藏玩家专属技能/状态/商店/死亡界面，展示底部观战控制条 */
+.sf-hud.is-spectator .sf-hud__skills,
+.sf-hud.is-spectator .sf-hud__joy,
+.sf-hud.is-spectator .sf-hud__shopbar,
+.sf-hud.is-spectator .sf-hud__status,
+.sf-hud.is-spectator .sf-hud__allies,
+.sf-hud.is-spectator .sf-hud__death,
+.sf-hud.is-spectator .sf-hud__coach,
+.sf-hud.is-spectator .sf-hud__tips { display: none !important; }
+.sf-hud__spec {
+  position: absolute; left: 50%; bottom: max(10u, var(--sf-safe-b)); transform: translateX(-50%); z-index: 4;
+  display: flex; align-items: center; gap: 10u; max-width: calc(100vw - 24u); padding: 8u 14u; border-radius: 13u;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(242, 245, 253, 0.95));
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgba(30, 44, 96, 0.16), 0 8u 24u rgba(22, 29, 54, 0.24);
+  pointer-events: auto;
+}
+.sf-hud.is-over .sf-hud__spec { opacity: 0; pointer-events: none; }
+.sf-hud__spec-team { display: flex; align-items: center; gap: 5u; }
+.sf-hud__spec-hero {
+  position: relative; width: 38u; height: 38u; padding: 0; margin: 0; border-radius: 8u; cursor: pointer;
+  border: 2px solid rgba(30, 44, 96, 0.22); background: #eef1fa; overflow: hidden;
+  transition: transform 0.1s, border-color 0.12s, opacity 0.15s;
+}
+.sf-hud__spec-hero.is-blue { border-color: #2563eb; }
+.sf-hud__spec-hero.is-red { border-color: #dc2626; }
+.sf-hud__spec-hero.is-on { border-color: #6d28d9; box-shadow: 0 0 0 2px #8b5cf6, 0 4u 12u rgba(109, 40, 217, 0.45); transform: translateY(-2u); }
+.sf-hud__spec-hero.is-dead { opacity: 0.42; filter: grayscale(0.85); }
+.sf-hud__spec-hero .sf-portrait { width: 100%; height: 100%; border-radius: 0; }
+.sf-hud__spec-mid {
+  display: flex; align-items: center; gap: 6u; padding: 0 10u;
+  border-left: 1px solid rgba(30, 44, 96, 0.14); border-right: 1px solid rgba(30, 44, 96, 0.14);
+}
+.sf-hud__spec-grp { display: inline-flex; padding: 2u; gap: 2u; border-radius: 8u; border: 1px solid rgba(30, 44, 96, 0.14); background: #e6ebf8; }
+.sf-hud__spec-btn {
+  height: 28u; padding: 0 10u; border: 0; border-radius: 6u; background: transparent; color: #2d3859;
+  font: inherit; font-size: var(--sf-fs-xs); font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.sf-hud__spec-btn:hover { color: #161d36; background: rgba(255, 255, 255, 0.78); }
+.sf-hud__spec-btn.is-on { color: #ffffff; background: linear-gradient(180deg, #8b5cf6, #6d28d9); }
+.sf-hud__spec-pill {
+  height: 30u; padding: 0 11u; border-radius: 8u; border: 1px solid rgba(30, 44, 96, 0.2);
+  background: #ffffff; color: #1e2a4d; font: inherit; font-size: var(--sf-fs-xs);
+  font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 2u 0 #cbd5ec;
+}
+.sf-hud__spec-pill:hover { border-color: #6d28d9; color: #5b21b6; background: #f5f0ff; }
+.sf-hud__spec-pill.is-on { color: #ffffff; background: linear-gradient(180deg, #8b5cf6, #6d28d9); border-color: #5b21b6; box-shadow: 0 2u 0 #4c1d95; }
 `);
+
+function createSpectatorBar(l) {
+  const host = l.host;
+  const blueWrap = z("div", "sf-hud__spec-team");
+  const redWrap = z("div", "sf-hud__spec-team");
+  const heroBtns = [];
+
+  for (const h of l.state.heroes) {
+    const btn = z("button", `sf-hud__spec-hero ${h.team === 0 ? "is-blue" : "is-red"}`, Zh(host, h.heroId));
+    btn.type = "button";
+    btn.title = `跟随 ${h.playerName ? `${h.playerName} (${z0(Se[h.heroId])})` : z0(Se[h.heroId])}（再次点击切回自由视角）`;
+    btn.addEventListener("click", () => {
+      const next = l.state.spectateUnitId === h.id ? -1 : h.id;
+      host.setSpectateUnit?.(next);
+      host.audio.ui("select");
+      syncUi();
+    });
+    heroBtns.push({ id: h.id, el: btn });
+    (h.team === 0 ? blueWrap : redWrap).appendChild(btn);
+  }
+
+  const isMpSpec = !!host.isMultiplayer?.();
+  const visBtns = [
+    [2, "全图"],
+    [0, "蓝方"],
+    [1, "红方"],
+  ].map(([tm, lbl]) => {
+    const b = z("button", "sf-hud__spec-btn", lbl);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      host.setSpectateTeam?.(tm);
+      host.audio.ui("click");
+      syncUi();
+    });
+    return { tm, el: b };
+  });
+
+  const spdBtns = [1, 2, 4].map((spd) => {
+    const b = z("button", "sf-hud__spec-btn sf-num", `${spd}×`);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      host.setSimSpeed?.(spd);
+      host.audio.ui("click");
+      syncUi();
+    });
+    return { spd, el: b };
+  });
+
+  let userPaused = !1;
+  const pauseBtn = z("button", "sf-hud__spec-pill", "暂停");
+  pauseBtn.type = "button";
+  pauseBtn.addEventListener("click", () => {
+    userPaused = !userPaused;
+    host.setPaused?.(userPaused);
+    host.audio.ui("click");
+    syncUi();
+  });
+
+  const freeBtn = z("button", "sf-hud__spec-pill", "自由视角");
+  freeBtn.type = "button";
+  freeBtn.addEventListener("click", () => {
+    host.setSpectateUnit?.(-1);
+    host.audio.ui("select");
+    syncUi();
+  });
+
+  const sbBtn = z("button", "sf-hud__spec-pill", "战况");
+  sbBtn.type = "button";
+  sbBtn.addEventListener("click", () => {
+    l.actions.toggleScoreboard();
+    host.audio.ui("click");
+  });
+
+  const midChildren = [z("div", "sf-hud__spec-grp", ...visBtns.map((v) => v.el))];
+  if (!isMpSpec) {
+    midChildren.push(z("div", "sf-hud__spec-grp", ...spdBtns.map((s) => s.el)), pauseBtn);
+  }
+  midChildren.push(freeBtn, sbBtn);
+
+  const el = z(
+    "div",
+    "sf-hud__spec",
+    blueWrap,
+    z("div", "sf-hud__spec-mid", ...midChildren),
+    redWrap,
+  );
+  el.setAttribute("data-hud-hit", "");
+
+  function syncUi() {
+    const curUnit = l.state.spectateUnitId ?? -1,
+      curTeam = l.state.spectateTeam ?? 2,
+      curSpd = host.getSimSpeed ? host.getSimSpeed() : 1;
+    for (const hb of heroBtns) {
+      const u = l.hero(hb.id);
+      hb.el.classList.toggle("is-on", curUnit === hb.id);
+      hb.el.classList.toggle("is-dead", !!u && !u.alive);
+    }
+    for (const v of visBtns) v.el.classList.toggle("is-on", v.tm === curTeam);
+    for (const s of spdBtns) s.el.classList.toggle("is-on", Math.abs(s.spd - curSpd) < 0.05);
+    pauseBtn.classList.toggle("is-on", userPaused);
+    pauseBtn.textContent = userPaused ? "继续" : "暂停";
+    freeBtn.classList.toggle("is-on", curUnit < 0);
+  }
+
+  syncUi();
+  return {
+    el,
+    update() {
+      syncUi();
+    },
+  };
+}
 
 function Z2(n) {
   for (const t of n.heroes) if (t.id === n.playerId) return t;
@@ -1897,7 +2560,8 @@ function FG(n, t, e, s = {}) {
   (Hf(), N$(), c$(), Zn("sf-hud-index", NG));
   const i = s.input === "touch" || s.input === "kbm" ? s.input : null,
     initCfg = t.getSettings?.() ?? {},
-    a = z("div", "sf-root sf-hud");
+    isSpec = !!e.spectator,
+    a = z("div", `sf-root sf-hud${isSpec ? " is-spectator" : ""}`);
   let o = null,
     r = !1,
     forcedMode = i ?? (initCfg.inputMode === "touch" || initCfg.inputMode === "kbm" ? initCfg.inputMode : null);
@@ -1906,13 +2570,13 @@ function FG(n, t, e, s = {}) {
       host: t,
       state: e,
       me: Z2(e),
-      team: Z2(e).team,
+      team: isSpec ? 0 : Z2(e).team,
       mode: E$(forcedMode),
       paused: !1,
       enabled: s.inputEnabled !== !1,
       now: performance.now() / 1e3,
       toast: (tt, it) => v.show(tt, it),
-      inputBlocked: () => !l.enabled || !l.me.alive || l.paused || l.state.over,
+      inputBlocked: () => isSpec || !l.enabled || !l.me.alive || l.paused || l.state.over,
       hero(tt) {
         for (const it of l.state.heroes) if (it.id === tt) return it;
       },
@@ -1932,12 +2596,13 @@ function FG(n, t, e, s = {}) {
     x = p$(l),
     p = AG(l),
     g = bG(l),
-    y = e$(l, { dimTarget: s.dimTarget ?? null, onDeathChange: s.onDeathChange }),
+    y = e$(l, { dimTarget: s.dimTarget ?? null, onDeathChange: isSpec ? void 0 : s.onDeathChange }),
     v = i$(l),
     _ = a$(),
     k = o$(l),
     M = oG(l, { banner: u, minimap: f }),
-    S = l$(l, M.replacesTips ? 0 : (s.tipsSeconds ?? 8));
+    S = l$(l, isSpec || M.replacesTips ? 0 : (s.tipsSeconds ?? 8)),
+    specBar = isSpec ? createSpectatorBar(l) : null;
   function b(tt) {
     if (!(tt === l.mode && a.classList.contains(`sf-hud--${tt}`))) {
       ((l.mode = tt),
@@ -1948,6 +2613,7 @@ function FG(n, t, e, s = {}) {
   }
   const w = {
     setShop(tt) {
+      if (isSpec) return;
       tt !== p.isOpen() &&
         ((tt && l.state.over) || (zi(), tt && (g.setOpen(!1, !1), T.cancelAim()), p.setOpen(tt)));
     },
@@ -1975,7 +2641,7 @@ function FG(n, t, e, s = {}) {
           },
           autoBuyNote: () =>
             t.getSettings().autoBuy && l.me.autoBuy !== !0 && !l.state.over
-              ? "卖了推荐装，本局已关闭。点一下重新打开。"
+              ? "已出售推荐装备，本局自动出装已暂停，点击可重新开启。"
               : null,
           audio: t.audio,
           onReplayTutorial: () => M.restartGuide(),
@@ -2065,6 +2731,25 @@ function FG(n, t, e, s = {}) {
         !0
       );
     },
+    toggleCameraLock() {
+      const next = !(t.isCameraLocked ? t.isCameraLocked() : !0);
+      t.setCameraLocked?.(next);
+      t.setCameraEdgePan?.(0, 0);
+      d.syncCamUi?.();
+      t.audio.ui("select");
+      l.toast(next ? "视角已锁定英雄" : "已解除视角锁定（鼠标移至屏边移屏，按住 Ctrl 跟随英雄）", "info");
+      return next;
+    },
+    adjustCameraZoom(delta) {
+      const zVal = t.adjustCameraZoom ? t.adjustCameraZoom(delta) : 1;
+      d.syncCamUi?.();
+      return zVal;
+    },
+    setCameraZoom(zVal) {
+      t.setCameraZoom?.(zVal);
+      d.syncCamUi?.();
+      t.audio.ui("select");
+    },
   };
   l.actions = w;
   const applySettings = (cfg) => {
@@ -2095,22 +2780,18 @@ function FG(n, t, e, s = {}) {
     y.els[2],
     g.el,
     p.els[1],
+    ...(specBar ? [specBar.el] : []),
   );
   const E = [
       ["minimap", f],
       ["topbar", d],
       ["feed", h],
       ["banner", u],
-      ["coach", M],
-      ["status", m],
-      ["skills", x],
-      ["shop", p],
+      ...(!isSpec ? [["coach", M], ["status", m], ["skills", x], ["shop", p], ["death", y], ["channel", _], ["tips", S]] : []),
+      ...(specBar ? [["spec", specBar]] : []),
       ["scoreboard", g],
-      ["death", y],
       ["toasts", v],
-      ["channel", _],
       ["fps", k],
-      ["tips", S],
       ["input", T],
     ],
     A = E.map((tt) => tt[1]),
@@ -2230,7 +2911,7 @@ function FG(n, t, e, s = {}) {
       if (!r) {
         ((r = !0), document.removeEventListener("visibilitychange", et), o?.close());
         for (const tt of A) tt.dispose?.();
-        (q(), zi(), t.setAim(null), t.setCameraPeek(null), t.setOverlayAvoid?.(null), a.remove());
+        (q(), zi(), t.setAim(null), t.setCameraPeek(null), t.setCameraEdgePan?.(0, 0), t.setCameraHoldCenter?.(!1), t.setOverlayAvoid?.(null), a.remove());
       }
     },
     setShopOpen: (tt) => w.setShop(tt),
@@ -2943,6 +3624,7 @@ const OG = {
     magnet_s1_ring: "incoming",
     magnet_stick_zone: "zone",
     magnet_ult_zone: "incoming",
+    flash_egg_light: "none",
     fountain_zone: "none",
   };
 

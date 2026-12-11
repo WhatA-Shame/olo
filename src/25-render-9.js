@@ -559,11 +559,15 @@ function lU(n, t, e) {
   const s = t.map;
   n.clear();
   for (const a of s.bases) {
-    const o = a.team === 0 ? Yt.blue.glow : Yt.red.glow,
+    const vt = globalThis.__sfFlipTeams ? 1 - a.team : a.team,
+      o = vt === 0 ? Yt.blue.glow : Yt.red.glow,
       r = xf(a.area);
     (n.stamp(r.x, r.y, 18, o, 0.18), n.stamp(a.fountain.x, a.fountain.y, 6, o, 0.35));
   }
-  for (const a of s.towers) n.stamp(a.pos.x, a.pos.y, 5, a.team === 0 ? Yt.blue.glow : Yt.red.glow, 0.2);
+  for (const a of s.towers) {
+    const vt = globalThis.__sfFlipTeams ? 1 - a.team : a.team;
+    n.stamp(a.pos.x, a.pos.y, 5, vt === 0 ? Yt.blue.glow : Yt.red.glow, 0.2);
+  }
   const i = s.river;
   for (let a = 0; a < i.length - 1; a++) {
     const o = i[a],
@@ -806,6 +810,324 @@ function dU(n, t, e, s) {
   );
 }
 
+function buildTerrainMechanics3D(terrain, parent) {
+  const map = terrain.map,
+    hasAny =
+      (map.platforms && map.platforms.length > 0) ||
+      (map.ramps && map.ramps.length > 0) ||
+      (map.jumpPads && map.jumpPads.length > 0) ||
+      (map.conveyors && map.conveyors.length > 0);
+  if (!hasAny) return null;
+  const grp = new Ji();
+  grp.name = "terrain-mechanics";
+  parent.add(grp);
+
+  // 1. 高低差高台（顶面石台 + 斜坡感崖壁 + 清晰可辨的星辉悬崖镶边）
+  if (map.platforms?.length) {
+    const pos = [],
+      col = [],
+      idx = [];
+    const topCol = yt(12304568),
+      topEdgeCol = yt(14673638),
+      cliffTop = yt(7368834),
+      cliffBot = yt(4212562);
+    const pushTri = (a, b, c, ca, cb, cc) => {
+      const base = pos.length / 3;
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      col.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+      idx.push(base, base + 1, base + 2);
+    };
+    const pushQuad = (a, b, c, d, ca, cb, cc, cd) => {
+      pushTri(a, b, c, ca, cb, cc);
+      pushTri(a, c, d, ca, cc, cd);
+    };
+    for (const pl of map.platforms) {
+      const poly = pl.poly;
+      if (!poly || poly.length < 3) continue;
+      // 确保逆时针绕序（XZ 平面上 signedArea > 0）以使法线朝上
+      let area = 0;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i],
+          b = poly[(i + 1) % poly.length];
+        area += a.x * b.y - b.x * a.y;
+      }
+      const pts = area < 0 ? [...poly].reverse() : poly;
+      const h = Number(pl.height) || 2.0;
+      let cx = 0,
+        cy = 0;
+      for (const p of pts) ((cx += p.x), (cy += p.y));
+      cx /= pts.length;
+      cy /= pts.length;
+      const centerTop = [cx, h + 0.02, cy];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i],
+          b = pts[(i + 1) % pts.length];
+        // 顶面扇形铺设
+        pushTri(centerTop, [b.x, h + 0.02, b.y], [a.x, h + 0.02, a.y], topCol, topEdgeCol, topEdgeCol);
+        // 外扩崖脚裙边（带微斜坡立体感）
+        const ax = a.x - cx,
+          ay = a.y - cy,
+          al = Math.hypot(ax, ay) || 1,
+          bx = b.x - cx,
+          by = b.y - cy,
+          bl = Math.hypot(bx, by) || 1,
+          skirt = 0.55;
+        const aTop = [a.x, h + 0.02, a.y],
+          bTop = [b.x, h + 0.02, b.y],
+          aBot = [a.x + (ax / al) * skirt, -0.35, a.y + (ay / al) * skirt],
+          bBot = [b.x + (bx / bl) * skirt, -0.35, b.y + (by / bl) * skirt];
+        pushQuad(aTop, bTop, bBot, aBot, cliffTop, cliffTop, cliffBot, cliffBot);
+        // 顶部紫金高亮崖沿（让玩家一眼分辨哪些边界不可直接走上）
+        const aIn = [a.x - (ax / al) * 0.34, h + 0.04, a.y - (ay / al) * 0.34],
+          bIn = [b.x - (bx / bl) * 0.34, h + 0.04, b.y - (by / bl) * 0.34];
+        pushQuad(aIn, bIn, bTop, aTop, topEdgeCol, topEdgeCol, topEdgeCol, topEdgeCol);
+      }
+    }
+    const geo = new Bn();
+    geo.setAttribute("position", new Ae(pos, 3));
+    geo.setAttribute("color", new Ae(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mat = Qc({ vertexColors: !0, ramp: [0.08, 0.48, 0.68], softness: 0.14, rim: 0.14, kicker: 0.14, side: fi });
+    const mesh = new Sn(geo, mat);
+    mesh.name = "platforms";
+    mesh.receiveShadow = !0;
+    mesh.castShadow = !0;
+    grp.add(mesh);
+  }
+
+  // 2. 上坡斜坡（带石阶纹理与两侧护沿）
+  if (map.ramps?.length) {
+    const pos = [],
+      col = [],
+      idx = [];
+    const deckA = yt(14668484),
+      deckB = yt(12892056),
+      curbCol = yt(9081762);
+    const pushQuad = (a, b, c, d, ca, cb, cc, cd) => {
+      const base = pos.length / 3;
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+      col.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2], cd[0], cd[1], cd[2]);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    for (const r of map.ramps) {
+      const dx = r.to.x - r.from.x,
+        dy = r.to.y - r.from.y,
+        len = Math.hypot(dx, dy) || 1,
+        ux = dx / len,
+        uy = dy / len,
+        nx = -uy,
+        ny = ux,
+        hw = (Number(r.width) || 4.8) * 0.5,
+        h0 = Number(r.h0) || 0,
+        h1 = Number(r.h1) || 2.0,
+        segs = Math.max(4, Math.round(len / 1.1));
+      for (let i = 0; i < segs; i++) {
+        const u0 = i / segs,
+          u1 = (i + 1) / segs,
+          x0 = r.from.x + ux * (len * u0),
+          z0 = r.from.y + uy * (len * u0),
+          y0 = h0 + (h1 - h0) * u0 + 0.05,
+          x1 = r.from.x + ux * (len * u1),
+          z1 = r.from.y + uy * (len * u1),
+          y1 = h0 + (h1 - h0) * u1 + 0.05,
+          dc = i % 2 === 0 ? deckA : deckB;
+        const p0L = [x0 + nx * hw, y0, z0 + ny * hw],
+          p0R = [x0 - nx * hw, y0, z0 - ny * hw],
+          p1R = [x1 - nx * hw, y1, z1 - ny * hw],
+          p1L = [x1 + nx * hw, y1, z1 + ny * hw];
+        pushQuad(p0L, p0R, p1R, p1L, dc, dc, dc, dc);
+        // 左右两侧护石边沿与侧裙
+        for (const sgn of [-1, 1]) {
+          const ox0 = x0 + nx * hw * sgn,
+            oz0 = z0 + ny * hw * sgn,
+            ox1 = x1 + nx * hw * sgn,
+            oz1 = z1 + ny * hw * sgn;
+          pushQuad(
+            [ox0, y0 + 0.16, oz0],
+            [ox1, y1 + 0.16, oz1],
+            [ox1, -0.25, oz1],
+            [ox0, -0.25, oz0],
+            curbCol,
+            curbCol,
+            curbCol,
+            curbCol,
+          );
+        }
+      }
+    }
+    const geo = new Bn();
+    geo.setAttribute("position", new Ae(pos, 3));
+    geo.setAttribute("color", new Ae(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mat = Qc({ vertexColors: !0, ramp: [0.1, 0.5, 0.72], softness: 0.15, rim: 0.1, side: fi });
+    const mesh = new Sn(geo, mat);
+    mesh.name = "ramps";
+    mesh.receiveShadow = !0;
+    grp.add(mesh);
+  }
+
+  // 3. 传送带（带滚动发光箭头的动态着色器履带）
+  const animUniforms = [];
+  if (map.conveyors?.length) {
+    const convVert = `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+    const convFrag = `
+      uniform float uTime;
+      uniform float uSpeed;
+      uniform float uLen;
+      varying vec2 vUv;
+      void main() {
+        float along = vUv.y * (uLen * 0.42) - uTime * (uSpeed * 0.42);
+        float across = abs(vUv.x - 0.5) * 2.0;
+        float rail = smoothstep(0.82, 0.94, across);
+        float chev = fract(along - across * 0.45);
+        float arrow = smoothstep(0.18, 0.30, chev) * (1.0 - smoothstep(0.42, 0.54, chev)) * (1.0 - smoothstep(0.72, 0.84, across));
+        vec3 base = vec3(0.08, 0.14, 0.24);
+        vec3 cyan = vec3(0.24, 0.86, 1.0);
+        vec3 rim = vec3(0.55, 0.72, 0.96);
+        vec3 col = mix(base, cyan, arrow * 0.92);
+        col = mix(col, rim, rail * 0.65);
+        gl_FragColor = vec4(col, 0.88);
+      }
+    `;
+    for (const c of map.conveyors) {
+      const dx = c.to.x - c.from.x,
+        dy = c.to.y - c.from.y,
+        len = Math.hypot(dx, dy) || 1,
+        ux = dx / len,
+        uy = dy / len,
+        nx = -uy,
+        ny = ux,
+        hw = (Number(c.width) || 4.2) * 0.5,
+        segs = Math.max(3, Math.round(len / 2));
+      const pos = [],
+        uvs = [],
+        idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs,
+          cx = c.from.x + ux * (len * u),
+          cz = c.from.y + uy * (len * u),
+          lx = cx + nx * hw,
+          lz = cz + ny * hw,
+          rx = cx - nx * hw,
+          rz = cz - ny * hw;
+        pos.push(lx, Math.max(0, terrain.heightAt(lx, lz)) + 0.08, lz);
+        pos.push(rx, Math.max(0, terrain.heightAt(rx, rz)) + 0.08, rz);
+        uvs.push(0, u, 1, u);
+        if (i < segs) {
+          const b = i * 2;
+          idx.push(b, b + 1, b + 3, b, b + 3, b + 2);
+        }
+      }
+      const geo = new Bn();
+      geo.setAttribute("position", new Ae(pos, 3));
+      geo.setAttribute("uv", new Ae(uvs, 2));
+      geo.setIndex(idx);
+      const uTime = { value: 0 };
+      animUniforms.push(uTime);
+      const mat = new An({
+        uniforms: { uTime, uSpeed: { value: Number(c.speed) || 4.6 }, uLen: { value: len } },
+        vertexShader: convVert,
+        fragmentShader: convFrag,
+        transparent: !0,
+        depthWrite: !1,
+        side: fi,
+      });
+      const mesh = new Sn(geo, mat);
+      mesh.renderOrder = 2;
+      grp.add(mesh);
+    }
+  }
+
+  // 4. 弹跳板（发光脉冲圆盘 + 指向落点的箭头 + 落点虚线环）
+  if (map.jumpPads?.length) {
+    const padVert = `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+    const padFrag = `
+      uniform float uTime;
+      uniform float uIsTarget;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        if (uIsTarget > 0.5) {
+          float ring = smoothstep(0.76, 0.84, r) * (1.0 - smoothstep(0.92, 1.0, r));
+          float ang = atan(p.y, p.x);
+          float dash = step(0.0, sin(ang * 10.0 + uTime * 2.5));
+          float alpha = ring * (0.28 + 0.42 * dash);
+          gl_FragColor = vec4(1.0, 0.82, 0.34, alpha);
+          return;
+        }
+        float outer = smoothstep(0.78, 0.88, r) * (1.0 - smoothstep(0.94, 1.0, r));
+        float wave = fract(r * 1.4 - uTime * 0.9);
+        float pulse = smoothstep(0.05, 0.16, wave) * (1.0 - smoothstep(0.22, 0.34, wave)) * (1.0 - r * 0.7);
+        // 前向箭头（沿 +vUv.y 指向落点）
+        float arrow = step(abs(p.x), 0.38 - (p.y + 0.15) * 0.55) * step(-0.22, p.y) * step(p.y, 0.45);
+        vec3 base = vec3(0.08, 0.18, 0.24);
+        vec3 gold = vec3(1.0, 0.84, 0.32);
+        vec3 teal = vec3(0.24, 0.94, 0.82);
+        vec3 col = mix(base, teal, pulse * 0.85 + 0.18);
+        col = mix(col, gold, max(outer, arrow * 0.9));
+        gl_FragColor = vec4(col, 0.9);
+      }
+    `;
+    const makeDisc = (x, z, r, yaw, isTarget) => {
+      const y = Math.max(0, terrain.heightAt(x, z)) + 0.09,
+        c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      const corner = (lx, lz) => [x + lx * c - lz * s, y, z + lx * s + lz * c];
+      const p0 = corner(-r, -r),
+        p1 = corner(r, -r),
+        p2 = corner(r, r),
+        p3 = corner(-r, r);
+      const geo = new Bn();
+      geo.setAttribute("position", new Ae([...p0, ...p1, ...p2, ...p3], 3));
+      geo.setAttribute("uv", new Ae([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      const uTime = { value: 0 };
+      animUniforms.push(uTime);
+      const mat = new An({
+        uniforms: { uTime, uIsTarget: { value: isTarget ? 1 : 0 } },
+        vertexShader: padVert,
+        fragmentShader: padFrag,
+        transparent: !0,
+        depthWrite: !1,
+        side: fi,
+      });
+      const mesh = new Sn(geo, mat);
+      mesh.renderOrder = 3;
+      grp.add(mesh);
+    };
+    for (const jp of map.jumpPads) {
+      const dx = jp.target.x - jp.pos.x,
+        dz = jp.target.y - jp.pos.y,
+        yaw = Math.atan2(-dx, dz);
+      makeDisc(jp.pos.x, jp.pos.y, jp.radius || 2.2, yaw, !1);
+      makeDisc(jp.target.x, jp.target.y, (jp.radius || 2.2) * 0.85, 0, !0);
+    }
+  }
+
+  return {
+    group: grp,
+    update(dt) {
+      for (let i = 0; i < animUniforms.length; i++) animUniforms[i].value += dt;
+    },
+  };
+}
+
 const hU = 10,
   Q_ = 3.6,
   J_ = 4.6,
@@ -1044,6 +1366,7 @@ function* nw(n) {
   (d.add(D.mesh), (e.atmos = D.count));
   const Q = oU();
   (d.add(Q), i("misc"));
+  const mech3d = buildTerrainMechanics3D(r, d);
   const $ = { heightAt: (j, at) => r.heightAt(j, at), waterLevel: Fn, inWater: (j, at) => r.inWater(j, at) };
   n.terrain = $;
   const ut = new Float32Array(vf * 4),
@@ -1062,6 +1385,7 @@ function* nw(n) {
     timings: t,
     counts: e,
     update(j) {
+      mech3d?.update(j.dt);
       (ew.multiplyMatrices(n.camera.projectionMatrix, n.camera.matrixWorldInverse),
         tw.setFromProjectionMatrix(ew));
       for (const O of w) O.mesh.visible = tw.intersectsBox(O.box);
@@ -1091,7 +1415,7 @@ function* nw(n) {
         U = 0,
         ht = 0;
       for (const O of Rt.units)
-        if (!(!O.alive || !(O.team === j.playerTeam || O.visible[j.playerTeam]))) {
+        if (!(!O.alive || !(j.fullVision || O.team === j.playerTeam || O.visible[j.playerTeam]))) {
           if (O.kind === "hero")
             for (const gt of ot) {
               if (O.team === gt.team) continue;
@@ -1285,14 +1609,16 @@ class sw {
       // 每骨三个缩放分量。原版卡丁车那批的挤压/拉长是**三轴独立的节点 scale**，
       // 只留一个统一缩放会把"压扁同时横向变宽"抹平成几何平均，动作看着就不形变了。
       (this.s = new Float32Array(t * 3)),
+      (this.r = new Float32Array(t)),
       this.reset());
   }
   n;
   q;
   t;
   s;
+  r;
   reset() {
-    (this.q.fill(0), this.t.fill(0), this.s.fill(1));
+    (this.q.fill(0), this.t.fill(0), this.s.fill(1), this.r.fill(0));
     for (let t = 0; t < this.n; t++) this.q[t * 4 + 3] = 1;
     return this;
   }
@@ -1320,7 +1646,7 @@ class sw {
     return ((this.s[t * 3] = e), (this.s[t * 3 + 1] = s), (this.s[t * 3 + 2] = i), this);
   }
   copy(t) {
-    return (this.q.set(t.q), this.t.set(t.t), this.s.set(t.s), this);
+    return (this.q.set(t.q), this.t.set(t.t), this.s.set(t.s), this.r.set(t.r), this);
   }
   blendFrom(t, e) {
     const s = t.q,
@@ -1337,6 +1663,7 @@ class sw {
     }
     for (let o = 0; o < this.n * 3; o++) this.t[o] = t.t[o] * a + this.t[o] * e;
     for (let o = 0; o < this.n * 3; o++) this.s[o] = t.s[o] * a + this.s[o] * e;
+    for (let o = 0; o < this.n; o++) this.r[o] = t.r[o] * a + this.r[o] * e;
     return this;
   }
 }
@@ -1358,6 +1685,7 @@ class bU {
     ((this.wp = new Float32Array(s * 3)),
       (this.wq = new Float32Array(s * 4)),
       (this.ws = new Float32Array(s * 3)),
+      (this.wr = new Float32Array(s)),
       (this.chains = t.chains.map((i) => ({
         p: new Float32Array(i.joints.length * 3),
         prev: new Float32Array(i.joints.length * 3),
@@ -1369,6 +1697,7 @@ class bU {
   wp;
   wq;
   ws;
+  wr;
   chains;
   lastX = 0;
   lastY = 0;
@@ -1384,6 +1713,7 @@ class bU {
       u = r.parent,
       m = Math.sin(a * 0.5),
       x = Math.cos(a * 0.5);
+    t.r ? this.wr.set(t.r) : this.wr.fill(0);
     for (let p = 0; p < l; p++) {
       const g = u[p],
         y = h[p * 3] + t.t[p * 3],
@@ -1568,10 +1898,12 @@ class bU {
     //   M = R(wq)·S(s)·R(bindQW)⁻¹，ps = wp − M·bindWorld
     // q2 是这轮加的：没有它就只能把缩放乘在**绑定世界轴**上，转过 90° 的零件会往错方向压（"拉断"）。
     // 纯节点动画的模型（localVerts）把顶点预变换过了，q2 直接用单位四元数。
+    const wr = this.wr;
     for (let c = 0; c < i; c++) {
       const sx = r[c * 3],
         sy = r[c * 3 + 1],
         sz = r[c * 3 + 2],
+        rd = wr ? wr[c] : 0,
         d = e + c * 16;
       if (s.localVerts) {
         ((t[d] = a[c * 3]),
@@ -1585,7 +1917,7 @@ class bU {
           (t[d + 8] = sx),
           (t[d + 9] = sy),
           (t[d + 10] = sz),
-          (t[d + 11] = 0),
+          (t[d + 11] = rd),
           (t[d + 12] = 0),
           (t[d + 13] = 0),
           (t[d + 14] = 0),
@@ -1612,7 +1944,7 @@ class bU {
         (t[d + 8] = sx),
         (t[d + 9] = sy),
         (t[d + 10] = sz),
-        (t[d + 11] = 0));
+        (t[d + 11] = rd));
       if (BQ) ((t[d + 12] = pb[0]), (t[d + 13] = pb[1]), (t[d + 14] = pb[2]), (t[d + 15] = pb[3]));
       else ((t[d + 12] = 0), (t[d + 13] = 0), (t[d + 14] = 0), (t[d + 15] = 1));
     }

@@ -2267,7 +2267,7 @@ function u3(n, t, e, s) {
     }
   }
   return n.baseDist(t, e, 14) < 9
-    ? t - e < 0
+    ? (globalThis.__sfFlipTeams ? t - e >= 0 : t - e < 0)
       ? Pt(oh, jN, s.range(0.4, 0.8))
       : Pt(zx, qN, s.range(0.3, 0.7))
     : s.chance(0.62)

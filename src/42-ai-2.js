@@ -11,10 +11,10 @@
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { K6, Qd, Y6, Z6, eo, rn, ui, va } from './01-audio.js';
 import { Se, ea, f5, lm } from './02-data.js';
-import { p8, yo } from './21-core-4.js';
+import { p8, qz, yo } from './21-core-4.js';
 import { kartSpec } from './47-kart.js';
 import { BG, S1, t6 } from './40-ui-8.js';
-import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, getHeroAi, hV, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
+import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, findBushNear, findItemSlot, getHeroAi, hV, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, tdSegDist, tryOpportunisticJungle, tryPlaceWard, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
 
 class TV {
   interval;
@@ -67,6 +67,11 @@ class TV {
   fightTargetId = -1;
   diving = !1;
   forceFightId = -1;
+  chaseTargetId = -1;
+  chaseUntil = 0;
+  chaseHpR = 1;
+  chaseKillable = !1;
+  lastFlashEggAt = -99;
   tradeStart = -99;
   tradeEnd = -99;
   trading = !1;
@@ -80,6 +85,9 @@ class TV {
   seenLast = new Map();
   dodgeRoll = new Map();
   peelDodgeRoll = new Map();
+  goldThreat = null;
+  goldAlert = !1;
+  hostileBalls = [];
   safeAt = -99;
   safe = { x: 0, y: 0 };
   anchorLane = null;
@@ -141,7 +149,10 @@ class TV {
           this.survive() ||
           this.stompPeel() ||
           (_ai?.preAct && _ai.preAct(this)) ||
-          (this.finish(), !this.sustain() && (this.combat() || this.assist() || this.doTask()));
+          this.shootHostileBall() ||
+          (this.finish(),
+          this.tryFlashEggMissingChase(),
+          !this.sustain() && (this.combat() || this.chaseBush() || this.assist() || this.doTask()));
       }
     }
   }
@@ -151,11 +162,16 @@ class TV {
       (this.fightUntil = 0),
       (this.fightTargetId = -1),
       (this.forceFightId = -1),
+      (this.chaseTargetId = -1),
+      (this.chaseUntil = 0),
       (this.poker = null),
       (this.diving = !1),
       (this.baseStay = !1),
       (this.gankId = -1),
       (this.campId = -1),
+      (this._wardTarget = null),
+      (this._passCampId = -1),
+      (this._holdPos = null),
       (this.dmgRate = 0),
       (this.lastHp = 0),
       this.act.forget());
@@ -191,6 +207,8 @@ class TV {
   doTask() {
     if (this.heroId === "monkey" && monkeyAnnoyPeel(this)) return;
     if (this.heroId === "xuesong" && xuesongSinisterBait(this)) return;
+    if (tryPlaceWard(this)) return;
+    if (tryOpportunisticJungle(this)) return;
     const t = this.brain.taskOf(this.heroId);
     switch (t.kind) {
       case "jungle":
@@ -226,11 +244,40 @@ class TV {
       (this.minionsOnMe = 0),
       (this.aggroMinions = 0),
       (this.friendsNear = 0),
+      (this.goldThreat = null),
+      (this.goldAlert = !1),
+      (this.hostileBalls.length = 0),
       (s >= this.pokedUntil || (this.poker && (!this.poker.alive || !t.canSee(this.poker)))) &&
         (this.poker = null));
+    let bestGoldPri = -1;
+    const considerGold = (unit, phase, tier, dx, dy, dist) => {
+      const vx = e.pos.x - unit.pos.x,
+        vy = e.pos.y - unit.pos.y,
+        dl = Math.hypot(vx, vy) || 1,
+        toward = (dx * vx + dy * vy) / dl,
+        along = dx * vx + dy * vy,
+        perp = vx * dy - vy * dx,
+        pri =
+          (phase === "rolling" ? 400 : phase === "ult" ? 320 : phase === "pushed" ? 220 : 80) +
+          (tier >= 4 ? 120 : 0) -
+          dist * 4;
+      if (pri > bestGoldPri) {
+        bestGoldPri = pri;
+        this.goldThreat = { unit, phase, tier, dx, dy, dist, toward, along, perp };
+      }
+    };
     for (const f of t.enemies()) {
-      const d = ye(e.pos, f.pos);
+      const d = f.kind === "hero" && f.heroId === "thunderdragon" && f.tdSegs ? tdSegDist(e.pos, f).dist : ye(e.pos, f.pos);
       if (f.kind === "hero") {
+        if (f.heroId === "dungbeetle" && e5(f, "dungbeetle_ult") && d <= 22) {
+          const uTier = Math.max(
+            f.h?._dbUlt?.tier || 0,
+            f.buffs?.find((b) => b.id === "dungbeetle_ball_size")?.stacks || 0,
+          );
+          if (uTier >= 4 || (uTier >= 3 && d <= 14)) {
+            considerGold(f, "ult", uTier, Math.cos(f.facing), Math.sin(f.facing), d);
+          }
+        }
         const h = this.seenLast.get(f.id) ?? -99;
         if (
           (s - h > 0.7 && this.seenSince.set(f.id, s),
@@ -242,12 +289,28 @@ class TV {
           d < this.nearFoeD && ((this.nearFoeD = d), (this.nearFoe = f)),
           f.targetId === e.id && (this.heroesOnMe++, (this.poker = f), (this.pokedUntil = s + 1.5)));
       } else if (f.kind === "minion") {
+        if (f.summon?.dbBall && f.alive) {
+          const tier = f.summon.dbTier || 1,
+            phase = f.summon.dbPhase || "parked";
+          if (tier >= 3 && d <= 24) this.hostileBalls.push(f);
+          if ((tier >= 4 && d <= 24) || (tier >= 3 && phase === "rolling" && d <= 22)) {
+            const dx = phase === "rolling" ? f.summon.dirX || Math.cos(f.facing) : Math.cos(f.facing),
+              dy = phase === "rolling" ? f.summon.dirY || Math.sin(f.facing) : Math.sin(f.facing);
+            considerGold(f, phase, tier, dx, dy, d);
+          }
+        }
         if (d > 13) continue;
         (this.foeMinions.push(f),
           d <= se.minionAggro && this.aggroMinions++,
           f.targetId === e.id && this.minionsOnMe++);
       }
     }
+    this.goldAlert = !!(
+      this.goldThreat &&
+      this.goldThreat.phase !== "parked" &&
+      this.goldThreat.dist <= 18 &&
+      (this.goldThreat.toward > 0.18 || this.goldThreat.dist <= 12.5)
+    );
     for (const f of t.allies())
       if (f !== e)
         if (f.kind === "hero") {
@@ -293,7 +356,16 @@ class TV {
   threatReach(t) {
     let e = t.stats.attackRange + t.radius + this.me.radius + 0.8;
     const s = f6[t.heroId];
-    return (s && this.brain.enemyReady(t, s.slot, this.time) && (e += s.reach), e);
+    if (s && this.brain.enemyReady(t, s.slot, this.time)) e += s.reach;
+    if (t.heroId === "dungbeetle") {
+      const dbTier = Math.max(
+        t.h?._dbUlt?.tier || 0,
+        t.buffs?.find((b) => b.id === "dungbeetle_ball_size")?.stacks || 0,
+      );
+      if (dbTier >= 4) e += 8.5;
+      else if (dbTier >= 3) e += 4.5;
+    }
+    return e;
   }
   ghosts(t, e) {
     const s = this.prof.awareness,
@@ -411,11 +483,14 @@ class TV {
     );
   }
   safeToHit(t) {
-    if (this.nearFoeFountain(t.pos, 1.5 - this.me.stats.attackRange)) return !1;
+    const pt = t.heroId === "thunderdragon" && t.tdSegs ? tdSegDist(this.me.pos, t) : null,
+      pos = pt ? { x: pt.x, y: pt.y } : t.pos,
+      rad = pt ? pt.r : t.radius;
+    if (this.nearFoeFountain(pos, 1.5 - this.me.stats.attackRange)) return !1;
     const e = this.foeStruct;
     return !e || t === e || this.diving || (this.tankers > 0 && this.tankHp > 500 && !this.towerOnMe)
       ? !0
-      : ye(t.pos, e.pos) + this.me.stats.attackRange + t.radius > e.stats.attackRange + se.towerMargin + 0.4;
+      : ye(pos, e.pos) + this.me.stats.attackRange + rad > e.stats.attackRange + se.towerMargin + 0.4;
   }
   safeFromFoes(t) {
     if (!this.respect) return !0;
@@ -432,10 +507,14 @@ class TV {
     return t.idleRate <= 0
       ? !1
       : this.time < this.idleUntil
-        ? this.dmgRate > 0 || (this.nearFoe && this.nearFoeD < 6)
+        ? this.dmgRate > 0 ||
+          this.minionsOnMe > 0 ||
+          this.foeMinions.length > 0 ||
+          this.chaseTargetId >= 0 ||
+          (this.nearFoe && this.nearFoeD < 7)
           ? ((this.idleUntil = 0), !1)
           : ((this.label = "idle"), !0)
-        : this.dmgRate > 0 || this.inFoeRange
+        : this.dmgRate > 0 || this.inFoeRange || this.minionsOnMe > 0 || this.foeMinions.length > 0 || this.chaseTargetId >= 0
           ? !1
           : this.v.rng.chance(t.idleRate * this.interval)
             ? ((this.idleUntil = this.time + this.v.rng.range(t.idleMin, t.idleMax)),
@@ -624,13 +703,252 @@ class TV {
         (o = !0),
         (peelOnly = !1));
     }
+    // ── 对抗电光独龙：1) 躲避大招小独龙 2) 独龙钻地开 2 技能时四散逃跑而非聚团 ──
+    let tdEvadeLabel = null;
+    for (const u of t.enemies()) {
+      if (!u.alive || !u.summon?.tdMini) continue;
+      let nx = u.pos.x,
+        ny = u.pos.y,
+        md = Math.hypot(e.pos.x - nx, e.pos.y - ny);
+      if (u.tdSegs && u.tdSegs.length > 0) {
+        for (let si = 0; si < u.tdSegs.length; si++) {
+          const sg = u.tdSegs[si],
+            d = Math.hypot(e.pos.x - sg.x, e.pos.y - sg.y);
+          if (d < md) {
+            md = d;
+            nx = sg.x;
+            ny = sg.y;
+          }
+        }
+      }
+      const dangerR = 4.4 + e.radius;
+      if (md >= dangerR) continue;
+      let rx = e.pos.x - nx,
+        ry = e.pos.y - ny;
+      const rl = Math.hypot(rx, ry);
+      if (rl > 0.05) {
+        rx /= rl;
+        ry /= rl;
+      } else {
+        const hl = ye(this.home, e.pos) || 1;
+        rx = (this.home.x - e.pos.x) / hl;
+        ry = (this.home.y - e.pos.y) / hl;
+      }
+      // 侧向拉扯 + 远离小独龙，避免傻站着挨电
+      const side = e.id % 2 === 0 ? 1 : -1;
+      const tx = -ry * side * 0.35,
+        ty = rx * side * 0.35,
+        w = md < 2.6 ? 2.5 : 1.65;
+      ((i += (rx + tx) * w), (a += (ry + ty) * w), (o = !0), (peelOnly = !1), (tdEvadeLabel = "dodge-td-mini"));
+    }
+    for (const f of this.foes) {
+      if (f.heroId !== "thunderdragon") continue;
+      if (!(e5(f, "thunderdragon_burrow") && e5(f, "thunderdragon_s2_shock"))) continue;
+      let nx = f.pos.x,
+        ny = f.pos.y,
+        md = Math.hypot(e.pos.x - nx, e.pos.y - ny);
+      if (f.tdSegs && f.tdSegs.length > 0) {
+        for (let si = 0; si < f.tdSegs.length; si++) {
+          const sg = f.tdSegs[si],
+            d = Math.hypot(e.pos.x - sg.x, e.pos.y - sg.y);
+          if (d < md) {
+            md = d;
+            nx = sg.x;
+            ny = sg.y;
+          }
+        }
+      }
+      const scatterR = 6.2 + e.radius;
+      if (md >= scatterR) continue;
+      let rx = e.pos.x - nx,
+        ry = e.pos.y - ny;
+      const rl = Math.hypot(rx, ry);
+      if (rl > 0.05) {
+        rx /= rl;
+        ry /= rl;
+      } else {
+        const ang = ((e.id * 1.9) % (Math.PI * 2));
+        rx = Math.cos(ang);
+        ry = Math.sin(ang);
+      }
+      // 四散逃跑：额外叠加远离附近队友的斥力 + 个体散射偏角，绝不扎堆吃满 AOE
+      const fan = ((e.id % 5) - 2) * 0.24,
+        cf = Math.cos(fan),
+        sf = Math.sin(fan),
+        fx0 = rx * cf - ry * sf,
+        fy0 = rx * sf + ry * cf;
+      rx = fx0;
+      ry = fy0;
+      for (const fr of this.friends) {
+        const fdx = e.pos.x - fr.pos.x,
+          fdy = e.pos.y - fr.pos.y,
+          fd = Math.hypot(fdx, fdy);
+        if (fd > 0.05 && fd < 6.5) {
+          const rep = 1.35 * (1 - fd / 6.5);
+          rx += (fdx / fd) * rep;
+          ry += (fdy / fd) * rep;
+        }
+      }
+      const r2 = Math.hypot(rx, ry) || 1;
+      rx /= r2;
+      ry /= r2;
+      if (md < 2.9 && this.hpR < 0.72 && a6(this, rx, ry)) {
+        return ((this.label = "scatter-td"), !0);
+      }
+      ((i += rx * 2.5), (a += ry * 2.5), (o = !0), (peelOnly = !1), (tdEvadeLabel = "scatter-td"));
+    }
+    // ── 对抗史太郎四阶金粪球（核武器级警惕：侧身躲避、及时交位移/解控/闪现，绝不傻站被卷） ──
+    const gt = this.goldThreat;
+    if (gt && gt.unit && gt.unit.alive && gt.phase !== "parked") {
+      const gu = gt.unit,
+        gRad = Math.max(gu.radius || 1.2, gt.tier >= 4 ? 2.1 : 1.3),
+        awayX = e.pos.x - gu.pos.x,
+        awayY = e.pos.y - gu.pos.y,
+        awayL = Math.hypot(awayX, awayY) || 1,
+        ax = awayX / awayL,
+        ay = awayY / awayL;
+      if (gt.phase === "rolling") {
+        const sm = gu.summon,
+          rem = (sm?.left || 20) + 3.2,
+          corridor = gRad + e.radius + 3.4;
+        if (gt.along > -1.2 && gt.along < rem && Math.abs(gt.perp) < corridor) {
+          const sign = gt.perp >= 0 ? 1 : -1;
+          let px = gt.dy * sign,
+            py = -gt.dx * sign;
+          Ms.x = e.pos.x + px * 2.6;
+          Ms.y = e.pos.y + py * 2.6;
+          if (!t.walkable(Ms) || t.enemyStructureCovering(Ms, 0.2)) {
+            px = -px;
+            py = -py;
+          }
+          const tHit = gt.along / Math.max(1, sm?.speed || 10.5);
+          if (gt.dist < gRad + e.radius + 8.5 || tHit < 0.85) {
+            if (a6(this, px, py)) return ((this.label = "dodge-gold-ball"), !0);
+            if (gt.dist < gRad + e.radius + 5.2 && t.skillReady("flash")) {
+              Ms.x = e.pos.x + px * 5;
+              Ms.y = e.pos.y + py * 5;
+              if (t.walkable(Ms) && !t.enemyStructureCovering(Ms, 0)) {
+                return (this.act.castDir("flash", px, py), this.act.forget(), (this.label = "dodge-gold-ball"), !0);
+              }
+            }
+          }
+          ((i += px * 3.4 + ax * 1.1), (a += py * 3.4 + ay * 1.1), (o = !0), (peelOnly = !1), (tdEvadeLabel = "dodge-gold-ball"));
+        }
+      } else {
+        // phase === "ult" 或 "pushed"
+        const coming = gt.phase === "ult" || gt.toward > 0.16 || gt.dist < 9.5 + gRad;
+        const safeR =
+          gt.phase === "ult"
+            ? 11.8 + gRad + e.radius
+            : this.ranged
+              ? Math.max(6.4, e.stats.attackRange * 0.78) + gRad
+              : 10.4 + gRad + e.radius;
+        if (coming && gt.dist < safeR) {
+          const sign = gt.perp >= 0 ? 1 : -1;
+          let px = gt.dy * sign,
+            py = -gt.dx * sign;
+          Ms.x = e.pos.x + px * 2.4;
+          Ms.y = e.pos.y + py * 2.4;
+          if (!t.walkable(Ms) || t.enemyStructureCovering(Ms, 0.2)) {
+            px = -px;
+            py = -py;
+          }
+          let rx = ax * 1.35 + px * 1.05,
+            ry = ay * 1.35 + py * 1.05;
+          const rl = Math.hypot(rx, ry) || 1;
+          rx /= rl;
+          ry /= rl;
+          const panicR = (gt.phase === "ult" ? 6.8 : 5.8) + gRad + e.radius;
+          if (gt.dist < panicR) {
+            if (a6(this, rx, ry)) return ((this.label = "dodge-gold-ball"), !0);
+            if (gt.dist < 4.4 + gRad + e.radius && t.skillReady("flash")) {
+              Ms.x = e.pos.x + rx * 5;
+              Ms.y = e.pos.y + ry * 5;
+              if (t.walkable(Ms) && !t.enemyStructureCovering(Ms, 0)) {
+                return (this.act.castDir("flash", rx, ry), this.act.forget(), (this.label = "dodge-gold-ball"), !0);
+              }
+            }
+          }
+          ((i += rx * 3.0), (a += ry * 3.0), (o = !0), (peelOnly = !1), (tdEvadeLabel = "dodge-gold-ball"));
+        }
+      }
+    }
     if (!o) return !1;
-    if (!peelOnly) {
+    if (!peelOnly && tdEvadeLabel !== "scatter-td") {
       const l = ye(this.home, e.pos) || 1;
       ((i += ((this.home.x - e.pos.x) / l) * 0.3), (a += ((this.home.y - e.pos.y) / l) * 0.3));
     }
     const c = Math.hypot(i, a);
-    return c < 0.001 ? !1 : (this.act.moveDir(i / c, a / c, !0), (this.label = peelOnly ? "dodge-peel" : "dodge"), !0);
+    return c < 0.001
+      ? !1
+      : (this.act.moveDir(i / c, a / c, !0), (this.label = tdEvadeLabel || (peelOnly ? "dodge-peel" : "dodge")), !0);
+  }
+  shootHostileBall() {
+    if (!this.ranged || this.hostileBalls.length === 0 || this.v.busy()) return !1;
+    const e = this.me,
+      s = this.v;
+    if (s.enemyStructureCovering(e.pos, 0.25)) return !1;
+    let best = null,
+      bestScore = -1e9;
+    for (let k = 0; k < this.hostileBalls.length; k++) {
+      const b = this.hostileBalls[k];
+      if (!b || !b.alive || !b.summon?.dbBall) continue;
+      const phase = b.summon.dbPhase;
+      if (phase === "rolling") continue;
+      const d = ye(e.pos, b.pos),
+        maxReach = e.stats.attackRange + b.radius + (phase === "parked" ? 4.2 : 2.6);
+      if (d > maxReach) continue;
+      const minSafe = b.radius + e.radius + (phase === "pushed" ? 3.2 : 1.0);
+      if (d < minSafe) continue;
+      if (s.enemyStructureCovering(b.pos, 0.1) && d > e.stats.attackRange + b.radius - 0.3) continue;
+      const score = (b.summon.dbTier >= 4 ? 100 : 40) + (phase === "pushed" ? 25 : 15) - d * 2.5;
+      if (score > bestScore) {
+        bestScore = score;
+        best = b;
+      }
+    }
+    if (!best) return !1;
+    const d = ye(e.pos, best.pos),
+      atkR = e.stats.attackRange + best.radius;
+    if (d <= atkR - 0.1) {
+      if (e.rt.atkCd <= 0.08 || best.summon.dbPhase === "parked") {
+        this.act.attack(best.id);
+      } else {
+        // 推球逼近时在攻击间隔往后侧滑拉扯，边退边把金球点烂
+        const dx = e.pos.x - best.pos.x,
+          dy = e.pos.y - best.pos.y,
+          dl = Math.hypot(dx, dy) || 1;
+        this.act.moveDir(dx / dl, dy / dl, !0);
+      }
+      this.label = "pop-gold-ball";
+      return !0;
+    }
+    if (best.summon.dbPhase === "parked") {
+      // 对手把高阶球/金球停在视野内且不在敌塔下：手长英雄主动上前点爆它！
+      const dx = e.pos.x - best.pos.x,
+        dy = e.pos.y - best.pos.y,
+        dl = Math.hypot(dx, dy) || 1,
+        want = Math.max(2.0, atkR - 0.75);
+      Ms.x = best.pos.x + (dx / dl) * want;
+      Ms.y = best.pos.y + (dy / dl) * want;
+      if (s.walkable(Ms) && !s.enemyStructureCovering(Ms, 0.25)) {
+        this.act.moveTo(Ms.x, Ms.y);
+        this.label = "pop-gold-ball";
+        return !0;
+      }
+    }
+    return !1;
+  }
+  tdLateBurrowDive() {
+    const e = this.me;
+    if (this.heroId !== "thunderdragon") return !1;
+    const late = (e.stats?.ap || 0) >= 155 || (e.level >= 10 && (e.stats?.ap || 0) >= 115);
+    return (
+      late &&
+      e.mana >= Math.max(110, (e.stats?.maxMana || 520) * 0.16) &&
+      this.hpR >= 0.25 &&
+      (e5(e, "thunderdragon_burrow") || e5(e, "thunderdragon_diving") || this.v.skillReady("s1"))
+    );
   }
   survive() {
     const t = this.time;
@@ -640,8 +958,11 @@ class TV {
       this.nearFoeFountain(this.me.pos, 1.2))
     )
       return (this.travel(this.home.x, this.home.y, 8, !0), (this.label = "leave-fountain"), !0);
-    const e = this.foeStruct,
+    const tdBurrowRampage =
+        this.tdLateBurrowDive() && (e5(this.me, "thunderdragon_burrow") || e5(this.me, "thunderdragon_diving")),
+      e = this.foeStruct,
       s =
+        !tdBurrowRampage &&
         e !== null &&
         this.inFoeRange &&
         !this.diving &&
@@ -650,8 +971,8 @@ class TV {
       pbEff = this.heroId === "paperboy" && e5(this.me, "paperboy_effigy_ready"),
       nmUlt = this.heroId === "niumo" && e5(this.me, "niumo_ult"),
       cowUlt = this.heroId === "cow" && (e5(this.me, "cow_giant") || e5(this.me, "cow_stomp_ready")),
-      a = pbEff ? 0.03 : nmUlt ? 0.08 : cowUlt ? 0.09 : this.style.fleeHp,
-      fleeAdv = pbEff ? 0.34 : nmUlt ? 0.5 : cowUlt ? 0.48 : se.advFlee;
+      a = pbEff ? 0.03 : nmUlt ? 0.08 : cowUlt ? 0.09 : tdBurrowRampage ? 0.19 : this.style.fleeHp,
+      fleeAdv = pbEff ? 0.34 : nmUlt ? 0.5 : cowUlt ? 0.48 : tdBurrowRampage ? 0.38 : se.advFlee;
     let o = t < this.fleeUntil;
     if (
       (o
@@ -660,8 +981,8 @@ class TV {
           (this.fleeUntil = Math.max(this.fleeUntil, t + 0.6))
         : (((this.hpR < a && (i || this.inFoeRange || this.dmgRate > 0)) ||
             (i && this.adv < fleeAdv) ||
-            (!pbEff && this.heroesOnMe > 0 && this.nearFoeD < 9 && this.adv < se.advPressed) ||
-            (!pbEff && i && this.danger >= 1 && this.adv < 1.1 && this.prof.awareness > 0)) &&
+            (!pbEff && !tdBurrowRampage && !this.diving && this.heroesOnMe > 0 && this.nearFoeD < 9 && this.adv < se.advPressed) ||
+            (!pbEff && !tdBurrowRampage && !this.diving && i && this.danger >= 1 && this.adv < 1.1 && this.prof.awareness > 0)) &&
             (o = !0),
           o && (this.fleeUntil = t + se.fleeHold)),
       o)
@@ -723,7 +1044,7 @@ class TV {
   flee() {
     const t = this.v,
       e = this.me;
-    ((this.label = "flee"), (this.gankId = -1), (this.shakenUntil = this.time + se.shakenTime));
+    ((this.label = "flee"), (this.gankId = -1), (this.chaseTargetId = -1), (this.shakenUntil = this.time + se.shakenTime));
     const s = this.safeSpot();
     let i = s.x - e.pos.x,
       a = s.y - e.pos.y;
@@ -840,25 +1161,43 @@ class TV {
     return _ai?.engageDist ? _ai.engageDist(this, t, baseD) : baseD;
   }
   diveOk(t, e, s) {
-    if (!this.prof.dive || e.kind === "core") return !1;
+    if (this.tdLateBurrowDive() && e.kind !== "core") return !0;
+    if (e.kind === "core") return !1;
     const i = this.me,
       a = t6(i, t) + 2 * S1(i, t),
       o = t.hp + t.shield,
-      r = (e.stats.ad * 1.5 * 600) / (600 + i.stats.armor);
-    return a >= o * 1.15 && i.hp - r * 3 > i.stats.maxHp * 0.3 && s >= 0.9
+      r = (e.stats.ad * 1.5 * 600) / (600 + i.stats.armor),
+      tHpR = t.hp / Math.max(1, t.stats.maxHp),
+      hpGap = this.hpR - tHpR,
+      midLate = this.time >= 260 || i.level >= 7;
+    // 中后期血量差距大时坚决越塔强杀
+    if (midLate && (this.prof.dive || hpGap >= 0.5)) {
+      if (hpGap >= 0.4 && this.hpR >= 0.5 && i.hp - r * 2.1 > i.stats.maxHp * 0.2 && s >= 0.92 && (a >= o * 0.85 || tHpR <= 0.38))
+        return !0;
+      if ((this.tankers >= 1 || this.friendsNear >= 1) && hpGap >= 0.3 && this.hpR >= 0.45 && i.hp - r * 1.9 > i.stats.maxHp * 0.18 && s >= 1.12)
+        return !0;
+      if (tHpR <= 0.28 && this.hpR >= 0.48 && i.hp - r * 2.0 > i.stats.maxHp * 0.18 && s >= 0.85) return !0;
+    }
+    if (!this.prof.dive) return !1;
+    return a >= o * 1.12 && i.hp - r * 3 > i.stats.maxHp * 0.28 && s >= 0.9
       ? !0
-      : this.tankers >= 2 && s >= 1.8 && this.hpR > 0.5;
+      : this.tankers >= 2 && s >= 1.7 && this.hpR > 0.48;
   }
   standPoint(t, e) {
     const s = this.me,
-      i = s.stats.attackRange + t.radius,
-      a = s.pos.x - t.pos.x,
-      o = s.pos.y - t.pos.y,
+      pt = t.heroId === "thunderdragon" && t.tdSegs ? tdSegDist(s.pos, t) : null,
+      aimHead = !!(pt && pt.headExposed && pt.headDist <= s.stats.attackRange + 3.8),
+      tx = aimHead ? pt.headX : pt ? pt.x : t.pos.x,
+      ty = aimHead ? pt.headY : pt ? pt.y : t.pos.y,
+      tr = aimHead ? pt.headR : pt ? pt.r : t.radius,
+      i = s.stats.attackRange + tr,
+      a = s.pos.x - tx,
+      o = s.pos.y - ty,
       r = Math.hypot(a, o);
     return (
       r <= i || r < 0.001
         ? ((e.x = s.pos.x), (e.y = s.pos.y))
-        : ((e.x = t.pos.x + (a / r) * i), (e.y = t.pos.y + (o / r) * i)),
+        : ((e.x = tx + (a / r) * i), (e.y = ty + (o / r) * i)),
       e
     );
   }
@@ -869,7 +1208,8 @@ class TV {
     let i = null,
       a = -1 / 0;
     for (const o of this.foes) {
-      const r = ye(t.pos, o.pos),
+      const seg = tdSegDist(t.pos, o),
+        r = seg.dist,
         l = o.hp / o.stats.maxHp;
       let c = 2 - r / 6 + (1 - l) * 2.2;
       const f = Se[o.heroId].role,
@@ -883,14 +1223,18 @@ class TV {
         o.id === this.fightTargetId && this.time < this.fightUntil + 1 && (c += 0.8),
         o.id === this.forceFightId && (c += 10),
         o.targetId === t.id && (c += 0.4),
-        this.ranged && r <= s + o.radius + 0.5 && (c += 1),
+        this.ranged && r <= s + seg.r + 0.5 && (c += 1),
+        // 对电光独龙头部(+40% 易伤)仇恨极高；龙头外露时优先集火龙头；完全潜地引雷时不再强行锁定
+        o.heroId === "thunderdragon" && seg.headExposed && (c += seg.headDist <= s + 3.6 ? 3.8 : 2.5),
+        o.heroId === "thunderdragon" && seg.idx < 0 && e5(o, "thunderdragon_burrow") && (c -= 8),
+        o.heroId === "thunderdragon" && seg.idx > 0 && r - seg.r <= s + 1.6 && seg.headDist > o.stats.attackRange + 1.1 && (c += 1.8),
         this.style.support)
       )
         for (const d of this.friends) {
           const h = Se[d.heroId].role;
           (h === "mage" || h === "marksman") && ye(d.pos, o.pos) < 4.5 && (c += 1.2);
         }
-      (e.enemyStructureCovering(o.pos, -0.5) && (c -= 1.5),
+      (e.enemyStructureCovering(o.heroId === "thunderdragon" && o.tdSegs ? { x: seg.x, y: seg.y } : o.pos, -0.5) && (c -= 1.5),
         this.killable(o) && (c += 2),
         c > a && ((a = c), (i = o)));
     }
@@ -908,7 +1252,9 @@ class TV {
     const e = this.me,
       s = this.v,
       i = this.time,
-      a = ye(e.pos, t.pos),
+      tSeg = tdSegDist(e.pos, t);
+    if (t.heroId === "thunderdragon" && tSeg.idx < 0 && e5(t, "thunderdragon_burrow")) return !1;
+    const a = tSeg.dist,
       o = this.standPoint(t, bV),
       r = this.advantageAt(o.x, o.y);
     this.fightAdv = r;
@@ -980,7 +1326,13 @@ class TV {
           ? a <= 8.3
           : this.heroId === "niumo"
             ? a <= 6.5
-            : a <= e.stats.attackRange + t.radius + 1,
+            : a <= e.stats.attackRange + tSeg.r + 1,
+      tdFreeTail =
+        t.heroId === "thunderdragon" &&
+        tSeg.idx > 0 &&
+        a <= e.stats.attackRange + tSeg.r + 1.4 &&
+        tSeg.headDist > t.stats.attackRange + 1.05 &&
+        this.hpR >= 0.28,
       h = this.heroesOnMe > 0 || (e.inCombat && i - e.lastHitTime < 1.2),
       u =
         xsCaught
@@ -1000,16 +1352,22 @@ class TV {
     else if (r >= l && x) p = !0;
     else if (f && !this.trading && r >= Math.max(1, l * 0.85) && x) p = !0;
     else if (m && r >= 0.75 && a <= u && x) p = !0;
+    else if (tdFreeTail) ((p = !0), (g = !0));
     else if (d && r >= se.advPress * (c ? se.shakenFactor : 1) && !this.respect) ((p = !0), (g = !0));
     else if (h && d) {
       const v = i - this.tradeEnd < 3 ? this.tradeStart : i;
       r >= se.advFightBack + (i - v) * se.tradeFatigue &&
         ((p = !0), (g = !0), (this.tradeStart = v), (this.tradeEnd = i));
     }
+    const tHpR = t.hp / Math.max(1, t.stats.maxHp),
+      hpGap = this.hpR - tHpR,
+      midLateGapDive = (i >= 260 || e.level >= 7) && hpGap >= 0.4 && this.hpR >= 0.5 && r >= 0.95;
     if (
       ((this.trading = g),
       !p ||
-        (a > u && !(r >= l * 1.2 && a <= 14 && (t.hp < t.stats.maxHp * 0.5 || this.friendsNear >= 1))) ||
+        (a > u &&
+          !(r >= l * 1.2 && a <= 14 && (tHpR < 0.5 || this.friendsNear >= 1)) &&
+          !(midLateGapDive && a <= 13.0)) ||
         this.nearFoeFountain(o, 1.5))
     )
       return !1;
@@ -1021,10 +1379,108 @@ class TV {
     return (
       (this.fightUntil = i + se.fightHold),
       (this.fightTargetId = t.id),
+      (this.chaseTargetId = t.id),
+      (this.chaseUntil = i + (m || tHpR <= 0.45 ? 4.5 : 3.2)),
+      (this.chaseHpR = tHpR),
+      (this.chaseKillable = m || tHpR <= 0.45),
       this.prof.focus > 0 && !g && this.brain.callFocus(t.id, i),
       this.fight(t, a, !g),
       !0
     );
+  }
+  tryFlashEggMissingChase() {
+    if (this.chaseTargetId < 0 || this.time >= this.chaseUntil) return !1;
+    const eggSlot = findItemSlot(this.me, "flash_egg");
+    if (eggSlot < 0 || this.time - this.lastFlashEggAt < 2.2) return !1;
+    for (const f of this.foes) if (f.id === this.chaseTargetId) return !1;
+    const sb = this.v.scoreboard();
+    let alive = !1;
+    for (let i = 0; i < sb.length; i++) {
+      if (sb[i].id === this.chaseTargetId) {
+        alive = sb[i].alive;
+        break;
+      }
+    }
+    if (!alive) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    const ls = this.v.lastSeen(this.chaseTargetId);
+    if (!ls || this.time - ls.time > 3.2) return !1;
+    const bushIdx = this.v.bushAt(ls),
+      nearBush = bushIdx >= 0 ? null : findBushNear(this.v.map, ls, 4.8);
+    if (bushIdx < 0 && !nearBush && this.v.perceivesPoint(ls.x, ls.y, 1.2)) return !1;
+    const aim = bushIdx >= 0 ? ls : nearBush ? { x: nearBush.x, y: nearBush.y } : ls;
+    if (ye(this.me.pos, aim) <= 13.5) {
+      this.act.useItem(eggSlot, aim);
+      this.lastFlashEggAt = this.time;
+      return !0;
+    }
+    return !1;
+  }
+  chaseBush() {
+    const now = this.time;
+    if (this.chaseTargetId < 0 || now >= this.chaseUntil) return !1;
+    if (this.hpR < Math.max(0.28, this.style.fleeHp + 0.08)) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    for (const f of this.foes) if (f.id === this.chaseTargetId) return !1;
+    const sb = this.v.scoreboard();
+    let alive = !1;
+    for (let i = 0; i < sb.length; i++) {
+      if (sb[i].id === this.chaseTargetId) {
+        alive = sb[i].alive;
+        break;
+      }
+    }
+    if (!alive) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    const ls = this.v.lastSeen(this.chaseTargetId);
+    if (!ls || now - ls.time > 3.6) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    const bushIdx = this.v.bushAt(ls),
+      nearBush = bushIdx >= 0 ? null : findBushNear(this.v.map, ls, 5.0),
+      aim = bushIdx >= 0 ? { x: ls.x, y: ls.y } : nearBush ? { x: nearBush.x, y: nearBush.y } : { x: ls.x, y: ls.y },
+      d = ye(this.me.pos, aim);
+    if (d > 16.5 || this.nearFoeFountain(aim, 1.5)) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    // 追击途中目标钻草失视野：有闪光蛋立刻丢过去照亮并致盲，然后冲进去赶尽杀绝！
+    if (bushIdx >= 0 || nearBush || !this.v.perceivesPoint(aim.x, aim.y, 1.5)) {
+      const eggSlot = findItemSlot(this.me, "flash_egg");
+      if (eggSlot >= 0 && now - this.lastFlashEggAt >= 2.2 && d <= 13.5) {
+        this.act.useItem(eggSlot, aim);
+        this.lastFlashEggAt = now;
+      }
+    }
+    // 已经追到草丛点位仍没见到人（已被绕走），结束追击避免原地傻等
+    if (d <= 1.65) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    // 若非残血可杀且草丛很远且自己劣势/周围有埋伏风险，不盲目脸探
+    if (!this.chaseKillable && this.chaseHpR > 0.55 && (this.danger >= 2 || this.hpR < 0.52)) {
+      this.chaseTargetId = -1;
+      return !1;
+    }
+    const cover = this.v.enemyStructureCovering(aim, 0.3);
+    if (cover) {
+      const midLate = now >= 260 || this.me.level >= 7;
+      if (cover.kind === "core" || !(this.diving || (midLate && this.hpR - this.chaseHpR >= 0.42 && this.hpR >= 0.55))) {
+        this.chaseTargetId = -1;
+        return !1;
+      }
+      this.diving = !0;
+    }
+    this.act.moveTo(aim.x, aim.y);
+    this.label = "chase:bush";
+    return !0;
   }
   fight(t, e, s) {
     const i = this.v,
@@ -1333,10 +1789,34 @@ class NV {
   gy = 0;
   stats = { searches: 0, expansions: 0 };
   lastPathPartial = !1;
+  map;
+  terrain;
+  hasElevation = !1;
+  elev = null;
+  onRamp = null;
   constructor(t) {
     const e = Math.round((ss * 2) / Vi) + 1;
-    ((this.n = e), (this.base = zV(t, e)), (this.clear = new Float32Array(this.base)), (this.clearNoPoop = new Float32Array(this.base)));
+    ((this.n = e),
+      (this.map = t),
+      (this.terrain = new qz(t)),
+      (this.hasElevation = this.terrain.hasElevation),
+      (this.base = zV(t, e)),
+      (this.clear = new Float32Array(this.base)),
+      (this.clearNoPoop = new Float32Array(this.base)));
     const s = e * e;
+    if (this.hasElevation) {
+      this.elev = new Float32Array(s);
+      this.onRamp = new Uint8Array(s);
+      for (let gy = 0; gy < e; gy++) {
+        const wy = -ss + gy * Vi;
+        for (let gx = 0; gx < e; gx++) {
+          const wx = -ss + gx * Vi,
+            idx = gy * e + gx;
+          this.elev[idx] = this.terrain.elevationAt(wx, wy);
+          this.onRamp[idx] = this.terrain.rampEval(wx, wy) ? 1 : 0;
+        }
+      }
+    }
     ((this.gScore = new Float32Array(s)),
       (this.parent = new Int32Array(s)),
       (this.opened = new Uint32Array(s)),
@@ -1344,6 +1824,15 @@ class NV {
       (this.heapNode = new Int32Array(s * 2)),
       (this.heapKey = new Float32Array(s * 2)),
       (this.nodeBuf = new Int32Array(s)));
+  }
+  canStepHeight(x0, y0, x1, y1) {
+    if (!this.hasElevation) return !0;
+    const h0 = this.terrain.elevationAt(x0, y0),
+      h1 = this.terrain.elevationAt(x1, y1),
+      dh = Math.abs(h1 - h0);
+    if (dh <= 0.72) return !0;
+    if (dh <= 1.25 && (this.terrain.rampEval(x0, y0) || this.terrain.rampEval(x1, y1))) return !0;
+    return !1;
   }
   sample(t, e, s) {
     const i = this.n;
@@ -1384,13 +1873,20 @@ class NV {
       c = Math.hypot(r, l);
     if (c < 1e-6) return this.sample(t, e, s) >= o;
     const f = r / c,
-      d = l / c;
-    let h = 0;
+      d = l / c,
+      chkElev = this.hasElevation && t !== this.base;
+    let h = 0,
+      px = e,
+      py = s;
     for (;;) {
-      const u = this.sample(t, e + f * h, s + d * h);
+      const nx = e + f * h,
+        ny = s + d * h,
+        u = this.sample(t, nx, ny);
       if (u < o) return !1;
+      if (chkElev && h > 0 && !this.canStepHeight(px, py, nx, ny)) return !1;
+      ((px = nx), (py = ny));
       if (h >= c) return !0;
-      const m = (u - o) * 0.9;
+      const m = chkElev ? 0.35 : (u - o) * 0.9;
       ((h += m > 0.2 ? m : 0.2), h > c && (h = c));
     }
   }
@@ -1471,15 +1967,17 @@ class NV {
     let o = t.x + e,
       r = t.y + s,
       l = this.sample(a, o, r);
-    if (l >= i) return ((t.x = o), (t.y = r), !0);
-    for (let c = 0; c < 3 && (this.gradient(o, r), !(this.gx === 0 && this.gy === 0)); c++) {
-      const f = i - l + 0.004;
-      if (((o += this.gx * f), (r += this.gy * f), (l = this.sample(a, o, r)), l >= i))
-        return ((t.x = o), (t.y = r), !0);
+    if (l >= i && this.canStepHeight(t.x, t.y, o, r)) return ((t.x = o), (t.y = r), !0);
+    if (l < i) {
+      for (let c = 0; c < 3 && (this.gradient(o, r), !(this.gx === 0 && this.gy === 0)); c++) {
+        const f = i - l + 0.004;
+        if (((o += this.gx * f), (r += this.gy * f), (l = this.sample(a, o, r)), l >= i && this.canStepHeight(t.x, t.y, o, r)))
+          return ((t.x = o), (t.y = r), !0);
+      }
     }
-    return e !== 0 && this.sample(a, t.x + e, t.y) >= i
+    return e !== 0 && this.sample(a, t.x + e, t.y) >= i && this.canStepHeight(t.x, t.y, t.x + e, t.y)
       ? ((t.x += e), !0)
-      : s !== 0 && this.sample(a, t.x, t.y + s) >= i
+      : s !== 0 && this.sample(a, t.x, t.y + s) >= i && this.canStepHeight(t.x, t.y, t.x, t.y + s)
         ? ((t.y += s), !0)
         : !1;
   }
@@ -1601,6 +2099,10 @@ class NV {
             if (mt < 0 || mt >= l) continue;
             const nt = ct * l + mt;
             if (_[nt] === p || c[nt] < f || (d && FV(d, -ss + mt * Vi, -ss + ct * Vi))) continue;
+            if (this.hasElevation) {
+              const dh = Math.abs(this.elev[nt] - this.elev[L]);
+              if (dh > 0.72 && !(this.onRamp[nt] || this.onRamp[L])) continue;
+            }
             const H = rt !== 0 && et !== 0;
             if (H && (c[G * l + mt] < f || c[ct * l + B] < f)) continue;
             const st = q + (H ? n5 : 1);
@@ -1929,6 +2431,23 @@ function x6(n) {
         });
       }
     }
+    if (n._visionZones && n._visionZones.length > 0) {
+      for (let zi = n._visionZones.length - 1; zi >= 0; zi--) {
+        const vz = n._visionZones[zi];
+        if (!vz || vz.expiresAt <= s) {
+          n._visionZones.splice(zi, 1);
+          continue;
+        }
+        if (vz.team !== a) continue;
+        Jp.push({
+          x: vz.x,
+          y: vz.y,
+          sight: vz.radius,
+          bushId: -1,
+          highSight: vz.highSight !== !1,
+        });
+      }
+    }
     for (let h = 0; h < Jp.length; h++) {
       const u = Jp[h];
       stampFowCircle(out, fog.wallMask, fog.bushMask, u.x, u.y, u.sight, u.bushId, u.highSight, i);
@@ -1953,18 +2472,27 @@ function x6(n) {
         c = !0;
         stampFowCircle(out, fog.wallMask, fog.bushMask, f, d, 3.2, -1, !0, i);
       } else {
-        const l = r.bushId >= 0 && r.rt.revealUntil <= s;
-        for (let h = 0; h < Jp.length; h++) {
-          const u = Jp[h],
-            m = u.x - f,
-            x = u.y - d,
-            p = m * m + x * x,
-            g = u.sight;
-          if (p > g * g) continue;
-          if (l && !u.highSight && u.bushId !== r.bushId && p > i) continue;
-          if (!u.highSight && p > 2.25 && !n.nav.lineOfSight(u.x, u.y, f, d)) continue;
-          c = !0;
-          break;
+        const checkPts =
+          r.heroId === "thunderdragon" && r.tdSegs
+            ? r.tdSegs.filter((sg) => sg.burrow < 0.85)
+            : [{ x: f, y: d }];
+        for (let pi = 0; pi < checkPts.length && !c; pi++) {
+          const px = checkPts[pi].x,
+            py0 = checkPts[pi].y,
+            segBush = pi === 0 && r.tdSegs ? qk(e, checkPts[0]) : r.tdSegs ? qk(e, checkPts[pi]) : r.bushId,
+            inConcealBush = segBush >= 0 && r.rt.revealUntil <= s;
+          for (let h = 0; h < Jp.length; h++) {
+            const u = Jp[h],
+              m = u.x - px,
+              x = u.y - py0,
+              p = m * m + x * x,
+              g = u.sight;
+            if (p > g * g) continue;
+            if (inConcealBush && !u.highSight && u.bushId !== segBush && p > i) continue;
+            if (!u.highSight && p > 2.25 && !n.nav.lineOfSight(u.x, u.y, px, py0)) continue;
+            c = !0;
+            break;
+          }
         }
       }
       if (((r.visible[a] = c), c && r.kind === "hero")) {
@@ -2105,12 +2633,36 @@ class jV {
   }
   near(t, e) {
     const s = this.sim.grid.query(t.x, t.y, e, this.nearBuf),
-      i = [];
+      i = [],
+      seen = new Set();
     for (let a = 0; a < s; a++) {
       const o = this.nearBuf[a];
-      !o.alive ||
-        !this.perceivable(o) ||
-        (Math.hypot(o.pos.x - t.x, o.pos.y - t.y) - o.radius <= e && i.push(o));
+      if (!o.alive || !this.perceivable(o)) continue;
+      if (o.heroId === "thunderdragon" && o.tdSegs) {
+        seen.add(o.id);
+        for (let si = 0; si < o.tdSegs.length; si++) {
+          const sg = o.tdSegs[si];
+          if (sg.burrow >= 0.85 || (o.rt.untargetable && si === 0)) continue;
+          if (Math.hypot(sg.x - t.x, sg.y - t.y) - (sg.r ?? o.radius) <= e) {
+            i.push(o);
+            break;
+          }
+        }
+        continue;
+      }
+      Math.hypot(o.pos.x - t.x, o.pos.y - t.y) - o.radius <= e && i.push(o);
+    }
+    for (let hi = 0; hi < this.sim.heroes.length; hi++) {
+      const o = this.sim.heroes[hi];
+      if (!o.alive || o.heroId !== "thunderdragon" || !o.tdSegs || seen.has(o.id) || !this.perceivable(o)) continue;
+      for (let si = 0; si < o.tdSegs.length; si++) {
+        const sg = o.tdSegs[si];
+        if (sg.burrow >= 0.85 || (o.rt.untargetable && si === 0)) continue;
+        if (Math.hypot(sg.x - t.x, sg.y - t.y) - (sg.r ?? o.radius) <= e) {
+          i.push(o);
+          break;
+        }
+      }
     }
     return i;
   }
@@ -2225,6 +2777,17 @@ class jV {
     for (const e of this.sim.areas)
       e.team !== this.team || e.dead || t.push(e);
     return t;
+  }
+  poops() {
+    const src = this.sim._maggotPoops;
+    if (!src || src.length === 0) return [];
+    const out = [];
+    for (let i = 0; i < src.length; i++) {
+      const p = src[i];
+      if (!p || p.removed || p.state === "draining") continue;
+      if (this.perceivesPoint(p.pos.x, p.pos.y, p.radius || 1.2)) out.push(p);
+    }
+    return out;
   }
   hostileCones() {
     const t = this.sim.cones;
@@ -2512,7 +3075,7 @@ function su(n, t, e, s, i, a) {
 
 const Om = (n) => (n === 1 ? Math.PI * 0.75 : -Math.PI * 0.25);
 
-function KV(n, t, e, s, i, laneIn) {
+function KV(n, t, e, s, i, laneIn, slotCfg = null) {
   const a = Se[s],
     o = n.map.bases[e],
     r = o.spawns[t % o.spawns.length],
@@ -2535,6 +3098,15 @@ function KV(n, t, e, s, i, laneIn) {
       vsStructure: 1,
       vsMinion: 1,
     },
+    startGold =
+      slotCfg && Number.isFinite(slotCfg.startGold)
+        ? Math.max(0, Math.min(999999, Math.floor(slotCfg.startGold)))
+        : va.startGold,
+    bannedItems =
+      slotCfg && Array.isArray(slotCfg.bannedItems) && slotCfg.bannedItems.length
+        ? new Set(slotCfg.bannedItems)
+        : null,
+    heroSkin = slotCfg?.skin !== undefined ? slotCfg.skin : (i ? n.state.config.skin ?? null : null),
     m = {
       ...su(n, e, r, Om(e), a.radius, l),
       kind: "hero",
@@ -2542,17 +3114,21 @@ function KV(n, t, e, s, i, laneIn) {
       heroId: s,
       // 占位皮：玩家选的是"角色外观"，技能包还是 heroId 那套。
       // 只给玩家挂，AI 的同类英雄还是原皮，方便对照。
-      skin: i ? n.state.config.skin ?? null : null,
+      skin: heroSkin,
       // 顶着占位皮时名字也跟着换，避免模型和名字对不上
-      name: (i && kartSpec(n.state.config.skin)?.name) || a.name,
+      name: (heroSkin && kartSpec(heroSkin)?.name) || a.name,
       isPlayer: i,
+      peerId: slotCfg?.peerId || null,
+      playerName: slotCfg?.playerName || null,
+      playerAvatar: slotCfg?.playerAvatar || null,
       // 分路由对局阵容指定（AI 会自由分路），没给就退回英雄的推荐分路
       lane: laneIn || a.lane,
       level: 1,
       xp: 0,
       xpToNext: Z6(1),
-      gold: va.startGold,
-      goldEarned: va.startGold,
+      gold: startGold,
+      goldEarned: startGold,
+      bannedItems,
       kills: 0,
       deaths: 0,
       assists: 0,
@@ -2571,7 +3147,7 @@ function KV(n, t, e, s, i, laneIn) {
       autoBuyCons: !1,
       lastConsId: null,
       shopUndo: [],
-      buildIdx: i ? 0 : (a.builds && a.builds.length > 1 ? Math.floor(Math.random() * a.builds.length) : 0),
+      buildIdx: i ? 0 : (a.builds && a.builds.length > 1 ? Math.floor(n.rng.next() * a.builds.length) : 0),
       buffs: [],
       rt: nu(a.radius, 2, ui.hero, f5(a, 1), u),
       h: {
@@ -2779,11 +3355,17 @@ function cy(n) {
   return n.alive && !n.invulnerable && !n.rt.untargetable;
 }
 
+function tdHasExposedBody(t) {
+  if (!t || t.heroId !== "thunderdragon" || !t.tdSegs) return !1;
+  for (let i = 1; i < t.tdSegs.length; i++) if (t.tdSegs[i].burrow < 0.85) return !0;
+  return !1;
+}
+
 function Ui(n, t) {
   return !(
     !t.alive ||
     t.invulnerable ||
-    t.rt.untargetable ||
+    (t.rt.untargetable && !tdHasExposedBody(t)) ||
     t.team === n.team ||
     (n.team !== 2 && !t.visible[n.team])
   );
@@ -2818,6 +3400,17 @@ function noPoopUnit(u) {
   return !!(u && (u.heroId === "maggot" || u.heroId === "dungbeetle" || u.summon?.dbBall));
 }
 
+function tdCanPhaseWalls(u) {
+  return !!(u && (u.h?._tdWallPhase || u.summon?.ignoreWalls));
+}
+
+function tdMovePhaseWalls(n, t, dx, dy) {
+  const lim = Math.max(10, ss - Math.max(1.2, t.rt.navR || 0.8));
+  t.pos.x = Math.max(-lim, Math.min(lim, t.pos.x + dx));
+  t.pos.y = Math.max(-lim, Math.min(lim, t.pos.y + dy));
+  return !0;
+}
+
 function dbSteerAngle(cur, want, maxStep) {
   let diff = want - cur;
   while (diff > Math.PI) diff -= Math.PI * 2;
@@ -2827,10 +3420,45 @@ function dbSteerAngle(cur, want, maxStep) {
   return cur + diff;
 }
 
+function tdSteerSmooth(t, want, maxRate, dt) {
+  const s = t.rt;
+  let diff = want - (t.facing || 0);
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  // 180° 迟滞锁向：大角度掉头时锁定当前转向侧，防止目标角在 ±π 附近抖动导致左右抽搐
+  const absDiff = Math.abs(diff);
+  if (absDiff > 2.25) {
+    const lockSign = s._tdTurnLock || (diff >= 0 ? 1 : -1);
+    s._tdTurnLock = lockSign;
+    if (diff * lockSign < 0) diff += lockSign * Math.PI * 2;
+  } else if (absDiff < 1.15) {
+    s._tdTurnLock = 0;
+  }
+  const safeDt = Math.max(0.001, dt);
+  // 比例-阻尼角速度，小角度轻柔收敛、大角度平顺加速，彻底消除转向高频抖动
+  const desiredVel = Math.max(-maxRate, Math.min(maxRate, diff * 7.5));
+  const curVel = s._tdAngVel || 0;
+  const kVel = 1 - Math.exp(-16 * safeDt);
+  const nextVel = curVel + (desiredVel - curVel) * kVel;
+  s._tdAngVel = nextVel;
+  let step = nextVel * safeDt;
+  if (Math.abs(step) > Math.abs(diff) && absDiff < 2.25) {
+    step = diff;
+    s._tdAngVel = diff / safeDt;
+  }
+  t.prevFacing = t.facing || 0;
+  t.facing = (t.facing || 0) + step;
+  return Math.abs(diff);
+}
+
 function Ph(n, t, e, s, i) {
   const a = t.rt,
     o = n.nav,
     noPoop = noPoopUnit(t);
+  if (tdCanPhaseWalls(t)) {
+    ((a.goalX = e), (a.goalY = s), (a.pathTime = n.state.time), (a.pathIdx = 0), (a.stuck = 0), (a.path = [{ x: e, y: s }]));
+    return;
+  }
   o.withNoPoop(noPoop, () => {
     if (
       ((a.goalX = e),
@@ -2858,6 +3486,7 @@ function Yk(n, t, e) {
   if (!i) return !1;
   const a = n.nav,
     noPoop = noPoopUnit(t),
+    phaseW = tdCanPhaseWalls(t),
     o = t.stats.moveSpeed * e,
     tr = s.dbTurnRate || 0;
   let r = o;
@@ -2872,11 +3501,19 @@ function Yk(n, t, e) {
     }
     if (s.pathIdx < i.length) {
       const m = i[s.pathIdx],
+        wd = Math.hypot(m.x - t.pos.x, m.y - t.pos.y),
         want = Math.atan2(m.y - t.pos.y, m.x - t.pos.x);
-      t.facing = dbSteerAngle(t.facing, want, tr * e);
-      const fx = Math.cos(t.facing) * o,
-        fy0 = Math.sin(t.facing) * o;
-      a.withNoPoop(noPoop, () => a.moveWithCollision(t.pos, fx, fy0, s.navR));
+      let turnSlow = 1;
+      if (t.heroId === "thunderdragon") {
+        const angDiff = tdSteerSmooth(t, want, tr, e);
+        const nearTight = wd < 1.8 && angDiff > 1.1 ? 0.52 : 1;
+        turnSlow = (1 - 0.38 * Math.min(1, angDiff / Math.PI)) * nearTight;
+      } else {
+        t.facing = dbSteerAngle(t.facing, want, tr * e);
+      }
+      const fx = Math.cos(t.facing) * o * turnSlow,
+        fy0 = Math.sin(t.facing) * o * turnSlow;
+      phaseW ? tdMovePhaseWalls(n, t, fx, fy0) : a.withNoPoop(noPoop, () => a.moveWithCollision(t.pos, fx, fy0, s.navR));
     }
     const f0 = t.pos.x - l,
       d0 = t.pos.y - c,
@@ -2884,7 +3521,7 @@ function Yk(n, t, e) {
     h0 > 1e-5 && (s.moved = !0);
     const u0 = s.pathIdx >= i.length;
     return (
-      !u0 && h0 < o * 0.25 ? ((s.stuck += e), s.stuck > eW && Ph(n, t, s.goalX, s.goalY, !0)) : (s.stuck = 0),
+      !u0 && h0 < o * 0.2 ? ((s.stuck += e), s.stuck > eW && Ph(n, t, s.goalX, s.goalY, !0)) : (s.stuck = 0),
       u0 ? ((s.path = null), !1) : !0
     );
   }
@@ -2895,8 +3532,8 @@ function Yk(n, t, e) {
         p = m.y - t.pos.y,
         g = Math.hypot(x, p);
       g <= r
-        ? (g > 1e-6 && a.moveWithCollision(t.pos, x, p, s.navR), (r -= g), s.pathIdx++)
-        : (a.moveWithCollision(t.pos, (x / g) * r, (p / g) * r, s.navR), (r = 0));
+        ? (g > 1e-6 && (phaseW ? tdMovePhaseWalls(n, t, x, p) : a.moveWithCollision(t.pos, x, p, s.navR)), (r -= g), s.pathIdx++)
+        : (phaseW ? tdMovePhaseWalls(n, t, (x / g) * r, (p / g) * r) : a.moveWithCollision(t.pos, (x / g) * r, (p / g) * r, s.navR), (r = 0));
     }
   });
   const f = t.pos.x - l,
@@ -2935,21 +3572,29 @@ function cW(n, t, e) {
     const i = t.stats.moveSpeed * e,
       a = t.pos.x,
       o = t.pos.y,
-      tr = s.dbTurnRate || 0;
+      tr = s.dbTurnRate || 0,
+      phaseW = tdCanPhaseWalls(t);
     let mx = s.dirX,
-      my0 = s.dirY;
+      my0 = s.dirY,
+      turnSlow = 1;
     if (tr > 0) {
-      t.facing = dbSteerAngle(t.facing, Math.atan2(s.dirY, s.dirX), tr * e);
+      const want = Math.atan2(s.dirY, s.dirX);
+      if (t.heroId === "thunderdragon") {
+        const angDiff = tdSteerSmooth(t, want, tr, e);
+        turnSlow = 1 - 0.34 * Math.min(1, angDiff / Math.PI);
+      } else {
+        t.facing = dbSteerAngle(t.facing, want, tr * e);
+      }
       mx = Math.cos(t.facing);
       my0 = Math.sin(t.facing);
     } else {
       t.facing = Math.atan2(s.dirY, s.dirX);
     }
-    n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveWithCollision(t.pos, mx * i, my0 * i, s.navR));
+    phaseW ? tdMovePhaseWalls(n, t, mx * i * turnSlow, my0 * i * turnSlow) : n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveWithCollision(t.pos, mx * i * turnSlow, my0 * i * turnSlow, s.navR));
     const r = t.pos.x - a,
       l = t.pos.y - o,
       c = r * r + l * l;
-    (c > 1e-10 && (s.moved = !0), c < i * i * b6 * b6 && tr <= 0 && lW(n, t, i) && (s.moved = !0));
+    (c > 1e-10 && (s.moved = !0), !phaseW && c < i * i * b6 * b6 && tr <= 0 && lW(n, t, i) && (s.moved = !0));
   } else
     s.moveMode === Fm &&
       (s.path === null && Ph(n, t, s.goalX, s.goalY, !1), Yk(n, t, e) || (s.moveMode = Qh));
@@ -2965,7 +3610,7 @@ function dy(n, t, e, s, i) {
   if (f === null) {
     if (c < 0) return;
     if (c < v6) {
-      if (t.kind === "hero") Ph(n, t, e, s, !1);
+      if (t.kind === "hero" || tdCanPhaseWalls(t)) Ph(n, t, e, s, !1);
       else if (n.nav.withNoPoop(noPoopUnit(t), () => n.nav.segmentFree(t.pos.x, t.pos.y, e, s, a.navR)))
         ((a.goalX = e), (a.goalY = s), (a.path = [{ x: e, y: s }]), (a.pathIdx = 0), (a.stuck = 0));
       else return;
@@ -2985,7 +3630,9 @@ function Kk(n, t, e, s, i) {
   const l = Math.min(r, t.stats.moveSpeed * i),
     c = t.pos.x,
     f = t.pos.y;
-  n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveWithCollision(t.pos, (a / r) * l, (o / r) * l, t.rt.navR));
+  tdCanPhaseWalls(t)
+    ? tdMovePhaseWalls(n, t, (a / r) * l, (o / r) * l)
+    : n.nav.withNoPoop(noPoopUnit(t), () => n.nav.moveWithCollision(t.pos, (a / r) * l, (o / r) * l, t.rt.navR));
   const d = t.pos.x - c,
     h = t.pos.y - f;
   return d * d + h * h > 1e-10 ? ((t.facing = Math.atan2(o, a)), (t.rt.moved = !0), !0) : !1;
@@ -3095,7 +3742,7 @@ const _6 = [];
 
 function w6(n) {
   if (!n.alive || n.kind === "tower" || n.kind === "core" || n.rt.dash !== null) return !1;
-  if (n.summon?.dbBall && n.summon.dbPhase !== "parked") return !1;
+  if (n.summon?.isWard || n.summon?.tdMini || (n.summon?.dbBall && n.summon.dbPhase !== "parked")) return !1;
   for (let i = 0; i < n.buffs.length; i++) {
     const id = n.buffs[i].id;
     if (
@@ -3104,7 +3751,8 @@ function w6(n) {
       id === "slime_absorbed" ||
       id === "magnet_ult" ||
       id === "magnet_ult_sky" ||
-      id === "magnet_ult_victim"
+      id === "magnet_ult_victim" ||
+      id === "thunderdragon_burrow"
     )
       return !1;
   }

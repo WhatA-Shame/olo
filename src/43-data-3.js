@@ -16,7 +16,7 @@ import { Yh, ln } from './33-data-2.js';
 import { $f, Gf, Sk, Tk, zm, getHeroItemCost } from './39-ui-7.js';
 import { $a, Ck } from './40-ui-8.js';
 import { Fk, iy } from './41-ai.js';
-import { BV, Bm, CV, F3, G0, HV, Hl, Jh, Kk, LV, M6, N3, Oi, Ok, Qh, Ss, Ui, Wk, Xk, ZV, Zo, aW, cW, cy, dy, em, eu, fy, gW, h6, hy, iu, jk, ly, mW, oW, pW, pe, py, ry, tW, tu, uW, uy } from './42-ai-2.js';
+import { BV, Bm, CV, F3, G0, HV, Hl, Jh, Kk, LV, M6, N3, Oi, Ok, Qh, Ss, Ui, Wk, Xk, ZV, Zo, aW, cW, createSummonUnit, cy, dy, em, eu, fy, gW, h6, hy, iu, jk, ly, mW, oW, pW, pe, py, ry, tW, tu, uW, uy } from './42-ai-2.js';
 import { screenFx } from './54-screen-fx.js';
 
 function Hm(n, t, e) {
@@ -849,8 +849,12 @@ function FW(n, t) {
     (e.targetId = t.target.id),
     (e.onHit = t.onHit ?? null),
     (e.onEnd = t.onEnd ?? null));
-  const s = t.target.pos.x - t.from.x,
-    i = t.target.pos.y - t.from.y,
+  if (t.tdSegIdx != null) e.tdSegIdx = t.tdSegIdx;
+  const tgtSeg = t.tdSegIdx != null && t.target.tdSegs ? t.target.tdSegs[t.tdSegIdx] : null,
+    tx = tgtSeg ? tgtSeg.x : t.target.pos.x,
+    ty = tgtSeg ? tgtSeg.y : t.target.pos.y,
+    s = tx - t.from.x,
+    i = ty - t.from.y,
     a = Math.hypot(s, i);
   return (a > 1e-6 && ((e.dir.x = s / a), (e.dir.y = i / a)), e);
 }
@@ -896,7 +900,7 @@ function eS(n, t, e) {
 }
 
 function UW(n, t) {
-  return t.team !== n.team && (t.kind === "hero" || t.kind === "minion" || t.kind === "monster") && cy(t);
+  return t.team !== n.team && !t.summon?.isWard && (t.kind === "hero" || t.kind === "minion" || t.kind === "monster") && cy(t);
 }
 
 const T6 = [],
@@ -905,19 +909,51 @@ const T6 = [],
 
 function OW(n, t, e) {
   const s = n.byId.get(t.targetId);
-  if (!s || !s.alive || s.rt.untargetable) {
+  if (!s || !s.alive) {
     sm(n, t);
     return;
   }
-  const i = s.pos.x - t.pos.x,
-    a = s.pos.y - t.pos.y,
+  let aimX = s.pos.x,
+    aimY = s.pos.y,
+    aimR = s.radius,
+    hitSegIdx = -1;
+  if (s.heroId === "thunderdragon" && s.tdSegs && s.tdSegs.length === 4) {
+    let idx = t.tdSegIdx;
+    const locked = idx >= 0 && idx < 4 ? s.tdSegs[idx] : null;
+    if (locked && (t.ownerId === s.id || (locked.burrow < 0.85 && !(idx === 0 && s.rt.untargetable)))) {
+      aimX = locked.x;
+      aimY = locked.y;
+      aimR = locked.r ?? s.radius;
+      hitSegIdx = idx;
+    } else if (t.ownerId === s.id) {
+      aimX = s.pos.x;
+      aimY = s.pos.y;
+      aimR = s.radius;
+    } else {
+      const near = tdClosestExposedSeg(s, t.pos.x, t.pos.y);
+      if (!near) {
+        sm(n, t);
+        return;
+      }
+      t.tdSegIdx = near.idx;
+      aimX = near.x;
+      aimY = near.y;
+      aimR = near.r;
+      hitSegIdx = near.idx;
+    }
+  } else if (s.rt.untargetable && t.ownerId !== s.id) {
+    sm(n, t);
+    return;
+  }
+  const i = aimX - t.pos.x,
+    a = aimY - t.pos.y,
     o = Math.hypot(i, a),
     r = t.speed * e,
     ax = t.pos.x,
     ay0 = t.pos.y,
     stepLen = Math.min(o, r),
-    nx = o > 1e-6 ? ax + (i / o) * stepLen : s.pos.x,
-    ny = o > 1e-6 ? ay0 + (a / o) * stepLen : s.pos.y;
+    nx = o > 1e-6 ? ax + (i / o) * stepLen : aimX,
+    ny = o > 1e-6 ? ay0 + (a / o) * stepLen : aimY;
   // 敌方粪球单位可阻挡飞行道具（包括停在原地的粪球与屎壳郎正面推着的粪球）
   const qCnt = n.grid.query((ax + nx) * 0.5, (ay0 + ny) * 0.5, stepLen * 0.5 + 2.4, T6);
   let blockBall = null,
@@ -949,8 +985,9 @@ function OW(n, t, e) {
     ((t.pos.x = blockBall.pos.x), (t.pos.y = blockBall.pos.y), (t.traveled += stepLen), eS(n, t, blockBall), sm(n, t));
     return;
   }
-  if (o <= r + s.radius * 0.5) {
-    ((t.pos.x = s.pos.x), (t.pos.y = s.pos.y), (t.traveled += o), eS(n, t, s), sm(n, t));
+  if (o <= r + aimR * 0.6) {
+    if (hitSegIdx >= 0) tdTagSegHit(n, s, hitSegIdx, hitSegIdx > 0);
+    ((t.pos.x = aimX), (t.pos.y = aimY), (t.traveled += o), eS(n, t, s), sm(n, t));
     return;
   }
   ((t.dir.x = i / o),
@@ -958,6 +995,22 @@ function OW(n, t, e) {
     (t.pos.x += t.dir.x * r),
     (t.pos.y += t.dir.y * r),
     (t.traveled += r));
+}
+
+function tdSegHitMatch(t, x0, y0, x1, y1, projRad) {
+  const segs = t.tdSegs;
+  if (!segs || segs.length === 0) return null;
+  let bestU = 2,
+    bestIdx = -1;
+  for (let i = 0; i < segs.length; i++) {
+    const g = segs[i];
+    if (g.burrow >= 0.85) continue;
+    const h = projRad + g.r;
+    if (Fk(g.x, g.y, x0, y0, x1, y1) > h * h) continue;
+    const u = iy(g.x, g.y, x0, y0, x1, y1);
+    if (u < bestU) ((bestU = u), (bestIdx = i));
+  }
+  return bestIdx >= 0 ? { idx: bestIdx, u: bestU } : null;
 }
 
 function BW(n, t, e) {
@@ -969,6 +1022,7 @@ function BW(n, t, e) {
     l = o + t.dir.y * i,
     c = n.grid.query((a + r) * 0.5, (o + l) * 0.5, i * 0.5 + t.radius + 1.8, T6);
   ((h0.length = 0), (fl.length = 0));
+  const seenTd = new Set();
   for (let f = 0; f < c; f++) {
     const d = T6[f],
       isEnemyDbBall = !!(d.summon?.dbBall && d.team !== t.team);
@@ -979,12 +1033,56 @@ function BW(n, t, e) {
       (!isEnemyDbBall && (t.filter ? !t.filter(d) : !UW(t, d)))
     )
       continue;
+    if (d.heroId === "thunderdragon" && d.tdSegs) {
+      seenTd.add(d.id);
+      const mSeg = tdSegHitMatch(d, a, o, r, l, t.radius);
+      if (!mSeg) continue;
+      tdTagSegHit(n, d, mSeg.idx, !1);
+      let m = h0.length;
+      for (h0.push(d), fl.push(mSeg.u); m > 0 && fl[m - 1] > mSeg.u;) ((h0[m] = h0[m - 1]), (fl[m] = fl[m - 1]), m--);
+      ((h0[m] = d), (fl[m] = mSeg.u));
+      continue;
+    }
     const h = t.radius + d.radius;
     if (Fk(d.pos.x, d.pos.y, a, o, r, l) > h * h) continue;
     const u = iy(d.pos.x, d.pos.y, a, o, r, l);
     let m = h0.length;
     for (h0.push(d), fl.push(u); m > 0 && fl[m - 1] > u;) ((h0[m] = h0[m - 1]), (fl[m] = fl[m - 1]), m--);
     ((h0[m] = d), (fl[m] = u));
+  }
+  // 电光独龙身体很长：即使头部刚钻地不可选中，或弹道擦过远端胸/腹/尾部，也补检四节身体碰撞
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const d = n.heroes[hi];
+    if (!d.alive || d.heroId !== "thunderdragon" || !d.tdSegs || d.id === t.ownerId || seenTd.has(d.id) || t.hitIds.indexOf(d.id) >= 0) continue;
+    if (d.team === t.team || d.invulnerable) continue;
+    const segs = d.tdSegs;
+    let bestU = 2,
+      bestIdx = -1;
+    for (let si = 0; si < segs.length; si++) {
+      const sg = segs[si];
+      if (sg.burrow >= 0.85) continue;
+      if (d.rt.untargetable && si === 0) continue;
+      const h = t.radius + sg.r;
+      if (Fk(sg.x, sg.y, a, o, r, l) > h * h) continue;
+      const u = iy(sg.x, sg.y, a, o, r, l);
+      if (u < bestU) ((bestU = u), (bestIdx = si));
+    }
+    if (bestIdx < 0) continue;
+    if (d.rt.untargetable) {
+      // 潜地过渡期后段躯体吃这发技能时绕过头部不可选中标记
+      const prevUnt = d.rt.untargetable;
+      d.rt.untargetable = !1;
+      const pass = t.filter ? t.filter(d) : UW(t, d);
+      d.rt.untargetable = prevUnt;
+      if (!pass) continue;
+      tdTagSegHit(n, d, bestIdx, !0);
+    } else {
+      if (!(t.filter ? t.filter(d) : UW(t, d))) continue;
+      tdTagSegHit(n, d, bestIdx, !1);
+    }
+    let m = h0.length;
+    for (h0.push(d), fl.push(bestU); m > 0 && fl[m - 1] > bestU;) ((h0[m] = h0[m - 1]), (fl[m] = fl[m - 1]), m--);
+    ((h0[m] = d), (fl[m] = bestU));
   }
   if (h0.length > 0) {
     const f = h0.slice(),
@@ -1050,12 +1148,16 @@ function WW(n, t) {
     l = 1 / 0,
     c = null,
     f = 1 / 0;
-  const d = n.grid.query(t.pos.x, t.pos.y, Math.max(e, E6), im);
+  const seenTd = new Set(),
+    d = n.grid.query(t.pos.x, t.pos.y, Math.max(e, E6), im);
   for (let m = 0; m < d; m++) {
     const x = im[m];
-    if (!x.alive || x.team === t.team || x.team === 2) continue;
-    const p = Math.hypot(x.pos.x - t.pos.x, x.pos.y - t.pos.y);
-    if ((x.kind === "minion" && p <= E6 && (i = !0), !(p - x.radius > e || !Ui(t, x)))) {
+    if (!x.alive || x.team === t.team || x.team === 2 || x.summon?.isWard) continue;
+    if (x.heroId === "thunderdragon" && x.tdSegs) seenTd.add(x.id);
+    const tp = tdAimPt(x, t.pos.x, t.pos.y);
+    if (!tp) continue;
+    const p = tp.dist;
+    if ((x.kind === "minion" && p <= E6 && (i = !0), !(tp.edgeDist > e || !Ui(t, x)))) {
       if (x.kind === "hero")
         (x.rt.hitHeroTime >= s && p < o && ((a = x), (o = p)), p < f && ((c = x), (f = p)));
       else if (x.kind === "minion") {
@@ -1064,9 +1166,20 @@ function WW(n, t) {
       }
     }
   }
+  // 补检头在塔外但胸/腹/尾伸进塔圈的电光独龙
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const x = n.heroes[hi];
+    if (!x.alive || x.heroId !== "thunderdragon" || !x.tdSegs || seenTd.has(x.id) || x.team === t.team || !Ui(t, x))
+      continue;
+    const tp = tdClosestExposedSeg(x, t.pos.x, t.pos.y);
+    if (!tp || tp.edgeDist > e) continue;
+    const p = tp.dist;
+    (x.rt.hitHeroTime >= s && p < o && ((a = x), (o = p)), p < f && ((c = x), (f = p)));
+  }
   t.rt.backdoor = !i;
   const h = t.targetId >= 0 ? n.byId.get(t.targetId) : void 0,
-    u = !!h && Ui(t, h) && Math.hypot(h.pos.x - t.pos.x, h.pos.y - t.pos.y) - h.radius <= e;
+    hp = h ? tdAimPt(h, t.pos.x, t.pos.y) : null,
+    u = !!h && !!hp && Ui(t, h) && hp.edgeDist <= e;
   if (a && !(u && h && h.kind === "hero" && h.rt.hitHeroTime >= s)) t.targetId = a.id;
   else if (!u) {
     const m = r ?? c;
@@ -1187,9 +1300,139 @@ const KW = 2,
   tj = 3,
   ej = 0.2;
 
+function tdClosestExposedSeg(u, px, py) {
+  const segs = u?.tdSegs;
+  if (!segs || segs.length === 0) return null;
+  let best = null,
+    bestEdge = 1e18;
+  for (let i = 0; i < segs.length; i++) {
+    const sg = segs[i];
+    if (sg.burrow >= 0.85) continue;
+    if (u.rt?.untargetable && i === 0) continue;
+    const r = sg.r ?? sg.hitRadius ?? u.radius,
+      dist = Math.hypot(sg.x - px, sg.y - py),
+      edgeDist = dist - r;
+    if (edgeDist < bestEdge) {
+      bestEdge = edgeDist;
+      best = { idx: i, x: sg.x, y: sg.y, r, dist, edgeDist };
+    }
+  }
+  return best;
+}
+
+function tdAimPt(u, px, py) {
+  if (u && u.heroId === "thunderdragon" && u.tdSegs && u.tdSegs.length > 0) {
+    return tdClosestExposedSeg(u, px, py);
+  }
+  const dist = Math.hypot(u.pos.x - px, u.pos.y - py);
+  return { idx: -1, x: u.pos.x, y: u.pos.y, r: u.radius, dist, edgeDist: dist - u.radius };
+}
+
+function tdNearestSegIdx(u, px, py, allowBurrowed = !1) {
+  const segs = u?.tdSegs;
+  if (!segs || segs.length === 0) return 0;
+  let best = -1,
+    bestD2 = 1e18;
+  for (let i = 0; i < segs.length; i++) {
+    const sg = segs[i];
+    if (!allowBurrowed && (sg.burrow >= 0.85 || (u.rt?.untargetable && i === 0))) continue;
+    const dx = sg.x - px,
+      dy = sg.y - py,
+      d2 = dx * dx + dy * dy;
+    if (d2 < bestD2) ((bestD2 = d2), (best = i));
+  }
+  if (best < 0 && !allowBurrowed) return tdNearestSegIdx(u, px, py, !0);
+  return best < 0 ? 0 : best;
+}
+
+function tdTagSegHit(sim, u, idx, bypassUntargetable = !1) {
+  if (!u || !u.h) return;
+  u.h._tdHitSeg = idx;
+  u.h._tdHitSegAt = sim.state.time;
+  u.h._tdLastSegHit = { idx, time: sim.state.time };
+  u.h._tdAoeHitSegs = null;
+  if (bypassUntargetable && idx > 0) u.h._tdAllowExposedSegHit = !0;
+}
+
 function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
   const l = n.state;
-  if (l.over || !e.alive || !(s > 0) || e.invulnerable || e.rt.untargetable) return 0;
+  if (l.over || !e.alive || !(s > 0) || e.invulnerable) return 0;
+  // 涅槃金针菇等眼位单位：只能被普攻攻击（远程 -1 血、近战 -2 血、葱仔仔一次普攻直接 -3 血）
+  if (e.summon?.isWard) {
+    if (a !== "basic") return 0;
+    const isScallion = t?.heroId === "scallion",
+      isMelee = !!t && (t.rt?.base?.attackRange ?? t.stats?.attackRange ?? 0) <= 3.5,
+      hit = isScallion ? 3 : isMelee ? 2 : 1,
+      dealt = Math.min(e.hp, hit),
+      now = l.time;
+    e.hp = Math.max(0, e.hp - hit);
+    e.lastHitTime = now;
+    if (t) {
+      e.rt.lastAttackerId = t.id;
+      if (t.team !== e.team && (e.team === 0 || e.team === 1) && t.rt.revealTo) {
+        t.rt.revealTo[e.team] = Math.max(t.rt.revealTo[e.team], now + ui.revealOnAttack);
+      }
+      if (t.kind === "hero" && dealt > 0) clearShopUndo(t);
+    }
+    n.emit({
+      type: "damage",
+      targetId: e.id,
+      sourceId: t ? t.id : -1,
+      amount: dealt,
+      dtype: "true",
+      crit: !1,
+      pos: { x: e.pos.x, y: e.pos.y },
+      skill: !1,
+      dot: !1,
+    });
+    if (e.hp <= 0) {
+      e.hp = 0;
+      nj(n, e, t);
+    }
+    return dealt;
+  }
+  // 群体范围技能（Pr / $j）覆盖电光独龙多节暴露身体时，每节独立结算受击、部位倍率与变红闪白
+  if (
+    e.heroId === "thunderdragon" &&
+    e.tdSegs &&
+    a === "skill" &&
+    !e.h?._tdInMultiAoe &&
+    e.h?._tdAoeHitSegs &&
+    e.h._tdAoeHitSegs.time === l.time
+  ) {
+    const hitSegs = e.h._tdAoeHitSegs.segs;
+    e.h._tdAoeHitSegs = null;
+    if (hitSegs && hitSegs.length > 1) {
+      let total = 0;
+      e.h._tdInMultiAoe = !0;
+      try {
+        for (let si = 0; si < hitSegs.length; si++) {
+          if (!e.alive) break;
+          const segIdx = hitSegs[si];
+          tdTagSegHit(n, e, segIdx, segIdx > 0 && !!e.rt.untargetable);
+          total += Bo(n, t, e, s, i, a, o, r);
+        }
+      } finally {
+        e.h._tdInMultiAoe = !1;
+      }
+      return total;
+    }
+  }
+  const allowExposed = !!(e.heroId === "thunderdragon" && e.h?._tdAllowExposedSegHit);
+  if (e.h && "_tdAllowExposedSegHit" in e.h) e.h._tdAllowExposedSegHit = !1;
+  if (e.rt.untargetable && !allowExposed) return 0;
+  let tdHitIdx = -1;
+  if (e.heroId === "thunderdragon" && e.tdSegs && a !== "env") {
+    let segIdx = 1;
+    if (e.h._tdHitSeg !== void 0 && e.h._tdHitSeg !== null && l.time - (e.h._tdHitSegAt ?? -9) <= 0.06) {
+      segIdx = e.h._tdHitSeg;
+    } else if (t && t.pos && a !== "dot") {
+      segIdx = tdNearestSegIdx(e, t.pos.x, t.pos.y, !1);
+    }
+    tdHitIdx = segIdx;
+    e.h._tdHitSeg = null;
+    e.h._tdLastSegHit = { idx: segIdx, time: l.time };
+  }
   const c = l.time,
     f = { amount: s, dtype: i, kind: a, slot: o, crit: r };
   if (t && t.kind === "hero") {
@@ -1286,6 +1529,14 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
       }
     }
   }
+  if (tdHitIdx >= 0 && p > 0 && e.tdSegs && e.tdSegs[tdHitIdx]) {
+    const sg = e.tdSegs[tdHitIdx],
+      segHp = Math.max(400, (e.stats?.maxHp || 8750) * 0.25),
+      red = Math.min(1, 0.22 + Math.pow(p / (segHp * 0.26), 0.72) * 0.78);
+    sg.hitRed = Math.min(1, Math.max(sg.hitRed || 0, red));
+    sg.hitFlash = 0.16;
+  }
+  const dmgPos = tdHitIdx >= 0 && e.tdSegs && e.tdSegs[tdHitIdx] ? { x: e.tdSegs[tdHitIdx].x, y: e.tdSegs[tdHitIdx].y } : { x: e.pos.x, y: e.pos.y };
   if (
     ((e.lastHitTime = c),
     t &&
@@ -1317,7 +1568,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
       amount: p,
       dtype: i,
       crit: r,
-      pos: { x: e.pos.x, y: e.pos.y },
+      pos: dmgPos,
       skill: a === "skill",
       dot: a === "dot",
     }),
@@ -1407,6 +1658,7 @@ function nj(n, t, e) {
     (i.windupTarget = -1),
     i.dash && iu(n, t, "interrupted"),
     dj(n, t),
+    t.id === n.state.playerId && screenFx.setWarpStacks(0),
     Hl(t),
     (i.act = null),
     (i.lockUntil = 0),
@@ -1450,6 +1702,18 @@ function xy(n, t) {
 }
 
 function yy(n, t, e = 0) {
+  if (t.tdSegs && t.tdSegs.length > 0) {
+    const segs = t.tdSegs;
+    for (let k = 0; k < segs.length; k++) {
+      const sg = segs[k];
+      if (sg.burrow >= 0.85 || (t.rt?.untargetable && k === 0)) continue;
+      const sr = n.stats.attackRange + sg.r + e,
+        dx = n.pos.x - sg.x,
+        dy = n.pos.y - sg.y;
+      if (dx * dx + dy * dy <= sr * sr) return !0;
+    }
+    return !1;
+  }
   const s = n.stats.attackRange + t.radius + e,
     i = n.pos.x - t.pos.x,
     a = n.pos.y - t.pos.y;
@@ -1481,13 +1745,15 @@ function sj(n, t) {
 function ij(n, t, e) {
   const s = t.rt,
     i = 1 / Math.max(0.1, t.stats.attackSpeed),
-    a = Math.min(i, LV);
+    a = Math.min(i, LV),
+    tp = tdAimPt(e, t.pos.x, t.pos.y);
   if (
     ((s.atkCd = i),
     (s.windupLeft = a * s.atk.windup),
     (s.windupTarget = e.id),
+    (s.windupSegIdx = tp ? tp.idx : -1),
     (t.targetId = e.id),
-    Bm(t, e.pos.x, e.pos.y),
+    Bm(t, tp ? tp.x : e.pos.x, tp ? tp.y : e.pos.y),
     eu(n, t, "attack", a, !0),
     n.emit({ type: "attack", unitId: t.id, targetId: e.id }),
     t.kind === "hero")
@@ -1510,10 +1776,15 @@ function $m(n, t, e) {
     return;
   }
   if (((s.windupLeft -= e), s.windupLeft > 1e-9)) return;
-  ((s.windupLeft = 0), (s.windupTarget = -1), xy(n, t));
+  const segPick = s.windupSegIdx;
+  ((s.windupLeft = 0), (s.windupTarget = -1), (s.windupSegIdx = -1), xy(n, t));
   const a = s.atk;
   if (a.visual) {
     const o = FW(n, { visual: a.visual, owner: t, from: t.pos, target: i, speed: a.projSpeed, onHit: aj });
+    if (i.heroId === "thunderdragon" && i.tdSegs) {
+      const near = tdClosestExposedSeg(i, t.pos.x, t.pos.y);
+      o.tdSegIdx = near ? near.idx : segPick >= 0 ? segPick : 0;
+    }
     ((o.basic = !0),
       (o.ad = t.stats.ad),
       (o.dtype = a.dtype),
@@ -1526,7 +1797,13 @@ function $m(n, t, e) {
         l.onBasicAttackLaunch && l.onBasicAttackLaunch(n, t, i);
       }
     }
-  } else sS(n, t, i, t.stats.ad, a.dtype, a.vsStructure, a.vsMinion);
+  } else {
+    if (i.heroId === "thunderdragon" && i.tdSegs) {
+      const near = tdClosestExposedSeg(i, t.pos.x, t.pos.y);
+      if (near) tdTagSegHit(n, i, near.idx, near.idx > 0);
+    }
+    sS(n, t, i, t.stats.ad, a.dtype, a.vsStructure, a.vsMinion);
+  }
 }
 
 function aj(n, t, e) {
@@ -1566,8 +1843,15 @@ function rj(n, t, e) {
     f = _i.bonusTrue,
     isSkelHead = t.heroId === "skeleton" && t.skel && t.skel.body <= 0,
     d = isSkelHead ? "magic" : t.rt.atk.dtype;
+  let hitPos = e.pos;
+  if (e.heroId === "thunderdragon" && e.tdSegs) {
+    const fresh = e.h._tdHitSeg !== void 0 && e.h._tdHitSeg !== null && n.state.time - (e.h._tdHitSegAt ?? -9) <= 0.06;
+    const idx = fresh ? e.h._tdHitSeg : tdNearestSegIdx(e, t.pos.x, t.pos.y, !1);
+    if (!fresh) tdTagSegHit(n, e, idx, idx > 0);
+    if (e.tdSegs[idx]) hitPos = { x: e.tdSegs[idx].x, y: e.tdSegs[idx].y };
+  }
   isSkelHead ||
-    n.fx(o ? "hit_crit" : d === "magic" ? "hit_magic" : "hit_physical", e.pos, t.team, {
+    n.fx(o ? "hit_crit" : d === "magic" ? "hit_magic" : "hit_physical", hitPos, t.team, {
       unitId: t.id,
       targetId: e.id,
     });
@@ -1622,11 +1906,18 @@ function sS(n, t, e, s, i, a, o) {
         }));
     }
   } else e.kind === "minion" && (r *= o);
+  let hitPos = e.pos;
+  if (e.heroId === "thunderdragon" && e.tdSegs) {
+    const fresh = e.h._tdHitSeg !== void 0 && e.h._tdHitSeg !== null && n.state.time - (e.h._tdHitSegAt ?? -9) <= 0.06;
+    const idx = fresh ? e.h._tdHitSeg : t && t.pos ? tdNearestSegIdx(e, t.pos.x, t.pos.y, !1) : 0;
+    if (!fresh) tdTagSegHit(n, e, idx, idx > 0);
+    if (e.tdSegs[idx]) hitPos = { x: e.tdSegs[idx].x, y: e.tdSegs[idx].y };
+  }
   if (t && t.summon) {
     const owner = n.byId.get(t.summon.ownerId) ?? t;
     const nonHeroMult = t.summon.vsNonHero ?? 1;
     const mainDmg = e.kind !== "hero" ? r * nonHeroMult : r;
-    n.fx(l, e.pos, t.team, { unitId: t.id, targetId: e.id });
+    n.fx(l, hitPos, t.team, { unitId: t.id, targetId: e.id });
     const dealt = Bo(n, owner, e, mainDmg, i, "proc");
     if (t.summon.onHit) t.summon.onHit(n, t, e, mainDmg);
     if (owner && owner.kind === "hero" && owner.alive && owner.stats.spellVamp > 0 && !Ss(e) && dealt > 0) {
@@ -1635,7 +1926,7 @@ function sS(n, t, e, s, i, a, o) {
     if (t.summon.cleaveRadius > 0) {
       const cleaveFx = i === "physical" ? "hit_physical" : "hit_magic",
         cleaveMult = t.summon.cleaveMult ?? 0.72,
-        others = Pr(n, e.pos, t.summon.cleaveRadius, ia(t.team, { structures: !1 }));
+        others = Pr(n, hitPos, t.summon.cleaveRadius, ia(t.team, { structures: !1 }));
       for (let k = 0; k < others.length; k++) {
         const u = others[k];
         if (u.id === e.id) continue;
@@ -1646,21 +1937,24 @@ function sS(n, t, e, s, i, a, o) {
     }
     return;
   }
-  (n.fx(l, e.pos, t ? t.team : 2, { targetId: e.id }), Bo(n, t, e, r, i, "basic"));
+  (n.fx(l, hitPos, t ? t.team : 2, { targetId: e.id }), Bo(n, t, e, r, i, "basic"));
 }
 
 function Gm(n, t, e, s, i) {
-  const a = t.rt;
+  const a = t.rt,
+    tp = tdAimPt(e, t.pos.x, t.pos.y),
+    tx = tp ? tp.x : e.pos.x,
+    ty = tp ? tp.y : e.pos.y;
   return a.windupLeft > 0
-    ? ((t.kind === "tower" || t.kind === "core") && Bm(t, e.pos.x, e.pos.y), !0)
+    ? ((t.kind === "tower" || t.kind === "core") && Bm(t, tx, ty), !0)
     : yy(t, e)
-      ? (sj(n, t) ? ij(n, t, e) : n.state.time >= a.lockUntil && !a.stunned && Bm(t, e.pos.x, e.pos.y), !0)
+      ? (sj(n, t) ? ij(n, t, e) : n.state.time >= a.lockUntil && !a.stunned && Bm(t, tx, ty), !0)
       : (i &&
           !a.rooted &&
           !a.stunned &&
           a.dash === null &&
           n.state.time >= a.lockUntil &&
-          dy(n, t, e.pos.x, e.pos.y, s),
+          dy(n, t, tx, ty, s),
         !1);
 }
 
@@ -1840,6 +2134,24 @@ function Vf(n) {
         i = !0;
         a = !0;
         break;
+      case "thunderdragon_diving":
+        noAtk = !0;
+        break;
+      case "thunderdragon_burrow":
+        a = !0;
+        noAtk = !0;
+        break;
+      case "thunderdragon_ult_cast":
+        s = !0;
+        noAtk = !0;
+        break;
+      case "thunderdragon_mini_burrow":
+        a = !0;
+        r = !0;
+        o = !0;
+        l = !0;
+        noAtk = !0;
+        break;
       case "shield":
         f += u.value;
         break;
@@ -1873,17 +2185,28 @@ function A6(n, t, e) {
 }
 
 function Wn(n, t, e, s) {
-  if (!t.alive) return null;
-  // 护盾效率：按"给盾的人"放大（没有来源就算被套盾的人自己）。
-  // 三条套盾路径（jj / 技能 shield / 44-data-4 的保命盾）最后都走这里，所以只改一处就全覆盖。
+  if (!t.alive || t.summon?.isWard) return null;
+  // 护盾效率：按"给盾的人"放大，并受电光独龙「导电」层数（每层 -1%）削减
   if (e === "shield" && (s.value ?? 0) > 0) {
     const src = (s.sourceId ?? -1) >= 0 ? n.byId.get(s.sourceId) : null,
-      sp = (src ?? t).stats?.shieldPower ?? 0;
-    sp > 0 && (s = { ...s, value: s.value * (1 + sp) });
+      sp = (src ?? t).stats?.shieldPower ?? 0,
+      cond = Dh(t, "thunderdragon_conductive"),
+      condCut = cond && cond.stacks > 0 ? Math.max(0, 1 - cond.stacks * 0.01) : 1;
+    (sp > 0 || condCut < 1) && (s = { ...s, value: Math.max(0, s.value * (1 + sp) * condCut) });
   }
   const i = lj.has(e);
   if ((i || e === "slow") && iS(t, e)) return null;
   const a = s.sourceId ?? -1;
+  // 电光独龙：胸、腹、尾三节身躯免疫所有控制与减速（仅头部可被控/减速）
+  if ((i || e === "slow") && t.heroId === "thunderdragon" && t.tdSegs && a >= 0 && a !== t.id) {
+    const lh = t.h?._tdLastSegHit;
+    let segIdx = lh && n.state.time - lh.time <= 0.06 ? lh.idx : -1;
+    if (segIdx < 0) {
+      const srcU = n.byId.get(a);
+      if (srcU && srcU.pos) segIdx = tdNearestSegIdx(t, srcU.pos.x, srcU.pos.y, !1);
+    }
+    if (segIdx > 0) return null;
+  }
   // 韧性：减少眩晕/定身/沉默/减速的持续时间（击飞不吃韧性）
   let o = s.duration;
   if ((e === "stun" || e === "root" || e === "silence" || e === "slow") && t.stats?.tenacity > 0 && o > 0) {
@@ -2225,6 +2548,7 @@ function swapItem(n, t, from, to) {
 function cS(n, t, e, s = !1) {
   const i = ln[e];
   if (!i) return !1;
+  if (t.bannedItems?.has(e)) return Do(n, t, "banned", s);
   const a = t.items;
   const snap = t.isPlayer && isHeroInFountain(n, t) ? captureShopSnap(t) : null;
   // 消耗品：只能在泉水买，优先放进第 7 格（G 键专属消耗品格），满格才顺延到前 6 格。
@@ -2517,11 +2841,150 @@ function useItemActive(n, t, e) {
       if (act.costHpPct > 0) t.hp = Math.max(1, t.hp - t.hp * act.costHpPct);
       for (const b of act.buffs ?? [])
         Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id}` });
-      // 会糊自己眼睛的消耗品（迷幻菇）：数据里写 screenFx，这里只负责推给渲染层。
-      // 只对吃的人生效 —— 别人屏幕不该跟着扭。
-      if (act.screenFx && t.id === n.state.playerId)
-        screenFx.add(act.screenFx.type, { dur: act.screenFx.dur, intensity: act.screenFx.intensity ?? 1 });
+      // 会糊自己眼睛的消耗品（迷幻菇）：15 秒内每秒施加 1 层迷幻滤镜（可连吃两朵叠满 30 层）
+      if (act.screenFx) {
+        if (act.screenFx.type === "warp_dose") {
+          const totalTicks = Math.max(1, act.screenFx.ticks || 15),
+            interval = Math.max(0.1, act.screenFx.interval || 1),
+            startDeaths = t.deaths || 0;
+          let leftTicks = totalTicks;
+          const doseStep = () => {
+            if (!t.alive || (t.deaths || 0) !== startDeaths) return;
+            addPsychedelicStack(n, t, t, 1);
+            leftTicks--;
+            if (leftTicks > 0) Kj(n, interval, doseStep);
+          };
+          Kj(n, interval, doseStep);
+        } else if (t.id === n.state.playerId) {
+          screenFx.add(act.screenFx.type, { dur: act.screenFx.dur, intensity: act.screenFx.intensity ?? 1 });
+        }
+      }
       n.fx("buff_gain", here, t.team, { unitId: t.id });
+      const left = (t.rt.itemN[s] ?? 1) - 1;
+      if (left > 0) t.rt.itemN[s] = left;
+      else ((t.items[s] = null), (t.rt.itemN[s] = 0), (t.rt.itemCd[s] = 0));
+      lS(n, t);
+      if (t.kind === "hero") {
+        for (let hi = 0; hi < t.h.hooks.length; hi++) {
+          const hk = t.h.hooks[hi];
+          hk.onConsumeItem && hk.onConsumeItem(n, t, id);
+        }
+      }
+      break;
+    }
+    case "ward_enoki": {
+      // 涅槃金针菇：原地拉屎 + 5秒每秒回复1%最大生命 + 3秒逐渐长出高高金针菇提供150秒视野
+      for (const b of act.buffs ?? [])
+        Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id}`, merge: "replace" });
+      const growSec = Math.max(0.5, act.growSec ?? 3),
+        wardDur = Math.max(5, act.wardDur ?? 150),
+        fullSight = act.sight ?? 12.5,
+        initSight = 6.5;
+      n.fx("ward_enoki_plant", here, t.team, { unitId: t.id, growSec });
+      const ward = createSummonUnit(n, t, here, {
+        minionType: "enoki_ward",
+        maxHp: 3,
+        ad: 0,
+        armor: 0,
+        mr: 0,
+        attackSpeed: 0.1,
+        attackRange: 0,
+        moveSpeed: 0,
+        radius: 0.52,
+        weight: 0,
+        sight: initSight,
+        facing: t.facing,
+        summon: {
+          ownerId: t.id,
+          modelId: "npc_enoki",
+          isWard: !0,
+          wardGrowDur: growSec,
+          wardAge: 0,
+          maxLife: wardDur,
+          expiresAt: n.state.time + wardDur,
+          fullSight,
+          initSight,
+          bounty: 15,
+          step(sim, u, dt) {
+            const sm = u.summon;
+            sm.wardAge = (sm.wardAge || 0) + dt;
+            const p = Math.min(1, sm.wardAge / Math.max(0.1, sm.wardGrowDur || 3));
+            u.rt.sight = (sm.initSight ?? 6.5) + ((sm.fullSight ?? 12.5) - (sm.initSight ?? 6.5)) * p;
+            if (sim.state.time >= sm.expiresAt) {
+              u.hp = 0;
+              nj(sim, u, null);
+            }
+          },
+          onDeath(sim, u) {
+            sim.fx("ward_enoki_die", u.pos, u.team, { unitId: u.id });
+          },
+        },
+      });
+      n.addUnit(ward);
+      const left = (t.rt.itemN[s] ?? 1) - 1;
+      if (left > 0) t.rt.itemN[s] = left;
+      else ((t.items[s] = null), (t.rt.itemN[s] = 0), (t.rt.itemCd[s] = 0));
+      lS(n, t);
+      if (t.kind === "hero") {
+        for (let hi = 0; hi < t.h.hooks.length; hi++) {
+          const hk = t.h.hooks[hi];
+          hk.onConsumeItem && hk.onConsumeItem(n, t, id);
+        }
+      }
+      break;
+    }
+    case "flash_egg": {
+      // 闪光蛋：朝鼠标方向直接丢出炸开，照亮区域及草丛 5 秒，命中敌人施加 1.5 秒白屏闪光滤镜
+      const maxRange = act.range ?? 13.5,
+        blastR = act.radius ?? 5.4,
+        revealR = act.revealRadius ?? 9,
+        revealDur = act.revealDur ?? 5,
+        blindDur = act.blindDur ?? 1.5,
+        lim = Math.max(10, (n.map?.bound ?? 100) - 1.5);
+      let tx = here.x + Math.cos(t.facing) * Math.min(9.5, maxRange),
+        ty = here.y + Math.sin(t.facing) * Math.min(9.5, maxRange);
+      if (e.pos && Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y)) {
+        const vx = e.pos.x - here.x,
+          vy = e.pos.y - here.y,
+          d = Math.hypot(vx, vy);
+        if (d > 0.05) {
+          const useD = Math.min(d, maxRange);
+          tx = here.x + (vx / d) * useD;
+          ty = here.y + (vy / d) * useD;
+          t.facing = Math.atan2(vy, vx);
+        }
+      }
+      tx = Math.max(-lim, Math.min(lim, tx));
+      ty = Math.max(-lim, Math.min(lim, ty));
+      const dst = { x: tx, y: ty },
+        dist = Math.hypot(tx - here.x, ty - here.y),
+        flight = Math.max(0.16, Math.min(0.34, dist / 40));
+      n.fx("flash_egg_throw", here, t.team, { unitId: t.id, from: here, to: dst, duration: flight });
+      Kj(n, flight, () => {
+        if (n.state.over) return;
+        (n._visionZones ??= []).push({
+          team: t.team,
+          x: dst.x,
+          y: dst.y,
+          radius: revealR,
+          expiresAt: n.state.time + revealDur,
+          highSight: !0,
+        });
+        Zo(n, {
+          visual: "flash_egg_light",
+          owner: t,
+          pos: dst,
+          radius: revealR,
+          duration: revealDur,
+        });
+        n.fx("flash_egg_burst", dst, t.team, { unitId: t.id, radius: blastR, revealRadius: revealR });
+        for (const u of Pr(n, dst, blastR, ia(t.team, { heroesOnly: !0 }))) {
+          Wn(n, u, "flash_blind", { duration: blindDur, sourceId: t.id, key: "item_flash_egg", merge: "replace" });
+          if (u.id === n.state.playerId) {
+            screenFx.add("flash", { dur: blindDur, intensity: 1 });
+          }
+        }
+      });
       const left = (t.rt.itemN[s] ?? 1) - 1;
       if (left > 0) t.rt.itemN[s] = left;
       else ((t.items[s] = null), (t.rt.itemN[s] = 0), (t.rt.itemCd[s] = 0));
@@ -2589,7 +3052,7 @@ function B3(n, t) {
     case "hero":
       return 0;
     case "minion":
-      return fS(n, t) || t.hp < t.stats.maxHp * wj ? 1 : 3;
+      return t.summon?.isWard ? 2 : fS(n, t) || t.hp < t.stats.maxHp * wj ? 1 : 3;
     case "monster":
       return 4;
     default:
@@ -2615,26 +3078,37 @@ function dS(n, t, e, prefer) {
     }
     return B3(t, d);
   };
+  const seenTd = new Set(),
+    consider = (d) => {
+      if (!Ui(t, d)) return;
+      const tp = tdAimPt(d, t.pos.x, t.pos.y);
+      if (!tp) return;
+      const h = tp.edgeDist;
+      if (h <= s + oS) {
+        const u = rank(d);
+        let m;
+        (d.kind === "hero"
+          ? (m = d.hp / d.stats.maxHp)
+          : d.kind === "minion"
+            ? (m = fS(t, d) ? d.hp - 1e6 : d.hp)
+            : d.kind === "monster"
+              ? (m = d.hp)
+              : (m = h),
+          (u < o || (u === o && m < r)) && ((a = d), (o = u), (r = m)));
+      } else if (h <= s + e) {
+        if (d.kind === "monster" && h > s + aS) return;
+        const u = prefer ? rank(d) : 0;
+        (u < lp || (u === lp && h < c)) && ((lp = u), (c = h), (l = d));
+      }
+    };
   for (let f = 0; f < i; f++) {
     const d = L6[f];
-    if (!Ui(t, d)) continue;
-    const h = Math.hypot(d.pos.x - t.pos.x, d.pos.y - t.pos.y) - d.radius;
-    if (h <= s + oS) {
-      const u = rank(d);
-      let m;
-      (d.kind === "hero"
-        ? (m = d.hp / d.stats.maxHp)
-        : d.kind === "minion"
-          ? (m = fS(t, d) ? d.hp - 1e6 : d.hp)
-          : d.kind === "monster"
-            ? (m = d.hp)
-            : (m = h),
-        (u < o || (u === o && m < r)) && ((a = d), (o = u), (r = m)));
-    } else if (h <= s + e) {
-      if (d.kind === "monster" && h > s + aS) continue;
-      const u = prefer ? rank(d) : 0;
-      (u < lp || (u === lp && h < c)) && ((lp = u), (c = h), (l = d));
-    }
+    if (d.heroId === "thunderdragon" && d.tdSegs) seenTd.add(d.id);
+    consider(d);
+  }
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const d = n.heroes[hi];
+    if (d.alive && d.heroId === "thunderdragon" && d.tdSegs && !seenTd.has(d.id)) consider(d);
   }
   return a ?? l;
 }
@@ -2721,6 +3195,10 @@ function Sj(n, t) {
     const pushing = Ba(n, "dungbeetle_pushing");
     return { type: "direction", range: pushing ? e.values.pushLeapRange : e.values.bareLeapRange, width: 2.2 };
   }
+  if (n.heroId === "thunderdragon" && t === "s2") {
+    const burrowed = Ba(n, "thunderdragon_burrow") || Ba(n, "thunderdragon_diving") || (n.tdSegs && n.tdSegs[0] && n.tdSegs[0].burrow >= 0.5);
+    if (burrowed) return { type: "self", radius: e.values.shockRadius || 2.8 };
+  }
   return e.recastBuff && e.recastCast && Ba(n, e.recastBuff) ? e.recastCast : e.cast;
 }
 
@@ -2738,15 +3216,26 @@ function a5(n, t, e, s) {
     o = 1 / 0,
     r = null,
     l = 1 / 0;
+  const seenTd = new Set(),
+    consider = (f) => {
+      if (f.kind === "tower" || f.kind === "core" || !Ui(t, f)) return;
+      const tp = tdAimPt(f, t.pos.x, t.pos.y);
+      if (!tp) return;
+      const d = tp.edgeDist;
+      if (!(d > e))
+        if (f.kind === "hero" || f.isHeroClone) {
+          const h = f.hp / f.stats.maxHp;
+          h < o && ((o = h), (a = f));
+        } else d < l && ((l = d), (r = f));
+    };
   for (let c = 0; c < i; c++) {
     const f = I6[c];
-    if (f.kind === "tower" || f.kind === "core" || !Ui(t, f)) continue;
-    const d = Math.hypot(f.pos.x - t.pos.x, f.pos.y - t.pos.y) - f.radius;
-    if (!(d > e))
-      if (f.kind === "hero" || f.isHeroClone) {
-        const h = f.hp / f.stats.maxHp;
-        h < o && ((o = h), (a = f));
-      } else d < l && ((l = d), (r = f));
+    if (f.heroId === "thunderdragon" && f.tdSegs) seenTd.add(f.id);
+    consider(f);
+  }
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const f = n.heroes[hi];
+    if (f.alive && f.heroId === "thunderdragon" && f.tdSegs && !seenTd.has(f.id)) consider(f);
   }
   return a ?? (s ? null : r);
 }
@@ -2874,8 +3363,9 @@ function hS(n, t, e, s = !1) {
   if (o.stunned || (o.silenced && !l && !canBypassSilence) || (c.movement && o.rooted && !canBypassRoot)) return Do(n, t, "disabled", s);
   if (o.noSteerUntil > r && i !== "ult") return Do(n, t, "disabled", s);
   if (!isRecast && !isWallBounce && t.mana < a.cost) return Do(n, t, "mana", s);
-  const canBypassForcedDash = (isRecast && Ba(t, "slime_ball_charge")) || isWallBounce;
-  if (r < o.lockUntil || (o.dash !== null && !(canBypassForcedDash && o.dash.mode === "forced")))
+  const canBypassForcedDash = (isRecast && Ba(t, "slime_ball_charge")) || isWallBounce,
+    canBypassRollDash = isRecast && Ba(t, "mushroom_s1_roll");
+  if (r < o.lockUntil || (o.dash !== null && !canBypassRollDash && !(canBypassForcedDash && o.dash.mode === "forced")))
     return ((t.h.pendingCast = e), (t.h.pendingUntil = r + mj), !1);
   if (c.canCast) {
     const v = c.canCast(n, t);
@@ -2895,7 +3385,7 @@ function hS(n, t, e, s = !1) {
     i !== "recall" && (vy(n, t), clearShopUndo(t)),
     Ba(t, "skate_rush") && Va(n, t, "skate_rush"),
     f.type !== "self" && (t.facing = Math.atan2(d.dir.y, d.dir.x)),
-    xy(n, t));
+    (c.revealOnCast === !0 || (f.type === "unit" && d.target && d.target.team !== t.team)) && xy(n, t));
   // 耗蓝被动（饭盒/野生狗奶）：全游戏只有这一个扣蓝点，挂在这儿最稳
   if (t.kind === "hero" && manaCost > 0)
     for (let hv = 0; hv < t.h.hooks.length; hv++) {
@@ -2969,6 +3459,14 @@ function Aj(n, t, e) {
     // dur 由 UI 按模型片段的真实时长传进来；拿不到就给个兜底，宁可多站一会儿也别截断动作
     const dur = Number.isFinite(e.dur) && e.dur > 0 ? e.dur : 2.4;
     eu(n, t, `emote_${e.name}`, dur, !0);
+    n.emit({
+      type: "emote",
+      unitId: t.id,
+      heroId: t.heroId,
+      team: t.team,
+      name: e.name,
+      pos: { x: t.pos.x, y: t.pos.y },
+    });
     return;
   }
   if (n.state.over) return;
@@ -3376,18 +3874,29 @@ function pS(n, t) {
     x = 1 / 0,
     p = null,
     g = 1 / 0;
+  const seenTd = new Set(),
+    considerM = (M) => {
+      if (M.kind === "monster" || M.summon?.isWard || !Ui(t, M)) return;
+      const tp = tdAimPt(M, t.pos.x, t.pos.y);
+      if (!tp) return;
+      const S = tp.edgeDist;
+      S > F3 ||
+        (M.rt.hitHeroTime >= c && S < d && !(o && M.kind === "hero") && ((f = M), (d = S)),
+        M.kind === "minion"
+          ? S < u && ((h = M), (u = S))
+          : M.kind === "hero"
+            ? S < x && !o && ((m = M), (x = S))
+            : S < g && ((p = M), (g = S)));
+    };
   const y = n.grid.query(t.pos.x, t.pos.y, F3, F6);
   for (let k = 0; k < y; k++) {
     const M = F6[k];
-    if (M.kind === "monster" || !Ui(t, M)) continue;
-    const S = Math.hypot(M.pos.x - t.pos.x, M.pos.y - t.pos.y) - M.radius;
-    S > F3 ||
-      (M.rt.hitHeroTime >= c && S < d && !(o && M.kind === "hero") && ((f = M), (d = S)),
-      M.kind === "minion"
-        ? S < u && ((h = M), (u = S))
-        : M.kind === "hero"
-          ? S < x && !o && ((m = M), (x = S))
-          : S < g && ((p = M), (g = S)));
+    if (M.heroId === "thunderdragon" && M.tdSegs) seenTd.add(M.id);
+    considerM(M);
+  }
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const M = n.heroes[hi];
+    if (M.alive && M.heroId === "thunderdragon" && M.tdSegs && !seenTd.has(M.id)) considerM(M);
   }
   let v;
   if (
@@ -3533,6 +4042,7 @@ function ia(n, t = {}) {
       i.team === n ||
       !cy(i) ||
       i === t.exclude ||
+      (!t.includeWards && i.summon?.isWard) ||
       (t.heroesOnly && i.kind !== "hero" && !i.isHeroClone) ||
       (!e && i.kind === "monster") ||
       (!s && Ss(i)) ||
@@ -3545,15 +4055,84 @@ const U6 = [];
 function Pr(n, t, e, s) {
   const i = n.grid.query(t.x, t.y, e, U6),
     a = [],
-    o = [];
+    o = [],
+    seenTd = new Set();
   for (let r = 0; r < i; r++) {
     const l = U6[r];
     if (!l.alive) continue;
+    if (l.heroId === "thunderdragon" && l.tdSegs) {
+      seenTd.add(l.id);
+      const segs = l.tdSegs,
+        hitSegs = [];
+      let bestC = 1e9,
+        bestIdx = -1;
+      for (let si = 0; si < segs.length; si++) {
+        const sg = segs[si];
+        if (sg.burrow >= 0.85) continue;
+        if (l.rt.untargetable && si === 0) continue;
+        const sc = Math.hypot(sg.x - t.x, sg.y - t.y);
+        if (sc <= e + (sg.r ?? sg.hitRadius ?? l.radius)) {
+          hitSegs.push(si);
+          if (sc < bestC) ((bestC = sc), (bestIdx = si));
+        }
+      }
+      if (bestIdx < 0) continue;
+      if (l.rt.untargetable) {
+        const prevUnt = l.rt.untargetable;
+        l.rt.untargetable = !1;
+        const pass = !s || s(l);
+        l.rt.untargetable = prevUnt;
+        if (!pass) continue;
+        tdTagSegHit(n, l, bestIdx, !0);
+      } else {
+        if (s && !s(l)) continue;
+        tdTagSegHit(n, l, bestIdx, !1);
+      }
+      if (l.h) l.h._tdAoeHitSegs = { segs: hitSegs, time: n.state.time };
+      let f = a.length;
+      for (a.push(l), o.push(bestC); f > 0 && o[f - 1] > bestC;) ((a[f] = a[f - 1]), (o[f] = o[f - 1]), f--);
+      ((a[f] = l), (o[f] = bestC));
+      continue;
+    }
     const c = Math.hypot(l.pos.x - t.x, l.pos.y - t.y);
     if (c > e + l.radius || (s && !s(l))) continue;
     let f = a.length;
     for (a.push(l), o.push(c); f > 0 && o[f - 1] > c;) ((a[f] = a[f - 1]), (o[f] = o[f - 1]), f--);
     ((a[f] = l), (o[f] = c));
+  }
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const l = n.heroes[hi];
+    if (!l.alive || l.heroId !== "thunderdragon" || !l.tdSegs || seenTd.has(l.id) || l.invulnerable) continue;
+    const segs = l.tdSegs,
+      hitSegs = [];
+    let bestC = 1e9,
+      bestIdx = -1;
+    for (let si = 0; si < segs.length; si++) {
+      const sg = segs[si];
+      if (sg.burrow >= 0.85) continue;
+      if (l.rt.untargetable && si === 0) continue;
+      const sc = Math.hypot(sg.x - t.x, sg.y - t.y);
+      if (sc <= e + (sg.r ?? sg.hitRadius ?? l.radius)) {
+        hitSegs.push(si);
+        if (sc < bestC) ((bestC = sc), (bestIdx = si));
+      }
+    }
+    if (bestIdx < 0) continue;
+    if (l.rt.untargetable) {
+      const prevUnt = l.rt.untargetable;
+      l.rt.untargetable = !1;
+      const pass = !s || s(l);
+      l.rt.untargetable = prevUnt;
+      if (!pass) continue;
+      tdTagSegHit(n, l, bestIdx, !0);
+    } else {
+      if (s && !s(l)) continue;
+      tdTagSegHit(n, l, bestIdx, !1);
+    }
+    if (l.h) l.h._tdAoeHitSegs = { segs: hitSegs, time: n.state.time };
+    let f = a.length;
+    for (a.push(l), o.push(bestC); f > 0 && o[f - 1] > bestC;) ((a[f] = a[f - 1]), (o[f] = o[f - 1]), f--);
+    ((a[f] = l), (o[f] = bestC));
   }
   return a;
 }
@@ -3566,6 +4145,32 @@ function $j(n, t, e, s, i, a) {
     f = e.y / l,
     d = [];
   for (const h of o) {
+    if (h.heroId === "thunderdragon" && h.tdSegs) {
+      const segs = h.tdSegs,
+        coneSegs = [];
+      for (let si = 0; si < segs.length; si++) {
+        const sg = segs[si];
+        if (sg.burrow >= 0.85) continue;
+        if (h.rt.untargetable && si === 0) continue;
+        const sgR = sg.r ?? sg.hitRadius ?? h.radius,
+          u = sg.x - t.x,
+          m = sg.y - t.y,
+          x = Math.hypot(u, m);
+        if (x > s + sgR) continue;
+        if (x <= sgR) {
+          coneSegs.push(si);
+          continue;
+        }
+        const p = (u * c + m * f) / x;
+        Math.acos(p > 1 ? 1 : p < -1 ? -1 : p) <= r + Math.asin(Math.min(1, sgR / x)) && coneSegs.push(si);
+      }
+      if (coneSegs.length > 0) {
+        tdTagSegHit(n, h, coneSegs[0], coneSegs[0] > 0 && !!h.rt.untargetable);
+        if (h.h) h.h._tdAoeHitSegs = { segs: coneSegs, time: n.state.time };
+        d.push(h);
+      }
+      continue;
+    }
     const u = h.pos.x - t.x,
       m = h.pos.y - t.y,
       x = Math.hypot(u, m);
@@ -3579,8 +4184,8 @@ function $j(n, t, e, s, i, a) {
   return d;
 }
 
-function zh(n, t, e, s, i, a = null) {
-  return Bo(n, t, e, s, i, "skill", a);
+function zh(n, t, e, s, i, a = null, r = !1) {
+  return Bo(n, t, e, s, i, "skill", a, r);
 }
 
 function gS(n, t, e, s, i, isDot = !1) {
@@ -3810,9 +4415,78 @@ Oi("panyue", "s2", {
       (wo(n, o, a, "magic"), tr(t, o, n.val("slow"), n.val("slowDur"), e, "panyue_s2"));
   },
 });
+function psychedelicClear(sim, unit) {
+  if (unit && unit.id === sim.state.playerId) screenFx.setWarpStacks(0);
+}
+function psychedelicTick(sim, unit, buff) {
+  if (!unit.alive) {
+    psychedelicClear(sim, unit);
+    Va(sim, unit, "psychedelic", "psychedelic");
+    return;
+  }
+  const now = sim.state.time,
+    elapsed = now - (buff._lastAt ?? now),
+    step = buff.tickInterval || 0.25;
+  if (elapsed >= 3.0) {
+    buff._decayAcc = (buff._decayAcc || 0) + step;
+    while (buff._decayAcc >= 1.0 - 1e-6) {
+      buff._decayAcc -= 1.0;
+      buff.stacks = Math.max(0, (buff.stacks || 0) - 1);
+    }
+    buff.value = buff.stacks;
+    if (buff.stacks <= 0) {
+      Va(sim, unit, "psychedelic", "psychedelic");
+      return;
+    }
+    buff.timeLeft = Math.max(0.25, buff.stacks - buff._decayAcc + 0.25);
+  } else {
+    buff.timeLeft = Math.max(0.25, 3.0 - elapsed + (buff.stacks || 0) + 0.25);
+  }
+  if (unit.id === sim.state.playerId) screenFx.setWarpStacks(buff.stacks || 0);
+}
+function addPsychedelicStack(sim, target, source, delta = 1) {
+  if (!target || !target.alive) return null;
+  const addN = Math.max(1, delta | 0),
+    now = sim.state.time;
+  let b = Dh(target, "psychedelic", "psychedelic");
+  if (b) {
+    b.stacks = Math.min(30, (b.stacks || 0) + addN);
+    b.value = b.stacks;
+    b._lastAt = now;
+    b._decayAcc = 0;
+    const rem = 3 + b.stacks;
+    b.duration = Math.max(b.duration || 0, rem);
+    b.timeLeft = rem + 0.25;
+    b.startTime = now;
+    if (source) b.sourceId = source.id;
+    Vf(target);
+  } else {
+    const st = Math.min(30, addN),
+      rem = 3 + st;
+    b = Wn(sim, target, "psychedelic", {
+      duration: rem + 0.25,
+      stacks: st,
+      maxStacks: 30,
+      value: st,
+      sourceId: source ? source.id : -1,
+      key: "psychedelic",
+      tickInterval: 0.25,
+      onTick: psychedelicTick,
+      onRemove: psychedelicClear,
+      onExpire: psychedelicClear,
+    });
+    if (b) {
+      b._lastAt = now;
+      b._decayAcc = 0;
+      b.duration = rem;
+    }
+  }
+  if (b && target.id === sim.state.playerId) screenFx.setWarpStacks(b.stacks);
+  return b;
+}
 function registerBuffStat(buffId, fn) {
   if (!buffId || typeof fn !== "function") return;
   Vm.add(buffId);
   HERO_BUFF_STATS.set(buffId, fn);
 }
-export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat };
+export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack };

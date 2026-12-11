@@ -209,7 +209,7 @@ function p$(n) {
               ? (_ = !0)
               : M.id === "xuesong_pole"
                 ? (onPole = !0)
-                : (M.id === "horseman_kick_charge" || M.id === "niumo_march" || M.id === "slime_ball_charge" || M.id === "magnet_s1_spin" || M.id === "magnet_ult" || M.id === "magnet_ult_sky") && (noAtk = !0);
+                : (M.id === "horseman_kick_charge" || M.id === "niumo_march" || M.id === "slime_ball_charge" || M.id === "magnet_s1_spin" || M.id === "magnet_ult" || M.id === "magnet_ult_sky" || M.id === "thunderdragon_burrow" || M.id === "thunderdragon_diving" || M.id === "thunderdragon_ult_cast") && (noAtk = !0);
       const atkForbid = g.alive && (y || onPole || noAtk);
       (d(atkForbid), dMinion(atkForbid), dTower(atkForbid), h(_));
       for (const M of A3) {
@@ -463,7 +463,17 @@ function bk(n, t, e, s, i) {
     o = { x: e, y: s };
   switch (t.type) {
     case "direction":
-      return { indicator: { kind: "direction", dir: o, range: t.range, width: t.width }, dir: o };
+      return {
+        indicator: {
+          kind: "direction",
+          dir: o,
+          range: t.range,
+          width: t.width,
+          ...(t.origin ? { origin: t.origin } : null),
+          ...(t.originSeg != null ? { originSeg: t.originSeg } : null),
+        },
+        dir: o,
+      };
     case "cone":
       return { indicator: { kind: "cone", dir: o, range: t.range, angle: t.angle }, dir: o };
     case "position": {
@@ -487,9 +497,11 @@ function bk(n, t, e, s, i) {
 }
 
 function g$(n, t, e, s) {
-  const i = n.me;
-  let a = e.x - i.pos.x,
-    o = e.y - i.pos.y;
+  const i = n.me,
+    ox = t.origin ? t.origin.x : i.pos.x,
+    oy = t.origin ? t.origin.y : i.pos.y;
+  let a = e.x - ox,
+    o = e.y - oy;
   const r = Math.hypot(a, o);
   if (
     (r > 0.001 ? ((a /= r), (o /= r)) : ((a = Math.cos(i.facing)), (o = Math.sin(i.facing))),
@@ -578,6 +590,7 @@ const y$ = Jn(`
     "KeyG",
     "KeyB",
     "KeyP",
+    "KeyY",
     "Tab",
   ]),
   B2 = (n, t) => Math.abs(n.x - t.x) < 1e-4 && Math.abs(n.y - t.y) < 1e-4;
@@ -587,7 +600,14 @@ function T$(n, t) {
   if (!n || !t || n.kind !== t.kind || !!n.cancel != !!t.cancel || !!n.pointer != !!t.pointer) return !1;
   switch (n.kind) {
     case "direction":
-      return t.kind === "direction" && n.range === t.range && n.width === t.width && B2(n.dir, t.dir);
+      return (
+        t.kind === "direction" &&
+        n.range === t.range &&
+        n.width === t.width &&
+        n.originSeg === t.originSeg &&
+        ((!n.origin && !t.origin) || (!!n.origin && !!t.origin && B2(n.origin, t.origin))) &&
+        B2(n.dir, t.dir)
+      );
     case "cone":
       return t.kind === "cone" && n.range === t.range && n.angle === t.angle && B2(n.dir, t.dir);
     case "position":
@@ -1228,6 +1248,10 @@ function A$(n, t) {
     c("pointermove", (O) => {
       if (O.pointerType === "mouse") {
         ((it.x = O.clientX), (it.y = O.clientY), (it.known = !0));
+        if (ctrlHold && !O.ctrlKey) {
+          ((ctrlHold = !1), e.setCameraHoldCenter?.(!1));
+        }
+        updateEdgePan(O.clientX, O.clientY);
         if (tt) Q();
         else if (typeof R != "number") {
           const cs = activeChargeSlot();
@@ -1235,6 +1259,60 @@ function A$(n, t) {
         }
       }
     }));
+  let ctrlHold = !1;
+  const updateEdgePan = (cx, cy, leaving = !1) => {
+    if (
+      !n.enabled ||
+      n.paused ||
+      n.state.over ||
+      Sf() ||
+      n.actions.isShopOpen?.() ||
+      ctrlHold ||
+      (e.isCameraLocked ? e.isCameraLocked() : !0)
+    ) {
+      e.setCameraEdgePan?.(0, 0);
+      return;
+    }
+    const vw = window.innerWidth || 1,
+      vh = window.innerHeight || 1,
+      edge = Math.max(28, Math.min(48, Math.min(vw, vh) * 0.045));
+    let ex = 0,
+      ez = 0;
+    if (leaving) {
+      const m = edge * 1.4;
+      if (cx <= m) ex = -1;
+      else if (cx >= vw - m) ex = 1;
+      if (cy <= m) ez = -1;
+      else if (cy >= vh - m) ez = 1;
+    } else {
+      if (cx <= edge) ex = -Math.min(1, 0.35 + ((edge - cx) / edge) * 0.65);
+      else if (cx >= vw - edge) ex = Math.min(1, 0.35 + ((cx - (vw - edge)) / edge) * 0.65);
+      if (cy <= edge) ez = -Math.min(1, 0.35 + ((edge - cy) / edge) * 0.65);
+      else if (cy >= vh - edge) ez = Math.min(1, 0.35 + ((cy - (vh - edge)) / edge) * 0.65);
+    }
+    e.setCameraEdgePan?.(ex, ez);
+  };
+  l(document, "mouseleave", (O) => {
+    if (!document.hasFocus()) {
+      e.setCameraEdgePan?.(0, 0);
+      return;
+    }
+    updateEdgePan(O.clientX, O.clientY, !0);
+  });
+  l(
+    window,
+    "wheel",
+    (O) => {
+      if (!n.enabled || n.paused || n.state.over || Sf()) return;
+      if (O.target instanceof Element && O.target.closest(".sf-shop, .sf-dialog, .sf-sb, .sf-scroll, .sf-hud__emote-menu"))
+        return;
+      if (!O.deltaY) return;
+      O.preventDefault();
+      const step = O.deltaY > 0 ? 0.12 : -0.12;
+      n.actions.adjustCameraZoom?.(step);
+    },
+    { passive: !1 },
+  );
   function Rt(O, Y) {
     switch (O) {
       case "KeyW":
@@ -1263,6 +1341,12 @@ function A$(n, t) {
     // 表情快捷键 Ctrl1~4。必须挡在下面那个 return 前面 —— 它一进门就把带修饰键的键全丢了。
     // （浏览器把 Ctrl1~8 拿去切标签页，preventDefault 不一定拦得住，所以按钮/下拉也能点。）
     if (!n.enabled || Sf() || kt(O) || O.metaKey || O.altKey) return;
+    if (O.code === "ControlLeft" || O.code === "ControlRight") {
+      if (!ctrlHold) {
+        ((ctrlHold = !0), e.setCameraHoldCenter?.(!0), e.setCameraEdgePan?.(0, 0));
+      }
+      return;
+    }
     if (O.ctrlKey && !O.repeat) {
       const et = { Digit1: "taunt", Digit2: "joke", Digit3: "dance", Digit4: "cheer" }[O.code];
       if (et) {
@@ -1270,7 +1354,14 @@ function A$(n, t) {
         return;
       }
     }
-    if (O.ctrlKey) return;
+    // 自由视角下按住 Ctrl 锁定英雄时，放行常用战斗键（Space / Q / E / F / J / B），拦截浏览器默认快捷键
+    if (O.ctrlKey) {
+      if (O.code === "Space" || O.code === "KeyJ" || O.code === "KeyQ" || O.code === "KeyE" || O.code === "KeyF" || O.code === "KeyB") {
+        O.preventDefault();
+      } else {
+        return;
+      }
+    }
     const Y = O.code;
     if ((!getForced() && S$.has(Y) && t.setMode("kbm"), Rt(Y, !0))) {
       (O.preventDefault(), b());
@@ -1299,6 +1390,12 @@ function A$(n, t) {
         break;
       case "KeyB":
         O.repeat || L("recall", null);
+        break;
+      case "KeyY":
+        if (!O.repeat) {
+          (O.preventDefault(), n.actions.toggleCameraLock?.());
+          if (it.known) updateEdgePan(it.x, it.y);
+        }
         break;
       // 装备主动：1~6 对应普通装备格，G 对应第七格专属消耗品格（带 Ctrl 的那几个数字键是表情，上面已经 return 掉了）
       case "Digit1":
@@ -1329,6 +1426,11 @@ function A$(n, t) {
   }),
     c("keyup", (O) => {
       const Y = O.code;
+      if (Y === "ControlLeft" || Y === "ControlRight" || (ctrlHold && !O.ctrlKey)) {
+        ((ctrlHold = !1), e.setCameraHoldCenter?.(!1));
+        if (it.known) updateEdgePan(it.x, it.y);
+        if (Y === "ControlLeft" || Y === "ControlRight") return;
+      }
       if (Rt(Y, !1)) {
         b();
         return;
@@ -1345,6 +1447,7 @@ function A$(n, t) {
     }));
   function V() {
     u.up = u.down = u.left = u.right = !1;
+    ((ctrlHold = !1), e.setCameraHoldCenter?.(!1), e.setCameraEdgePan?.(0, 0));
     ((mgPullKey = null), setMagnetPull(!1));
     for (const Y of Array.from(et.values())) H(Y, !1);
     (B.clear(), a.setDown("attack", !1), a.setDown("minion", !1), a.setDown("tower", !1), $(), F(R), (Z = null), endPan(null, !1));

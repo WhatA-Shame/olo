@@ -3,7 +3,6 @@
   {
    "id": "h_panyue",
    "name": "巨锹神",
-   "hero": "panyue",
    "bank": "zh-onyx",
    "preset": "jock",
    "baseHz": 165,
@@ -13,12 +12,12 @@
    "tone": true,
    "toneAmt": 0.8,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "panyue"
   },
   {
    "id": "h_chijin",
    "name": "牛伟",
-   "hero": "chijin",
    "bank": "zh-onyx",
    "preset": "normal",
    "baseHz": 145,
@@ -28,12 +27,12 @@
    "tone": true,
    "toneAmt": 0.8,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "chijin"
   },
   {
    "id": "h_xingli",
    "name": "天冬宝",
-   "hero": "xingli",
    "bank": "zh-nova",
    "preset": "lazy",
    "baseHz": 350,
@@ -43,12 +42,12 @@
    "tone": true,
    "toneAmt": 0.85,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "xingli"
   },
   {
    "id": "h_fengling",
    "name": "转转光标",
-   "hero": "fengling",
    "bank": "zh-onyx",
    "preset": "smug",
    "baseHz": 250,
@@ -60,12 +59,12 @@
    "fx": [
     "bit8"
    ],
-   "fxAmt": 0.45
+   "fxAmt": 0.45,
+   "hero": "fengling"
   },
   {
    "id": "h_yeque",
    "name": "心狠手辣喵",
-   "hero": "yeque",
    "bank": "zh-nova",
    "preset": "snooty",
    "baseHz": 365,
@@ -75,12 +74,12 @@
    "tone": true,
    "toneAmt": 0.8,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "yeque"
   },
   {
    "id": "h_mushroom",
    "name": "杯杯菇",
-   "hero": "mushroom",
    "bank": "zh-nova",
    "preset": "lazy",
    "baseHz": 320,
@@ -90,12 +89,12 @@
    "tone": true,
    "toneAmt": 0.8,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "mushroom"
   },
   {
    "id": "h_niumo",
    "name": "牛魔",
-   "hero": "niumo",
    "bank": "zh-onyx",
    "preset": "cranky",
    "baseHz": 115,
@@ -107,12 +106,12 @@
    "fx": [
     "buffalo"
    ],
-   "fxAmt": 0.35
+   "fxAmt": 0.35,
+   "hero": "niumo"
   },
   {
    "id": "h_xuesong",
    "name": "雪松老师",
-   "hero": "xuesong",
    "bank": "zh-onyx",
    "preset": "snooty",
    "baseHz": 185,
@@ -124,12 +123,12 @@
    "fx": [
     "echo"
    ],
-   "fxAmt": 0.45
+   "fxAmt": 0.45,
+   "hero": "xuesong"
   },
   {
    "id": "h_stone",
    "name": "小肥石",
-   "hero": "stone",
    "bank": "zh-onyx",
    "preset": "lazy",
    "baseHz": 155,
@@ -139,12 +138,12 @@
    "tone": true,
    "toneAmt": 0.75,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "stone"
   },
   {
    "id": "h_scallion",
    "name": "葱仔仔",
-   "hero": "scallion",
    "bank": "zh-nova",
    "preset": "peppy",
    "baseHz": 410,
@@ -154,12 +153,12 @@
    "tone": true,
    "toneAmt": 0.85,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "scallion"
   },
   {
    "id": "h_paperboy",
    "name": "纸札人",
-   "hero": "paperboy",
    "bank": "zh-onyx",
    "preset": "smug",
    "baseHz": 225,
@@ -171,12 +170,12 @@
    "fx": [
     "phone"
    ],
-   "fxAmt": 0.55
+   "fxAmt": 0.55,
+   "hero": "paperboy"
   },
   {
    "id": "h_maggot",
    "name": "活蛆",
-   "hero": "maggot",
    "bank": "zh-onyx",
    "preset": "lazy",
    "baseHz": 260,
@@ -188,12 +187,12 @@
    "fx": [
     "zombie"
    ],
-   "fxAmt": 0.45
+   "fxAmt": 0.45,
+   "hero": "maggot"
   },
   {
    "id": "h_horseman",
    "name": "半马人",
-   "hero": "horseman",
    "bank": "zh-onyx",
    "preset": "jock",
    "baseHz": 190,
@@ -203,12 +202,12 @@
    "tone": true,
    "toneAmt": 0.8,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "horseman"
   },
   {
    "id": "h_cow",
    "name": "大脚牛",
-   "hero": "cow",
    "bank": "zh-onyx",
    "preset": "jock",
    "baseHz": 108,
@@ -220,12 +219,12 @@
    "fx": [
     "buffalo"
    ],
-   "fxAmt": 0.3
+   "fxAmt": 0.3,
+   "hero": "cow"
   },
   {
    "id": "h_monkey",
    "name": "轮椅大圣",
-   "hero": "monkey",
    "bank": "zh-onyx",
    "preset": "smug",
    "baseHz": 235,
@@ -235,12 +234,12 @@
    "tone": true,
    "toneAmt": 0.85,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "monkey"
   },
   {
    "id": "h_slime",
    "name": "黄色史莱姆",
-   "hero": "slime",
    "bank": "zh-nova",
    "preset": "peppy",
    "baseHz": 390,
@@ -252,12 +251,12 @@
    "fx": [
     "under"
    ],
-   "fxAmt": 0.4
+   "fxAmt": 0.4,
+   "hero": "slime"
   },
   {
    "id": "h_magnet",
    "name": "智慧磁铁",
-   "hero": "magnet",
    "bank": "zh-onyx",
    "preset": "normal",
    "baseHz": 285,
@@ -269,12 +268,12 @@
    "fx": [
     "robot"
    ],
-   "fxAmt": 0.55
+   "fxAmt": 0.55,
+   "hero": "magnet"
   },
   {
    "id": "h_doll",
    "name": "娃娃组装员",
-   "hero": "doll",
    "bank": "zh-nova",
    "preset": "sisterly",
    "baseHz": 340,
@@ -286,12 +285,12 @@
    "fx": [
     "bit8"
    ],
-   "fxAmt": 0.45
+   "fxAmt": 0.45,
+   "hero": "doll"
   },
   {
    "id": "h_skeleton",
    "name": "暴走骷髅",
-   "hero": "skeleton",
    "bank": "zh-onyx",
    "preset": "cranky",
    "baseHz": 205,
@@ -303,12 +302,12 @@
    "fx": [
     "zombie"
    ],
-   "fxAmt": 0.4
+   "fxAmt": 0.4,
+   "hero": "skeleton"
   },
   {
    "id": "h_dungbeetle",
    "name": "史太郎",
-   "hero": "dungbeetle",
    "bank": "zh-onyx",
    "preset": "jock",
    "baseHz": 170,
@@ -318,12 +317,12 @@
    "tone": true,
    "toneAmt": 0.8,
    "fx": [],
-   "fxAmt": 0.8
+   "fxAmt": 0.8,
+   "hero": "dungbeetle"
   },
   {
    "id": "h_bighead",
    "name": "漂浮大脑袋",
-   "hero": "bighead",
    "bank": "zh-nova",
    "preset": "smug",
    "baseHz": 355,
@@ -335,240 +334,1817 @@
    "fx": [
     "helium"
    ],
-   "fxAmt": 0.25
+   "fxAmt": 0.25,
+   "hero": "bighead"
+  },
+  {
+   "id": "h_thunderdragon",
+   "name": "电光独龙",
+   "bank": "zh-onyx",
+   "preset": "cranky",
+   "baseHz": 195,
+   "speed": 11,
+   "textRate": 13,
+   "volume": 0.88,
+   "tone": true,
+   "toneAmt": 0.8,
+   "fx": [
+    "robot"
+   ],
+   "fxAmt": 0.35,
+   "hero": "thunderdragon"
   }
  ],
  "lines": {
   "h_panyue": [
-   { "id": "h_panyue_0", "slot": "select", "text": "亮金双钳，一锹定乾坤！" },
-   { "id": "h_panyue_1", "slot": "start", "text": "顶在最前，都跟紧我" },
-   { "id": "h_panyue_2", "slot": "move", "text": "厚甲不怕砸，走起" },
-   { "id": "h_panyue_3", "slot": "attack", "text": "吃我一锹！" },
-   { "id": "h_panyue_4", "slot": "skill", "text": "震碎整片战线！" },
-   { "id": "h_panyue_5", "slot": "kill", "text": "一锹埋了！" },
-   { "id": "h_panyue_6", "slot": "hurt", "text": "挠痒痒呢？" },
-   { "id": "h_panyue_7", "slot": "death", "text": "壳裂了，顶不住了" },
-   { "id": "h_panyue_8", "slot": "win", "text": "大获全胜，收锹！" }
+   {
+    "id": "h_panyue_0",
+    "text": "大金钳子来啦，专门夹屁股！",
+    "slot": "select"
+   },
+   {
+    "id": "h_panyue_1",
+    "text": "干活了干活了，挖坑埋人去！",
+    "slot": "start"
+   },
+   {
+    "id": "h_panyue_2",
+    "text": "咣当咣当走",
+    "slot": "move"
+   },
+   {
+    "id": "h_panyue_3",
+    "text": "夹你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_panyue_4",
+    "text": "大钳子拍你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_panyue_5",
+    "text": "壳硬着呢！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_panyue_6",
+    "text": "一锹给你埋咯！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_panyue_7",
+    "text": "夹成两半了！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_panyue_8",
+    "text": "哎哟掉漆了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_panyue_9",
+    "text": "壳拍烂了呜呜",
+    "slot": "death"
+   },
+   {
+    "id": "h_panyue_10",
+    "text": "过来站着别动，我拿大钳子给你夹个核桃！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_panyue_11",
+    "text": "就你那点血，都不够我一铁锹土埋的！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_panyue_12",
+    "text": "别问我这身金漆咋来的，工地顺手刷的！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_panyue_13",
+    "text": "俺娘说大钳子能干活，没说还能夹人脑门啊。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_panyue_14",
+    "text": "收工收工，找个地儿补金漆去！",
+    "slot": "win"
+   }
   ],
   "h_chijin": [
-   { "id": "h_chijin_0", "slot": "select", "text": "俺叫牛伟，名字文气斧头不文气" },
-   { "id": "h_chijin_1", "slot": "start", "text": "从东头砍到西头！" },
-   { "id": "h_chijin_2", "slot": "move", "text": "哪儿打架呢，等等俺" },
-   { "id": "h_chijin_3", "slot": "attack", "text": "抡死你！" },
-   { "id": "h_chijin_4", "slot": "skill", "text": "大斧头转起来！" },
-   { "id": "h_chijin_5", "slot": "kill", "text": "砍翻一个！" },
-   { "id": "h_chijin_6", "slot": "hurt", "text": "哎哟，挺疼啊" },
-   { "id": "h_chijin_7", "slot": "death", "text": "俺的斧头飞哪儿去了" },
-   { "id": "h_chijin_8", "slot": "win", "text": "嘿嘿，真牛！" }
+   {
+    "id": "h_chijin_0",
+    "text": "我叫牛伟，俺也不知道伟字咋写。",
+    "slot": "select"
+   },
+   {
+    "id": "h_chijin_1",
+    "text": "别跟我讲道理，我就认这把大斧子！",
+    "slot": "start"
+   },
+   {
+    "id": "h_chijin_2",
+    "text": "往前拱就完了",
+    "slot": "move"
+   },
+   {
+    "id": "h_chijin_3",
+    "text": "砍！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_chijin_4",
+    "text": "吃俺大斧！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_chijin_5",
+    "text": "愣顶过去！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_chijin_6",
+    "text": "通通劈成柴！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_chijin_7",
+    "text": "真不经砍！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_chijin_8",
+    "text": "挠痒痒呢？",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_chijin_9",
+    "text": "咋还真砍趴了",
+    "slot": "death"
+   },
+   {
+    "id": "h_chijin_10",
+    "text": "你那小身板瘦得像柴火，一斧子就得劈两半！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_chijin_11",
+    "text": "别跑啊，俺这人实诚，就想拿斧背拍你两下！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_chijin_12",
+    "text": "村里老头说牛伟这名有文化，反正俺只会写个牛。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_chijin_13",
+    "text": "大伙都问我战术是啥，战术不就是抡圆了砍吗？",
+    "slot": "joke"
+   },
+   {
+    "id": "h_chijin_14",
+    "text": "赢了？那俺扛斧子回家吃草去咯！",
+    "slot": "win"
+   }
   ],
   "h_xingli": [
-   { "id": "h_xingli_0", "slot": "select", "text": "呼呼，天冬宝迷糊登场" },
-   { "id": "h_xingli_1", "slot": "start", "text": "三叠入梦，慢慢熬药哦" },
-   { "id": "h_xingli_2", "slot": "move", "text": "飘呀飘，别吵醒我" },
-   { "id": "h_xingli_3", "slot": "attack", "text": "洒点药粉" },
-   { "id": "h_xingli_4", "slot": "skill", "text": "三层叠满，好梦一场！" },
-   { "id": "h_xingli_5", "slot": "kill", "text": "乖乖睡着啦" },
-   { "id": "h_xingli_6", "slot": "hurt", "text": "呜，碰掉小雪花了" },
-   { "id": "h_xingli_7", "slot": "death", "text": "药效过了，先睡会儿" },
-   { "id": "h_xingli_8", "slot": "win", "text": "打完收工，回去睡大觉" }
+   {
+    "id": "h_xingli_0",
+    "text": "哈欠，叫我干啥，又要熬苦汤啦？",
+    "slot": "select"
+   },
+   {
+    "id": "h_xingli_1",
+    "text": "走慢点走慢点，别把我晃醒了。",
+    "slot": "start"
+   },
+   {
+    "id": "h_xingli_2",
+    "text": "好困啊挪不动",
+    "slot": "move"
+   },
+   {
+    "id": "h_xingli_3",
+    "text": "糊你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_xingli_4",
+    "text": "喝口苦水！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_xingli_5",
+    "text": "别动睡会儿",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_xingli_6",
+    "text": "全给我趴下睡！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_xingli_7",
+    "text": "睡死过去了吧",
+    "slot": "kill"
+   },
+   {
+    "id": "h_xingli_8",
+    "text": "别吵我睡觉",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_xingli_9",
+    "text": "算了躺地上睡",
+    "slot": "death"
+   },
+   {
+    "id": "h_xingli_10",
+    "text": "看你累得慌，来喝碗俺洗脚熬的天冬汤吧！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_xingli_11",
+    "text": "你打人咋跟蚊子叮似的，越打我越想打瞌睡。",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_xingli_12",
+    "text": "别问我啥药效，我也看不懂方子，反正苦就对了。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_xingli_13",
+    "text": "头顶这根草不是天线，是早上睡翘起来的呆毛！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_xingli_14",
+    "text": "总算打完了，俺得补个三天回笼觉！",
+    "slot": "win"
+   }
   ],
   "h_fengling": [
-   { "id": "h_fengling_0", "slot": "select", "text": "双击即命中，右键已就绪" },
-   { "id": "h_fengling_1", "slot": "start", "text": "正在加载战场，请勿拖动" },
-   { "id": "h_fengling_2", "slot": "move", "text": "滑过桌面，丝滑走位" },
-   { "id": "h_fengling_3", "slot": "attack", "text": "点你点你点你！" },
-   { "id": "h_fengling_4", "slot": "skill", "text": "手速拉满，疯狂连点！" },
-   { "id": "h_fengling_5", "slot": "kill", "text": "选中目标，直接删除！" },
-   { "id": "h_fengling_6", "slot": "hurt", "text": "警告，指针未响应！" },
-   { "id": "h_fengling_7", "slot": "death", "text": "系统蓝屏了，重启中" },
-   { "id": "h_fengling_8", "slot": "win", "text": "任务完成，一键关机" }
+   {
+    "id": "h_fengling_0",
+    "text": "鼠标箭头来了，点谁谁完蛋！",
+    "slot": "select"
+   },
+   {
+    "id": "h_fengling_1",
+    "text": "鞋带系好了，看我疯狂乱点！",
+    "slot": "start"
+   },
+   {
+    "id": "h_fengling_2",
+    "text": "哧溜滑过去",
+    "slot": "move"
+   },
+   {
+    "id": "h_fengling_3",
+    "text": "戳！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_fengling_4",
+    "text": "连点戳死你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_fengling_5",
+    "text": "拖走溜咯！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_fengling_6",
+    "text": "给我卡死吧你！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_fengling_7",
+    "text": "点没影了！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_fengling_8",
+    "text": "哎呀卡了一下",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_fengling_9",
+    "text": "死机了拔电源",
+    "slot": "death"
+   },
+   {
+    "id": "h_fengling_10",
+    "text": "你这脑子跟网吧老爷机一样，点两下就卡死了！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_fengling_11",
+    "text": "站着别动，我把你拖进回收站里清个干净！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_fengling_12",
+    "text": "老板说我天天乱转圈不干活，我这是在加载好不好！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_fengling_13",
+    "text": "别问鼠标箭头为啥穿帆布鞋，光脚踩桌面冰得慌！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_fengling_14",
+    "text": "搞定下机，今天网费没白花！",
+    "slot": "win"
+   }
   ],
   "h_yeque": [
-   { "id": "h_yeque_0", "slot": "select", "text": "喵，纸箱里的刀已出鞘" },
-   { "id": "h_yeque_1", "slot": "start", "text": "蹲进纸箱，残血全别跑" },
-   { "id": "h_yeque_2", "slot": "move", "text": "猫步无声，爪子很痒" },
-   { "id": "h_yeque_3", "slot": "attack", "text": "一爪封喉！" },
-   { "id": "h_yeque_4", "slot": "skill", "text": "纸箱突袭，刷新再切！" },
-   { "id": "h_yeque_5", "slot": "kill", "text": "收割完毕，下一个" },
-   { "id": "h_yeque_6", "slot": "hurt", "text": "敢薅本喵胡子？" },
-   { "id": "h_yeque_7", "slot": "death", "text": "纸箱塌了，这局不算" },
-   { "id": "h_yeque_8", "slot": "win", "text": "本喵出手，寸草不生" }
+   {
+    "id": "h_yeque_0",
+    "text": "纸箱猫老大来啦，交出小鱼干！",
+    "slot": "select"
+   },
+   {
+    "id": "h_yeque_1",
+    "text": "谁敢踢我纸箱子，我挠烂他脸！",
+    "slot": "start"
+   },
+   {
+    "id": "h_yeque_2",
+    "text": "猫着腰溜达",
+    "slot": "move"
+   },
+   {
+    "id": "h_yeque_3",
+    "text": "挠死你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_yeque_4",
+    "text": "飞刀扎你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_yeque_5",
+    "text": "钻纸箱咯！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_yeque_6",
+    "text": "纸箱掏刀捅你！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_yeque_7",
+    "text": "菜得像耗子！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_yeque_8",
+    "text": "嘶！敢打猫！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_yeque_9",
+    "text": "纸箱被踩扁了",
+    "slot": "death"
+   },
+   {
+    "id": "h_yeque_10",
+    "text": "你走位笨得跟大肥耗子似的，我闭着眼都能挠死！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_yeque_11",
+    "text": "别瞅我红领巾了，这是我从小学生那儿顺来的！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_yeque_12",
+    "text": "我这黑框眼镜没镜片，纯戴着装有文化骗鱼干的。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_yeque_13",
+    "text": "刚才钻纸箱里太舒服，差点直接睡过去忘了砍人！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_yeque_14",
+    "text": "哼，这条街以后都归俺猫老大管！",
+    "slot": "win"
+   }
   ],
   "h_mushroom": [
-   { "id": "h_mushroom_0", "slot": "select", "text": "唔，山里刚长出来的杯杯菇" },
-   { "id": "h_mushroom_1", "slot": "start", "text": "伞盖撑好，孢子飘起来" },
-   { "id": "h_mushroom_2", "slot": "move", "text": "菌柄软软的，慢慢挪" },
-   { "id": "h_mushroom_3", "slot": "attack", "text": "扑你一脸粉" },
-   { "id": "h_mushroom_4", "slot": "skill", "text": "尝尝呛人的蘑菇雾！" },
-   { "id": "h_mushroom_5", "slot": "kill", "text": "晕菇了吧" },
-   { "id": "h_mushroom_6", "slot": "hurt", "text": "别捏我伞盖呀" },
-   { "id": "h_mushroom_7", "slot": "death", "text": "被炖成蘑菇汤了" },
-   { "id": "h_mushroom_8", "slot": "win", "text": "菌盖如山，继续发呆" }
+   {
+    "id": "h_mushroom_0",
+    "text": "俺是个山里蘑菇，别拿俺炖鸡汤啊。",
+    "slot": "select"
+   },
+   {
+    "id": "h_mushroom_1",
+    "text": "也不知道来打啥，反正俺站最前头。",
+    "slot": "start"
+   },
+   {
+    "id": "h_mushroom_2",
+    "text": "一墩一墩走",
+    "slot": "move"
+   },
+   {
+    "id": "h_mushroom_3",
+    "text": "顶你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_mushroom_4",
+    "text": "骨碌碌撞你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_mushroom_5",
+    "text": "呸你一脸灰！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_mushroom_6",
+    "text": "大盖子砸死你！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_mushroom_7",
+    "text": "呛晕过去咯",
+    "slot": "kill"
+   },
+   {
+    "id": "h_mushroom_8",
+    "text": "哎哟别揪盖子",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_mushroom_9",
+    "text": "晒成干蘑菇了",
+    "slot": "death"
+   },
+   {
+    "id": "h_mushroom_10",
+    "text": "你再打我，我就往你嘴里喷毒灰让你看见小人跳舞！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_mushroom_11",
+    "text": "打半天我一点不疼，你是不是没吃早饭啊？",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_mushroom_12",
+    "text": "山里老乡总想摘我回家下火锅，幸好我腿粗跑得快！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_mushroom_13",
+    "text": "下雨天我最值钱，大伙全挤俺脑袋底下来躲雨。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_mushroom_14",
+    "text": "赢咯！回山沟晒太阳发霉去咯！",
+    "slot": "win"
+   }
   ],
   "h_niumo": [
-   { "id": "h_niumo_0", "slot": "select", "text": "烈焰牛魔，整条街都得烧起来" },
-   { "id": "h_niumo_1", "slot": "start", "text": "地火已燃，谁敢挡路" },
-   { "id": "h_niumo_2", "slot": "move", "text": "血越厚，火越旺！" },
-   { "id": "h_niumo_3", "slot": "attack", "text": "烈焰重斩！" },
-   { "id": "h_niumo_4", "slot": "skill", "text": "统统烧成灰吧！" },
-   { "id": "h_niumo_5", "slot": "kill", "text": "不过是把柴火" },
-   { "id": "h_niumo_6", "slot": "hurt", "text": "这点伤，正好助燃" },
-   { "id": "h_niumo_7", "slot": "death", "text": "地火暂时熄了" },
-   { "id": "h_niumo_8", "slot": "win", "text": "整片高原尽归烈焰" }
+   {
+    "id": "h_niumo_0",
+    "text": "老牛火气大得很，别惹俺！",
+    "slot": "select"
+   },
+   {
+    "id": "h_niumo_1",
+    "text": "今天全给俺点着了烧烤！",
+    "slot": "start"
+   },
+   {
+    "id": "h_niumo_2",
+    "text": "喘粗气走着",
+    "slot": "move"
+   },
+   {
+    "id": "h_niumo_3",
+    "text": "烧死你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_niumo_4",
+    "text": "大火烤你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_niumo_5",
+    "text": "撞飞你丫的！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_niumo_6",
+    "text": "老牛烧焦全场！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_niumo_7",
+    "text": "烤焦冒烟咯！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_niumo_8",
+    "text": "气死老牛了！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_niumo_9",
+    "text": "火灭了凉透了",
+    "slot": "death"
+   },
+   {
+    "id": "h_niumo_10",
+    "text": "你小子皮挺嫩啊，撒点孜然正好给俺下酒！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_niumo_11",
+    "text": "谁说我傻大黑粗，有种站着挨老牛一顿火烧！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_niumo_12",
+    "text": "别靠近我，我一放屁都能把整条街点着咯！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_niumo_13",
+    "text": "隔壁牛伟天天装文气，其实我俩加一块认不到十个字。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_niumo_14",
+    "text": "哈哈痛快，全烤成炭了！",
+    "slot": "win"
+   }
   ],
   "h_xuesong": [
-   { "id": "h_xuesong_0", "slot": "select", "text": "同学们安静，雪松老师上课了" },
-   { "id": "h_xuesong_1", "slot": "start", "text": "黑板擦干净，准备点名" },
-   { "id": "h_xuesong_2", "slot": "move", "text": "巡堂检查，谁在开小差" },
-   { "id": "h_xuesong_3", "slot": "attack", "text": "敲黑板！" },
-   { "id": "h_xuesong_4", "slot": "skill", "text": "全班起立，站好队形！" },
-   { "id": "h_xuesong_5", "slot": "kill", "text": "记大过一次！" },
-   { "id": "h_xuesong_6", "slot": "hurt", "text": "反了天了，敢顶撞老师" },
-   { "id": "h_xuesong_7", "slot": "death", "text": "拖堂太久，嗓子哑了" },
-   { "id": "h_xuesong_8", "slot": "win", "text": "这节课很满意，下课！" }
+   {
+    "id": "h_xuesong_0",
+    "text": "上课了上课了！铁锹我都扛来了！",
+    "slot": "select"
+   },
+   {
+    "id": "h_xuesong_1",
+    "text": "谁不听话，老师一铁锹拍醒你！",
+    "slot": "start"
+   },
+   {
+    "id": "h_xuesong_2",
+    "text": "背手溜达巡堂",
+    "slot": "move"
+   },
+   {
+    "id": "h_xuesong_3",
+    "text": "拍你手板！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_xuesong_4",
+    "text": "糊你一脸沙！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_xuesong_5",
+    "text": "撑杆上房揭瓦",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_xuesong_6",
+    "text": "铲起来颠个勺！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_xuesong_7",
+    "text": "零蛋滚出去！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_xuesong_8",
+    "text": "反了天了你！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_xuesong_9",
+    "text": "不教了辞职！",
+    "slot": "death"
+   },
+   {
+    "id": "h_xuesong_10",
+    "text": "你这脑瓜子咋长的，挖个土坑都能把你困半天！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_xuesong_11",
+    "text": "别跑啊同学，老师拿大铁锹给你补个体育课！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_xuesong_12",
+    "text": "其实我也就会挖土和打人，课本上的字我也不全认得。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_xuesong_13",
+    "text": "校长问我为啥上课扛铁锹，我说这叫立体几何教具！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_xuesong_14",
+    "text": "放学放学！老师先溜去喝酒了！",
+    "slot": "win"
+   }
   ],
   "h_stone": [
-   { "id": "h_stone_0", "slot": "select", "text": "黄安全帽戴稳，小肥石来啦" },
-   { "id": "h_stone_1", "slot": "start", "text": "腿短不怕，翻个跟头就到" },
-   { "id": "h_stone_2", "slot": "move", "text": "咕噜咕噜，赖上你咯" },
-   { "id": "h_stone_3", "slot": "attack", "text": "拿脑袋磕你" },
-   { "id": "h_stone_4", "slot": "skill", "text": "安全帽护体，砸扁你！" },
-   { "id": "h_stone_5", "slot": "kill", "text": "压成肉饼咯" },
-   { "id": "h_stone_6", "slot": "hurt", "text": "咚咚响，根本不疼" },
-   { "id": "h_stone_7", "slot": "death", "text": "碎成一地小石子了" },
-   { "id": "h_stone_8", "slot": "win", "text": "越练越肉，稳如泰山" }
+   {
+    "id": "h_stone_0",
+    "text": "胖石头滚来咯，俺戴了安全帽！",
+    "slot": "select"
+   },
+   {
+    "id": "h_stone_1",
+    "text": "别推俺，俺腿短慢慢滚过去。",
+    "slot": "start"
+   },
+   {
+    "id": "h_stone_2",
+    "text": "咕噜咕噜滚",
+    "slot": "move"
+   },
+   {
+    "id": "h_stone_3",
+    "text": "夯你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_stone_4",
+    "text": "原地练死劲！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_stone_5",
+    "text": "抓过来锤烂！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_stone_6",
+    "text": "大屁股坐扁你！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_stone_7",
+    "text": "压成肉饼咯！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_stone_8",
+    "text": "砸帽上了不疼",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_stone_9",
+    "text": "碎成一地渣了",
+    "slot": "death"
+   },
+   {
+    "id": "h_stone_10",
+    "text": "你打我手不麻吗？俺这身膘全是花岗岩练出来的！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_stone_11",
+    "text": "别跑啊，站着让俺一屁股坐成葱油饼多省事！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_stone_12",
+    "text": "这顶黄安全帽是俺太爷传下来的，上厕所俺都不摘！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_stone_13",
+    "text": "大夫说我太胖让多跑步，我腿这么短只能滚着走啊。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_stone_14",
+    "text": "躺地上滚两圈就赢了，真得劲！",
+    "slot": "win"
+   }
   ],
   "h_scallion": [
-   { "id": "h_scallion_0", "slot": "select", "text": "看什么看，葱仔仔最扎眼！" },
-   { "id": "h_scallion_1", "slot": "start", "text": "炸毛绿葱叶，全速乱窜！" },
-   { "id": "h_scallion_2", "slot": "move", "text": "滑溜溜的，抓不着我" },
-   { "id": "h_scallion_3", "slot": "attack", "text": "拍你一葱叶！" },
-   { "id": "h_scallion_4", "slot": "skill", "text": "吃我一记辣眼睛！" },
-   { "id": "h_scallion_5", "slot": "kill", "text": "熏哭了吧，哈哈哈！" },
-   { "id": "h_scallion_6", "slot": "hurt", "text": "别揪我葱头啊！" },
-   { "id": "h_scallion_7", "slot": "death", "text": "被切葱花了，呜呜" },
-   { "id": "h_scallion_8", "slot": "win", "text": "谁敢再说我太扎眼！" }
+   {
+    "id": "h_scallion_0",
+    "text": "瞅啥瞅！没见过会打人的大葱啊？",
+    "slot": "select"
+   },
+   {
+    "id": "h_scallion_1",
+    "text": "谁敢说俺像菜，俺抽烂他嘴！",
+    "slot": "start"
+   },
+   {
+    "id": "h_scallion_2",
+    "text": "哧溜哧溜窜",
+    "slot": "move"
+   },
+   {
+    "id": "h_scallion_3",
+    "text": "抽你丫的！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_scallion_4",
+    "text": "大葱拍你脸！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_scallion_5",
+    "text": "越抽越来劲！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_scallion_6",
+    "text": "吃我绿光大炮！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_scallion_7",
+    "text": "辣哭了吧你！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_scallion_8",
+    "text": "哎哟别揪叶子",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_scallion_9",
+    "text": "蔫巴了要切菜",
+    "slot": "death"
+   },
+   {
+    "id": "h_scallion_10",
+    "text": "就你这臭水平，都不配拿大葱蘸大酱吃！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_scallion_11",
+    "text": "瞪啥眼啊，再瞪我拿葱叶子给你眼珠子呛出泪来！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_scallion_12",
+    "text": "刚才路过菜市场差点被大妈抓走炒鸡蛋，吓死俺了！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_scallion_13",
+    "text": "我头发可不是染的绿，生下来就这么扎眼，咋滴！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_scallion_14",
+    "text": "赢咯！老子是菜市场最横的大葱！",
+    "slot": "win"
+   }
   ],
   "h_paperboy": [
-   { "id": "h_paperboy_0", "slot": "select", "text": "大红嘴一咧，纸札人吹唢呐来咯" },
-   { "id": "h_paperboy_1", "slot": "start", "text": "替身已就位，唢呐响起来" },
-   { "id": "h_paperboy_2", "slot": "move", "text": "轻飘飘的，风一吹就走" },
-   { "id": "h_paperboy_3", "slot": "attack", "text": "吹你一嘴唢呐！" },
-   { "id": "h_paperboy_4", "slot": "skill", "text": "替身顶包，真身开溜！" },
-   { "id": "h_paperboy_5", "slot": "kill", "text": "送你一首唢呐送行" },
-   { "id": "h_paperboy_6", "slot": "hurt", "text": "别碰我，纸条要皱了" },
-   { "id": "h_paperboy_7", "slot": "death", "text": "替身碎了，这回真碎了" },
-   { "id": "h_paperboy_8", "slot": "win", "text": "一曲吹罢，完好无损" }
+   {
+    "id": "h_paperboy_0",
+    "text": "嘀嘀哒哒，纸扎小人吹唢呐来咯！",
+    "slot": "select"
+   },
+   {
+    "id": "h_paperboy_1",
+    "text": "别下雨别刮风，不然俺得糊成团。",
+    "slot": "start"
+   },
+   {
+    "id": "h_paperboy_2",
+    "text": "轻飘飘晃过去",
+    "slot": "move"
+   },
+   {
+    "id": "h_paperboy_3",
+    "text": "割你手！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_paperboy_4",
+    "text": "大唢呐吹你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_paperboy_5",
+    "text": "贴你一身晦气",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_paperboy_6",
+    "text": "全员给我送走！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_paperboy_7",
+    "text": "吹喇叭送你走",
+    "slot": "kill"
+   },
+   {
+    "id": "h_paperboy_8",
+    "text": "嘶啦扯破洞了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_paperboy_9",
+    "text": "淋湿糊成纸团",
+    "slot": "death"
+   },
+   {
+    "id": "h_paperboy_10",
+    "text": "你印堂黑得跟锅底似的，俺唢呐都给你吹热乎了！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_paperboy_11",
+    "text": "打死的那个是俺糊的假替身，真身在塔下嗑瓜子呢！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_paperboy_12",
+    "text": "别问我脸涂这么红图啥，村口老张糊我的时候手抖了。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_paperboy_13",
+    "text": "俺这唢呐只会吹一首曲儿，红事白事都拿它顶上！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_paperboy_14",
+    "text": "嘀哒哒收摊，今儿这单生意赚大了！",
+    "slot": "win"
+   }
   ],
   "h_maggot": [
-   { "id": "h_maggot_0", "slot": "select", "text": "一节一节扭过来，专业分解者" },
-   { "id": "h_maggot_1", "slot": "start", "text": "边吃边拉，金光闪闪大粪污" },
-   { "id": "h_maggot_2", "slot": "move", "text": "扭呀扭，软乎乎真舒服" },
-   { "id": "h_maggot_3", "slot": "attack", "text": "啃你一口" },
-   { "id": "h_maggot_4", "slot": "skill", "text": "合成金色大坨，粘住你！" },
-   { "id": "h_maggot_5", "slot": "kill", "text": "分解得干干净净" },
-   { "id": "h_maggot_6", "slot": "hurt", "text": "好恶心，别戳我肚子" },
-   { "id": "h_maggot_7", "slot": "death", "text": "晒干成蛆干了" },
-   { "id": "h_maggot_8", "slot": "win", "text": "吃饱喝足，生态循环完美" }
+   {
+    "id": "h_maggot_0",
+    "text": "白胖活蛆扭来咯，脚底下留神！",
+    "slot": "select"
+   },
+   {
+    "id": "h_maggot_1",
+    "text": "今天多吃点，拉它几大坨金粑粑！",
+    "slot": "start"
+   },
+   {
+    "id": "h_maggot_2",
+    "text": "一扭一扭拱着",
+    "slot": "move"
+   },
+   {
+    "id": "h_maggot_3",
+    "text": "啃你一口！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_maggot_4",
+    "text": "拉坨大的！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_maggot_5",
+    "text": "黏糊糊糊你！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_maggot_6",
+    "text": "全员泡屎坑吧！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_maggot_7",
+    "text": "啃得嘎嘣脆！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_maggot_8",
+    "text": "吱！别踩我！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_maggot_9",
+    "text": "翻肚皮蹬腿了",
+    "slot": "death"
+   },
+   {
+    "id": "h_maggot_10",
+    "text": "你那身肉盾再硬，也架不住俺蹲屎堆边上啃两口！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_maggot_11",
+    "text": "嫌我恶心你还老挨我打，那你比我还丢人嘞！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_maggot_12",
+    "text": "俺这辈子没啥大理想，就是吃饱了拉、拉完了扭！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_maggot_13",
+    "text": "史太郎老偷我拉的粑粑滚球，也不给俺结个工钱！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_maggot_14",
+    "text": "扭扭扭赢咯，回烂木头里睡大觉！",
+    "slot": "win"
+   }
   ],
   "h_horseman": [
-   { "id": "h_horseman_0", "slot": "select", "text": "四条马腿热好身了，别站前面" },
-   { "id": "h_horseman_1", "slot": "start", "text": "甩开蹄子，见谁撞谁！" },
-   { "id": "h_horseman_2", "slot": "move", "text": "哒哒哒，跑起来才带劲！" },
-   { "id": "h_horseman_3", "slot": "attack", "text": "吃我一蹄子！" },
-   { "id": "h_horseman_4", "slot": "skill", "text": "全速冲锋，撞飞全场！" },
-   { "id": "h_horseman_5", "slot": "kill", "text": "被踩在蹄底下了吧！" },
-   { "id": "h_horseman_6", "slot": "hurt", "text": "哎呀，差点崴了后腿" },
-   { "id": "h_horseman_7", "slot": "death", "text": "四条腿打结了，爬不起来" },
-   { "id": "h_horseman_8", "slot": "win", "text": "百米冲刺第一名！" }
+   {
+    "id": "h_horseman_0",
+    "text": "四条马腿跑起来咯，刹不住车！",
+    "slot": "select"
+   },
+   {
+    "id": "h_horseman_1",
+    "text": "前面让让啊，俺一跑就停不下来！",
+    "slot": "start"
+   },
+   {
+    "id": "h_horseman_2",
+    "text": "嘚儿驾跑起来",
+    "slot": "move"
+   },
+   {
+    "id": "h_horseman_3",
+    "text": "尥蹶子踢！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_horseman_4",
+    "text": "瞎撞过去！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_horseman_5",
+    "text": "四蹄全踹！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_horseman_6",
+    "text": "刹车坏了撞死！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_horseman_7",
+    "text": "撞飞二里地！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_horseman_8",
+    "text": "嘶！踢我腿了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_horseman_9",
+    "text": "腿绊蒜栽沟了",
+    "slot": "death"
+   },
+   {
+    "id": "h_horseman_10",
+    "text": "你跑得还没俺倒着走快，趁早买双好鞋吧！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_horseman_11",
+    "text": "站着对砍俺确实是废物，可撞死你绰绰有余！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_horseman_12",
+    "text": "买裤子太费劲了，每次都得买两条拼一块才够穿！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_horseman_13",
+    "text": "别问我上半身吃肉还是吃草，饿急眼了树皮我都啃。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_horseman_14",
+    "text": "哈哈撞赢咯，找个草垛吃两口！",
+    "slot": "win"
+   }
   ],
   "h_cow": [
-   { "id": "h_cow_0", "slot": "select", "text": "大脚牛驾到，地板准备开裂" },
-   { "id": "h_cow_1", "slot": "start", "text": "让开让开，别挡我大脚板" },
-   { "id": "h_cow_2", "slot": "move", "text": "咚咚咚，每一步都是地震" },
-   { "id": "h_cow_3", "slot": "attack", "text": "踩你一脚！" },
-   { "id": "h_cow_4", "slot": "skill", "text": "一脚裂地，统统震飞！" },
-   { "id": "h_cow_5", "slot": "kill", "text": "踩成纸片了" },
-   { "id": "h_cow_6", "slot": "hurt", "text": "痒痒的，脚皮厚得很" },
-   { "id": "h_cow_7", "slot": "death", "text": "脚抽筋了，起不来" },
-   { "id": "h_cow_8", "slot": "win", "text": "这片地板归我踩平了" }
+   {
+    "id": "h_cow_0",
+    "text": "大脚牛来了，地板砖都得踩碎！",
+    "slot": "select"
+   },
+   {
+    "id": "h_cow_1",
+    "text": "光着大脚丫子冲，谁挡踩谁！",
+    "slot": "start"
+   },
+   {
+    "id": "h_cow_2",
+    "text": "咚咚咚踩地",
+    "slot": "move"
+   },
+   {
+    "id": "h_cow_3",
+    "text": "踩你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_cow_4",
+    "text": "臭脚丫子剁！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_cow_5",
+    "text": "地板跺烂！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_cow_6",
+    "text": "大脚全踩成饼！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_cow_7",
+    "text": "踩进地缝咯！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_cow_8",
+    "text": "哎哟硌脚底板",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_cow_9",
+    "text": "崴脚起不来了",
+    "slot": "death"
+   },
+   {
+    "id": "h_cow_10",
+    "text": "你个头还没我大脚趾盖大，一脚就得踩成鞋垫！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_cow_11",
+    "text": "闻见味儿没？俺这双脚三个月没洗，专熏你这种脆皮！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_cow_12",
+    "text": "城里鞋店老板见我就关门，说没有八百码的大解放鞋。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_cow_13",
+    "text": "走夜路俺从来不怕踩钉子，钉子见我脚皮都得先弯腰！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_cow_14",
+    "text": "全踩扁咯，收脚回家洗脚去！",
+    "slot": "win"
+   }
   ],
   "h_monkey": [
-   { "id": "h_monkey_0", "slot": "select", "text": "轮椅大圣到，铁棍配漂移！" },
-   { "id": "h_monkey_1", "slot": "start", "text": "别推我，老孙自己飙得更快" },
-   { "id": "h_monkey_2", "slot": "move", "text": "轮毂冒火星，闪开闪开！" },
-   { "id": "h_monkey_3", "slot": "attack", "text": "吃老孙一铁棍！" },
-   { "id": "h_monkey_4", "slot": "skill", "text": "氮气加速，轮椅神龙摆尾！" },
-   { "id": "h_monkey_5", "slot": "kill", "text": "敢挡大圣的车道？" },
-   { "id": "h_monkey_6", "slot": "hurt", "text": "谁扎我轮胎了！" },
-   { "id": "h_monkey_7", "slot": "death", "text": "翻车了，扶我一把" },
-   { "id": "h_monkey_8", "slot": "win", "text": "轮椅漂移，齐天大胜！" }
+   {
+    "id": "h_monkey_0",
+    "text": "轮椅大圣飙车来咯，闪开点！",
+    "slot": "select"
+   },
+   {
+    "id": "h_monkey_1",
+    "text": "手刹一松，拿铁棍敲烂对面脑壳！",
+    "slot": "start"
+   },
+   {
+    "id": "h_monkey_2",
+    "text": "嘎吱嘎吱推轮",
+    "slot": "move"
+   },
+   {
+    "id": "h_monkey_3",
+    "text": "敲你脑门！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_monkey_4",
+    "text": "吃俺大铁棍！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_monkey_5",
+    "text": "轮椅飙起来！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_monkey_6",
+    "text": "轮椅撞翻天咯！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_monkey_7",
+    "text": "敲出大包了吧",
+    "slot": "kill"
+   },
+   {
+    "id": "h_monkey_8",
+    "text": "别碰俺轮子！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_monkey_9",
+    "text": "爆胎翻进沟了",
+    "slot": "death"
+   },
+   {
+    "id": "h_monkey_10",
+    "text": "老子坐着轮椅都能打得你满地找牙，你干脆别玩了！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_monkey_11",
+    "text": "咋的，连个推轮椅的老猴都追不上，你腿是租的吧？",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_monkey_12",
+    "text": "其实俺腿早就好了，就是坐轮椅不用走路还能碰瓷！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_monkey_13",
+    "text": "别问这根铁棍是不是金箍棒，五金店二十块钱买的！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_monkey_14",
+    "text": "哈哈赢咯，回医院门口继续飙轮椅！",
+    "slot": "win"
+   }
   ],
   "h_slime": [
-   { "id": "h_slime_0", "slot": "select", "text": "咕噜咕噜，打不死的黄果冻！" },
-   { "id": "h_slime_1", "slot": "start", "text": "弹弹弹，全黏在我身上吧" },
-   { "id": "h_slime_2", "slot": "move", "text": "啵唧啵唧，一蹦三尺高" },
-   { "id": "h_slime_3", "slot": "attack", "text": "糊你一脸果冻！" },
-   { "id": "h_slime_4", "slot": "skill", "text": "超级大弹跳，全压住！" },
-   { "id": "h_slime_5", "slot": "kill", "text": "融进果冻里啦" },
-   { "id": "h_slime_6", "slot": "hurt", "text": "打不散的，弹回去咯" },
-   { "id": "h_slime_7", "slot": "death", "text": "化成一滩黄果汁了" },
-   { "id": "h_slime_8", "slot": "win", "text": "咕噜咕噜，弹性满分！" }
+   {
+    "id": "h_slime_0",
+    "text": "黄果冻蹦出来咯，软乎乎粘死人！",
+    "slot": "select"
+   },
+   {
+    "id": "h_slime_1",
+    "text": "duang一声开干，谁吃我谁拉肚子！",
+    "slot": "start"
+   },
+   {
+    "id": "h_slime_2",
+    "text": "咕叽咕叽蹦",
+    "slot": "move"
+   },
+   {
+    "id": "h_slime_3",
+    "text": "糊你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_slime_4",
+    "text": "粘裤裆上！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_slime_5",
+    "text": "吹成大黄球！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_slime_6",
+    "text": "一滩黄水淹你！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_slime_7",
+    "text": "裹进肚里咯！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_slime_8",
+    "text": "哎哟拍扁了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_slime_9",
+    "text": "化一地黄水了",
+    "slot": "death"
+   },
+   {
+    "id": "h_slime_10",
+    "text": "你打我跟拍果冻似的，越拍我越晃悠，气不气啊！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_slime_11",
+    "text": "过来抱一下嘛，保证把你浑身糊得跟鼻涕一样黏！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_slime_12",
+    "text": "别老盯着我黄不拉几的颜色看，我真不是一滩尿！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_slime_13",
+    "text": "他们说我脑子里全是水，废话，我浑身上下全是水！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_slime_14",
+    "text": "咕叽咕叽赢咯，晒干了明儿接着粘！",
+    "slot": "win"
+   }
   ],
   "h_magnet": [
-   { "id": "h_magnet_0", "slot": "select", "text": "智慧磁铁上线，电力已经拉满" },
-   { "id": "h_magnet_1", "slot": "start", "text": "牛顿看了都笑，磁场全开" },
-   { "id": "h_magnet_2", "slot": "move", "text": "正负两极，匀速巡航" },
-   { "id": "h_magnet_3", "slot": "attack", "text": "电磁脉冲！" },
-   { "id": "h_magnet_4", "slot": "skill", "text": "强磁牵引，统统吸过来！" },
-   { "id": "h_magnet_5", "slot": "kill", "text": "这就是物理的胜利" },
-   { "id": "h_magnet_6", "slot": "hurt", "text": "警告，磁力正在流失" },
-   { "id": "h_magnet_7", "slot": "death", "text": "彻底消磁，断电关机" },
-   { "id": "h_magnet_8", "slot": "win", "text": "计算完毕，电磁永动！" }
+   {
+    "id": "h_magnet_0",
+    "text": "智慧磁铁来了，俺可有文化了！",
+    "slot": "select"
+   },
+   {
+    "id": "h_magnet_1",
+    "text": "通上电就吸，不管铁的铜的全吸！",
+    "slot": "start"
+   },
+   {
+    "id": "h_magnet_2",
+    "text": "嗡嗡嗡往前飘",
+    "slot": "move"
+   },
+   {
+    "id": "h_magnet_3",
+    "text": "电你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_magnet_4",
+    "text": "吸过来打！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_magnet_5",
+    "text": "滚远点弹飞！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_magnet_6",
+    "text": "大磁铁全吸爆！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_magnet_7",
+    "text": "吸成废铁了！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_magnet_8",
+    "text": "哎哟漏电了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_magnet_9",
+    "text": "没电吸不动了",
+    "slot": "death"
+   },
+   {
+    "id": "h_magnet_10",
+    "text": "你脑壳里怕是塞满铁块了，隔二里地都能吸过来！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_magnet_11",
+    "text": "按爱因斯坦定律说，你这种菜鸡就是专门送人头的！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_magnet_12",
+    "text": "牛顿就是被苹果砸了头才发明电灯泡的，俺门儿清！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_magnet_13",
+    "text": "昨天逛废品站没控制住，屁股后面粘了三十口铁锅回来。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_magnet_14",
+    "text": "算明白了，这把纯靠俺高智商乱吸赢的！",
+    "slot": "win"
+   }
   ],
   "h_doll": [
-   { "id": "h_doll_0", "slot": "select", "text": "发条车间主任报道，零件齐全" },
-   { "id": "h_doll_1", "slot": "start", "text": "上紧发条，今天拼个痛快" },
-   { "id": "h_doll_2", "slot": "move", "text": "咔哒咔哒，检查螺丝松没松" },
-   { "id": "h_doll_3", "slot": "attack", "text": "扔你个发条零件！" },
-   { "id": "h_doll_4", "slot": "skill", "text": "拆了重拼，拧到爆表！" },
-   { "id": "h_doll_5", "slot": "kill", "text": "拆成一地散件咯" },
-   { "id": "h_doll_6", "slot": "hurt", "text": "哎呀，胳膊螺丝松了" },
-   { "id": "h_doll_7", "slot": "death", "text": "发条崩断了，得返厂大修" },
-   { "id": "h_doll_8", "slot": "win", "text": "质检合格，完美出厂！" }
+   {
+    "id": "h_doll_0",
+    "text": "拧螺丝的来了，今天别扣我工资！",
+    "slot": "select"
+   },
+   {
+    "id": "h_doll_1",
+    "text": "上紧发条开工，干完早点下班！",
+    "slot": "start"
+   },
+   {
+    "id": "h_doll_2",
+    "text": "咔哒咔哒走",
+    "slot": "move"
+   },
+   {
+    "id": "h_doll_3",
+    "text": "砸你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_doll_4",
+    "text": "拼个娃娃揍你",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_doll_5",
+    "text": "发条拧冒烟！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_doll_6",
+    "text": "大木娃全炸翻！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_doll_7",
+    "text": "给你拆散架！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_doll_8",
+    "text": "螺丝颠松了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_doll_9",
+    "text": "发条崩断躺平",
+    "slot": "death"
+   },
+   {
+    "id": "h_doll_10",
+    "text": "你这长相一看就是残次品，快回来让我给你回炉重造！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_doll_11",
+    "text": "连我流水线拼的木头娃娃都打不过，趁早进厂打螺丝吧！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_doll_12",
+    "text": "老板说多拼一个加五毛，我一急眼把大娃娃拼炸锅了。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_doll_13",
+    "text": "昨天拼完一看桌上多出三个螺丝，管它呢能动就行！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_doll_14",
+    "text": "下班打卡！谁再喊加班我拆了他！",
+    "slot": "win"
+   }
   ],
   "h_skeleton": [
-   { "id": "h_skeleton_0", "slot": "select", "text": "骨头咔咔响，拆开拼上照样干！" },
-   { "id": "h_skeleton_1", "slot": "start", "text": "胳膊大腿拧紧，冲上去！" },
-   { "id": "h_skeleton_2", "slot": "move", "text": "咯吱咯吱，小心零件掉一地" },
-   { "id": "h_skeleton_3", "slot": "attack", "text": "卸条胳膊抽你！" },
-   { "id": "h_skeleton_4", "slot": "skill", "text": "脑袋起飞，炸翻全场！" },
-   { "id": "h_skeleton_5", "slot": "kill", "text": "打得你比我还散架！" },
-   { "id": "h_skeleton_6", "slot": "hurt", "text": "哎哟，肋骨又断一根" },
-   { "id": "h_skeleton_7", "slot": "death", "text": "散成一盘骨头，等我拼回去" },
-   { "id": "h_skeleton_8", "slot": "win", "text": "一颗脑袋照样打通关！" }
+   {
+    "id": "h_skeleton_0",
+    "text": "骨头架子来了，散架照样削你！",
+    "slot": "select"
+   },
+   {
+    "id": "h_skeleton_1",
+    "text": "浑身零件刚拧紧，冲上去干架！",
+    "slot": "start"
+   },
+   {
+    "id": "h_skeleton_2",
+    "text": "咔吧咔吧走",
+    "slot": "move"
+   },
+   {
+    "id": "h_skeleton_3",
+    "text": "抽你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_skeleton_4",
+    "text": "拆胳膊抡你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_skeleton_5",
+    "text": "蹦过去拼上！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_skeleton_6",
+    "text": "甩脑袋炸死你！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_skeleton_7",
+    "text": "比我还散架！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_skeleton_8",
+    "text": "哎哟掉零件了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_skeleton_9",
+    "text": "散一地拼不回",
+    "slot": "death"
+   },
+   {
+    "id": "h_skeleton_10",
+    "text": "老子只剩一颗脑袋乱滚，都能把你点得满街乱窜！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_skeleton_11",
+    "text": "咋的，我把胳膊卸下来让你一只手，你还打不过啊？",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_skeleton_12",
+    "text": "早上起猛了找不到左腿，后来发现被狗叼床底下啃呢。",
+    "slot": "joke"
+   },
+   {
+    "id": "h_skeleton_13",
+    "text": "别问我为啥不怕饿，肚子里空荡荡的吃了也直接掉地上！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_skeleton_14",
+    "text": "齐活赢咯！等会儿把地上骨头捡捡回家！",
+    "slot": "win"
+   }
   ],
   "h_dungbeetle": [
-   { "id": "h_dungbeetle_0", "slot": "select", "text": "史太郎在此，别碰我的宝贝球！" },
-   { "id": "h_dungbeetle_1", "slot": "start", "text": "先滚小球，滚成金色巨球" },
-   { "id": "h_dungbeetle_2", "slot": "move", "text": "推呀推，越大越带劲！" },
-   { "id": "h_dungbeetle_3", "slot": "attack", "text": "拿球顶你！" },
-   { "id": "h_dungbeetle_4", "slot": "skill", "text": "金色巨球压路机，全碾平！" },
-   { "id": "h_dungbeetle_5", "slot": "kill", "text": "连人带球一起滚进去！" },
-   { "id": "h_dungbeetle_6", "slot": "hurt", "text": "喂，把我球蹭脏了！" },
-   { "id": "h_dungbeetle_7", "slot": "death", "text": "球滚跑了，我的心血啊" },
-   { "id": "h_dungbeetle_8", "slot": "win", "text": "满载而归，推球回家！" }
+   {
+    "id": "h_dungbeetle_0",
+    "text": "史太郎来了，谁也不许碰俺屎球！",
+    "slot": "select"
+   },
+   {
+    "id": "h_dungbeetle_1",
+    "text": "先去野区刨坨大的，滚成金球！",
+    "slot": "start"
+   },
+   {
+    "id": "h_dungbeetle_2",
+    "text": "倒立推球走",
+    "slot": "move"
+   },
+   {
+    "id": "h_dungbeetle_3",
+    "text": "顶你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_dungbeetle_4",
+    "text": "大屎球滚你！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_dungbeetle_5",
+    "text": "扑棱飞过去！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_dungbeetle_6",
+    "text": "大金球全卷走！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_dungbeetle_7",
+    "text": "糊进屎球咯！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_dungbeetle_8",
+    "text": "别碰俺宝贝球",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_dungbeetle_9",
+    "text": "球滚丢了呜呜",
+    "slot": "death"
+   },
+   {
+    "id": "h_dungbeetle_10",
+    "text": "站着别动，我把你揉进俺大金球里当个芝麻馅儿！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_dungbeetle_11",
+    "text": "你那点本事还没俺野区新刨的那坨粑粑结实呢！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_dungbeetle_12",
+    "text": "别人推车我推屎，推着推着就推成全村最亮的金球了！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_dungbeetle_13",
+    "text": "俺为啥天天倒立走路？因为俺得用后脚跟感受屎的温度！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_dungbeetle_14",
+    "text": "赢咯！推着俺大金球回家过年去！",
+    "slot": "win"
+   }
   ],
   "h_bighead": [
-   { "id": "h_bighead_0", "slot": "select", "text": "校门口小卖部一霸，大脑袋来了！" },
-   { "id": "h_bighead_1", "slot": "start", "text": "先嚼两包辣条，越吃越上火！" },
-   { "id": "h_bighead_2", "slot": "move", "text": "飘在半空，腿都不用长" },
-   { "id": "h_bighead_3", "slot": "attack", "text": "呸，尝尝远程口水！" },
-   { "id": "h_bighead_4", "slot": "skill", "text": "十万八千里浓痰暴击！" },
-   { "id": "h_bighead_5", "slot": "kill", "text": "恶心到你退游了吧，哈哈！" },
-   { "id": "h_bighead_6", "slot": "hurt", "text": "哎哟，呛到辣条油了" },
-   { "id": "h_bighead_7", "slot": "death", "text": "上火过头，头飘不动了" },
-   { "id": "h_bighead_8", "slot": "win", "text": "打完这把，回小卖部赊辣条" }
+   {
+    "id": "h_bighead_0",
+    "text": "校门口大头哥来咯，谁买辣条！",
+    "slot": "select"
+   },
+   {
+    "id": "h_bighead_1",
+    "text": "先赊两包辣条，一会儿吐死对面！",
+    "slot": "start"
+   },
+   {
+    "id": "h_bighead_2",
+    "text": "飘着瞎晃悠",
+    "slot": "move"
+   },
+   {
+    "id": "h_bighead_3",
+    "text": "呸！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_bighead_4",
+    "text": "糊你口浓痰！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_bighead_5",
+    "text": "嚼辣条上火！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_bighead_6",
+    "text": "千里大痰糊脸！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_bighead_7",
+    "text": "恶心死了哈哈",
+    "slot": "kill"
+   },
+   {
+    "id": "h_bighead_8",
+    "text": "咳！呛嗓子了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_bighead_9",
+    "text": "上火飘不动了",
+    "slot": "death"
+   },
+   {
+    "id": "h_bighead_10",
+    "text": "再嘚瑟我嚼三包辣条，隔着十里地一口大痰糊你脸上！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_bighead_11",
+    "text": "你放学别走，校门口小卖部那儿我天天蹲着等你！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_bighead_12",
+    "text": "老师说我作业没写，废话，我连手都没有拿啥写作业啊！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_bighead_13",
+    "text": "小卖部老板欠账本上全是我的名，反正我头大脸皮厚！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_bighead_14",
+    "text": "打完咯，回小卖部赊辣条喝汽水去！",
+    "slot": "win"
+   }
+  ],
+  "h_thunderdragon": [
+   {
+    "id": "h_thunderdragon_0",
+    "text": "钻地偷电的雷龙来了，电麻你！",
+    "slot": "select"
+   },
+   {
+    "id": "h_thunderdragon_1",
+    "text": "钻土里啃两口电缆，一会儿阴死他们！",
+    "slot": "start"
+   },
+   {
+    "id": "h_thunderdragon_2",
+    "text": "扭着长条子溜",
+    "slot": "move"
+   },
+   {
+    "id": "h_thunderdragon_3",
+    "text": "电死你！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_thunderdragon_4",
+    "text": "缩头钻地咯！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_thunderdragon_5",
+    "text": "穿墙漏电啦！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_thunderdragon_6",
+    "text": "小弟全出来咬！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_thunderdragon_7",
+    "text": "电成爆炸头咯",
+    "slot": "kill"
+   },
+   {
+    "id": "h_thunderdragon_8",
+    "text": "哎哟尾巴露了",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_thunderdragon_9",
+    "text": "跳闸断电翻肚",
+    "slot": "death"
+   },
+   {
+    "id": "h_thunderdragon_10",
+    "text": "瞅你头发太贴头皮了，钻出来免费给你电个爆炸头！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_thunderdragon_11",
+    "text": "有种钻地底下跟我单挑啊，不敢吧，那就叫小弟群殴你！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_thunderdragon_12",
+    "text": "村里昨天停电可不是俺干的，我就是顺嘴啃了根高压线！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_thunderdragon_13",
+    "text": "身子太长躲草丛老漏屁股，干脆直接缩头钻土里省事！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_thunderdragon_14",
+    "text": "赢咯！带一群小电龙偷电啃网线去！",
+    "slot": "win"
+   }
   ]
+ },
+ "triggers": {
+  "globalCd": 4.2,
+  "slots": {
+   "select": {
+    "mode": "always",
+    "prob": 1,
+    "cd": 0.3,
+    "everyN": 1,
+    "tail": "none"
+   },
+   "start": {
+    "mode": "always",
+    "prob": 1,
+    "cd": 1.5,
+    "everyN": 1,
+    "tail": "rise"
+   },
+   "move": {
+    "mode": "prob",
+    "prob": 0.12,
+    "cd": 22,
+    "everyN": 6,
+    "tail": "none"
+   },
+   "attack": {
+    "mode": "prob",
+    "prob": 0.08,
+    "cd": 14,
+    "everyN": 8,
+    "tail": "none"
+   },
+   "skill1": {
+    "mode": "prob",
+    "prob": 0.18,
+    "cd": 10,
+    "everyN": 4,
+    "tail": "none"
+   },
+   "skill2": {
+    "mode": "prob",
+    "prob": 0.22,
+    "cd": 10,
+    "everyN": 3,
+    "tail": "none"
+   },
+   "ult": {
+    "mode": "prob",
+    "prob": 0.85,
+    "cd": 6,
+    "everyN": 1,
+    "tail": "ult_surge"
+   },
+   "kill": {
+    "mode": "prob",
+    "prob": 0.72,
+    "cd": 5,
+    "everyN": 1,
+    "tail": "rise"
+   },
+   "hurt": {
+    "mode": "prob",
+    "prob": 0.22,
+    "cd": 12,
+    "everyN": 4,
+    "tail": "drop"
+   },
+   "death": {
+    "mode": "prob",
+    "prob": 0.9,
+    "cd": 3.5,
+    "everyN": 1,
+    "tail": "death_fall"
+   },
+   "taunt": {
+    "mode": "always",
+    "prob": 1,
+    "cd": 2,
+    "everyN": 1,
+    "tail": "rise"
+   },
+   "joke": {
+    "mode": "always",
+    "prob": 1,
+    "cd": 2,
+    "everyN": 1,
+    "tail": "none"
+   },
+   "win": {
+    "mode": "always",
+    "prob": 1,
+    "cd": 2,
+    "everyN": 1,
+    "tail": "ult_surge"
+   }
+  }
  }
 }

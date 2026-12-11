@@ -101,6 +101,9 @@ class VG {
   castSelf(t) {
     ((this.lastCastAt = this.v.time), this.v.command({ type: "cast", slot: t }));
   }
+  useItem(t, e = null) {
+    this.v.command({ type: "item", index: t, pos: e ? { x: e.x, y: e.y } : null });
+  }
   forget() {
     this.goalX = 1e9;
   }
@@ -522,13 +525,14 @@ function D3(n) {
 }
 
 function wn(n, t, e = !1) {
-  return n.v.skillReady(t)
-    ? e
-      ? !0
-      : n.time - n.act.lastCastAt < n.prof.comboGap
-        ? !1
-        : !n.v.attackWindup()
-    : !1;
+  if (!n.v.skillReady(t)) return !1;
+  // 看到敌方金粪球逼近时，非紧急情况(对线/清兵/普通对拼)留着位移与解控/免控技能以应对金球
+  if (!e && n.goldAlert && n.heroId !== "dungbeetle") {
+    const sk = Se[n.heroId]?.skills?.[t],
+      tags = sk && sk.tags;
+    if (tags && (tags.includes("dash") || tags.includes("defense"))) return !1;
+  }
+  return e ? !0 : n.time - n.act.lastCastAt < n.prof.comboGap ? !1 : !n.v.attackWindup();
 }
 
 function x0(n, t) {
@@ -566,8 +570,26 @@ function Bc(n, t, e) {
 
 function i6(n, t, e, s) {
   let i = 0;
-  for (const a of n.foes)
+  for (const a of n.foes) {
+    if (a.heroId === "thunderdragon" && a.tdSegs && a.tdSegs.length > 0) {
+      // 电光独龙 4 节身体均可独立吃 AOE 伤害：扫到多节时大幅提升 AOE 优先级，龙头(+40%易伤)权重更高
+      let vx = (a.pos.x - a.prevPos.x) / xo,
+        vy = (a.pos.y - a.prevPos.y) / xo;
+      (Math.hypot(vx, vy) > 12 || uh(a) > 0.05) && ((vx = 0), (vy = 0));
+      const lead = Math.min(1, s) * n.prof.aimLead;
+      for (let si = 0; si < a.tdSegs.length; si++) {
+        const sg = a.tdSegs[si];
+        if (sg.burrow >= 0.85) continue;
+        if (a.rt?.untargetable && si === 0) continue;
+        const sr = sg.r ?? sg.hitRadius ?? a.radius;
+        if (Math.hypot(sg.x + vx * lead - t.x, sg.y + vy * lead - t.y) <= e + sr * 0.55) {
+          i += si === 0 ? 1.35 : 0.9;
+        }
+      }
+      continue;
+    }
     (_s(n, a, s, 0, Bt), Math.hypot(Bt.x - t.x, Bt.y - t.y) <= e + a.radius * 0.5 && i++);
+  }
   return i;
 }
 
@@ -577,6 +599,40 @@ function Zp(n, t, e, s, i, a) {
   let r = i6(n, a, e, i);
   const l = a.x,
     c = a.y;
+  // 若目标或附近敌方是电光独龙，额外评估其外露节段质心与头腹中点，确保 AOE 一网打尽多节身躯
+  for (const f of n.foes) {
+    if (f.heroId !== "thunderdragon" || !f.tdSegs || f.tdSegs.length === 0) continue;
+    let sx = 0,
+      sy = 0,
+      cnt = 0;
+    for (let si = 0; si < f.tdSegs.length; si++) {
+      const sg = f.tdSegs[si];
+      if (sg.burrow >= 0.85 || (f.rt?.untargetable && si === 0)) continue;
+      sx += sg.x;
+      sy += sg.y;
+      cnt++;
+    }
+    if (cnt >= 2) {
+      const cx = sx / cnt,
+        cy = sy / cnt;
+      if (Math.hypot(cx - o.pos.x, cy - o.pos.y) <= s) {
+        ((lf.x = cx), (lf.y = cy));
+        const u = i6(n, lf, e, i);
+        u > r && ((r = u), (a.x = cx), (a.y = cy));
+      }
+      const s0 = f.tdSegs[0],
+        s2 = f.tdSegs[2];
+      if (s0 && s2 && s0.burrow < 0.85 && !f.rt?.untargetable && s2.burrow < 0.85) {
+        const mx = (s0.x + s2.x) * 0.5,
+          my = (s0.y + s2.y) * 0.5;
+        if (Math.hypot(mx - o.pos.x, my - o.pos.y) <= s) {
+          ((lf.x = mx), (lf.y = my));
+          const u = i6(n, lf, e, i);
+          u > r && ((r = u), (a.x = mx), (a.y = my));
+        }
+      }
+    }
+  }
   for (const f of n.foes) {
     if (f === t) continue;
     _s(n, f, i, 0, Bt);
@@ -625,6 +681,18 @@ function J2(n, t, e, s, i, a) {
     c = s / r;
   let f = 0;
   for (const d of t) {
+    if (d.heroId === "thunderdragon" && d.tdSegs && d.tdSegs.length > 0) {
+      for (let si = 0; si < d.tdSegs.length; si++) {
+        const sg = d.tdSegs[si];
+        if (sg.burrow >= 0.85 || (d.rt?.untargetable && si === 0)) continue;
+        const sr = sg.r ?? sg.hitRadius ?? d.radius,
+          h = sg.x - o.pos.x,
+          u = sg.y - o.pos.y,
+          m = h * l + u * c;
+        m < 0 || m > i + sr || (Math.abs(h * c - u * l) <= a + sr && (f += si === 0 ? 1.3 : 0.85));
+      }
+      continue;
+    }
     const h = d.pos.x - o.pos.x,
       u = d.pos.y - o.pos.y,
       m = h * l + u * c;
@@ -683,7 +751,14 @@ function nV(n, t) {
       if (r) return !1;
       if (wn(n, "ult") && s <= 4.4) {
         let l = 0;
-        for (const c of n.foes) ye(e.pos, c.pos) <= 4.2 + c.radius && l++;
+        for (const c of n.foes) {
+          if (c.heroId === "thunderdragon" && c.tdSegs && c.tdSegs.length > 0) {
+            for (let si = 0; si < c.tdSegs.length; si++) {
+              const sg = c.tdSegs[si];
+              if (sg.burrow < 0.85 && !(c.rt?.untargetable && si === 0) && Math.hypot(e.pos.x - sg.x, e.pos.y - sg.y) <= 4.2 + (sg.r ?? c.radius)) l++;
+            }
+          } else if (ye(e.pos, c.pos) <= 4.2 + c.radius) l++;
+        }
         if (l >= 2 || i < 0.7 || n.fightAdv >= 1.4 || n.hpR < 0.5) return (n.act.castSelf("ult"), !0);
       }
       if (wn(n, "s1") && s <= 5.4) return (_s(n, t, 0.1, 0, Bt), $s(n, "s1", Bt), !0);
@@ -755,7 +830,7 @@ function nV(n, t) {
         )
           return (Bc(n, "ult", Bt), !0);
       }
-      if (wn(n, "s1") && s <= 12 && s > 2) {
+      if (!e5(e, "mushroom_s1_roll") && wn(n, "s1") && s <= 12 && s > 2) {
         _s(n, t, 0, Ii(n, "s1", "dashSpeed"), Bt);
         const a = Bt.x - e.pos.x,
           o = Bt.y - e.pos.y,
@@ -917,7 +992,7 @@ function nV(n, t) {
       }
       if (wn(n, "ult") && (hasPassive || s > 3.8 || n.foesNear >= 2) && s <= 11.5) return (n.act.castSelf("ult"), !0);
       if (wn(n, "s2") && (s <= 5.2 || D3(e) || uh(e) > 0.15) && s <= 6.2) return (n.act.castSelf("s2"), !0);
-      if (wn(n, "s1") && !hasPassive && s <= 6.2) return ($s(n, "s1", t.pos), !0);
+      if (wn(n, "s1") && (!hasPassive || (e.skills?.ult?.level || 0) > 0) && s <= 6.2) return ($s(n, "s1", t.pos), !0);
       return !1;
     }
     case "cow": {
@@ -1171,7 +1246,7 @@ function nV(n, t) {
         if (wn(n, "ult") && s >= 2.6 && s <= 14.0 && (tier >= 3 || n.foesNear >= 2 || (tier >= 2 && n.adv >= 0.9))) {
           return (n.act.castSelf("ult"), !0);
         }
-        if (wn(n, "s1") && s <= 15.0 && s >= 2.0 && dbAiFacingToward(e, t.pos, 0.8)) {
+        if (wn(n, "s1") && s <= 15.0 && s >= 2.0 && (dbAiFacingToward(e, t.pos, 0.8) || e.mana < 65)) {
           return (n.act.castSelf("s1"), !0);
         }
         return !1;
@@ -1189,7 +1264,7 @@ function nV(n, t) {
           return (Bc(n, "s2", t.pos), !0);
         }
       }
-      if (wn(n, "s1") && s >= 5.0 && n.hpR > 0.55) {
+      if (wn(n, "s1") && s >= 5.0 && n.hpR > 0.55 && e.mana / Math.max(1, e.stats.maxMana) >= 0.35) {
         return (n.act.castSelf("s1"), !0);
       }
       return !1;
@@ -1465,7 +1540,7 @@ function sV(n, t) {
     case "fengling":
       return s <= 13.6 && a("s1") ? (_s(n, t, 0.12, Ii(n, "s1", "speed"), Bt), $s(n, "s1", Bt), !0) : !1;
     case "mushroom":
-      if (s <= 9.6 && a("s1")) {
+      if (!e5(e, "mushroom_s1_roll") && s <= 9.6 && a("s1")) {
         _s(n, t, 0, Ii(n, "s1", "dashSpeed"), Bt);
         const o = Math.hypot(Bt.x - e.pos.x, Bt.y - e.pos.y) || 1;
         if (Cl(n, (Bt.x - e.pos.x) / o, (Bt.y - e.pos.y) / o, Math.min(7, o))) return ($s(n, "s1", Bt), !0);
@@ -1735,10 +1810,10 @@ function Uk(n, t) {
       if (e5(e, "dungbeetle_dig") || e5(e, "dungbeetle_ult")) return !1;
       const pushing = e5(e, "dungbeetle_pushing"),
         tier = dbAiTier(e);
-      if (!pushing && wn(n, "s1") && x0(n, "s1") >= se.pokeMana && s >= 5.5 && n.hpR > 0.6) {
+      if (!pushing && wn(n, "s1") && x0(n, "s1") >= Math.max(se.pokeMana, 0.42) && s >= 5.5 && n.hpR > 0.6) {
         return (n.act.castSelf("s1"), !0);
       }
-      if (pushing && tier >= 2 && wn(n, "s1") && s <= 13.5 && x0(n, "s1") >= se.pokeMana && dbAiFacingToward(e, t.pos, 0.85)) {
+      if (pushing && (tier >= 2 || e.mana < 70) && wn(n, "s1") && s <= 13.5 && x0(n, "s1") >= se.pokeMana && dbAiFacingToward(e, t.pos, 0.85)) {
         return (n.act.castSelf("s1"), !0);
       }
       return !1;
@@ -1763,9 +1838,15 @@ function oy(n, t, e) {
       return l >= a + (e ? 0 : 1) ? (n.act.castSelf("s2"), !0) : !1;
     }
     case "chijin":
-      return o("s1") && Dd(t, 4, Bt) >= a && ye(s.pos, Bt) <= 4.5
-        ? (n.act.castDir("s1", Bt.x - s.pos.x, Bt.y - s.pos.y), !0)
-        : !1;
+      if (o("s1") && Dd(t, 4, Bt) >= a && ye(s.pos, Bt) <= 4.5)
+        return (n.act.castDir("s1", Bt.x - s.pos.x, Bt.y - s.pos.y), !0);
+      if (e && n.foesNear === 0 && o("s2") && ye(s.pos, r.pos) <= 5.2 && ye(s.pos, r.pos) >= 1.4) {
+        const l = r.pos.x - s.pos.x,
+          c = r.pos.y - s.pos.y,
+          f = Math.hypot(l, c) || 1;
+        if (Cl(n, l / f, c / f, Math.min(5.0, f))) return (n.act.castDir("s2", l, c), !0);
+      }
+      return !1;
     case "xingli": {
       if (o("s1")) {
         Dd(t, 4, Bt);
@@ -1778,11 +1859,13 @@ function oy(n, t, e) {
         : !1;
     }
     case "fengling": {
-      if (!o("s1")) return !1;
-      Dd(t, 4, Bt);
-      const l = Bt.x - s.pos.x,
-        c = Bt.y - s.pos.y;
-      return Math.hypot(l, c) <= 12 && J2(n, t, l, c, 14, 0.65) >= a ? (n.act.castDir("s1", l, c), !0) : !1;
+      if (o("s1")) {
+        Dd(t, 4, Bt);
+        const l = Bt.x - s.pos.x,
+          c = Bt.y - s.pos.y;
+        if (Math.hypot(l, c) <= 12 && J2(n, t, l, c, 14, 0.65) >= a) return (n.act.castDir("s1", l, c), !0);
+      }
+      return !1;
     }
     case "mushroom": {
       if (!o("s2")) return !1;
@@ -1911,10 +1994,10 @@ function oy(n, t, e) {
       if (e5(s, "dungbeetle_dig") || e5(s, "dungbeetle_ult")) return !1;
       const pushing = e5(s, "dungbeetle_pushing"),
         tier = dbAiTier(s);
-      if (!pushing && o("s1") && (e || n.foesNear === 0)) {
+      if (!pushing && o("s1") && s.mana / Math.max(1, s.stats.maxMana) >= 0.4 && (e || n.foesNear === 0)) {
         return (n.act.castSelf("s1"), !0);
       }
-      if (pushing && tier <= 2 && o("s1") && Dd(t, 2.8, Bt) >= a && ye(s.pos, Bt) <= 10 && dbAiFacingToward(s, Bt, 0.8)) {
+      if (pushing && (tier <= 2 || s.mana < 65) && o("s1") && Dd(t, 2.8, Bt) >= a && ye(s.pos, Bt) <= 10 && dbAiFacingToward(s, Bt, 0.8)) {
         return (n.act.castSelf("s1"), !0);
       }
       if (!pushing && o("s2") && ye(s.pos, r.pos) <= 6.2 && t.length >= a) {
@@ -1945,7 +2028,7 @@ function a6(n, t, e) {
   const s = n.nearFoe,
     i = s !== null && n.nearFoeD < 7;
   const _ai = HERO_AI_HOOKS.get(n.heroId);
-  if (_ai?.flee) return !!_ai.flee(n, t, e, { nearFoe: s, threatened: i });
+  if (_ai?.flee) return !!_ai.flee(n, t, e, { me: n.me, nearFoe: s, threatened: i });
   switch (n.heroId) {
     case "panyue":
       if (i && wn(n, "s2", !0) && n.nearFoeD < 4.5) return (n.act.castSelf("s2"), !0);
@@ -2198,14 +2281,72 @@ function aV(n, t, e) {
   return (Ao.kill && n.prof.lastHitSkip > 0 && i.rng.chance(n.prof.lastHitSkip) && (Ao.kill = null), Ao);
 }
 
+function tdSegDist(fromPos, target) {
+  const headDist = ye(fromPos, target.pos);
+  if (target && target.heroId === "thunderdragon" && target.tdSegs && target.tdSegs.length > 0) {
+    const s0 = target.tdSegs[0],
+      headExposed = !!(s0 && s0.burrow < 0.85 && !target.rt?.untargetable);
+    let bestDist = 1 / 0,
+      bestR = target.radius,
+      bestX = target.pos.x,
+      bestY = target.pos.y,
+      bestIdx = -1;
+    for (let i = 0; i < target.tdSegs.length; i++) {
+      const sg = target.tdSegs[i];
+      if (sg.burrow >= 0.85) continue;
+      if (target.rt?.untargetable && i === 0) continue;
+      const r = sg.r ?? sg.hitRadius ?? target.radius,
+        d = Math.hypot(sg.x - fromPos.x, sg.y - fromPos.y);
+      if (d - r < bestDist - bestR) {
+        bestDist = d;
+        bestR = r;
+        bestX = sg.x;
+        bestY = sg.y;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      return {
+        dist: bestDist,
+        r: bestR,
+        x: bestX,
+        y: bestY,
+        idx: bestIdx,
+        headDist,
+        headExposed,
+        headX: s0.x,
+        headY: s0.y,
+        headR: s0.r ?? s0.hitRadius ?? target.radius,
+      };
+    }
+    return { dist: headDist, r: target.radius, x: target.pos.x, y: target.pos.y, idx: -1, headDist, headExposed: !1 };
+  }
+  return { dist: headDist, r: target.radius, x: target.pos.x, y: target.pos.y, idx: -1, headDist, headExposed: !1 };
+}
+
 function oV(n, t, e) {
-  const _ai = HERO_AI_HOOKS.get(n.heroId),
+  const s = n.me,
+    i = n.v,
+    l = s.stats.attackRange,
+    _ai = HERO_AI_HOOKS.get(n.heroId),
     pbAggressive =
       n.heroId === "paperboy" && n.nearFoe !== null && n.nearFoeD <= 8.4 && (n.adv >= 0.52 || e5(n.me, "paperboy_effigy_ready")),
     nmBully =
       n.heroId === "niumo" && n.nearFoe !== null && n.nearFoeD <= 6.8 && n.adv >= 0.72 && !e5(n.me, "niumo_march"),
-    aiBully = !!(_ai?.bully && _ai.bully(n)),
-    bully = pbAggressive || nmBully || aiBully;
+    aiBully = !!(_ai?.bully && _ai.bully(n));
+  // 电光独龙尾巴/躯干直接露在敌方攻击范围内而龙头在安全距离外：允许原地白嫖消耗，不必追击
+  let freeTdTail = null,
+    freeTdInfo = null;
+  for (const f of n.foes) {
+    if (f.heroId !== "thunderdragon" || !f.tdSegs) continue;
+    const inf = tdSegDist(s.pos, f);
+    if (inf.idx > 0 && inf.dist - inf.r <= l + 1.35 && inf.headDist > f.stats.attackRange + 1.05) {
+      freeTdTail = f;
+      freeTdInfo = inf;
+      break;
+    }
+  }
+  const bully = pbAggressive || nmBully || aiBully || (freeTdTail !== null && n.hpR >= 0.28);
   if (
     n.foes.length === 0 ||
     (!bully && n.adv < se.advPoke) ||
@@ -2213,30 +2354,34 @@ function oV(n, t, e) {
     (!bully && !n.inMood(_V, e ? Math.min(1, n.prof.harass + se.groupHarass) : n.prof.harass))
   )
     return !1;
-  const s = n.me,
-    i = n.v,
-    maxPokeR = _ai?.pokeRange ? (typeof _ai.pokeRange === "function" ? _ai.pokeRange(n) : _ai.pokeRange) : 13.5;
-  let a = null,
+  const maxPokeR = _ai?.pokeRange ? (typeof _ai.pokeRange === "function" ? _ai.pokeRange(n) : _ai.pokeRange) : 13.5;
+  let a = freeTdTail,
+    aInfo = freeTdInfo,
     o = 1 / 0;
-  for (const f of n.foes) {
-    const d = ye(s.pos, f.pos);
-    if (d > maxPokeR) continue;
-    const h = f.hp / f.stats.maxHp + d * 0.03;
-    h < o && ((o = h), (a = f));
+  if (!a) {
+    for (const f of n.foes) {
+      const inf = tdSegDist(s.pos, f),
+        d = inf.dist;
+      if (d > maxPokeR) continue;
+      const h = f.hp / f.stats.maxHp + d * 0.03;
+      h < o && ((o = h), (a = f), (aInfo = inf));
+    }
   }
   if (!a || (!i.busy() && Uk(n, a) && (n.label = "poke"), t)) return !1;
   // 娃娃组装员是无位移脆皮法师：对线期绝不顶着敌方兵线走上去普攻换血，靠木娃娃消耗即可
-  if (n.heroId === "doll" && (n.aggroMinions >= 2 || n.foeMinionsWithin(6.2) >= 2 || ye(s.pos, a.pos) < 5.6 || (n.time < 240 && n.foeMinions.length >= 3))) {
+  if (n.heroId === "doll" && !freeTdTail && (n.aggroMinions >= 2 || n.foeMinionsWithin(6.2) >= 2 || ye(s.pos, a.pos) < 5.6 || (n.time < 240 && n.foeMinions.length >= 3))) {
     return !1;
   }
-  const r = ye(s.pos, a.pos) - a.radius,
-    l = s.stats.attackRange,
+  const segInf = aInfo || tdSegDist(s.pos, a),
+    r = segInf.dist - segInf.r,
     c = 3 + Math.floor(s.level / 3);
-  return n.aggroMinions > c || !n.safeToHit(a)
-    ? !1
-    : (n.ranged ? r <= l + 0.8 && i.attackCooldown() <= 0.25 : nmBully ? r <= l + 1.4 && n.adv >= 0.78 : r <= l + 0.3 && n.adv >= 1)
-      ? (n.act.attack(a.id), (n.label = "harass"), !0)
-      : !1;
+  if (n.aggroMinions > c || !n.safeToHit(a)) return !1;
+  if (freeTdTail && a === freeTdTail && r <= l + 1.1) {
+    return (n.act.attack(a.id), (n.label = "harass"), !0);
+  }
+  return (n.ranged ? r <= l + 0.8 && i.attackCooldown() <= 0.25 : nmBully ? r <= l + 1.4 && n.adv >= 0.78 : r <= l + 0.3 && n.adv >= 1)
+    ? (n.act.attack(a.id), (n.label = "harass"), !0)
+    : !1;
 }
 
 function rV(n, t) {
@@ -2346,6 +2491,25 @@ function E1(n, t, e) {
   const w = b.wait !== null && !S;
   if (!oV(n, w, e !== "lane") && !rV(n, o)) {
     if (n.heroId === "monkey" && monkeyAnnoyPeel(n)) return;
+    // 绝不原地硬吃小兵伤害：有小兵在打自己，或者视野内没有敌方英雄压制但附近有敌兵，立刻用技能+普攻清兵
+    if ((n.minionsOnMe > 0 || (n.foeMinions.length > 0 && n.foes.length === 0 && !n.inFoeRange)) && (!y || n.foes.length === 0)) {
+      let bestM = null,
+        bestScore = 1 / 0;
+      for (const fm of n.foeMinions) {
+        if (!n.safeToHit(fm)) continue;
+        const dm = ye(s.pos, fm.pos) - fm.radius;
+        if (dm > r + 6.5) continue;
+        const sc = (fm.targetId === s.id ? -8 : 0) + dm + (fm.hp / Math.max(1, fm.stats.maxHp)) * 2;
+        if (sc < bestScore) ((bestScore = sc), (bestM = fm));
+      }
+      if (bestM) {
+        if (!n.v.busy() && n.foeMinions.length >= 2 && (n.minionsOnMe > 0 || S || !M)) oy(n, n.foeMinions, !1);
+        if (n.minionsOnMe > 0 || !M || !w) {
+          (n.act.attack(bestM.id), (n.label = `${e}:clear`));
+          return;
+        }
+      }
+    }
     if (
       (S && !M && !n.v.busy() && n.foeMinions.length >= 3 && oy(n, n.foeMinions, !1),
       b.push && !M && !y && !w)
@@ -2359,8 +2523,7 @@ function E1(n, t, e) {
         (n.label = `${e}:wait`));
       return;
     }
-    (k > 1.5 ? n.act.moveTo(cl.x, cl.y) : n.act.halt(),
-      (n.label = y ? `${e}:zoned` : v ? `${e}:wait-wave` : `${e}:hold`));
+    holdTactically(n, t, o, cl, y ? `${e}:zoned` : v ? `${e}:wait-wave` : `${e}:hold`, y);
   }
 }
 
@@ -2449,7 +2612,13 @@ function l6(n) {
     for (let c = 0; c < r.length; c++) if (r[c].id === n.gankId && !r[c].alive) return Cc(n, !0);
     if (s - n.gankSeenAt > 3.5) return Cc(n, !1);
     const l = t.lastSeen(n.gankId);
-    return l ? (n.act.moveTo(l.x, l.y), (n.label = "gank"), !0) : Cc(n, !1);
+    if (!l) return Cc(n, !1);
+    const eggSlot = findItemSlot(e, "flash_egg");
+    if (eggSlot >= 0 && s - (n.lastFlashEggAt ?? -99) >= 2.2 && ye(e.pos, l) <= 13.5 && (t.bushAt(l) >= 0 || findBushNear(t.map, l, 4.8))) {
+      n.act.useItem(eggSlot, l);
+      n.lastFlashEggAt = s;
+    }
+    return (n.act.moveTo(l.x, l.y), (n.label = "gank"), !0);
   }
   if (((n.gankSeenAt = s), t.enemyStructureCovering(i.pos, 1.5))) return Cc(n, !1);
   const a = ye(e.pos, i.pos);
@@ -2507,7 +2676,15 @@ function dV(n) {
   const r = z3(n, o.id),
     l = ye(e.pos, o.pos);
   if (r.length === 0) {
-    (l > 4.5 ? n.travel(o.pos.x, o.pos.y) : n.act.halt(), (n.label = "jungle:wait"));
+    if (l > 4.5) {
+      (n.travel(o.pos.x, o.pos.y), (n.label = "jungle:wait"));
+    } else {
+      const waitBush = findBushNear(t.map, o.pos, 8.5);
+      if (waitBush && t.walkable(waitBush, 0.5) && !t.enemyStructureCovering(waitBush, 1.5) && ye(e.pos, waitBush) > 1.4) {
+        n.act.moveTo(waitBush.x, waitBush.y);
+      } else n.act.halt();
+      n.label = "jungle:wait";
+    }
     return;
   }
   if (l > 9) {
@@ -2540,18 +2717,615 @@ function hV(n, t) {
       h = !0;
     for (const u of n.friends) ye(u.pos, i.pos) > 12 || (d++, u.hp > s.hp && (h = !1));
     if (d < c || !h) {
-      (r > 6 ? n.act.moveTo(i.pos.x, i.pos.y) : n.act.halt(), (n.label = "epic:wait"));
+      const guardBush = findBushNear(e.map, i.pos, 10.5);
+      if (guardBush && e.walkable(guardBush, 0.5) && !e.enemyStructureCovering(guardBush, 1.5)) {
+        const sp = spreadPointFromAllies(n, guardBush.x, guardBush.y, 2.2);
+        ye(s.pos, sp) > 1.3 ? n.act.moveTo(sp.x, sp.y) : n.act.halt();
+      } else {
+        const sp = spreadPointFromAllies(n, i.pos.x, i.pos.y, 3.0);
+        r > 6 || ye(s.pos, sp) > 1.8 ? n.act.moveTo(sp.x, sp.y) : n.act.halt();
+      }
+      n.label = "epic:wait";
       return;
     }
   }
   (e.busy() || oy(n, a, !0), n.act.attack(o.id), (n.label = "epic:fight"));
 }
 
+function findItemSlot(h, itemId) {
+  const arr = h?.items;
+  if (!arr) return -1;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (arr[i] === itemId && (h.rt?.itemCd?.[i] ?? 0) <= 0) return i;
+  }
+  return -1;
+}
+
+const mapBushCache = new WeakMap();
+
+function getMapBushes(map) {
+  let list = mapBushCache.get(map);
+  if (list) return list;
+  list = [];
+  const bushes = map?.bushes || [];
+  for (let i = 0; i < bushes.length; i++) {
+    const poly = bushes[i];
+    if (!poly || poly.length === 0) continue;
+    let sx = 0,
+      sy = 0,
+      minX = 1e9,
+      maxX = -1e9,
+      minY = 1e9,
+      maxY = -1e9;
+    for (let k = 0; k < poly.length; k++) {
+      const px = poly[k].x,
+        py = poly[k].y;
+      sx += px;
+      sy += py;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    const cx = sx / poly.length,
+      cy = sy / poly.length,
+      rad = Math.max(1.2, Math.hypot(maxX - minX, maxY - minY) * 0.35);
+    list.push({ idx: i, x: cx, y: cy, radius: rad });
+  }
+  mapBushCache.set(map, list);
+  return list;
+}
+
+function findBushNear(map, pos, maxDist = 5.0) {
+  const bushes = getMapBushes(map);
+  let best = null,
+    bestD = maxDist;
+  for (let i = 0; i < bushes.length; i++) {
+    const b = bushes[i],
+      d = Math.hypot(b.x - pos.x, b.y - pos.y) - b.radius * 0.55;
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+function hasAllyWardNear(n, x, y, r = 13.5) {
+  for (const u of n.v.allies()) {
+    if (u.kind === "minion" && u.summon?.isWard && u.alive && Math.hypot(u.pos.x - x, u.pos.y - y) <= r) return !0;
+  }
+  return !1;
+}
+
+function spreadPointFromAllies(n, x, y, minGap = 2.8) {
+  const me = n.me,
+    v = n.v;
+  let ox = x,
+    oy0 = y,
+    crowded = !1;
+  for (const fr of n.friends) {
+    const dx = ox - fr.pos.x,
+      dy = oy0 - fr.pos.y,
+      d = Math.hypot(dx, dy);
+    if (d < minGap) {
+      crowded = !0;
+      const ang = d > 0.05 ? Math.atan2(dy, dx) : ((me.h?.index ?? 0) * 2.1 + 0.7);
+      const push = minGap - d + 0.65;
+      ox += Math.cos(ang) * push;
+      oy0 += Math.sin(ang) * push;
+    }
+  }
+  if (!crowded) return { x: ox, y: oy0 };
+  const cand = { x: ox, y: oy0 };
+  if (v.walkable(cand, 0.45) && !v.enemyStructureCovering(cand, 0.8)) return cand;
+  const nw = v.nearestWalkable(cand);
+  return !v.enemyStructureCovering(nw, 0.8) ? nw : { x, y };
+}
+
+function holdTactically(n, lane, laneInfo, anchor, label, zoned) {
+  const me = n.me,
+    v = n.v,
+    geo = n.geo,
+    now = n.time,
+    ownStruct = laneInfo?.ownStruct,
+    exposed = !ownStruct || ye(anchor, ownStruct.pos) > 10.5;
+  // 复盘缓存点，避免每帧抽搐来回走
+  if (
+    n._holdPos &&
+    now < (n._holdUntil ?? 0) &&
+    Math.hypot(n._holdAnchorX - anchor.x, n._holdAnchorY - anchor.y) < 4.5 &&
+    !v.enemyStructureCovering(n._holdPos, 1.0)
+  ) {
+    // 若附近有队友贴得太近，重新分散
+    let tooClose = !1;
+    for (const fr of n.friends) {
+      if (Math.hypot(fr.pos.x - n._holdPos.x, fr.pos.y - n._holdPos.y) < 2.2) {
+        tooClose = !0;
+        break;
+      }
+    }
+    if (!tooClose) {
+      const dm = ye(me.pos, n._holdPos);
+      (dm > 1.35 ? n.act.moveTo(n._holdPos.x, n._holdPos.y) : n.act.halt(), (n.label = n._holdLabel || label));
+      return;
+    }
+  }
+  const bushes = getMapBushes(v.map);
+  let bestSpot = null,
+    bestScore = -1e9,
+    bestTag = label;
+  // 1. 优先找附近安全草丛蹲草阴人 / 占草守视野，绝不傻站空路正中央
+  const bushMaxR = exposed ? 13.0 : 9.5;
+  for (let i = 0; i < bushes.length; i++) {
+    const b = bushes[i],
+      dAnchor = Math.hypot(b.x - anchor.x, b.y - anchor.y),
+      dMe = Math.hypot(b.x - me.pos.x, b.y - me.pos.y);
+    if (dAnchor > bushMaxR || dMe > 16.0) continue;
+    if (!v.walkable(b, 0.45) || v.enemyStructureCovering(b, 1.5) !== null) continue;
+    if (zoned && n.nearFoe && Math.hypot(b.x - n.nearFoe.pos.x, b.y - n.nearFoe.pos.y) < 6.8) continue;
+    let allyCrowd = 0;
+    for (const fr of n.friends) {
+      if (Math.hypot(fr.pos.x - b.x, fr.pos.y - b.y) < 2.8) allyCrowd++;
+    }
+    if (allyCrowd >= 2) continue;
+    const bp = geo.prog(n.team, lane, b.x, b.y),
+      blat = geo.lateral;
+    let sc = 12 - dAnchor * 0.75 - dMe * 0.25 - allyCrowd * 4.5;
+    if (exposed) sc += 4.0;
+    if (blat >= 3.0 && blat <= 14.0) sc += 3.2; // 靠近河道/野区侧草丛更阴险、更能卡视野
+    if (bp <= laneInfo.ownP + 16 && bp >= laneInfo.ownP - 10) sc += 1.8;
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestSpot = { x: b.x, y: b.y };
+      bestTag = `${label}:bush`;
+    }
+  }
+  // 2. 若没有合适草丛，则根据英雄站位与队友错开，卡在安全的侧翼/路口守视野
+  if (!bestSpot || bestScore < 2.2) {
+    const idx = me.h?.index ?? 0,
+      curP = geo.prog(n.team, lane, anchor.x, anchor.y),
+      latSign = idx % 2 === 0 ? 1 : -1,
+      roleLat = (n.style.initiator || !n.ranged ? 3.2 : 2.3) * latSign + ((idx % 3) - 1) * 1.1,
+      backShift = exposed && n.myMinions.length === 0 ? -3.5 : n.ranged ? -1.4 : 0.8,
+      pWant = Math.max(4, Math.min(geo.total(lane) - 6, curP + backShift));
+    const pt = { x: anchor.x, y: anchor.y };
+    geo.point(n.team, lane, pWant, pt, roleLat);
+    let cand = v.walkable(pt, 0.45) && !v.enemyStructureCovering(pt, 1.2) ? pt : { x: anchor.x, y: anchor.y };
+    cand = spreadPointFromAllies(n, cand.x, cand.y, 2.9);
+    bestSpot = cand;
+    bestTag = exposed ? `${label}:guard` : label;
+  } else {
+    bestSpot = spreadPointFromAllies(n, bestSpot.x, bestSpot.y, 2.0);
+  }
+  n._holdPos = bestSpot;
+  n._holdAnchorX = anchor.x;
+  n._holdAnchorY = anchor.y;
+  n._holdUntil = now + 2.6;
+  n._holdLabel = bestTag;
+  const dist = ye(me.pos, bestSpot);
+  (dist > 1.4 ? n.act.moveTo(bestSpot.x, bestSpot.y) : n.act.halt(), (n.label = bestTag));
+}
+
+function distToRiver(map, x, y) {
+  const rv = map?.river;
+  if (!rv || rv.length < 2) return 999;
+  let best = 1e9;
+  for (let i = 0; i < rv.length - 1; i++) {
+    const a = rv[i],
+      b = rv[i + 1],
+      dx = b.x - a.x,
+      dy = b.y - a.y,
+      l2 = dx * dx + dy * dy;
+    let t = l2 > 1e-6 ? ((x - a.x) * dx + (y - a.y) * dy) / l2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+function scoreWardSpot(n, pt, dMe) {
+  const me = n.me,
+    v = n.v,
+    now = n.time,
+    map = v.map,
+    home = n.home,
+    foeBase = map.bases?.[1 - n.team]?.core;
+  if (!foeBase) return -1e9;
+  if (ye(pt, home) <= 28) return -1e9;
+  if (v.enemyStructureCovering(pt, 1.8) !== null) return -1e9;
+  if (hasAllyWardNear(n, pt.x, pt.y, 15.5)) return -1e9;
+
+  // 计算沿己方主水晶 → 敌方主水晶轴线的推进比例（0 = 我方基地，0.5 = 河道中线，1 = 敌方基地）
+  const ax = foeBase.x - home.x,
+    ay = foeBase.y - home.y,
+    alen2 = Math.max(1, ax * ax + ay * ay),
+    axisT = ((pt.x - home.x) * ax + (pt.y - home.y) * ay) / alen2,
+    riverD = distToRiver(map, pt.x, pt.y),
+    myLane = me.lane === "jungle" ? n.anchorLane || "mid" : me.lane,
+    pLane = n.geo.prog(n.team, myLane, pt.x, pt.y),
+    lat = n.geo.lateral;
+
+  // 检查己方防御塔是否尚存：一塔/二塔附近和我方安全半区绝不乱插眼
+  let ownOuterAlive = !1;
+  let ownOuterProg = 38;
+  for (const u of v.alliedStructures()) {
+    if (!u.alive || u.kind !== "tower") continue;
+    const dt = ye(pt, u.pos);
+    // 二塔/高地塔周围 16 码内完全属于安全腹地，敌方根本不会来
+    if (u.tier >= 2 && dt < 16.5) return -1e9;
+    // 一塔周围 13.5 码内且不在河道侧，同样属于无意义防御区
+    if (u.tier === 1 && dt < 13.5 && riverD > 12.5) return -1e9;
+    if (u.tier === 1 && u.lane === myLane) {
+      ownOuterAlive = !0;
+      ownOuterProg = n.geo.prog(n.team, myLane, u.pos.x, u.pos.y);
+    }
+  }
+
+  // 我方安全半区（例如双防御塔与自家红/蓝 buff 之间）：一塔没破或前中期绝不插眼
+  if (axisT < 0.37 && riverD > 14.5) {
+    if (now < 210 || ownOuterAlive) return -1e9;
+  }
+  // 一塔外侧第一个安全草丛（贴着兵线且靠近自家一塔）：对线期不浪费视野
+  if (lat < 5.2 && ownOuterAlive && pLane < ownOuterProg + 10.5 && riverD > 11.5) return -1e9;
+  // 开局对线期（前 3 分钟）严格避免在己方半区深处插眼
+  if (now < 180 && axisT < 0.4 && riverD > 13.5) return -1e9;
+
+  let sc = 8 - dMe * 0.65;
+  // 1. 最高价值：河道草丛 / 河道两侧入口（防游走、防打野绕后、抢河蟹与大小龙）
+  if (riverD <= 11.5) sc += 17.5;
+  else if (riverD <= 16.5 && axisT >= 0.38) sc += 9.5;
+
+  // 2. 史诗野怪坑（深渊魔龙 / 星陨巨像）与敌方半区野怪入口
+  const camps = map.camps || [];
+  for (let k = 0; k < camps.length; k++) {
+    const c = camps[k],
+      dc = Math.hypot(pt.x - c.pos.x, pt.y - c.pos.y);
+    if (dc > 15) continue;
+    const isEpic = c.monsterType === "abyss_drake" || c.monsterType === "star_colossus";
+    if (isEpic) {
+      if (now >= 60) sc += 14.0;
+    } else if (axisT >= 0.48) {
+      // 敌方侧野区入口或跨河反野点才给加分；自家安全 buff 绝不加分
+      sc += 7.5;
+    }
+  }
+
+  // 3. 边路/中路靠近河道的中段交战草丛
+  if (lat >= 4.8 && lat <= 20.0 && axisT >= 0.4 && axisT <= 0.72) sc += 6.5;
+  else if (lat < 4.8 && axisT >= 0.46 && axisT <= 0.62 && now >= 75) sc += 2.0;
+
+  return sc;
+}
+
+function tryPlaceWard(n) {
+  const me = n.me,
+    v = n.v,
+    now = n.time;
+  // 兵线交汇前（开局 45 秒内）禁止盲目插眼，避免一级在安全区乱丢金针菇
+  if (now < 45 || n.foes.length > 0 || n.heroesOnMe > 0 || now < n.fleeUntil || n.hpR < 0.36 || e5(me, "recall")) {
+    n._wardTarget = null;
+    return !1;
+  }
+  const slot = findItemSlot(me, "enoki_ward");
+  if (slot < 0) {
+    n._wardTarget = null;
+    return !1;
+  }
+  // 防止短时间内在同一个区域连插两颗金针菇
+  if (now - (n._wardPlacedAt ?? -99) < 18) return !1;
+  // 1. 人已经在高价值草丛里（通过战术评分门槛），顺手就地放一朵（不打断走路）
+  if (v.bushAt(me.pos) >= 0 && scoreWardSpot(n, me.pos, 0) >= 15.0) {
+    n.act.useItem(slot, me.pos);
+    n._wardPlacedAt = now;
+    n._wardTarget = null;
+    return !1;
+  }
+  // 紧急守塔期间不绕路去插眼
+  const task = n.brain.taskOf(n.heroId);
+  if (task.kind === "defend" && n.brain.lanes[task.lane]?.threat >= 2.0) {
+    n._wardTarget = null;
+    return !1;
+  }
+  // 2. 已有目标插眼草丛则继续走过去插
+  if (n._wardTarget) {
+    const wt = n._wardTarget;
+    if (now > wt.until || hasAllyWardNear(n, wt.x, wt.y, 14.5) || v.enemyStructureCovering(wt, 1.5)) {
+      n._wardTarget = null;
+    } else {
+      const d = ye(me.pos, wt);
+      if (d <= 1.5 || (v.bushAt(me.pos) >= 0 && d <= 3.2 && scoreWardSpot(n, me.pos, 0) >= 13.0)) {
+        n.act.useItem(slot, me.pos);
+        n._wardPlacedAt = now;
+        n._wardTarget = null;
+        return !1;
+      }
+      if (d <= 17.5) {
+        (n.act.moveTo(wt.x, wt.y), (n.label = "ward:place"));
+        return !0;
+      }
+      n._wardTarget = null;
+    }
+  }
+  if (now < (n._wardScanAt ?? 0)) return !1;
+  n._wardScanAt = now + 2.6;
+  const bushes = getMapBushes(v.map);
+  let best = null,
+    bestScore = -1e9;
+  for (let i = 0; i < bushes.length; i++) {
+    const b = bushes[i],
+      dMe = Math.hypot(b.x - me.pos.x, b.y - me.pos.y);
+    if (dMe > 14.5 || !v.walkable(b, 0.45)) continue;
+    const sc = scoreWardSpot(n, b, dMe);
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = b;
+    }
+  }
+  if (best && bestScore >= 13.5) {
+    n._wardTarget = { x: best.x, y: best.y, until: now + 4.5 };
+    (n.act.moveTo(best.x, best.y), (n.label = "ward:place"));
+    return !0;
+  }
+  return !1;
+}
+
+const HIGH_BURST_CLEAR = new Set(["yeque", "skeleton", "fengling", "chijin", "horseman"]);
+
+function tryOpportunisticJungle(n) {
+  if (!HIGH_BURST_CLEAR.has(n.heroId)) return !1;
+  const me = n.me,
+    v = n.v,
+    now = n.time;
+  // 仅中后期且非英雄战斗状态触发，绝不在对线期或挨打时乱钻野区
+  if ((now < 240 && me.level < 6) || n.foes.length > 0 || n.heroesOnMe > 0 || now < n.fleeUntil || n.hpR < 0.42) {
+    n._passCampId = -1;
+    return !1;
+  }
+  const task = n.brain.taskOf(n.heroId);
+  if (task.kind === "jungle" || task.kind === "epic") {
+    n._passCampId = -1;
+    return !1;
+  }
+  if (task.kind === "defend" && n.brain.lanes[task.lane]?.threat >= 2.2) {
+    n._passCampId = -1;
+    return !1;
+  }
+  const camps = v.map.camps,
+    cState = v.state.camps;
+  if (!camps || !cState) return !1;
+  let chosen = null,
+    bestD = 1e9;
+  const lockedId = n._passCampId ?? -1;
+  if (lockedId >= 0 && camps[lockedId] && cState[lockedId]?.alive && !rn[camps[lockedId].monsterType]?.epic) {
+    const ld = ye(me.pos, camps[lockedId].pos);
+    if (ld <= 18.5 && !v.enemyStructureCovering(camps[lockedId].pos, 1.5)) {
+      chosen = camps[lockedId];
+      bestD = ld;
+    } else n._passCampId = -1;
+  }
+  if (!chosen) {
+    for (let i = 0; i < camps.length; i++) {
+      const c = camps[i];
+      if (!c || rn[c.monsterType]?.epic || !cState[c.id]?.alive) continue;
+      // 暴走骷髅刚丢过手的野怪不再原地回头盯着看，真正做到“丢个手就走”
+      if (n.heroId === "skeleton" && now - (n._skelDroppedAt?.get(c.id) ?? -99) < 8.0) continue;
+      const d = ye(me.pos, c.pos);
+      if (d > 14.5 || d >= bestD) continue;
+      if (v.enemyStructureCovering(c.pos, 1.5)) continue;
+      // 无论敌方我方野区，顺路只要没人盯防就顺手清掉
+      let enemyNear = !1;
+      for (const f of n.foesAll) {
+        if (ye(f.pos, c.pos) < 13.5) {
+          enemyNear = !0;
+          break;
+        }
+      }
+      if (enemyNear) continue;
+      bestD = d;
+      chosen = c;
+    }
+  }
+  if (!chosen) {
+    n._passCampId = -1;
+    return !1;
+  }
+  const mons = z3(n, chosen.id);
+  // 暴走骷髅专属“丢个手就走”：路过野怪抬手拆臂并把断臂直接砸进野怪窝，立刻潇洒继续赶路
+  if (n.heroId === "skeleton") {
+    const sk = me.skel,
+      armBf = me.buffs.find((b) => b.id === "skeleton_arm_buff"),
+      aimPos = mons.length > 0 ? mons[0].pos : chosen.pos,
+      dAim = ye(me.pos, aimPos);
+    if (armBf && wn(n, "s1")) {
+      if (dAim <= 8.5) {
+        Bc(n, "s1", aimPos);
+        (n._skelDroppedAt ??= new Map()).set(chosen.id, now);
+        n._passCampId = -1;
+        return !1;
+      }
+      n._passCampId = chosen.id;
+      (n.act.moveTo(aimPos.x, aimPos.y), (n.label = "roam:skel-arm"));
+      return !0;
+    }
+    if (!armBf && wn(n, "s1") && (!sk || (sk.body > 0 && sk.arm > 0 && sk.leg > 0))) {
+      if (dAim <= 9.2) {
+        n._passCampId = chosen.id;
+        n.act.castSelf("s1");
+        n.label = "roam:skel-arm";
+        return !0;
+      }
+      n._passCampId = chosen.id;
+      (n.act.moveTo(chosen.pos.x, chosen.pos.y), (n.label = "roam:skel-arm"));
+      return !0;
+    }
+    // 技能在 CD 且野怪就在脚边且残血才顺手补两下，否则直接走人
+    if (mons.length > 0 && bestD <= 5.5 && mons[0].hp < mons[0].stats.maxHp * 0.65) {
+      n._passCampId = chosen.id;
+      (n.act.attack(mons[0].id), (n.label = "roam:jungle"));
+      return !0;
+    }
+    n._passCampId = -1;
+    return !1;
+  }
+  n._passCampId = chosen.id;
+  if (mons.length === 0) {
+    (n.travel(chosen.pos.x, chosen.pos.y), (n.label = "roam:jungle"));
+    return !0;
+  }
+  if (bestD > Math.max(me.stats.attackRange + 3.8, 6.8)) {
+    (n.travel(mons[0].pos.x, mons[0].pos.y), (n.label = "roam:jungle"));
+    return !0;
+  }
+  (v.busy() || oy(n, mons, !0), n.act.attack(mons[0].id), (n.label = "roam:jungle"));
+  return !0;
+}
+
 function uV(n) {
   const t = n.hero;
-  if (t.gold < xG) return !1;
-  const e = $f(t);
-  return !e || t.gold < Gf(t, e) ? !1 : (n.command({ type: "buy", itemId: e }), !0);
+  // 1. 优先买常规装备
+  const nextGear = $f(t),
+    nextCost = nextGear ? Gf(t, nextGear) : 1e9;
+  if (t.gold >= xG && nextGear && t.gold >= nextCost) {
+    return (n.command({ type: "buy", itemId: nextGear }), !0);
+  }
+  // 2. 在泉水（或阵亡复活中）按定位补视野消耗品：辅助/上路出金针菇，打野/射手出闪光蛋
+  const base = n.map?.bases?.[n.team],
+    inFountain = !t.alive || (base && ye(t.pos, base.fountain) <= base.fountainRadius + 1.2);
+  if (!inFountain) return !1;
+  const role = Se[t.heroId]?.role,
+    style = jG[t.heroId],
+    isWardRole = !!(style?.support || role === "support" || t.lane === "top"),
+    isFlashRole = !!(t.lane === "jungle" || role === "marksman");
+  if (!isWardRole && !isFlashRole) return !1;
+  const wantId = isWardRole ? "enoki_ward" : "flash_egg",
+    cost = wantId === "enoki_ward" ? 35 : 20,
+    slotItem = t.items[6];
+  if (t.bannedItems?.has(wantId)) return !1;
+  if (slotItem !== null && slotItem !== wantId) return !1;
+  const curN = slotItem === wantId ? (t.rt?.itemN?.[6] ?? 1) : 0,
+    targetN = wantId === "enoki_ward" ? (n.time < 60 ? 1 : 2) : (n.time < 45 ? 2 : 3);
+  if (curN >= targetN || t.gold < cost) return !1;
+  // 至少保证身上带 1 个；若已经带了，不拖延马上要凑齐的大件/小件
+  if (curN > 0 && nextGear && nextCost - t.gold <= cost + 45) return !1;
+  return (n.command({ type: "buy", itemId: wantId }), !0);
+}
+
+const HERO_LANE_FIT = {
+  yeque: { jungle: 100, mid: 72, top: 62, bot: 40, sup: 15 },
+  skeleton: { jungle: 100, top: 76, mid: 70, bot: 38, sup: 15 },
+  horseman: { top: 96, jungle: 88, mid: 56, bot: 36, sup: 30 },
+  chijin: { top: 96, jungle: 86, mid: 60, bot: 38, sup: 32 },
+  cow: { top: 94, jungle: 84, sup: 74, mid: 45, bot: 30 },
+  stone: { top: 96, jungle: 82, sup: 66, mid: 48, bot: 32 },
+  slime: { top: 94, jungle: 82, sup: 78, mid: 48, bot: 28 },
+  niumo: { top: 94, jungle: 80, sup: 76, mid: 45, bot: 28 },
+  mushroom: { top: 92, jungle: 78, sup: 84, mid: 48, bot: 32 },
+  dungbeetle: { top: 94, jungle: 82, sup: 68, mid: 55, bot: 30 },
+  magnet: { top: 90, jungle: 76, mid: 68, sup: 58, bot: 35 },
+  monkey: { top: 88, mid: 86, bot: 72, jungle: 70, sup: 30 },
+  thunderdragon: { mid: 92, top: 82, jungle: 76, bot: 58, sup: 28 },
+  bighead: { top: 90, jungle: 78, mid: 64, sup: 58, bot: 34 },
+  xingli: { mid: 100, bot: 62, top: 44, sup: 48, jungle: 4 },
+  doll: { mid: 100, bot: 64, top: 42, sup: 44, jungle: 4 },
+  fengling: { bot: 100, mid: 64, top: 42, sup: 20, jungle: 12 },
+  scallion: { bot: 100, mid: 62, top: 40, sup: 20, jungle: 10 },
+  maggot: { bot: 100, mid: 60, top: 40, sup: 22, jungle: 10 },
+  panyue: { sup: 96, top: 78, jungle: 34, mid: 34, bot: 30 },
+  xuesong: { sup: 100, mid: 42, top: 36, bot: 34, jungle: 2 },
+  paperboy: { sup: 100, mid: 52, top: 38, bot: 38, jungle: 2 },
+};
+
+function heroLaneScore(heroId, slot) {
+  const row = HERO_LANE_FIT[heroId];
+  if (row && row[slot] !== void 0) return row[slot];
+  const def = Se[heroId];
+  if (!def) return 40;
+  if (slot === "jungle") return def.lane === "jungle" ? 98 : def.role === "fighter" || def.role === "assassin" || def.role === "tank" ? 72 : 8;
+  if (slot === "sup") return def.role === "support" ? 98 : def.role === "tank" ? 72 : 25;
+  if (slot === "bot") return def.role === "marksman" ? 98 : def.lane === "bot" ? 80 : 35;
+  return def.lane === slot ? 92 : 45;
+}
+
+// 精确最优分路匹配（最多 5! = 120 种排列）：杜绝 4 人挤下路、杜绝雪松/天冬宝无故打野
+function assignSmartLanes(heroIds) {
+  const n = heroIds.length;
+  if (n === 0) return [];
+  let slots;
+  if (n >= 5) slots = ["top", "jungle", "mid", "bot", "sup"];
+  else if (n === 4) {
+    const hasJg = heroIds.some((h) => heroLaneScore(h, "jungle") >= 65);
+    slots = hasJg ? ["top", "mid", "bot", "jungle"] : ["top", "mid", "bot", "sup"];
+  } else if (n === 3) slots = ["top", "mid", "bot"];
+  else if (n === 2) {
+    const topSum = Math.max(heroLaneScore(heroIds[0], "top") + heroLaneScore(heroIds[1], "mid"), heroLaneScore(heroIds[1], "top") + heroLaneScore(heroIds[0], "mid"));
+    const botSum = Math.max(heroLaneScore(heroIds[0], "bot") + heroLaneScore(heroIds[1], "mid"), heroLaneScore(heroIds[1], "bot") + heroLaneScore(heroIds[0], "mid"));
+    slots = botSum >= topSum ? ["mid", "bot"] : ["top", "mid"];
+  } else slots = ["mid"];
+  const k = Math.min(n, slots.length);
+  let bestScore = -1e9,
+    bestAssign = null;
+  const used = new Array(k).fill(!1),
+    cur = new Array(k);
+  function dfs(idx, acc) {
+    if (idx === k) {
+      if (acc > bestScore) {
+        bestScore = acc;
+        bestAssign = cur.slice();
+      }
+      return;
+    }
+    const hid = heroIds[idx];
+    for (let s = 0; s < k; s++) {
+      if (used[s]) continue;
+      used[s] = !0;
+      cur[idx] = slots[s];
+      dfs(idx + 1, acc + heroLaneScore(hid, slots[s]));
+      used[s] = !1;
+    }
+  }
+  dfs(0, 0);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const sl = bestAssign ? bestAssign[i] || "mid" : "mid";
+    out.push(sl === "sup" ? "bot" : sl);
+  }
+  return out;
+}
+
+// 为普通模式/BP 自动凑出合理阵容（保证有能打野、有中单、有下路输出与前排/辅助，不再随机出 4 个辅助/射手）
+function draftBalancedTeam(pool, fixedList, targetSize, rnd) {
+  const chosen = fixedList.slice(0, targetSize),
+    used = new Set(chosen),
+    slotOrder = ["jungle", "mid", "bot", "sup", "top"];
+  // 先看固定英雄最适合占掉哪些位置
+  const covered = new Set();
+  for (const h of chosen) {
+    let bestSl = "top",
+      bestSc = -1;
+    for (const sl of slotOrder) {
+      if (covered.has(sl)) continue;
+      const sc = heroLaneScore(h, sl);
+      if (sc > bestSc) ((bestSc = sc), (bestSl = sl));
+    }
+    covered.add(bestSl);
+  }
+  const missingSlots = slotOrder.filter((sl) => !covered.has(sl));
+  while (chosen.length < targetSize) {
+    const wantSlot = missingSlots.shift() || slotOrder[chosen.length % slotOrder.length];
+    const cands = pool.filter((h) => !used.has(h));
+    if (!cands.length) break;
+    // 取该位置最适配的前几位中随机挑一个，既合理又有丰富变化
+    const ranked = cands
+      .map((h) => ({ h, sc: heroLaneScore(h, wantSlot) + rnd() * 14 }))
+      .sort((a, b) => b.sc - a.sc);
+    const topK = ranked.slice(0, Math.min(4, ranked.length));
+    const pick = topK[Math.floor(rnd() * topK.length)].h;
+    chosen.push(pick);
+    used.add(pick);
+  }
+  return chosen;
 }
 
 const pV = {
@@ -2647,7 +3421,7 @@ class yV {
     for (let s = 0; s < e.length; s++) {
       const i = e[s];
       if (i.team === this.team || !i.alive || !t.canSee(i)) continue;
-      const a = pV[i.heroId][i.anim];
+      const a = pV[i.heroId]?.[i.anim];
       if (!a || this.castStamp.get(i.id * 4 + (a === "s1" ? 0 : a === "s2" ? 1 : 2)) === i.animStart)
         continue;
       this.castStamp.set(i.id * 4 + (a === "s1" ? 0 : a === "s2" ? 1 : 2), i.animStart);
@@ -2656,11 +3430,14 @@ class yV {
     }
   }
   enemyReady(t, e, s) {
+    if (!e) return !1;
+    const sk = Se[t.heroId]?.skills?.[e];
+    if (!sk || !sk.cooldown) return !1;
     const i = lm(t.level)[e];
-    if (i <= 0) return !1;
+    if (!i || i <= 0) return !1;
     const a = this.casts.get(t.id);
     if (!a) return !0;
-    const o = Se[t.heroId].skills[e].cooldown[i - 1] * (1 - xV);
+    const o = sk.cooldown[Math.min(sk.cooldown.length - 1, i - 1)] * (1 - xV);
     return s - a[e] >= o;
   }
   update(t) {
@@ -2669,12 +3446,87 @@ class yV {
         ((this.nextUpdate = t.time + se.teamTick),
         this.refreshLanes(t),
         this.refreshPhase(t),
+        this.syncPlayerLaneYield(t),
         this.choosePushLane(t),
         this.refreshEpic(t),
         this.refreshSquad(t),
         this.assign(t),
         t.time >= this.focusUntil && (this.focusId = -1),
         t.time >= this.xsTargetUntil && (this.xsTargetId = -1)));
+  }
+  // 顺从玩家分路：开局对线期只要玩家往某条路/野区去，原本占那条路的 AI 会主动让位并去补玩家的空缺位（哪怕去打野也乖乖补位）
+  syncPlayerLaneYield(t) {
+    if (this.phase !== "lane" || t.time < 3 || t.time > 220) return;
+    const sb = t.scoreboard(),
+      mates = [];
+    let player = null;
+    for (let i = 0; i < sb.length; i++) {
+      const h = sb[i];
+      if (h.team !== this.team) continue;
+      mates.push(h);
+      if (h.isPlayer && !t.botControlled(h)) player = h;
+    }
+    if (!player || !player.alive || mates.length <= 1) return;
+    const base = t.map.bases[this.team];
+    if (base && ye(player.pos, base.fountain) <= base.fountainRadius + 13) {
+      this._pLaneCand = null;
+      return;
+    }
+    const geo = this.geo,
+      nearLane = geo.nearestLane(player.pos.x, player.pos.y),
+      lat = geo.lateral;
+    let detected = null;
+    if (lat <= 8.5) {
+      detected = nearLane;
+    } else {
+      const camps = t.map.camps || [];
+      for (let i = 0; i < camps.length; i++) {
+        const c = camps[i];
+        if (c.side === this.team && !rn[c.monsterType]?.epic && ye(player.pos, c.pos) <= 12.5) {
+          detected = "jungle";
+          break;
+        }
+      }
+    }
+    if (!detected) return;
+    if (detected !== this._pLaneCand) {
+      this._pLaneCand = detected;
+      this._pLaneSince = t.time;
+    }
+    // 玩家在同一条分路/野区停留超过 1.4 秒，或已经走到外塔附近，即判定为玩家真实想去的位置
+    const curProg = detected !== "jungle" ? geo.prog(this.team, detected, player.pos.x, player.pos.y) : 999,
+      ownP = detected !== "jungle" ? this.lanes[detected].ownP : 0;
+    if (t.time - (this._pLaneSince ?? t.time) < 1.4 && curProg < ownP - 4) return;
+    if (detected === player.lane) return;
+    const oldLane = player.lane,
+      cap = { top: 1, mid: 1, jungle: 1, bot: 2 },
+      aisInTarget = mates.filter((h) => h !== player && t.botControlled(h) && h.lane === detected);
+    player.lane = detected;
+    if (aisInTarget.length + 1 > (cap[detected] ?? 1)) {
+      const scoreFor = (h, ln) =>
+        ln === "bot" ? Math.max(heroLaneScore(h.heroId, "bot"), heroLaneScore(h.heroId, "sup")) : heroLaneScore(h.heroId, ln);
+      // 选最适合去补玩家原位置（或最不需要待在当前路）的 AI 让路
+      aisInTarget.sort((a, b) => scoreFor(b, oldLane) - scoreFor(a, oldLane) - (scoreFor(b, detected) - scoreFor(a, detected)) * 0.25);
+      const vacator = aisInTarget[0];
+      if (oldLane === "jungle" && heroLaneScore(vacator.heroId, "jungle") < 35) {
+        // 如果被挤走的 AI 极不适合打野（比如中路天冬宝），先看队友里有没有上/下路战士坦克愿意换去打野，没有就只能自己硬着头皮去打野
+        const otherAis = mates.filter(
+          (h) => h !== player && h !== vacator && t.botControlled(h) && h.lane !== "jungle" && heroLaneScore(h.heroId, "jungle") >= 65,
+        );
+        if (otherAis.length > 0) {
+          otherAis.sort((a, b) => heroLaneScore(b.heroId, "jungle") - heroLaneScore(a.heroId, "jungle"));
+          const swapper = otherAis[0],
+            midLane = swapper.lane;
+          swapper.lane = "jungle";
+          vacator.lane = midLane;
+          this.defendHold.delete(swapper.heroId);
+          this.defendHold.delete(vacator.heroId);
+          return;
+        }
+      }
+      vacator.lane = oldLane;
+      this.defendHold.delete(vacator.heroId);
+    }
   }
   taskOf(t) {
     return this.tasks.get(t) ?? { kind: "lane", lane: "mid", campId: -1 };
@@ -3920,4 +4772,626 @@ function getHeroAi(heroId) {
   return HERO_AI_HOOKS.get(heroId) || null;
 }
 
-export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky };
+// ── 史太郎 (dungbeetle) 专属高阶 AI：大球观 / 小球观 / 健康塔后存球跳板 / 金球开大收割 / 禁入敌塔 / 战后回收金便便 ──
+(() => {
+  function dbSafeFromTower(n, pos, pad = 2.4) {
+    return !n.v.enemyStructureCovering(pos, pad) && !n.nearFoeFountain(pos, 2.0);
+  }
+  function dbOwnPushedBall(n) {
+    const id = n.me.id;
+    for (const u of n.v.allies()) {
+      if (u.kind === "minion" && u.summon && u.summon.ownerId === id && u.summon.dbBall && u.summon.dbPhase === "pushed") {
+        return u;
+      }
+    }
+    return null;
+  }
+  function dbHealthyTowerSpot(n) {
+    const e = n.me,
+      task = n.brain.taskOf("dungbeetle"),
+      prefLane = task?.lane || "top",
+      laneInfo = n.brain.lanes?.[prefLane],
+      allStructs = n.v.alliedStructures();
+    let bestTow = null;
+    if (
+      laneInfo?.ownStruct &&
+      laneInfo.ownStruct.alive &&
+      laneInfo.ownStruct.kind === "tower" &&
+      laneInfo.ownStruct.hp / Math.max(1, laneInfo.ownStruct.stats.maxHp) >= 0.42
+    ) {
+      bestTow = laneInfo.ownStruct;
+    }
+    if (!bestTow) {
+      let bestScore = -1e9;
+      for (const st of allStructs) {
+        if (!st.alive || st.kind !== "tower") continue;
+        const hpR = st.hp / Math.max(1, st.stats.maxHp);
+        if (hpR < 0.42) continue;
+        const dHome = ye(st.pos, n.home),
+          dMe = ye(st.pos, e.pos),
+          sc = dHome * 0.55 - dMe * 0.45 + hpR * 20;
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestTow = st;
+        }
+      }
+    }
+    const anchor = bestTow
+      ? bestTow.pos
+      : {
+          x: n.home.x + (n.foeHome.x - n.home.x) * 0.14,
+          y: n.home.y + (n.foeHome.y - n.home.y) * 0.14,
+        };
+    let bx = n.home.x - anchor.x,
+      by = n.home.y - anchor.y;
+    const bl = Math.hypot(bx, by) || 1;
+    bx /= bl;
+    by /= bl;
+    const behindRaw = { x: anchor.x + bx * 6.8, y: anchor.y + by * 6.8 },
+      behind = n.v.nearestWalkable(behindRaw),
+      tx = -by,
+      ty = bx;
+    let patrolA = null,
+      patrolB = null;
+    for (const [ax, ay, dist] of [
+      [tx, ty, 6.4],
+      [tx * 0.72 + bx * 0.68, ty * 0.72 + by * 0.68, 6.2],
+      [bx, by, 5.8],
+    ]) {
+      const p1 = n.v.nearestWalkable({ x: behind.x + ax * dist, y: behind.y + ay * dist }),
+        p2 = n.v.nearestWalkable({ x: behind.x - ax * dist, y: behind.y - ay * dist });
+      if (ye(p1, p2) >= 5.2 && dbSafeFromTower(n, p1, 1.5) && dbSafeFromTower(n, p2, 1.5)) {
+        patrolA = p1;
+        patrolB = p2;
+        break;
+      }
+    }
+    if (!patrolA || !patrolB) {
+      patrolA = n.v.nearestWalkable({ x: behind.x + bx * 4.2, y: behind.y + by * 4.2 });
+      patrolB = n.v.nearestWalkable({ x: behind.x - bx * 2.5, y: behind.y - by * 2.5 });
+    }
+    // 找一个位于健康塔后方的安全墙体点，低蓝时推过去撞墙/停球，既能作跳板又方便随时取来续推
+    let wallPt = null,
+      bestWallD = 1e9;
+    for (let k = 0; k < 8; k++) {
+      const ang = (k * Math.PI) / 4,
+        dx = Math.cos(ang),
+        dy = Math.sin(ang);
+      if (dx * bx + dy * by < -0.35) continue;
+      for (let dist = 2.0; dist <= 9.0; dist += 1.2) {
+        const px = behind.x + dx * dist,
+          py = behind.y + dy * dist;
+        if (!n.v.walkable({ x: px, y: py }, 0.35)) {
+          if (dist < bestWallD) {
+            bestWallD = dist;
+            wallPt = { x: px, y: py };
+          }
+          break;
+        }
+      }
+    }
+    return { tower: bestTow, behind, patrolA, patrolB, wallPt: wallPt || behind };
+  }
+  function dbFindRecoverablePoop(n, minTier = 3) {
+    const list = n.v.poops ? n.v.poops() : [],
+      e = n.me;
+    let best = null,
+      bestScore = -1e9;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p || (p.tier | 0) < minTier) continue;
+      const d = ye(e.pos, p.pos),
+        maxD = p.tier >= 3 ? 28 : 18;
+      if (d > maxD) continue;
+      if (!dbSafeFromTower(n, p.pos, 1.8)) continue;
+      const sc = (p.tier | 0) * 100 - d * 2.2;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = p;
+      }
+    }
+    return best;
+  }
+  function dbClassifyParked(n, spot) {
+    const parked = dbOwnParkedBalls(n),
+      maxHp = Math.max(1, n.me.stats.maxHp);
+    let gold = null,
+      big = null,
+      goldD = 1e9,
+      bigScore = -1e9;
+    for (let i = 0; i < parked.length; i++) {
+      const b = parked[i],
+        tier = b.summon?.dbTier || 1,
+        d = ye(n.me.pos, b.pos);
+      if (tier >= 4 && d < goldD) {
+        goldD = d;
+        gold = b;
+      }
+      const nearSafe = ye(b.pos, spot.behind) <= 18;
+      if (tier >= 2 || (nearSafe && b.hp > maxHp * 0.34)) {
+        const sc = tier * 100 + (b.hp / maxHp) * 35 + (nearSafe ? 25 : 0) - d * 0.6;
+        if (sc > bigScore) {
+          bigScore = sc;
+          big = b;
+        }
+      }
+    }
+    return { parked, gold, big };
+  }
+  function dbPickOpenFoe(n, maxDist = 20, useAll = !1) {
+    const src = useAll ? n.foesAll : n.foes;
+    let best = null,
+      bestScore = -1e9;
+    for (let i = 0; i < src.length; i++) {
+      const f = src[i];
+      if (!f || !f.alive) continue;
+      const d = ye(n.me.pos, f.pos);
+      if (d > maxDist) continue;
+      if (!dbSafeFromTower(n, f.pos, 2.0)) continue;
+      const hpR = f.hp / Math.max(1, f.stats.maxHp),
+        sc = (1 - hpR) * 20 - d * 1.4;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  registerHeroAi("dungbeetle", {
+    combatAggro(n, t, l) {
+      const e = n.me,
+        inUlt = e5(e, "dungbeetle_ult"),
+        pushing = e5(e, "dungbeetle_pushing"),
+        tier = Math.max(e.h?._dbUlt?.tier || 0, dbAiTier(e));
+      if (inUlt && tier >= 4 && dbSafeFromTower(n, t.pos, 1.8)) return l * 0.45;
+      if (pushing && tier >= 4) {
+        // 攒好的金球绝不往敌人塔下硬拼
+        if (!dbSafeFromTower(n, t.pos, 2.2)) return l * 4.0;
+        return wn(n, "ult", !0) ? l * 0.55 : l * 0.82;
+      }
+      // 空手或低阶养球期偏向稳健吃经验、不和人硬拼
+      if (!pushing && !inUlt) return l * 1.32;
+      return l;
+    },
+    preAct(n) {
+      const e = n.me,
+        pushing = e5(e, "dungbeetle_pushing"),
+        digging = e5(e, "dungbeetle_dig"),
+        inUlt = e5(e, "dungbeetle_ult"),
+        pb = pushing ? dbOwnPushedBall(n) : null,
+        tier = pb?.summon?.dbTier || dbAiTier(e),
+        spot = dbHealthyTowerSpot(n),
+        { gold: goldParked, big: bigParked } = dbClassifyParked(n, spot);
+
+      // 1. 正在大招人球合一：四阶金球横冲直撞收割野外敌人，但绝不把爆炸点带进敌塔导致丢金便便
+      if (inUlt) {
+        const uTier = Math.max(e.h?._dbUlt?.tier || 0, tier);
+        if (uTier >= 4) {
+          if (!dbSafeFromTower(n, e.pos, 1.3)) {
+            n.act.moveTo(spot.behind.x, spot.behind.y, !0);
+            n.label = "db:gold-ult-exit-tower";
+            return !0;
+          }
+          const tgt = dbPickOpenFoe(n, 18, !1);
+          if (tgt) {
+            n.act.moveTo(tgt.pos.x, tgt.pos.y, !0);
+            n.label = "db:gold-ult-rampage";
+            return !0;
+          }
+        } else {
+          const tgt = n.nearFoe;
+          if (tgt) {
+            if (wn(n, "ult", !0) && ye(e.pos, tgt.pos) <= 3.7) {
+              n.act.castSelf("ult");
+              n.label = "db:ult-detonate";
+              return !0;
+            }
+            n.act.moveTo(tgt.pos.x, tgt.pos.y, !0);
+            n.label = "db:ult-chase";
+            return !0;
+          }
+        }
+        return !1;
+      }
+
+      // 2. 正在原地刨粪：保持引导别乱动
+      if (digging) {
+        n.label = "db:digging";
+        return !0;
+      }
+
+      // 3. 战后安全立刻回收金便便（3阶金便便直接挖出4阶金球，或无大球时回收2阶大便便）
+      if ((!pushing || tier <= 1) && n.hpR >= 0.34 && e.mana >= 65 && wn(n, "s1")) {
+        const targetPoop = dbFindRecoverablePoop(n, 3) || (!bigParked && !goldParked && !pushing ? dbFindRecoverablePoop(n, 2) : null);
+        if (targetPoop) {
+          const camper = n.foes.some((f) => ye(f.pos, targetPoop.pos) < 6.2 && n.adv < 0.92);
+          if (!camper) {
+            if (pushing && tier <= 1) {
+              // 手上只是临时小球：先顶掉腾出手去挖金便便
+              n.act.castSelf("s1");
+              n._dbMode = null;
+              n.label = "db:drop-small-for-gold";
+              return !0;
+            }
+            const dPoop = ye(e.pos, targetPoop.pos);
+            if (dPoop <= 2.4 + (targetPoop.radius || 0.7)) {
+              n._dbMode = targetPoop.tier >= 3 ? "hunt" : "grow";
+              n.act.castSelf("s1");
+              n.label = "db:reclaim-gold-poop";
+              return !0;
+            }
+            n.travel(targetPoop.pos.x, targetPoop.pos.y, 1.8, !0);
+            n.label = "db:go-gold-poop";
+            return !0;
+          }
+        }
+      }
+
+      // 4. 手握四阶金球：绝不往敌人塔下推！有野外敌人直接开大虐杀，低蓝/无机会则停回健康塔后
+      if (pushing && tier >= 4) {
+        if (!dbSafeFromTower(n, e.pos, 2.5)) {
+          n.act.moveTo(spot.behind.x, spot.behind.y, !0);
+          n.label = "db:gold-no-tower";
+          return !0;
+        }
+        if (e.mana < 55 || n.hpR < 0.38) {
+          const dst = ye(e.pos, spot.behind) <= 4.5 ? spot.wallPt : spot.behind;
+          n.travel(dst.x, dst.y, 2.0, !0);
+          n.label = "db:gold-park-tower";
+          return !0;
+        }
+        const openFoe = dbPickOpenFoe(n, 17, !1);
+        if (openFoe) {
+          const d = ye(e.pos, openFoe.pos);
+          if (wn(n, "ult", !0) && d <= 12.8 && n.hpR >= 0.42) {
+            n.act.castSelf("ult");
+            n.label = "db:gold-ult-engage";
+            return !0;
+          }
+          if (!wn(n, "ult", !0) && wn(n, "s1") && d <= 12.5 && d >= 2.2 && dbAiFacingToward(e, openFoe.pos, 0.86)) {
+            const fx = Math.cos(e.facing),
+              fy = Math.sin(e.facing),
+              endPt = { x: e.pos.x + fx * Math.min(d + 5, 16), y: e.pos.y + fy * Math.min(d + 5, 16) };
+            if (dbSafeFromTower(n, endPt, 1.6)) {
+              n.act.castSelf("s1");
+              n.label = "db:gold-launch-open";
+              return !0;
+            }
+          }
+          n.travel(openFoe.pos.x, openFoe.pos.y, 2.2, !0);
+          n.label = "db:gold-hunt";
+          return !0;
+        }
+        // 大招就绪时主动向全图野外敌人游走找机会（绕开敌塔）
+        if (wn(n, "ult", !0) && n.hpR >= 0.5 && n.manaR >= 0.32) {
+          const roamFoe = dbPickOpenFoe(n, 48, !0);
+          if (roamFoe) {
+            n.travel(roamFoe.pos.x, roamFoe.pos.y, 3.0, !0);
+            n.label = "db:gold-roam";
+            return !0;
+          }
+        }
+        // 暂时没有野外目标：把金球推回自己健康防御塔后方存好随时待命
+        if (ye(e.pos, spot.behind) > 5.0) {
+          n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
+          n.label = "db:gold-stage-tower";
+          return !0;
+        }
+        // 已到塔后：如果蓝量不太高就撞墙停球省蓝，否则微巡保持金球位置
+        if (n.manaR < 0.75) {
+          n.act.moveTo(spot.wallPt.x, spot.wallPt.y, !0);
+          n.label = "db:gold-wall-park";
+          return !0;
+        }
+        return !1;
+      }
+
+      // 5. 正在推 1~3 阶球：区分【小球观】与【大球观】
+      if (pushing && tier < 4) {
+        const isSmallMode = tier === 1 && n._dbMode === "small";
+        if (isSmallMode) {
+          // 小球观：挖出来随便推一下对准敌人/小兵/野怪立刻放出去当小远程技能
+          let tgtPos = null;
+          if (n.nearFoe && n.nearFoeD <= 13.5) tgtPos = n.nearFoe.pos;
+          else if (n.foeMinions.length > 0 && Dd(n.foeMinions, 2.8, Bt) >= 1 && ye(e.pos, Bt) <= 11.5) tgtPos = { x: Bt.x, y: Bt.y };
+          else {
+            const mons = n.v.monsters();
+            let nearM = null,
+              nearD = 11.0;
+            for (const m of mons) {
+              if (!m.alive) continue;
+              const d = ye(e.pos, m.pos);
+              if (d < nearD) ((nearD = d), (nearM = m));
+            }
+            if (nearM) tgtPos = nearM.pos;
+          }
+          if (tgtPos) {
+            const age = n.time - (n._dbSmallBornAt || 0);
+            if (wn(n, "s1") && ((age >= 0.35 && dbAiFacingToward(e, tgtPos, 0.85)) || e.mana < 50)) {
+              n.act.castSelf("s1");
+              n._dbMode = null;
+              n.label = "db:small-fire";
+              return !0;
+            }
+            n.act.moveTo(tgtPos.x, tgtPos.y, !0);
+            n.label = "db:small-aim";
+            return !0;
+          }
+          if (e.mana < 55 && wn(n, "s1")) {
+            n.act.castSelf("s1");
+            n._dbMode = null;
+            return !0;
+          }
+          return !1;
+        }
+
+        // 大球观：持续在健康塔后方来回推球攒进度；没蓝了就往健康塔后撞墙停球！
+        const lv1Opening = n.time < 100 && e.level <= 2,
+          lowManaStop = lv1Opening ? n.manaR <= 0.12 || e.mana <= 42 : n.manaR <= 0.14 || e.mana <= 48;
+        if (lowManaStop || n.hpR < 0.36) {
+          if (ye(e.pos, spot.behind) <= 5.2) {
+            n.act.moveTo(spot.wallPt.x, spot.wallPt.y, !0);
+            n.label = "db:wall-park-big";
+            return !0;
+          }
+          n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
+          n.label = "db:return-park-big";
+          return !0;
+        }
+        // 如果身边恰好有敌方残血且我们有 3 阶球+大招，可以直接打；否则安心回塔后养球
+        if (tier >= 3 && n.nearFoe && n.nearFoeD <= 9.0 && dbSafeFromTower(n, n.nearFoe.pos, 1.8) && wn(n, "ult") && n.adv >= 1.05) {
+          return !1;
+        }
+        if (ye(e.pos, spot.behind) > 13.5) {
+          n.travel(spot.behind.x, spot.behind.y, 2.5, !0);
+          n.label = "db:haul-to-tower";
+          return !0;
+        }
+        // 在健康塔后方安全走廊流畅来回推球，速度高、不乱撞墙、飞速攒进度
+        const idx = n._dbPatrolIdx ? 1 : 0,
+          wp = idx === 0 ? spot.patrolA : spot.patrolB;
+        if (ye(e.pos, wp) <= 2.6) n._dbPatrolIdx = idx === 0 ? 1 : 0;
+        const nextWp = n._dbPatrolIdx ? spot.patrolB : spot.patrolA;
+        n.act.moveTo(nextWp.x, nextWp.y, !0);
+        n.label = lv1Opening ? "db:lv1-grow-t3" : "db:grow-big-ball";
+        return !0;
+      }
+
+      // 6. 空手状态：决定 开局一级养3阶球 / 取金球出征 / 蓝量>=60%回去续推大球 / 吃线经验与野区发育
+      // 6a. 开局 1 级不急着硬对线：先去健康一塔后方挖球，消耗九成蓝量推出 3 阶球
+      if (n.time < 80 && e.level <= 2 && !bigParked && !goldParked && n.manaR >= 0.72 && n.hpR >= 0.65 && wn(n, "s1")) {
+        if (ye(e.pos, spot.behind) <= 4.2) {
+          n._dbMode = "grow";
+          n.act.castSelf("s1");
+          n.label = "db:lv1-dig-big";
+          return !0;
+        }
+        n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
+        n.label = "db:lv1-go-tower";
+        return !0;
+      }
+
+      // 6b. 塔后已存好四阶金球：状态够好且大招好了/快好了，或野外有人，立刻回去取金球虐杀！
+      if (
+        goldParked &&
+        n.hpR >= 0.52 &&
+        n.manaR >= 0.42 &&
+        (wn(n, "ult", !0) || (e.skills.ult.level > 0 && e.skills.ult.cd <= 6) || !!dbPickOpenFoe(n, 28, !0))
+      ) {
+        const dG = ye(e.pos, goldParked.pos);
+        if (dG <= 7.2 && dG >= 2.6 && wn(n, "s2") && n.manaR >= 0.55) {
+          n._dbMode = "hunt";
+          Bc(n, "s2", goldParked.pos);
+          n.label = "db:leap-gold";
+          return !0;
+        }
+        n._dbMode = "hunt";
+        n.travel(goldParked.pos.x, goldParked.pos.y, 1.6, !0);
+        n.label = "db:pickup-gold";
+        return !0;
+      }
+
+      // 6c. 每次回城或蓝量自然恢复到 60% 以上后：立刻回去取大球来回推球攒进度！
+      if (bigParked && (bigParked.summon?.dbTier || 1) < 4 && n.manaR >= 0.6 && n.hpR >= 0.45) {
+        const urgentFight = n.nearFoe !== null && n.nearFoeD < 5.5 && n.adv >= 1.15;
+        if (!urgentFight) {
+          const dB = ye(e.pos, bigParked.pos);
+          if (dB <= 7.2 && dB >= 3.0 && wn(n, "s2") && n.manaR >= 0.72) {
+            n._dbMode = "grow";
+            Bc(n, "s2", bigParked.pos);
+            n.label = "db:leap-big-ball";
+            return !0;
+          }
+          n._dbMode = "grow";
+          n.travel(bigParked.pos.x, bigParked.pos.y, 1.6, !0);
+          n.label = "db:return-grow-big";
+          return !0;
+        }
+      }
+
+      // 6d. 没有在养的大球、蓝量充裕(>=65%)且暂时无紧迫交战：去健康塔后起一颗新的大球慢慢养
+      if (!bigParked && !goldParked && n.manaR >= 0.65 && n.hpR >= 0.55 && wn(n, "s1") && (!n.nearFoe || n.nearFoeD > 9.0)) {
+        if (ye(e.pos, spot.behind) <= 4.5) {
+          n._dbMode = "grow";
+          n.act.castSelf("s1");
+          n.label = "db:start-new-big";
+          return !0;
+        }
+        if (ye(e.pos, spot.behind) <= 24) {
+          n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
+          n.label = "db:go-start-big";
+          return !0;
+        }
+      }
+
+      // 6e. 蓝量恢复期 (<60%)：偶尔顺路去己方安全野区打一组野怪发育，其余时间在线上安全吃经验、随便补补兵
+      if (n.manaR < 0.6 && n.hpR >= 0.55 && n.foes.length === 0 && n.foeMinions.length === 0) {
+        const camps = n.v.map.camps;
+        if (camps && camps.length > 0) {
+          let nearCamp = null,
+            bestD = 22;
+          for (let ci = 0; ci < camps.length; ci++) {
+            const cp = camps[ci];
+            if (cp.epic) continue;
+            if (ye(cp.pos, n.home) > ye(cp.pos, n.foeHome)) continue;
+            const st = n.v.state.camps?.[cp.id];
+            if (!st || !st.alive) continue;
+            const d = ye(e.pos, cp.pos);
+            if (d < bestD) ((bestD = d), (nearCamp = cp));
+          }
+          if (nearCamp) {
+            const mons = n.v.monsters();
+            let campMon = null,
+              md = 8.5;
+            for (const m of mons) {
+              if (!m.alive) continue;
+              const d = ye(nearCamp.pos, m.pos);
+              if (d < md) ((md = d), (campMon = m));
+            }
+            if (campMon) {
+              if (wn(n, "s1") && n.manaR >= 0.32 && n.manaR < 0.54 && ye(e.pos, campMon.pos) <= 8.5) {
+                n._dbMode = "small";
+                n._dbSmallBornAt = n.time + 2.0;
+                n.act.castSelf("s1");
+                n.label = "db:small-jungle-dig";
+                return !0;
+              }
+              n.act.attack(campMon.id);
+              n.label = "db:roam-jungle";
+              return !0;
+            }
+            n.travel(nearCamp.pos.x, nearCamp.pos.y, 2.5);
+            n.label = "db:go-jungle";
+            return !0;
+          }
+        }
+      }
+
+      return !1;
+    },
+    fight(n, t, { me: e, dist: s }) {
+      const pushing = e5(e, "dungbeetle_pushing"),
+        digging = e5(e, "dungbeetle_dig"),
+        inUlt = e5(e, "dungbeetle_ult"),
+        tier = dbAiTier(e);
+      if (inUlt) {
+        if (tier < 4 && wn(n, "ult") && s <= 3.7) return (n.act.castSelf("ult"), !0);
+        return !1;
+      }
+      if (digging) return !1;
+      if (pushing) {
+        if (tier >= 4 && !dbSafeFromTower(n, t.pos, 2.0)) return !1;
+        if (wn(n, "ult") && s >= 2.2 && s <= 13.5 && (tier >= 4 || tier >= 3 || n.foesNear >= 2 || (tier >= 2 && n.adv >= 0.95))) {
+          return (n.act.castSelf("ult"), !0);
+        }
+        if (wn(n, "s1") && s <= 14.5 && s >= 2.0 && (dbAiFacingToward(e, t.pos, 0.82) || (tier <= 1 && e.mana < 60))) {
+          if (tier >= 4) {
+            const fx = Math.cos(e.facing),
+              fy = Math.sin(e.facing),
+              endPt = { x: e.pos.x + fx * Math.min(s + 5, 16), y: e.pos.y + fy * Math.min(s + 5, 16) };
+            if (!dbSafeFromTower(n, endPt, 1.5)) return !1;
+          }
+          n._dbMode = null;
+          return (n.act.castSelf("s1"), !0);
+        }
+        return !1;
+      }
+      const parked = dbOwnParkedBalls(n);
+      if (wn(n, "s2")) {
+        for (const b of parked) {
+          const dSelf = ye(e.pos, b.pos),
+            dFoe = ye(b.pos, t.pos);
+          if (dSelf <= 7.4 && dFoe <= s + 1.5 && (!n.v.enemyStructureCovering(b.pos, 0.4) || n.diving)) {
+            return (Bc(n, "s2", b.pos), !0);
+          }
+        }
+        if (s <= 7.2 && s >= 2.6 && n.adv >= 1.0 && (!n.v.enemyStructureCovering(t.pos, 0.4) || n.diving)) {
+          return (Bc(n, "s2", t.pos), !0);
+        }
+      }
+      // 空手接战：有余蓝时挖一颗小球当作远程消耗/留人
+      if (wn(n, "s1") && s >= 4.8 && s <= 11.5 && n.hpR > 0.55 && n.manaR >= 0.34 && n.manaR < 0.58) {
+        n._dbMode = "small";
+        n._dbSmallBornAt = n.time + 2.0;
+        return (n.act.castSelf("s1"), !0);
+      }
+      return !1;
+    },
+    lethal(n, t, { me: e, dist: s }) {
+      const tier = dbAiTier(e);
+      if (e5(e, "dungbeetle_ult") && tier < 4 && wn(n, "ult", !0) && s <= 4.1) return (n.act.castSelf("ult"), !0);
+      if (e5(e, "dungbeetle_dig")) return !1;
+      const pushing = e5(e, "dungbeetle_pushing");
+      if (pushing && wn(n, "s1", !0) && s <= 14.5 && dbAiFacingToward(e, t.pos, 0.82)) {
+        if (tier >= 4 && !dbSafeFromTower(n, t.pos, 1.6)) return !1;
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (!pushing && wn(n, "s2", !0) && s <= 7.2 && dbSafeFromTower(n, t.pos, 0.4)) return (Bc(n, "s2", t.pos), !0);
+      return !1;
+    },
+    poke(n, t, { me: e, dist: s }) {
+      if (e5(e, "dungbeetle_dig") || e5(e, "dungbeetle_ult")) return !1;
+      const pushing = e5(e, "dungbeetle_pushing"),
+        tier = dbAiTier(e);
+      // 小球观：对线期蓝量中等(35%~58%)或塔后已存大球时，挖一颗 1 阶小球推一下直接对准敌人丢出去当小远程技能
+      if (!pushing && wn(n, "s1") && n.manaR >= 0.35 && n.manaR < 0.58 && s >= 4.5 && s <= 12.5 && n.hpR > 0.55) {
+        n._dbMode = "small";
+        n._dbSmallBornAt = n.time + 2.0;
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (pushing && tier <= 2 && wn(n, "s1") && s <= 13.5 && dbAiFacingToward(e, t.pos, 0.84)) {
+        n._dbMode = null;
+        return (n.act.castSelf("s1"), !0);
+      }
+      return !1;
+    },
+    clear(n, list, isJungle, { me: s, minCnt: a, canCast: o, first: r }) {
+      if (e5(s, "dungbeetle_dig") || e5(s, "dungbeetle_ult")) return !1;
+      const pushing = e5(s, "dungbeetle_pushing"),
+        tier = dbAiTier(s);
+      // 小球观：用于刷野或对线快速清兵（仅在蓝量不高不低且不耽误塔后养大球时使用）
+      if (!pushing && o("s1") && s.mana / Math.max(1, s.stats.maxMana) >= 0.34 && s.mana / Math.max(1, s.stats.maxMana) < 0.58 && (isJungle || (n.foesNear === 0 && list.length >= a))) {
+        n._dbMode = "small";
+        n._dbSmallBornAt = n.time + 2.0;
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (pushing && tier === 1 && o("s1") && Dd(list, 2.8, Bt) >= a && ye(s.pos, Bt) <= 10.5 && dbAiFacingToward(s, Bt, 0.82)) {
+        n._dbMode = null;
+        return (n.act.castSelf("s1"), !0);
+      }
+      if (!pushing && o("s2") && ye(s.pos, r.pos) <= 6.2 && list.length >= a && n.foesNear === 0) {
+        return (Bc(n, "s2", r.pos), !0);
+      }
+      return !1;
+    },
+    flee(n, tx, ty, { me: ctxMe } = {}) {
+      const e = ctxMe || n.me;
+      if (!e || e5(e, "dungbeetle_ult")) return !1;
+      if (wn(n, "s2", !0)) {
+        const pushing = e5(e, "dungbeetle_pushing"),
+          maxR = pushing ? 12.2 : 7.3,
+          parked = dbOwnParkedBalls(n);
+        // 优先把塔后方存好的粪球当作跳板逃生（落到球上刷新 E 冷却！）
+        let bestBall = null,
+          bestHomeD = ye(e.pos, n.home) - 1.2;
+        for (const b of parked) {
+          if (ye(e.pos, b.pos) <= maxR) {
+            const hd = ye(b.pos, n.home);
+            if (hd < bestHomeD) {
+              bestHomeD = hd;
+              bestBall = b;
+            }
+          }
+        }
+        if (bestBall) return (Bc(n, "s2", bestBall.pos), !0);
+        const a = Math.hypot(tx, ty) || 1;
+        ((Bt.x = e.pos.x + (tx / a) * (maxR - 0.6)), (Bt.y = e.pos.y + (ty / a) * (maxR - 0.6)));
+        return (Bc(n, "s2", Bt), !0);
+      }
+      return !1;
+    },
+  });
+})();
+
+export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, tdSegDist, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky, findItemSlot, findBushNear, tryPlaceWard, tryOpportunisticJungle, heroLaneScore, assignSmartLanes, draftBalancedTeam };

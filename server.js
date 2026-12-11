@@ -1,11 +1,14 @@
 import express from 'express';
+import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachMultiplayerServer } from './mp-server.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+const httpServer = http.createServer(app);
 const PORT = Number(process.env.PORT) || 3000;
 const ASSET_UPSTREAM = 'https://raw.githubusercontent.com/WhatA-Shame/olo/master/dist';
 const SAFE_ASSET = /^[a-z0-9_-]+\.(bin|png|webp)$/;
@@ -427,6 +430,8 @@ app.post('/api/track', (_req, res) => {
   res.status(204).end();
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server listening on http://0.0.0.0:${PORT}`);
+attachMultiplayerServer(app, httpServer);
+
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server listening on http://0.0.0.0:${PORT} (WS: /ws/mp)`);
 });

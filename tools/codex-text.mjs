@@ -84,6 +84,15 @@ function liveBlock(h, idx) {
   if (h.one) lines.push(`  一句话：${h.one}`);
   if (h.why) lines.push(`  设计思路：${h.why}`);
   if (h.tips) lines.push(`  操作要点：${h.tips}`);
+  if (h.play && (h.play.strength || (h.play.tips && h.play.tips.length))) {
+    lines.push('  玩法推荐：');
+    if (h.play.strength) lines.push(`    优势：${h.play.strength}`);
+    (h.play.tips || []).forEach((tip, i) => lines.push(`    ${i + 1}. ${tip}`));
+  }
+  if (h.counter && h.counter.length) {
+    lines.push('  对抗提示：');
+    h.counter.forEach((tip, i) => lines.push(`    ${i + 1}. ${tip}`));
+  }
   lines.push('');
   lines.push('  基础属性（1 级裸装）');
   lines.push(`    生命 ${n1(lv1.maxHp)}   法力 ${n1(lv1.maxMana)}   物攻 ${n1(lv1.ad)}   护甲 ${n1(lv1.armor)}   魔抗 ${n1(lv1.mr)}`);
@@ -116,6 +125,15 @@ function plannedBlock(h, idx) {
   lines.push(`  定位：${h.role} / 伤害 ${DMG[h.dmgType] || h.dmgType}`);
   if (h.one) lines.push(`  一句话：${h.one}`);
   if (h.why) lines.push(`  设计思路：${h.why}`);
+  if (h.play && (h.play.strength || (h.play.tips && h.play.tips.length))) {
+    lines.push('  玩法推荐：');
+    if (h.play.strength) lines.push(`    优势：${h.play.strength}`);
+    (h.play.tips || []).forEach((tip, i) => lines.push(`    ${i + 1}. ${tip}`));
+  }
+  if (h.counter && h.counter.length) {
+    lines.push('  对抗提示：');
+    h.counter.forEach((tip, i) => lines.push(`    ${i + 1}. ${tip}`));
+  }
   lines.push('');
   lines.push('  技能（概念方案）');
   for (const sk of p.skills || []) {

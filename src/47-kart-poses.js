@@ -999,7 +999,11 @@ registerSpecialPose('horseman', {
       out.glow = Math.max(out.glow, 1.65 + 0.25 * Math.sin(t * 12));
     }
     if (I.mode & 65536) {
-      out.glow = Math.max(out.glow, 1.9 + 0.25 * Math.sin(t * 10));
+      out.glow = Math.max(out.glow, 2.25 + 0.35 * Math.sin(t * 14));
+      if (!(I.mode & 131072)) {
+        out.tint = Math.max(out.tint, 0.38);
+        out.tintColor = 0xffca3a;
+      }
     }
   },
 });

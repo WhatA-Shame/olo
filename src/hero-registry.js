@@ -288,7 +288,10 @@ export function registerHero(spec) {
   if (spec.ai) {
     if (spec.ai.profile) jG[id] = spec.ai.profile;
     pV[id] = spec.ai.castMap || { cast_s1: 's1', cast_s2: 's2', cast_ult: 'ult' };
-    if ('engageReach' in spec.ai) f6[id] = spec.ai.engageReach;
+    if ('engageReach' in spec.ai) {
+      const er = spec.ai.engageReach;
+      f6[id] = typeof er === 'number' ? { slot: 's2', reach: er } : er;
+    }
     if (typeof spec.ai.threat === 'number') d6[id] = spec.ai.threat;
     if (
       spec.ai.fight ||
