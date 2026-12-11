@@ -218,8 +218,21 @@ const CSS = `/* === ui-sf-3d-tactile === */
 }
 
 .sf-dialog-scrim {
-  background: radial-gradient(ellipse at center, rgba(242, 238, 250, 0.56), rgba(34, 42, 82, 0.36));
+  background: radial-gradient(ellipse at center, rgba(18, 24, 52, 0.58), rgba(6, 10, 26, 0.78));
   backdrop-filter: blur(8px);
+}
+
+/* 触屏设备关掉全屏 backdrop-filter：它会让合成器每帧把身后的 3D 画布重新模糊一遍，
+   手机上这一下就是好几毫秒。改用更实的底色，观感几乎不变。 */
+@media (pointer: coarse) {
+  .sf-dialog-scrim,
+  .sf-root .sf-hud__shop,
+  .sf-root .sf-hud__sb.is-pinned {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .sf-root .sf-hud__shop { background: rgba(232, 236, 248, 0.96); }
+  .sf-root .sf-hud__sb.is-pinned { background: rgba(232, 236, 248, 0.94); }
 }
 
 .sf-dialog__head {

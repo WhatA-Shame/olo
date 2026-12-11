@@ -740,6 +740,8 @@ class RI {
   cssFilter = "";
   adaptiveResolution = typeof navigator < "u" && !navigator.webdriver;
   resScale = 1;
+  // 用户手动设的渲染精度倍率（设置里的「渲染精度」），乘在 dprCap 之上
+  renderScale = 1;
   slowTime = 0;
   slowFrames = 0;
   slowWindows = 0;
@@ -829,6 +831,10 @@ class RI {
         else a && (a.needsUpdate = !0);
       }));
   }
+  setRenderScale(t) {
+    const e = Math.max(0.5, Math.min(1, Number(t) || 1));
+    e !== this.renderScale && ((this.renderScale = e), this.resize());
+  }
   setQuality(t) {
     t !== this.quality &&
       ((this.quality = t),
@@ -849,7 +855,7 @@ class RI {
   resize() {
     const t = Math.max(1, this.container.clientWidth || window.innerWidth),
       e = Math.max(1, this.container.clientHeight || window.innerHeight),
-      s = Math.max(0.5, Math.min(window.devicePixelRatio || 1, this.settings.dprCap) * this.resScale),
+      s = Math.max(0.35, Math.min(window.devicePixelRatio || 1, this.settings.dprCap) * this.resScale * this.renderScale),
       i = this.viewport;
     ((i.width = t),
       (i.height = e),

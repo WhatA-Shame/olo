@@ -30229,6 +30229,8 @@ var RI = class {
   cssFilter = "";
   adaptiveResolution = typeof navigator < "u" && !navigator.webdriver;
   resScale = 1;
+  // 用户手动设的渲染精度倍率（设置里的「渲染精度」），乘在 dprCap 之上
+  renderScale = 1;
   slowTime = 0;
   slowFrames = 0;
   slowWindows = 0;
@@ -30279,6 +30281,10 @@ var RI = class {
       else a && (a.needsUpdate = true);
     });
   }
+  setRenderScale(t) {
+    const e = Math.max(0.5, Math.min(1, Number(t) || 1));
+    e !== this.renderScale && (this.renderScale = e, this.resize());
+  }
   setQuality(t) {
     t !== this.quality && (this.quality = t, this.resScale = 1, this.slowWindows = 0, this.autoWindows = 0, this.lastRenderAt = 0, this.applyQuality(), this.resize(), this.onQualityChanged?.(this.settings));
   }
@@ -30289,7 +30295,7 @@ var RI = class {
     return this.post;
   }
   resize() {
-    const t = Math.max(1, this.container.clientWidth || window.innerWidth), e = Math.max(1, this.container.clientHeight || window.innerHeight), s = Math.max(0.5, Math.min(window.devicePixelRatio || 1, this.settings.dprCap) * this.resScale), i = this.viewport;
+    const t = Math.max(1, this.container.clientWidth || window.innerWidth), e = Math.max(1, this.container.clientHeight || window.innerHeight), s = Math.max(0.35, Math.min(window.devicePixelRatio || 1, this.settings.dprCap) * this.resScale * this.renderScale), i = this.viewport;
     i.width = t, i.height = e, i.dpr = s, this.renderer.setPixelRatio(s), this.renderer.setSize(t, e, false), this.post?.setSize(t, e, s), this.rig.setAspect(t / e), this.readRect(), this.onResized?.();
   }
   readRect() {
@@ -68432,6 +68438,8 @@ function ey() {
 }
 var dk = {
   quality: "high",
+  // 渲染精度倍率：乘在画质档的 dprCap 上，给「想更清晰/想更流畅」留的手动旋钮
+  renderScale: 1,
   masterVolume: 0.8,
   sfxVolume: 0.9,
   musicVolume: 0.5,
@@ -68465,6 +68473,12 @@ var E4 = {
   medium: "\u4E2D\u7B49\u7CBE\u5EA6\u9634\u5F71\u4E0E\u8F7B\u91CF\u6CDB\u5149\uFF0C\u753B\u9762\u4E0E\u6D41\u7545\u5EA6\u5747\u8861\u3002",
   high: "\u9AD8\u7CBE\u5EA6\u9634\u5F71\u3001\u6CDB\u5149\u3001\u8C03\u8272\u4E0E\u6297\u952F\u9F7F\uFF0C\u753B\u9762\u6700\u4F73\u3002"
 };
+var RENDER_SCALE_OPTS = [
+  { value: "0.6", label: "60%" },
+  { value: "0.75", label: "75%" },
+  { value: "0.9", label: "90%" },
+  { value: "1", label: "100%" }
+];
 var _H = Jn(`
 .sf-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(250px, 300u)), 1fr)); gap: 16u 36u; }
 .sf-settings__group { display: flex; flex-direction: column; gap: 2u; min-width: 0; }
@@ -68507,6 +68521,11 @@ function wH(n) {
     onChange: (w) => {
       n.update({ quality: w }), s.textContent = E4[w];
     }
+  }), iScale = V8({
+    options: RENDER_SCALE_OPTS,
+    value: String(n.get().renderScale ?? 1),
+    label: "\u6E32\u67D3\u7CBE\u5EA6",
+    onChange: (w) => n.update({ renderScale: Number(w) })
   });
   let a = 0;
   const o = () => {
@@ -68627,6 +68646,13 @@ function wH(n) {
         z("span", "sf-field__ctl sf-settings__quality", i.el)
       ),
       s,
+      z(
+        "div",
+        "sf-field",
+        z("span", "sf-field__label", _e(Vt("quality")), "\u6E32\u67D3\u7CBE\u5EA6"),
+        z("span", "sf-field__ctl sf-settings__quality", iScale.el)
+      ),
+      z("p", "sf-field__hint", "\u5ACC\u7CCA\u5C31\u5F80\u53F3\u8C03\uFF0C\u5ACC\u5361\u5C31\u5F80\u5DE6\u8C03\uFF1B\u8FD9\u4E00\u9879\u53EA\u6539\u6E32\u67D3\u5206\u8FA8\u7387\uFF0C\u4E0D\u5F71\u54CD\u6A21\u578B\u548C\u7279\u6548\u5BC6\u5EA6\u3002"),
       l.row,
       c.row
     ),
@@ -109109,6 +109135,7 @@ async function Uq(n, t, e, s) {
       lt && n.getSettings().quality !== lt && n.updateSettings({ quality: lt });
     };
     d.onAutoQuality = onAutoQuality;
+    d.setRenderScale?.(n.getSettings().renderScale);
     if (d.setCameraShake?.(n.getSettings().cameraShake), r.setProgress(typeof r5 == "function" ? dl.warm : 0.62, "\u70B9\u4EAE\u661F\u8F89\u4E0E\u5149\u5F71\u2026"), await zc(), p())
       return null;
     if (d.resize(), typeof d.prewarmAsync == "function") {
@@ -109265,7 +109292,7 @@ async function Uq(n, t, e, s) {
     const N = () => Q.resetClock();
     document.addEventListener("visibilitychange", N);
     const J = n.onSettings((lt) => {
-      lt.autoBuy !== void 0 && !v.over && v.playerId >= 0 && ct.command({ type: "autoBuy", enabled: lt.autoBuy }), (lt.inputMode !== void 0 || lt.touchScale !== void 0 || lt.extraAttackBtns !== void 0) && rt.applySettings?.(n.getSettings()), d && (lt.quality !== void 0 && d.setQuality(lt.quality), lt.cameraShake !== void 0 && d.setCameraShake?.(lt.cameraShake));
+      lt.autoBuy !== void 0 && !v.over && v.playerId >= 0 && ct.command({ type: "autoBuy", enabled: lt.autoBuy }), (lt.inputMode !== void 0 || lt.touchScale !== void 0 || lt.extraAttackBtns !== void 0) && rt.applySettings?.(n.getSettings()), d && (lt.quality !== void 0 && d.setQuality(lt.quality), lt.renderScale !== void 0 && d.setRenderScale?.(lt.renderScale), lt.cameraShake !== void 0 && d.setCameraShake?.(lt.cameraShake));
     });
     let Z11 = null;
     const ot = () => {
@@ -109278,7 +109305,7 @@ async function Uq(n, t, e, s) {
       }
       f.replaceChildren(), d = q6(f, v, { quality: n.getSettings().quality }), d.onAutoQuality = (lt2) => {
         lt2 && n.getSettings().quality !== lt2 && n.updateSettings({ quality: lt2 });
-      }, d.setCameraShake?.(n.getSettings().cameraShake), d.resize(), d.render(v, 1, 0), d.snapCamera?.(), et && d.setOverlayAvoid?.(et), P = -1, F = false;
+      }, d.setRenderScale?.(n.getSettings().renderScale), d.setCameraShake?.(n.getSettings().cameraShake), d.resize(), d.render(v, 1, 0), d.snapCamera?.(), et && d.setOverlayAvoid?.(et), P = -1, F = false;
     }, j = (lt) => {
       kt || !d || Z11 || (lt.preventDefault(), C("context", true), Z11 = R1(c, {
         title: "\u6E32\u67D3\u5DF2\u4E2D\u65AD",
@@ -110226,8 +110253,21 @@ var CSS3 = `/* === ui-sf-3d-tactile === */
 }
 
 .sf-dialog-scrim {
-  background: radial-gradient(ellipse at center, rgba(242, 238, 250, 0.56), rgba(34, 42, 82, 0.36));
+  background: radial-gradient(ellipse at center, rgba(18, 24, 52, 0.58), rgba(6, 10, 26, 0.78));
   backdrop-filter: blur(8px);
+}
+
+/* \u89E6\u5C4F\u8BBE\u5907\u5173\u6389\u5168\u5C4F backdrop-filter\uFF1A\u5B83\u4F1A\u8BA9\u5408\u6210\u5668\u6BCF\u5E27\u628A\u8EAB\u540E\u7684 3D \u753B\u5E03\u91CD\u65B0\u6A21\u7CCA\u4E00\u904D\uFF0C
+   \u624B\u673A\u4E0A\u8FD9\u4E00\u4E0B\u5C31\u662F\u597D\u51E0\u6BEB\u79D2\u3002\u6539\u7528\u66F4\u5B9E\u7684\u5E95\u8272\uFF0C\u89C2\u611F\u51E0\u4E4E\u4E0D\u53D8\u3002 */
+@media (pointer: coarse) {
+  .sf-dialog-scrim,
+  .sf-root .sf-hud__shop,
+  .sf-root .sf-hud__sb.is-pinned {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .sf-root .sf-hud__shop { background: rgba(232, 236, 248, 0.96); }
+  .sf-root .sf-hud__sb.is-pinned { background: rgba(232, 236, 248, 0.94); }
 }
 
 .sf-dialog__head {

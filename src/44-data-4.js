@@ -10051,6 +10051,7 @@ async function Uq(n, t, e, s) {
       lt && n.getSettings().quality !== lt && n.updateSettings({ quality: lt });
     };
     d.onAutoQuality = onAutoQuality;
+    d.setRenderScale?.(n.getSettings().renderScale);
     if (
       (d.setCameraShake?.(n.getSettings().cameraShake),
       r.setProgress(typeof r5 == "function" ? dl.warm : 0.62, "点亮星辉与光影…"),
@@ -10257,6 +10258,7 @@ async function Uq(n, t, e, s) {
           rt.applySettings?.(n.getSettings()),
         d &&
           (lt.quality !== void 0 && d.setQuality(lt.quality),
+          lt.renderScale !== void 0 && d.setRenderScale?.(lt.renderScale),
           lt.cameraShake !== void 0 && d.setCameraShake?.(lt.cameraShake)));
     });
     let Z = null;
@@ -10273,6 +10275,7 @@ async function Uq(n, t, e, s) {
           (d.onAutoQuality = (lt) => {
             lt && n.getSettings().quality !== lt && n.updateSettings({ quality: lt });
           }),
+          d.setRenderScale?.(n.getSettings().renderScale),
           d.setCameraShake?.(n.getSettings().cameraShake),
           d.resize(),
           d.render(v, 1, 0),

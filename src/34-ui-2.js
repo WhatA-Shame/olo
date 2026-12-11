@@ -1636,6 +1636,8 @@ function ey() {
 
 const dk = {
     quality: "high",
+    // 渲染精度倍率：乘在画质档的 dprCap 上，给「想更清晰/想更流畅」留的手动旋钮
+    renderScale: 1,
     masterVolume: 0.8,
     sfxVolume: 0.9,
     musicVolume: 0.5,
@@ -1690,6 +1692,12 @@ const bH = 700,
     medium: "中等精度阴影与轻量泛光，画面与流畅度均衡。",
     high: "高精度阴影、泛光、调色与抗锯齿，画面最佳。",
   },
+  RENDER_SCALE_OPTS = [
+    { value: "0.6", label: "60%" },
+    { value: "0.75", label: "75%" },
+    { value: "0.9", label: "90%" },
+    { value: "1", label: "100%" },
+  ],
   _H = Jn(`
 .sf-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(250px, 300u)), 1fr)); gap: 16u 36u; }
 .sf-settings__group { display: flex; flex-direction: column; gap: 2u; min-width: 0; }
@@ -1736,6 +1744,12 @@ function wH(n) {
       onChange: (w) => {
         (n.update({ quality: w }), (s.textContent = E4[w]));
       },
+    }),
+    iScale = V8({
+      options: RENDER_SCALE_OPTS,
+      value: String(n.get().renderScale ?? 1),
+      label: "渲染精度",
+      onChange: (w) => n.update({ renderScale: Number(w) }),
     });
   let a = 0;
   const o = () => {
@@ -1894,6 +1908,13 @@ function wH(n) {
           z("span", "sf-field__ctl sf-settings__quality", i.el),
         ),
         s,
+        z(
+          "div",
+          "sf-field",
+          z("span", "sf-field__label", _e(Vt("quality")), "渲染精度"),
+          z("span", "sf-field__ctl sf-settings__quality", iScale.el),
+        ),
+        z("p", "sf-field__hint", "嫌糊就往右调，嫌卡就往左调；这一项只改渲染分辨率，不影响模型和特效密度。"),
         l.row,
         c.row,
       ),
