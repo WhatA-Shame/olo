@@ -2977,7 +2977,7 @@ function scoreWardSpot(n, pt, dMe) {
   if (riverD <= 11.5) sc += 17.5;
   else if (riverD <= 16.5 && axisT >= 0.38) sc += 9.5;
 
-  // 2. 史诗野怪坑（深渊魔龙 / 星陨巨像）与敌方半区野怪入口
+  // 2. 史诗野怪坑（深渊魔龙 / 野猪霸主）与敌方半区野怪入口
   const camps = map.camps || [];
   for (let k = 0; k < camps.length; k++) {
     const c = camps[k],
@@ -3098,7 +3098,7 @@ function tryOpportunisticJungle(n) {
   let chosen = null,
     bestD = 1e9;
   const lockedId = n._passCampId ?? -1;
-  if (lockedId >= 0 && camps[lockedId] && cState[lockedId]?.alive && !rn[camps[lockedId].monsterType]?.epic) {
+  if (lockedId >= 0 && camps[lockedId] && cState[lockedId]?.alive && !rn[camps[lockedId].monsterType]?.epic && !rn[camps[lockedId].monsterType]?.roaming) {
     const ld = ye(me.pos, camps[lockedId].pos);
     if (ld <= 18.5 && !v.enemyStructureCovering(camps[lockedId].pos, 1.5)) {
       chosen = camps[lockedId];
@@ -3108,7 +3108,7 @@ function tryOpportunisticJungle(n) {
   if (!chosen) {
     for (let i = 0; i < camps.length; i++) {
       const c = camps[i];
-      if (!c || rn[c.monsterType]?.epic || !cState[c.id]?.alive) continue;
+      if (!c || rn[c.monsterType]?.epic || rn[c.monsterType]?.roaming || !cState[c.id]?.alive) continue;
       // 暴走骷髅刚丢过手的野怪不再原地回头盯着看，真正做到“丢个手就走”
       if (n.heroId === "skeleton" && now - (n._skelDroppedAt?.get(c.id) ?? -99) < 8.0) continue;
       const d = ye(me.pos, c.pos);

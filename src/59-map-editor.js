@@ -484,7 +484,7 @@ export function createMapEditorScreen({ host, root, onBack, onPlayTest }) {
   loadClassicBtn.addEventListener("click", () => {
     pushUndo();
     const keepId = mapData.builtin ? "classic" : mapData.id;
-    const keepName = mapData.builtin ? "星陨高原（经典）" : mapData.name;
+    const keepName = mapData.builtin ? "野猪城" : mapData.name;
     mapData = buildClassicBaseMap();
     mapData.id = keepId;
     mapData.name = keepName;
@@ -493,7 +493,7 @@ export function createMapEditorScreen({ host, root, onBack, onPlayTest }) {
     selected = null;
     rebuildTerrain();
     renderInspector();
-    showToast("已重置为经典峡谷底座");
+    showToast("已重置为野猪城底座");
   });
   loadSkyBtn.addEventListener("click", () => {
     pushUndo();

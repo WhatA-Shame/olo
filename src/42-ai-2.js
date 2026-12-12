@@ -1723,7 +1723,7 @@ const F3 = 8,
   LV = 0.7,
   Vi = 0.5,
   ha = 1 / Vi,
-  ss = 58,
+  ss = 70,
   IV = 0.06,
   PV = 1.12,
   u6 = 0.3,
@@ -2260,8 +2260,8 @@ function qk(n, t) {
 }
 
 const Jp = [],
-  FOW_N = 128,
-  FOW_HALF = 64,
+  FOW_N = 152,
+  FOW_HALF = 76,
   fowStaticCache = new WeakMap();
 
 function getFowStatic(map, nav) {
@@ -3328,12 +3328,12 @@ function tW(n, t, e) {
     c = {
       windup: Bk,
       dtype: "physical",
-      visual: i.projectileSpeed > 0 ? "monster_spit" : null,
+      visual: mType === "abyss_drake" ? "maggot_basic" : i.projectileSpeed > 0 ? "monster_spit" : null,
       projSpeed: i.projectileSpeed,
       vsStructure: 1,
       vsMinion: 1,
     },
-    f = Math.atan2(-l.y, -l.x),
+    f = mType === "gold_clam" ? Math.PI * 0.25 : Math.atan2(-l.y, -l.x),
     d = {
       ...su(n, 2, l, f, i.radius, o),
       kind: "monster",
@@ -3341,8 +3341,20 @@ function tW(n, t, e) {
       monsterType: mType,
       campId: s.id,
       buffs: [],
+      ...(mType === "gold_clam" ? { goldBounty: 55, goldCoins: 1, monDive: 0 } : {}),
       rt: nu(i.radius, i.epic ? 0 : 3, ui.monster, { ...o }, c),
-      mon: { home: l, state: ry, camp: t, specialAt: -1, breath: null },
+      mon: {
+        home: l,
+        state: ry,
+        camp: t,
+        specialAt: -1,
+        breath: null,
+        ...(mType === "gold_clam"
+          ? { clamDir: 1, clamTurnArmed: !0, clamFleeLeft: 0, clamFleeFrom: null, clamMidDive: !1 }
+          : {}),
+        ...(mType === "abyss_drake" ? { lastPoopCount: 0 } : {}),
+        ...(mType === "star_colossus" ? { stunUntil: new Map(), attackers: new Map(), throwCdAt: -1 } : {}),
+      },
     };
   return G0(d, "rt", "mon");
 }

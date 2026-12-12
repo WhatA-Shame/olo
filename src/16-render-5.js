@@ -778,16 +778,16 @@ class RI {
       (this.rig = new WL()),
       (this.lights = new sI(this.scene)),
       (this.grade = {
-        exposure: 0.98,
-        bloomStrength: 0.55,
+        exposure: 1.02,
+        bloomStrength: 0.52,
         saturation: k0.saturation,
         vibrance: k0.vibrance,
         contrast: k0.contrast,
         pivot: k0.pivot,
-        vignette: 0.2,
-        shadowTint: new Ut(-0.01, -0.002, 0.022),
-        highlightTint: new Ut(0.018, 0.008, -0.014),
-        haze: 0.06,
+        vignette: 0.22,
+        shadowTint: new Ut(-0.014, -0.002, 0.028),
+        highlightTint: new Ut(0.024, 0.012, -0.016),
+        haze: 0.055,
         hazeColor: new Ut(Yt.env.haze),
         desaturate: 0,
         dim: 0,
@@ -1390,9 +1390,11 @@ function qM(n, t, e) {
         }
       }
       ((T = G > 0), s.rig.setTallFocus(G));
-      // 超远程/全图技能瞄准 & 杯杯菇大招飞行：拉远镜头并跟进瞄准方向或落点
+      // 肥石巨人高抛控制期间：把视角大幅拉远并跟随被高抛的英雄飞向己方二塔
       const mu = B && B.alive ? B.rt?.mushUlt : null;
-      if (mu && L.time < mu.until) {
+      if (B && B.alive && B.colossusThrowCam > 0.005) {
+        (s.rig.setZoom(1 + 1.3 * B.colossusThrowCam), s.rig.setUltPeek(B.pos.x, B.pos.y));
+      } else if (mu && L.time < mu.until) {
         const et = Math.min(1, Math.hypot(mu.x - mu.fromX, mu.y - mu.fromY) / 55);
         (s.rig.setZoom(1 + 0.9 * et), s.rig.setUltPeek((mu.fromX + mu.x) * 0.5, (mu.fromY + mu.y) * 0.5));
       } else if (b && !b.cancel && b.range >= 24 && B && B.alive) {

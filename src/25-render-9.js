@@ -23,105 +23,137 @@ import { JN, _F, cF, hF, iF, lF, pF, tF } from './23-render-7.js';
 import { GF, Oo, PF, S8, SF, T8, TF, XF, X_, YF, Y_, _f, bf, ef, jF, j_, q_, vf, x3, xs } from './24-render-8.js';
 
 function KF() {
+  // 威严厚重的玄武岩雕刻野猪战神像（正面朝 +x）：深岩雕像质感、象牙长獠牙、锻造古铜王冠与胸徽
   const n = new Be(),
-    t = Pt(Oo, xs, 0.3);
-  (j_(n, 0, 0.34, 0, 0.82, 0.38, 0.82, xs, t),
-    j_(n, 0, 0.46, 0, 0.66, 0.12, 0.66, ef, xs),
-    gn(
-      n,
-      [
-        [0, 0.46, 0, 0.3],
-        [0, 0.9, 0, 0.25],
-        [0, 1.45, 0, 0.23],
-        [0.01, 1.82, 0, 0.3],
-        [0.02, 1.96, 0, 0.2],
-      ],
-      { sides: 8, c0: t, c1: xs, cap: !0 },
-    ),
-    Ts(n, 0.04, 2.12, 0, 0.22, 0.26, 0.21, {
-      detail: 1,
-      bump: 0.03,
-      seed: 11,
-      bottom: Pt(t, xs, 0.5),
-      top: ef,
-      puffCenter: [0, 2, 0],
-      puff: 0.3,
-    }));
-  const e = [0.06, 0.06, 0.09],
-    s = n.vertex(0.2, 2.08, 0, e, 1, 0, 0),
-    i = [];
-  for (let o = 0; o < 7; o++) {
-    const r = (o / 7) * bf;
-    i.push(n.vertex(0.215, 2.08 + Math.sin(r) * 0.15, Math.cos(r) * 0.11, Ht(e, 1.6), 1, 0, 0));
-  }
-  for (let o = 0; o < 7; o++) n.tri(s, i[o], i[(o + 1) % 7]);
-  for (const o of [-1, 1])
-    gn(
-      n,
-      [
-        [0.02, 1.8, o * 0.27, 0.085],
-        [0.14, 1.55, o * 0.3, 0.075],
-        [0.3, 1.42, o * 0.14, 0.06],
-      ],
-      { sides: 5, c0: xs, c1: Pt(xs, ef, 0.5), cap: !0 },
-    );
-  const a = (o) => {
-    const r = [];
-    for (let l = 0; l <= 8; l++) {
-      const c = (l / 8) * bf,
-        f = Math.cos(c) * 0.2,
-        d = Math.sin(c) * 0.2;
-      r.push(o === "x" ? [0.36, 1.46 + d, f, 0.02] : [0.36 + f, 1.46 + d * 0.35, d * 0.94, 0.02]);
-    }
-    gn(n, r, { sides: 4, c0: _f, c1: Ht(_f, 1.15), glow: 0.12 });
-  };
-  return (
-    a("x"),
-    a("z"),
-    Ts(n, 0.36, 1.46, 0, 0.055, 0.055, 0.055, {
-      detail: 0,
-      seed: 2,
-      bottom: [0.7, 0.95, 1],
-      top: [0.9, 1, 1],
-      glow: 0.9,
-    }),
-    n.build()
+    t = Pt(Oo, xs, 0.25),
+    stoneHi = Pt(xs, ef, 0.35),
+    tusk0 = yt(0xb5a482),
+    tusk1 = yt(0xf0e4c8),
+    bronze0 = yt(0x7c582c),
+    bronze1 = yt(0xdcb468),
+    holeC = [0.05, 0.05, 0.06];
+  // 阶梯状厚重切石基座
+  (j_(n, 0, 0.34, 0, 0.92, 0.38, 0.92, xs, t),
+    j_(n, 0, 0.46, 0, 0.74, 0.14, 0.74, stoneHi, xs));
+  // 雄壮蹲坐石雕野猪战躯
+  gn(
+    n,
+    [
+      [0, 0.44, 0, 0.38],
+      [0.04, 0.92, 0, 0.44],
+      [0.03, 1.38, 0, 0.39],
+      [0.01, 1.72, 0, 0.32],
+    ],
+    { sides: 8, c0: t, c1: xs, cap: !0 },
   );
+  // 棱角分明的石雕野猪首
+  Ts(n, 0.06, 1.94, 0, 0.37, 0.32, 0.35, {
+    detail: 1,
+    bump: 0.1,
+    seed: 11,
+    bottom: t,
+    top: stoneHi,
+    flat: !0,
+  });
+  // 粗凿石猪吻部
+  Ts(n, 0.4, 1.88, 0, 0.22, 0.16, 0.24, {
+    detail: 1,
+    bump: 0.06,
+    seed: 12,
+    bottom: t,
+    top: xs,
+    flat: !0,
+  });
+  for (const sgn of [-1, 1]) {
+    Ts(n, 0.56, 1.88, sgn * 0.09, 0.045, 0.06, 0.045, { detail: 0, seed: 13 + sgn, bottom: holeC, top: holeC });
+    Ts(n, 0.31, 2.07, sgn * 0.17, 0.05, 0.042, 0.05, {
+      detail: 0,
+      seed: 16 + sgn,
+      bottom: bronze0,
+      top: bronze1,
+      glow: 0.12,
+    });
+    Ts(n, 0.02, 2.22, sgn * 0.3, 0.11, 0.16, 0.14, { detail: 0, bump: 0.1, seed: 20 + sgn, bottom: t, top: xs, flat: !0 });
+    // 上翘雄壮象牙大獠牙
+    gn(
+      n,
+      [
+        [0.24, 1.74, sgn * 0.24, 0.062],
+        [0.45, 1.84, sgn * 0.35, 0.046],
+        [0.52, 2.09, sgn * 0.32, 0.015],
+      ],
+      { sides: 6, c0: tusk0, c1: tusk1, cap: !0 },
+    );
+    // 抱胸战臂
+    gn(
+      n,
+      [
+        [0.06, 1.44, sgn * 0.37, 0.115],
+        [0.22, 1.24, sgn * 0.35, 0.098],
+        [0.36, 1.18, sgn * 0.16, 0.078],
+      ],
+      { sides: 6, c0: t, c1: xs, cap: !0 },
+    );
+  }
+  // 锻造古铜王冠
+  gn(
+    n,
+    [
+      [0.05, 2.24, 0.02, 0.15],
+      [0.07, 2.4, 0.03, 0.18],
+    ],
+    { sides: 6, c0: bronze0, c1: bronze1, cap: !0 },
+  );
+  // 胸前锻造古铜盾徽
+  Ts(n, 0.43, 1.18, 0, 0.12, 0.14, 0.16, {
+    detail: 1,
+    bump: 0.05,
+    seed: 2,
+    bottom: bronze0,
+    top: bronze1,
+    flat: !0,
+  });
+  return n.build();
 }
 
 function K_(n) {
+  // 路边半埋在泥里的破木猪车轮与断栅栏木条（彻底取代原版发光金纹石弧！）
   const t = new ke(n),
     e = new Be(),
-    s = 0.95,
-    i = 1.3,
-    a = t.range(1.2, 1.9),
-    o = 7,
-    r = 0.035,
-    l = xs,
-    c = [];
-  for (let d = 0; d <= o; d++) {
-    const h = -a / 2 + (a * d) / o,
-      u = 0.9 + nn(d, n, 3) * 0.18;
-    c.push(
-      e.vertex(Math.cos(h) * s, r, Math.sin(h) * s, Ht(l, u), 0, 1, 0),
-      e.vertex(Math.cos(h) * i, r, Math.sin(h) * i, Ht(l, u * 0.95), 0, 1, 0),
+    wood0 = yt(4860190),
+    wood1 = yt(8211258),
+    iron = yt(3091498),
+    r = t.range(0.48, 0.66),
+    segs = 8;
+  // 破损木车轮外圈（缺 1~2 段轮辋，半陷泥里）
+  const rimPts = [];
+  for (let d = 0; d <= segs; d++) {
+    const h = (d / segs) * Math.PI * 1.45;
+    rimPts.push([Math.cos(h) * r, 0.08 + Math.sin(h * 1.3) * 0.04, Math.sin(h) * r, 0.065]);
+  }
+  gn(e, rimPts, { sides: 5, c0: wood0, c1: wood1, cap: !0 });
+  // 中央铁箍轮毂 + 4 根歪斜辐条
+  Ts(e, 0, 0.09, 0, 0.14, 0.11, 0.14, { detail: 0, seed: n, bottom: iron, top: Ht(iron, 1.25), flat: !0 });
+  for (let d = 0; d < 4; d++) {
+    const h = 0.18 + (d / 4) * Math.PI * 1.3;
+    gn(
+      e,
+      [
+        [0, 0.09, 0, 0.036],
+        [Math.cos(h) * r * 0.92, 0.09, Math.sin(h) * r * 0.92, 0.028],
+      ],
+      { sides: 4, c0: wood0, c1: wood1 },
     );
   }
-  for (let d = 0; d < o; d++) e.quad(c[d * 2], c[d * 2 + 2], c[d * 2 + 3], c[d * 2 + 1]);
-  const f = [0.62, 0.9, 0.95];
-  for (let d = 0; d < o; d++) {
-    const h = -a / 2 + (a * (d + 0.5)) / o,
-      u = 0.02,
-      m = Math.cos(h),
-      x = Math.sin(h),
-      g = [
-        [m * (s + 0.08) + x * u, x * (s + 0.08) - m * u],
-        [m * (i - 0.08) + x * u, x * (i - 0.08) - m * u],
-        [m * (i - 0.08) - x * u, x * (i - 0.08) + m * u],
-        [m * (s + 0.08) - x * u, x * (s + 0.08) + m * u],
-      ].map((y) => e.vertex(y[0], r + 0.008, y[1], f, 0, 1, 0, 0, 0.3, 0, 1));
-    e.quad(g[0], g[1], g[2], g[3]);
-  }
+  // 旁边再斜插一根断掉的木栅栏残桩
+  gn(
+    e,
+    [
+      [-r * 0.8, 0.04, -r * 0.45, 0.06],
+      [r * 0.45, 0.14, -r * 0.72, 0.045],
+    ],
+    { sides: 5, c0: Ht(wood0, 0.8), c1: wood1, cap: !0 },
+  );
   return e.build();
 }
 
@@ -326,12 +358,10 @@ function eU(n, t, e, s, i, a, o) {
             ? n.add(l.pick(t.fallenSteles), ae(M, 0, S, w, l.range(0.85, 1)), {
                 shadow: !1,
                 tint: Ht([1, 1, 1], l.range(0.86, 1)),
-                glow: 1,
               })
-            : n.add(l.pick(t.inlayArcs), ae(M, 0, S, w, l.range(0.8, 1.05)), {
+            : n.add(l.pick(t.inlayArcs), ae(M, 0, S, w, l.range(0.88, 1.18)), {
                 shadow: !1,
-                tint: Ht([1, 1, 1], l.range(0.82, 0.98)),
-                glow: 1,
+                tint: Ht([1, 1, 1], l.range(0.85, 1.05)),
               }));
       }
       u -= g;
@@ -388,7 +418,7 @@ function sU() {
         uSunXZ: { value: new Ee(as.x, as.z).normalize() },
         cLight: { value: new Ut(Yt.env.cloud) },
         cShade: { value: new Ut(Yt.env.cloudShade) },
-        cDeep: { value: new Ut(8365784) },
+        cDeep: { value: new Ut(9466224) },
       },
       vertexShader: `
       #include <common>
@@ -418,12 +448,11 @@ function sU() {
         float n = fbm(p + drift);
         float n2 = fbm(p * 2.7 - drift * 1.6 + 7.3);
         float c = n * 0.65 + n2 * 0.35;
-        // 云团：亮顶、蓝灰的谷；朝向太阳的一侧镶暖亮边，背光一侧压暗
+        // 荒原暮色尘云海：暖杏顶、赭紫谷
         float lit = n - fbm(p + drift + uSunXZ * 0.045);
         vec3 col = mix(cDeep, cShade, smoothstep(0.25, 0.5, c));
         col = mix(col, cLight, smoothstep(0.45, 0.72, c));
-        col += vec3(1.0, 0.93, 0.8) * clamp(lit * 3.4, -0.1, 0.24);
-        // 高空更大一层云缓慢投下的云影
+        col += vec3(1.0, 0.86, 0.68) * clamp(lit * 3.4, -0.1, 0.24);
         float sh = fbm(p * 0.35 - drift * 0.6 + 3.1);
         col *= 1.0 - 0.16 * smoothstep(0.5, 0.72, sh);
         gl_FragColor = vec4(col * 1.05, 1.0);
@@ -479,67 +508,75 @@ function aU() {
     }),
     t = new Be(),
     e = new ke(8086),
-    s = yt(7308984),
-    i = yt(15923199),
+    s = yt(8083556),
+    i = yt(16176316),
     a = 34;
   for (let f = 0; f < a; f++) {
     const d = (f / a) * Math.PI * 2 + e.range(-0.06, 0.06),
       h = e.range(240, 430),
-      u = e.range(70, 190) * (0.7 + 0.5 * un(Math.cos(d) * 2, Math.sin(d) * 2, 2, 5));
+      u = e.range(72, 195) * (0.7 + 0.5 * un(Math.cos(d) * 2, Math.sin(d) * 2, 2, 5));
     iU(t, Math.cos(d) * h, Math.sin(d) * h, u * e.range(0.55, 0.85), u, e.next() * 6.28, s, i);
   }
-  const o = yt(8160407),
-    r = yt(5068398),
-    l = yt(6991182);
-  for (let f = 0; f < 9; f++) {
-    const d = e.range(0, Math.PI * 2),
-      h = e.range(112, 190),
+  // 扎根于云海深处的荒野赤岩尖柱与獠牙状怪峰（彻底取代突兀浮空岛）
+  const o = yt(8609892),
+    r = yt(5324854),
+    l = yt(13481896);
+  for (let f = 0; f < 10; f++) {
+    const d = (f / 10) * Math.PI * 2 + e.range(-0.22, 0.22),
+      h = e.range(125, 215),
       u = Math.cos(d) * h,
       m = Math.sin(d) * h,
-      x = e.range(5, 13),
-      p = e.range(-16, 6),
-      g = x * e.range(1.2, 2),
-      y = 8,
-      v = [],
-      _ = [],
-      k = t.vertex(u, p + 0.6, m, l),
-      M = t.vertex(u + e.range(-1, 1), p - g, m + e.range(-1, 1), r);
-    for (let S = 0; S < y; S++) {
-      const b = (S / y) * Math.PI * 2,
-        w = x * e.range(0.8, 1.15);
-      (v.push(t.vertex(u + Math.cos(b) * w, p + e.range(-0.3, 0.3), m + Math.sin(b) * w, Pt(l, o, 0.35))),
-        _.push(t.vertex(u + Math.cos(b) * w * 0.72, p - g * 0.4, m + Math.sin(b) * w * 0.72, o)));
-    }
-    for (let S = 0; S < y; S++) {
-      const b = (S + 1) % y;
-      (t.tri(k, v[b], v[S]), t.quad(v[S], v[b], _[b], _[S]), t.tri(_[S], _[b], M));
-    }
+      rad = e.range(9, 18),
+      topY = e.range(-4, 24);
+    gn(
+      t,
+      [
+        [u, Nx - 24, m, rad * 1.45],
+        [u + Math.cos(d) * 4, Nx + (topY - Nx) * 0.45, m + Math.sin(d) * 4, rad * 0.95],
+        [u + Math.cos(d) * 10, topY, m + Math.sin(d) * 10, rad * 0.25],
+      ],
+      { sides: 7, c0: r, c1: f % 3 === 0 ? l : o, cap: !0 },
+    );
   }
+  // 远景超现实奇观：从东北方云海拔地而起的「巨型野猪火山峰」（巨大山体猪鼻 + 两个冒熔光的鼻孔火山口 + 两根破云巨獠牙峰）
   {
-    const m = new dt(-0.32, 1, 0.22).normalize(),
-      x = new dt(1, 0, 0).cross(m).normalize(),
-      p = m.clone().cross(x).normalize(),
-      g = yt(4877e3),
-      y = yt(11066623),
-      v = new dt(150, Nx - 20, -205),
-      _ = [],
-      k = [];
-    for (let b = 0; b < 6; b++) {
-      const w = (b / 6) * Math.PI * 2,
-        T = x.clone().multiplyScalar(Math.cos(w)).addScaledVector(p, Math.sin(w)),
-        E = v.clone().addScaledVector(T, 24 * 0.8),
-        A = v
-          .clone()
-          .addScaledVector(m, 150 * 0.72)
-          .addScaledVector(T, 24);
-      (_.push(t.vertex(E.x, E.y, E.z, g, 0, 1, 0, 0, 0.25)),
-        k.push(t.vertex(A.x, A.y, A.z, Pt(g, y, 0.6), 0, 1, 0, 0, 0.5)));
-    }
-    const M = v.clone().addScaledVector(m, 150),
-      S = t.vertex(M.x, M.y, M.z, y, 0, 1, 0, 0, 0.8);
-    for (let b = 0; b < 6; b++) {
-      const w = (b + 1) % 6;
-      (t.quad(_[b], k[b], k[w], _[w]), t.tri(k[b], S, k[w]));
+    const bx = 155,
+      bz = -210,
+      by = Nx - 18,
+      rock0 = yt(6111054),
+      rock1 = yt(10122862),
+      tusk0 = yt(13083520),
+      tusk1 = yt(16444624);
+    iU(t, bx, bz, 88, 138, 0.8, rock0, rock1);
+    // 突向峡谷的巨大猪鼻山脊
+    Ts(t, bx - 36, by + 64, bz + 44, 34, 26, 30, {
+      detail: 1,
+      bump: 0.14,
+      seed: 801,
+      bottom: rock0,
+      top: yt(12358524),
+      flat: !0,
+    });
+    // 两个透出暗红熔岩微光的巨型山体鼻孔火山口
+    for (const sgn of [-1, 1]) {
+      Ts(t, bx - 52 + sgn * 14, by + 66, bz + 60 + sgn * 12, 8.5, 11, 8.5, {
+        detail: 0,
+        seed: 805 + sgn,
+        bottom: [0.95, 0.34, 0.08],
+        top: [1, 0.72, 0.22],
+        glow: 0.8,
+      });
+      // 两根直插云霄的超巨弯曲象牙山峰
+      gn(
+        t,
+        [
+          [bx + sgn * 48, by + 18, bz + 12 + sgn * 18, 22],
+          [bx + sgn * 72 - 14, by + 84, bz + 34 + sgn * 22, 15],
+          [bx + sgn * 66 - 24, by + 148, bz + 42 + sgn * 18, 7],
+          [bx + sgn * 50 - 26, by + 192, bz + 38 + sgn * 12, 1.8],
+        ],
+        { sides: 7, c0: tusk0, c1: tusk1, cap: !0 },
+      );
     }
   }
   t.computeNormals();
@@ -562,11 +599,11 @@ function lU(n, t, e) {
     const vt = globalThis.__sfFlipTeams ? 1 - a.team : a.team,
       o = vt === 0 ? Yt.blue.glow : Yt.red.glow,
       r = xf(a.area);
-    (n.stamp(r.x, r.y, 18, o, 0.18), n.stamp(a.fountain.x, a.fountain.y, 6, o, 0.35));
+    (n.stamp(r.x, r.y, 16, o, 0.05), n.stamp(a.fountain.x, a.fountain.y, 5, o, 0.07));
   }
   for (const a of s.towers) {
     const vt = globalThis.__sfFlipTeams ? 1 - a.team : a.team;
-    n.stamp(a.pos.x, a.pos.y, 5, vt === 0 ? Yt.blue.glow : Yt.red.glow, 0.2);
+    n.stamp(a.pos.x, a.pos.y, 4.5, vt === 0 ? Yt.blue.glow : Yt.red.glow, 0.05);
   }
   const i = s.river;
   for (let a = 0; a < i.length - 1; a++) {
@@ -574,19 +611,17 @@ function lU(n, t, e) {
       r = i[a + 1],
       l = Math.hypot(r.x - o.x, r.y - o.y);
     for (let c = 0; c <= l; c += 3)
-      n.stamp(o.x + ((r.x - o.x) * c) / l, o.y + ((r.y - o.y) * c) / l, 5.5, Yt.env.waterShallow, 0.12);
+      n.stamp(o.x + ((r.x - o.x) * c) / l, o.y + ((r.y - o.y) * c) / l, 5.5, Yt.env.waterShallow, 0.09);
   }
   for (const a of s.camps) {
+    if (a.monsterType === "gold_clam") continue;
     const o = Cx[a.monsterType] ?? 3,
       r = Bf(a.monsterType);
-    n.stamp(a.pos.x, a.pos.y, o >= 5 ? 8 : o <= 2 ? 7 : 6, rU[o] ?? rU[3], o === 3 ? 0.12 : 0.25 * (r > 5 ? 1 : 0.9));
+    n.stamp(a.pos.x, a.pos.y, o >= 5 ? 7 : o <= 2 ? 6 : 5, rU[o] ?? rU[3], o === 3 ? 0.04 : 0.08 * (r > 5 ? 1 : 0.9));
   }
-  for (const a of e.glows)
-    (Z_.setRGB(a.color[0], a.color[1], a.color[2], Ul),
-      n.stamp(a.x, a.z, Math.max(1.5, a.r * 1.5), Z_.getHex(ri), 0.3));
   for (const a of s.bushes) {
     const o = xf(a);
-    n.stamp(o.x, o.y, 3, 12111706, 0.1);
+    n.stamp(o.x, o.y, 3, 12111706, 0.08);
   }
   for (const a of e.casters) n.occlude(a.x, a.z, a.radius * 1.5, 0.25);
   for (const a of t.walls) {
@@ -650,9 +685,9 @@ void main() {
 
   float ford = 1.0 - smoothstep(-1.2, 0.8, dLane);
   float depthF = smoothstep(0.1, 2.8, shore) * (1.0 - 0.32 * ford);
-  // 河心的水色往浅色收一点(对色：河水中段 L* 60~64)
-  vec3 tint = mix(cShallow, cDeep, depthF * 0.86);
-  float alpha = mix(0.1, 0.4, depthF);
+  // 河水清亮通透且具有足够水体遮盖感，角色涉水时脚部被河水清晰没过
+  vec3 tint = mix(cShallow, cDeep, depthF * 0.88);
+  float alpha = mix(0.36, 0.68, depthF);
 
   // 两个史诗潭：水色加深(河底几乎看不见，突出潭的深)
   float pit = 0.0;
@@ -665,8 +700,8 @@ void main() {
       pq = d;
     }
   }
-  tint = mix(tint, cPit, pit * 0.9);
-  alpha = mix(alpha, 0.74, pit * 0.85);
+  tint = mix(tint, cPit, pit * 0.88);
+  alpha = mix(alpha, 0.78, pit * 0.85);
 
   float shadow = kitShadow();
   vec3 sun = kitSunColor();
@@ -674,60 +709,64 @@ void main() {
   vec3 amb = kitTintAmbient(kitAmbient(N), kitLightTint(wp));
   vec3 irr = amb + sun * max(dot(N, L), 0.0) * shadow;
   vec3 col = tint * RECIPROCAL_PI * irr;
-  // 大块缓慢流动的明暗水纹：手绘感的浅色涡流
-  float swirl = texture2D(tNoise, vec2(dot(wp, vec2(-uFlow.y, uFlow.x)) * 0.05, dot(wp, uFlow) * 0.018 - t * 0.012)).r;
-  float swirl2 = texture2D(tNoise, vec2(dot(wp, vec2(-uFlow.y, uFlow.x)) * 0.11 + 0.4, dot(wp, uFlow) * 0.04 - t * 0.02)).g;
-  float band = smoothstep(0.5, 0.68, swirl * 0.6 + swirl2 * 0.4);
-  col = mix(col, col * 1.25 + vec3(0.015, 0.035, 0.035), band * 0.5 * depthF);
-  alpha += band * 0.06 * depthF;
+  // 顺流奔涌的峡谷急流亮纹与柔和白沫涡流
+  float swirl = texture2D(tNoise, vec2(dot(wp, vec2(-uFlow.y, uFlow.x)) * 0.055, dot(wp, uFlow) * 0.02 - t * 0.016)).r;
+  float swirl2 = texture2D(tNoise, vec2(dot(wp, vec2(-uFlow.y, uFlow.x)) * 0.12 + 0.4, dot(wp, uFlow) * 0.044 - t * 0.026)).g;
+  float band = smoothstep(0.46, 0.68, swirl * 0.6 + swirl2 * 0.4);
+  col = mix(col, col * 1.28 + vec3(0.02, 0.045, 0.048), band * 0.48 * depthF);
+  alpha += band * 0.08 * depthF;
+  // 极克制的河面温泉翻涌微环
+  vec2 bCell = floor(wp * 0.45);
+  vec2 bFrac = fract(wp * 0.45) - 0.5;
+  float bSeed = fract(sin(dot(bCell, vec2(127.1, 311.7))) * 43758.5453);
+  float bPhase = fract(t * (0.28 + bSeed * 0.25) + bSeed * 6.3);
+  float bDist = length(bFrac - (vec2(bSeed, fract(bSeed * 17.3)) - 0.5) * 0.45);
+  float bubble = smoothstep(0.026, 0.006, abs(bDist - bPhase * 0.2)) * (1.0 - bPhase) * step(0.84, bSeed) * depthF;
+  col += cFoam * 0.22 * bubble;
+  alpha = max(alpha, bubble * 0.3);
   #if WATER >= 2
   if (pit > 0.01) {
-    // 潭内旋涡：极坐标里缓慢旋进的亮纹
+    // 潭内沸腾炖锅旋涡
     float pr = length(pq);
     float pa = atan(pq.y, pq.x) / TAU;
-    float sw = texture2D(tNoise, vec2(pa * 2.0 + pr * 0.11 - t * 0.02, pr * 0.085 + t * 0.012)).g;
-    float streak = smoothstep(0.5, 0.62, sw) * (1.0 - smoothstep(0.62, 0.78, sw));
-    col += tint * RECIPROCAL_PI * irr * streak * pit * 1.1;
-    alpha += streak * pit * 0.1;
+    float sw = texture2D(tNoise, vec2(pa * 2.0 + pr * 0.11 - t * 0.024, pr * 0.085 + t * 0.014)).g;
+    float streak = smoothstep(0.48, 0.62, sw) * (1.0 - smoothstep(0.62, 0.78, sw));
+    col += tint * RECIPROCAL_PI * irr * streak * pit * 1.18;
+    alpha += streak * pit * 0.12;
   }
   #endif
-  // 天光反射
-  col = mix(col, cSky * (0.55 + 0.45 * shadow), fres * 0.5);
-  alpha = mix(alpha, 0.85, fres * 0.6);
+  // 天光反射与波峰通透感
+  col = mix(col, cSky * (0.58 + 0.42 * shadow), fres * 0.54);
+  alpha = mix(alpha, 0.88, fres * 0.62);
 
-  #if WATER >= 2
-  // 太阳碎闪：只在水纹亮带上零星出现
+  // 太阳碎闪与宽角波光（全水体画质档均呈现清亮立体水光！）
   vec3 H = normalize(L + V);
-  float sp = pow(max(dot(N, H), 0.0), 220.0);
-  float glint = smoothstep(0.3, 0.8, sp) * shadow * (0.25 + 0.75 * band);
-  col += sun * glint * 0.9;
-  alpha = max(alpha, glint);
-  #endif
+  float ndh = max(dot(N, H), 0.0);
+  float spBroad = pow(ndh, 38.0) * 0.28 * shadow;
+  float spSharp = pow(ndh, 160.0);
+  float glint = smoothstep(0.24, 0.78, spSharp) * shadow * (0.35 + 0.65 * band);
+  col += sun * (glint * 1.05 + spBroad * 0.55);
+  alpha = max(alpha, glint * 0.92);
 
   // ── 泡沫 ──
   float fn = n1.r * 0.6 + n2.r * 0.4;
-  // 拍岸沫：贴着水线，宽度被噪声撕碎，3.5 秒一个进退约 0.25 米的周期
   float lap = 0.125 + 0.125 * sin(t * (TAU / 3.5) + fn * 5.0 + dot(wp, vec2(0.23, 0.17)));
-  float edgeW = 0.1 + 0.22 * fn + lap * 0.8;
-  float edge = 1.0 - smoothstep(edgeW * 0.45, edgeW, shore - 0.3);
-  float foam = edge * (0.5 + 0.5 * n2.b);
-  // 向岸推进的一道细浪
-  foam += smoothstep(0.72, 0.93, sin((shore - t * 0.3) * 5.0 + fn * 8.0) * 0.5 + 0.5) * (1.0 - smoothstep(0.45, 1.5, shore)) * 0.34;
+  float edgeW = 0.14 + 0.26 * fn + lap * 0.88;
+  float edge = 1.0 - smoothstep(edgeW * 0.42, edgeW, shore - 0.3);
+  float foam = edge * (0.58 + 0.42 * n2.b);
+  foam += smoothstep(0.72, 0.93, sin((shore - t * 0.3) * 5.0 + fn * 8.0) * 0.5 + 0.5) * (1.0 - smoothstep(0.45, 1.5, shore)) * 0.36;
   #if WATER >= 1
-  // 漂沫：顺流漂移的碎沫，成簇，靠岸处多
-  // (沿流向拉长的噪声取细带：一缕一缕的，不是点)
   vec2 fuv = vec2(dot(wp, vec2(-uFlow.y, uFlow.x)) * 0.36, dot(wp, uFlow) * 0.06 - t * 0.021);
   vec4 fl = texture2D(tNoise, fuv);
-  float clump = smoothstep(0.52, 0.7, n1.r * 0.7 + (1.0 - smoothstep(0.4, 2.2, shore)) * 0.3);
-  float streak = (1.0 - smoothstep(0.015, 0.05, abs(fl.b - 0.5))) * smoothstep(0.5, 0.64, fl.g);
-  foam += streak * clump * 0.42 * (1.0 - pit * 0.7);
+  float clump = smoothstep(0.5, 0.7, n1.r * 0.7 + (1.0 - smoothstep(0.4, 2.2, shore)) * 0.32);
+  float streak = (1.0 - smoothstep(0.016, 0.052, abs(fl.b - 0.5))) * smoothstep(0.48, 0.64, fl.g);
+  foam += streak * clump * 0.46 * (1.0 - pit * 0.68);
   #endif
   foam = clamp(foam, 0.0, 1.0);
   vec3 foamCol = cFoam * RECIPROCAL_PI * (amb + sun * shadow * 0.9);
   col = mix(col, foamCol, foam);
-  alpha = max(alpha, foam * 0.78);
+  alpha = max(alpha, foam * 0.8);
   col *= mix(uShadeTintGround, vec3(1.0), shadow);
-  // 边界淡出：水面带两侧多出来的部分不应盖住岸
   alpha *= smoothstep(-0.9, -0.3, shore);
   col = kitApplyFow(col, wp);
 
@@ -781,8 +820,8 @@ function dU(n, t, e, s) {
         uFlow: { value: S8(n) },
         cShallow: { value: new Ut(f.waterShallow) },
         cDeep: { value: new Ut(f.water) },
-        cPit: { value: new Ut(1327214) },
-        cSky: { value: new Ut(14677247) },
+        cPit: { value: new Ut(0x09354a) },
+        cSky: { value: new Ut(0xaad4f6) },
         cFoam: { value: new Ut(f.foam) },
         uPits: { value: d.slice(0, 2) },
       }),
@@ -1171,14 +1210,17 @@ function* nw(n) {
   const g = hL(),
     y = Qc({
       vertexColors: !0,
-      ramp: [0.05, 0.42, 0.55],
-      softness: 0.1,
+      ramp: [0.02, 0.44, 0.54],
+      softness: 0.11,
       map: g,
-      triplanar: 0.3,
-      mapGain: 1.75,
+      triplanar: 0.28,
+      mapGain: 1.84,
       mapMask: !0,
-      rim: 0.08,
-      kicker: 0.1,
+      specular: 0.22,
+      gloss: 26,
+      rim: 0.16,
+      rimPower: 2.8,
+      kicker: 0.22,
       shadeTint: Yt.env.shadeRock,
       mapTop: x.grassTexture,
       mapTopScale: 0.1,
@@ -1189,13 +1231,18 @@ function* nw(n) {
     }),
     v = Qc({
       vertexColors: !0,
-      ramp: [0, 0.42, 0.6],
-      softness: 0.3,
-      rim: 0.12,
-      rimPower: 2.6,
-      kicker: 0.12,
+      ramp: [-0.02, 0.46, 0.56],
+      softness: 0.13,
+      map: g,
+      triplanar: 0.42,
+      mapGain: 1.92,
+      specular: 0.26,
+      gloss: 28,
+      rim: 0.22,
+      rimPower: 2.8,
+      kicker: 0.24,
       wind: 0.42,
-      glowBoost: 1.7,
+      glowBoost: 1.4,
       shadeTint: Yt.env.shadeRock,
     }),
     _ = Qc({ vertexColors: !0, steps: 1, rim: 0, wind: 0.3, glowBoost: 1.5, side: fi, flipBackNormals: !1 }),
@@ -1272,25 +1319,14 @@ function* nw(n) {
     T(I.build(v, _, et, "scenery")),
     C.dispose(),
     R.dispose(),
-    d.add(hF(r, E, f, P)),
+    d.add(hF(r, E, f, P, L, B)),
     i("merge"));
   const ct = (j) => {
     for (const at of w) Zz(at.mesh, j.sceneryRank, j.shadowRank);
   };
   (ct(h), yield 0.9, a(), Yz(c, P.casters, as));
-  for (const j of P.glows)
-    G.push({
-      type: 6,
-      x: j.x,
-      y: j.y,
-      z: j.z,
-      radius: j.r * 1.3,
-      colorA: j.color,
-      colorB: [0, 0, 0],
-      seed: Math.abs(j.x * 7.3 + j.z * 3.1) % 1,
-      w: 0.38,
-    });
-  const rt = yt(14677759);
+  // 彻底删除满地图发光柔光斑(type 6)与浮空魔法亮斑粒子，保持野猪城粗粝真实的泥土/木栈质感
+  const rt = yt(15458778);
   for (const j of P.ripples)
     G.push({
       type: 8,
@@ -1303,7 +1339,20 @@ function* nw(n) {
       seed: Math.abs(j.x * 0.731 + j.z * 0.377) % 1,
     });
   for (const j of o.towers) P.aoBlobs.push({ x: j.pos.x, y: 0.04, z: j.pos.y, r: 2.6, strength: 0.42 });
-  for (const j of o.bases) P.aoBlobs.push({ x: j.core.x, y: 0.04, z: j.core.y, r: 4.2, strength: 0.42 });
+  for (const j of o.bases) {
+    P.aoBlobs.push({ x: j.core.x, y: 0.04, z: j.core.y, r: 4.2, strength: 0.42 });
+    if (j.fountain && Math.abs(j.fountain.x) >= 40 && Math.abs(j.fountain.y) >= 40) {
+      const isBL = j.fountain.x < 0,
+        bx = isBL ? -o.bound - 1.5 : o.bound + 1.5,
+        bz = isBL ? o.bound + 1.5 : -o.bound - 1.5,
+        sYaw = isBL ? Math.PI * 0.75 : -Math.PI * 0.25,
+        sideSign = isBL ? 1 : -1,
+        mx = bx + Math.cos(sYaw) * (sideSign * 2.6) + Math.sin(sYaw) * 2.1,
+        mz = bz - Math.sin(sYaw) * (sideSign * 2.6) + Math.cos(sYaw) * 2.1;
+      P.aoBlobs.push({ x: bx, y: 0.04, z: bz, r: 3.9, strength: 0.44 });
+      P.aoBlobs.push({ x: mx, y: 0.04, z: mz, r: 1.25, strength: 0.36 });
+    }
+  }
   for (const j of P.aoBlobs)
     G.push({
       type: 7,
@@ -1316,50 +1365,9 @@ function* nw(n) {
       w: j.strength,
     });
   const mt = TF(G, o.bound);
-  (d.add(mt.mesh), (e.decals = G.length), (e.aoBlobs = P.aoBlobs.length), (e.glows = P.glows.length));
+  (d.add(mt.mesh), (e.decals = G.length), (e.aoBlobs = P.aoBlobs.length), (e.glows = 0));
   const nt = PF(r, h);
   (d.add(nt.group), i("bushes"), lU(n.lightTint, r, P));
-  for (const j of P.glows)
-    j.r < 1.2 ||
-      L.push({
-        x: j.x,
-        y: j.y + 0.3,
-        z: j.z,
-        radius: Math.min(2.2, j.r * 0.6),
-        color: j.color,
-        count: j.r > 3 ? 4 : 2,
-        mode: 0,
-        range: 1.6,
-        size: 0.75,
-      });
-  const H = yt(16773808);
-  for (const j of o.bushes) {
-    const at = xf(j);
-    L.push({ x: at.x, y: 0.9, z: at.y, radius: 2.6, color: H, count: 5, mode: 0, range: 1.2, size: 0.6 });
-  }
-  const st = r.riverLine,
-    tt = yt(12580095);
-  for (let j = 0; j < st.length - 1; j++) {
-    const at = st[j],
-      Rt = st[j + 1],
-      kt = Math.hypot(Rt.x - at.x, Rt.y - at.y);
-    for (let V = 0; V < kt; V += 3.2) {
-      const U = at.x + ((Rt.x - at.x) * V) / kt,
-        ht = at.y + ((Rt.y - at.y) * V) / kt;
-      r.boundDist(U, ht) < 1 ||
-        L.push({
-          x: U,
-          y: Fn + 0.05,
-          z: ht,
-          radius: o.riverWidth * 0.42,
-          color: tt,
-          count: 2,
-          mode: 1,
-          range: 1.3,
-          size: 0.6,
-        });
-    }
-  }
   const it = jF(L, h);
   d.add(it.points);
   const D = sN(r, S, B, f, h);

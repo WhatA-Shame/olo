@@ -156,14 +156,6 @@ function cz(n) {
           FP(t, y.pos.x, y.pos.y, y.team, y.monsterType, v);
           break;
         case "damage":
-          if (
-            y.dtype === "magic" &&
-            t.focusDist(y.pos.x, y.pos.y) <= Jr &&
-            (t.anchors.pointVisible(y.pos.x, y.pos.y) || (t.anchor(y.targetId) && t.a.visible))
-          ) {
-            const _ = t.anchors.unit(y.sourceId);
-            _ && _.kind === "monster" && _.monsterType === "abyss_drake" && PP(t, y.sourceId, y.targetId);
-          }
           break;
       }
     },
@@ -866,9 +858,55 @@ class yz {
               );
             break;
           case "monster": {
-            if (!v && p.hp >= p.stats.maxHp - 0.5) break;
-            const b = (v ? 96 : 40 + p.radius * 24) * r;
-            if ((this.simple(t, p, g, k, M, b, (v ? 8 : 5) * r, lr.neutral.fill, v), v)) {
+            const isClam = p.monsterType === "gold_clam";
+            if (isClam && (p.monDive || 0) > 0.62) break;
+            if (!v && !isClam && p.hp >= p.stats.maxHp - 0.5) break;
+            const b = (v ? 96 : isClam ? 64 : 40 + p.radius * 24) * r,
+              bh = (v ? 8 : isClam ? 6 : 5) * r,
+              barCol = isClam ? "#f5c73d" : lr.neutral.fill;
+            this.simple(t, p, g, k, M, b, bh, barCol, v);
+            if (isClam) {
+              // 金钱贝贝头顶金币小图标（每 55 金币 1 颗，越攒越多）
+              const coins = Math.max(1, p.goldCoins || 1),
+                showCoins = Math.min(coins, 12),
+                coinR = Math.max(3.6, 4.4 * r),
+                perRow = 6,
+                rows = Math.ceil(showCoins / perRow),
+                gapX = coinR * 2.25,
+                gapY = coinR * 2.15,
+                baseY = M - bh - 5 * r - coinR;
+              for (let ci = 0; ci < showCoins; ci++) {
+                const row = Math.floor(ci / perRow),
+                  col = ci % perRow,
+                  colsInRow = Math.min(perRow, showCoins - row * perRow),
+                  cx = k + (col - (colsInRow - 1) * 0.5) * gapX,
+                  cy = baseY - row * gapY;
+                t.beginPath();
+                t.arc(cx, cy, coinR, 0, Math.PI * 2);
+                t.fillStyle = "#ffcf38";
+                t.fill();
+                t.lineWidth = Math.max(1, 1.15 * r);
+                t.strokeStyle = "#7a4908";
+                t.stroke();
+                // 金币亮面与方孔纹理
+                t.beginPath();
+                t.arc(cx - coinR * 0.24, cy - coinR * 0.24, coinR * 0.34, 0, Math.PI * 2);
+                t.fillStyle = "rgba(255, 250, 200, 0.85)";
+                t.fill();
+                const sq = coinR * 0.44;
+                t.fillStyle = "#8c5208";
+                t.fillRect(cx - sq * 0.5, cy - sq * 0.5, sq, sq);
+              }
+              if (coins > showCoins) {
+                const extra = this.text.get(
+                  `+${coins - showCoins}`,
+                  Math.round(9.5 * r),
+                  "#ffe97a",
+                  "rgba(24,14,2,0.92)",
+                );
+                t.drawImage(extra.canvas, k - extra.w / 2, baseY - rows * gapY - extra.h * 0.55, extra.w, extra.h);
+              }
+            } else if (v) {
               const w = this.text.get(
                 rn[p.monsterType].name,
                 Math.round(12 * r),
@@ -2532,9 +2570,11 @@ function Nz(n) {
   };
 }
 
-const Fz = 57.5,
-  Uz = 76,
+const MAP_SCALE = 1.2,
+  Fz = 69,
+  Uz = 91,
   $t = (n, t) => ({ x: n, y: t }),
+  $s = (n, t) => ({ x: Math.round(n * MAP_SCALE * 100) / 100, y: Math.round(t * MAP_SCALE * 100) / 100 }),
   $h = (n) => ({ x: n.y, y: n.x }),
   I0 = (n) => ({ x: -n.y, y: -n.x }),
   Ax = (n) => ({ x: n.x, y: n.y }),
@@ -2545,44 +2585,44 @@ function e_(n) {
 }
 
 const Oz = [
-    [$t(-46.5, 35), $t(-42.5, 35), $t(-30.5, 23), $t(-34, 17.5), $t(-46.5, 19)],
-    [$t(-46.5, 13), $t(-41.5, 12.5), $t(-41, -11.5), $t(-46.5, -12)],
-    [$t(-46.5, -18), $t(-40.5, -18.5), $t(-34, -19.5), $t(-30.5, -23), $t(-46.5, -39)],
-    [$t(-26, 18.5), $t(-14, 6.5), $t(-17.5, 3), $t(-29.5, 15)],
-    [$t(-14, -6.5), $t(-25, -17.5), $t(-28.5, -14), $t(-17.5, -3)],
-    [$t(-36, 6), $t(-30, 7), $t(-24.5, 1.5), $t(-25, -3), $t(-31, -7.5), $t(-36, -6.5)],
+    [$s(-46.5, 35), $s(-42.5, 35), $s(-30.5, 23), $s(-34, 17.5), $s(-46.5, 19)],
+    [$s(-46.5, 13), $s(-41.5, 12.5), $s(-41, -11.5), $s(-46.5, -12)],
+    [$s(-46.5, -18), $s(-40.5, -18.5), $s(-34, -19.5), $s(-30.5, -23), $s(-46.5, -39)],
+    [$s(-26, 18.5), $s(-14, 6.5), $s(-17.5, 3), $s(-29.5, 15)],
+    [$s(-14, -6.5), $s(-25, -17.5), $s(-28.5, -14), $s(-17.5, -3)],
+    [$s(-36, 6), $s(-30, 7), $s(-24.5, 1.5), $s(-25, -3), $s(-31, -7.5), $s(-36, -6.5)],
   ],
   Bz = [
-    [$t(-57.3, -40), $t(-54.6, -40), $t(-54.6, -31), $t(-57.3, -31)],
-    [$t(-46.3, 13.6), $t(-42.2, 13.4), $t(-42.2, 18.6), $t(-46.3, 18.6)],
-    [$t(-30, 22.5), $t(-26.5, 19), $t(-29, 16.5), $t(-32, 20)],
-    [$t(-25.5, -18), $t(-30, -22.5), $t(-32, -20.5), $t(-27.5, -16)],
-    [$t(-14, 4), $t(-10.5, 1.2), $t(-10.5, -1.2), $t(-14, -4)],
+    [$s(-57.3, -40), $s(-54.6, -40), $s(-54.6, -31), $s(-57.3, -31)],
+    [$s(-46.3, 13.6), $s(-42.2, 13.4), $s(-42.2, 18.6), $s(-46.3, 18.6)],
+    [$s(-30, 22.5), $s(-26.5, 19), $s(-29, 16.5), $s(-32, 20)],
+    [$s(-25.5, -18), $s(-30, -22.5), $s(-32, -20.5), $s(-27.5, -16)],
+    [$s(-14, 4), $s(-10.5, 1.2), $s(-10.5, -1.2), $s(-14, -4)],
   ],
-  n_ = [$t(-57.3, -57.3), $t(-51, -57.3), $t(-57.3, -51)],
+  n_ = [$s(-57.3, -57.3), $s(-51, -57.3), $s(-57.3, -51)],
   Hz = [
     {
       monsterType: "frost_golem",
       lowerType: "ember_golem",
-      pos: $t(-36.5, 12.5),
+      pos: $s(-36.5, 12.5),
       spawns: [$t(0, 0)],
       firstSpawn: 25,
       respawn: 90,
     },
     {
       monsterType: "glimwing",
-      lowerType: "red_mushroom",
-      pos: $t(-35, -13),
+      lowerType: "skull_buffalo",
+      pos: $s(-35, -13),
       spawns: [$t(0, 0.45), $t(-1.3, -0.55), $t(1.3, -0.55)],
       spawnTypes: ["glimwing", "fly_egg", "fly_egg"],
-      lowerSpawns: [$t(-1.05, -0.4), $t(1.05, -0.4), $t(0, 0.85)],
+      lowerSpawns: [$t(0, 0)],
       firstSpawn: 25,
       respawn: 55,
     },
     {
       monsterType: "mossback",
-      lowerType: "skull_buffalo",
-      pos: $t(-20.5, 0),
+      lowerType: "red_mushroom",
+      pos: $s(-20.5, 0),
       spawns: [$t(0, 0)],
       firstSpawn: 25,
       respawn: 55,
@@ -2619,7 +2659,7 @@ function $z() {
       id: n.length,
       side: 2,
       monsterType: "abyss_drake",
-      pos: $t(-24, -24),
+      pos: $s(-24, -24),
       spawns: [$t(0, 0)],
       firstSpawn: 120,
       respawn: 150,
@@ -2628,43 +2668,52 @@ function $z() {
       id: n.length,
       side: 2,
       monsterType: "star_colossus",
-      pos: $t(24, 24),
+      pos: $s(24, 24),
       spawns: [$t(0, 0)],
       firstSpawn: 270,
       respawn: 210,
+    }),
+    n.push({
+      id: n.length,
+      side: 2,
+      monsterType: "gold_clam",
+      pos: $s(-48.75, -48.75),
+      spawns: [$t(0, 0)],
+      firstSpawn: 3,
+      respawn: 80,
     }),
     n
   );
 }
 
-const s_ = [$t(-52, 42), $t(-52, -45), $t(-51, -49), $t(-49, -51), $t(-45, -52), $t(42, -52)],
-  Gz = { top: s_, mid: [$t(-43, 43), $t(-36, 36), $t(0, 0), $t(36, -36), $t(43, -43)], bot: s_.map(I0) };
+const s_ = [$s(-52, 42), $s(-52, -45), $s(-51, -49), $s(-49, -51), $s(-45, -52), $s(42, -52)],
+  Gz = { top: s_, mid: [$s(-43, 43), $s(-36, 36), $s(0, 0), $s(36, -36), $s(43, -43)], bot: s_.map(I0) };
 
 function i_(n) {
   const t = n === 0 ? Ax : $h,
-    e = $t(-54, 54),
-    s = [$t(0, 0), $t(1.8, 0.6), $t(-0.6, -1.8), $t(1.6, -1.6), $t(2.8, -2.8)];
+    e = $s(-54, 54),
+    s = [$t(0, 0), $t(2.0, 0.7), $t(-0.7, -2.0), $t(1.8, -1.8), $t(3.1, -3.1)];
   return {
     team: n,
-    core: t($t(-47, 47)),
+    core: t($s(-47, 47)),
     fountain: t(e),
-    fountainRadius: 4.5,
+    fountainRadius: 5.4,
     spawns: s.map((i) => t($t(e.x + i.x, e.y + i.y))),
-    minionSpawn: { top: t($t(-52, 37)), mid: t($t(-41, 41)), bot: t($t(-37, 52)) },
-    area: [$t(-57.5, 32), $t(-39.5, 32), $t(-32, 39.5), $t(-32, 57.5), $t(-57.5, 57.5)].map(t),
+    minionSpawn: { top: t($s(-52, 37)), mid: t($s(-41, 41)), bot: t($s(-37, 52)) },
+    area: [$s(-57.5, 32), $s(-39.5, 32), $s(-32, 39.5), $s(-32, 57.5), $s(-57.5, 57.5)].map(t),
   };
 }
 
 const a_ = [
-  { lane: "top", tier: 3, pos: $t(-48.6, 27) },
-  { lane: "top", tier: 2, pos: $t(-55.4, 4) },
-  { lane: "top", tier: 1, pos: $t(-48.6, -24) },
-  { lane: "mid", tier: 3, pos: $t(-32.4, 27.6) },
-  { lane: "mid", tier: 2, pos: $t(-18.6, 23.4) },
-  { lane: "mid", tier: 1, pos: $t(-12.9, 8.1) },
-  { lane: "bot", tier: 3, pos: I0($t(-48.6, 27)) },
-  { lane: "bot", tier: 2, pos: I0($t(-55.4, 4)) },
-  { lane: "bot", tier: 1, pos: I0($t(-48.6, -24)) },
+  { lane: "top", tier: 3, pos: $s(-48.6, 27) },
+  { lane: "top", tier: 2, pos: $s(-55.4, 4) },
+  { lane: "top", tier: 1, pos: $s(-48.6, -24) },
+  { lane: "mid", tier: 3, pos: $s(-32.4, 27.6) },
+  { lane: "mid", tier: 2, pos: $s(-18.6, 23.4) },
+  { lane: "mid", tier: 1, pos: $s(-12.9, 8.1) },
+  { lane: "bot", tier: 3, pos: I0($s(-48.6, 27)) },
+  { lane: "bot", tier: 2, pos: I0($s(-55.4, 4)) },
+  { lane: "bot", tier: 1, pos: I0($s(-48.6, -24)) },
 ];
 
 function Vz() {
@@ -2680,8 +2729,8 @@ const MAP_ACTIVE_KEY = "starfall.activeMap.v1";
 function buildClassicBaseMap() {
   return {
     id: "classic",
-    name: "星陨高原（经典）",
-    desc: "标准 5v5 三路对称峡谷",
+    name: "野猪城",
+    desc: "1.2倍狂野大峡谷 · 泥浆河道、獠牙荒岩与荒诞图腾",
     builtin: !0,
     bound: Fz,
     half: Uz,
@@ -2690,7 +2739,7 @@ function buildClassicBaseMap() {
       mid: Gz.mid.map((p) => ({ x: p.x, y: p.y })),
       bot: Gz.bot.map((p) => ({ x: p.x, y: p.y })),
     },
-    laneWidth: 10,
+    laneWidth: 12,
     bases: [i_(0), i_(1)].map((b) => ({
       team: b.team,
       core: { x: b.core.x, y: b.core.y },
@@ -2713,8 +2762,8 @@ function buildClassicBaseMap() {
       spawns: c.spawns.map((p) => ({ x: p.x, y: p.y })),
       ...(c.spawnTypes ? { spawnTypes: c.spawnTypes.slice() } : {}),
     })),
-    river: [$t(-52, -52), $t(0, 0), $t(52, 52)],
-    riverWidth: 10.6,
+    river: [$s(-52, -52), $s(0, 0), $s(52, 52)],
+    riverWidth: 12.72,
     platforms: [],
     ramps: [],
     jumpPads: [],
@@ -2734,53 +2783,43 @@ function buildSkyPlateauMap() {
     for (const p of poly) ((cx += p.x), (cy += p.y));
     cx /= poly.length;
     cy /= poly.length;
-    return Math.hypot(cx + 15, cy - 10) > 4.5 && Math.hypot(cx - 15, cy + 10) > 4.5;
+    return Math.hypot(cx + 15 * MAP_SCALE, cy - 10 * MAP_SCALE) > 5.4 && Math.hypot(cx - 15 * MAP_SCALE, cy + 10 * MAP_SCALE) > 5.4;
   });
   // 对称高低差高台（步行必须走斜坡，位移/弹跳/飞行可直接跃上）
   base.platforms = [
     {
       id: "plat_blue_high",
-      label: "蓝侧观星高台",
+      label: "蓝侧高台",
       height: 2.1,
-      poly: [
-        { x: -23, y: 4 },
-        { x: -11, y: 4 },
-        { x: -9, y: 14 },
-        { x: -21, y: 16 },
-      ],
+      poly: [$s(-23, 4), $s(-11, 4), $s(-9, 14), $s(-21, 16)],
     },
     {
       id: "plat_red_high",
-      label: "红侧观星高台",
+      label: "红侧高台",
       height: 2.1,
-      poly: [
-        { x: 23, y: -4 },
-        { x: 11, y: -4 },
-        { x: 9, y: -14 },
-        { x: 21, y: -16 },
-      ],
+      poly: [$s(23, -4), $s(11, -4), $s(9, -14), $s(21, -16)],
     },
   ];
   // 每个高台配两条上坡斜坡（基地侧入口 + 河道侧入口）
   base.ramps = [
-    { id: "ramp_b1", from: { x: -26.5, y: 12 }, to: { x: -20.5, y: 11 }, width: 4.8, h0: 0, h1: 2.1 },
-    { id: "ramp_b2", from: { x: -15, y: -0.5 }, to: { x: -15, y: 5.0 }, width: 4.8, h0: 0, h1: 2.1 },
-    { id: "ramp_r1", from: { x: 26.5, y: -12 }, to: { x: 20.5, y: -11 }, width: 4.8, h0: 0, h1: 2.1 },
-    { id: "ramp_r2", from: { x: 15, y: 0.5 }, to: { x: 15, y: -5.0 }, width: 4.8, h0: 0, h1: 2.1 },
+    { id: "ramp_b1", from: $s(-26.5, 12), to: $s(-20.5, 11), width: 5.6, h0: 0, h1: 2.1 },
+    { id: "ramp_b2", from: $s(-15, -0.5), to: $s(-15, 5.0), width: 5.6, h0: 0, h1: 2.1 },
+    { id: "ramp_r1", from: $s(26.5, -12), to: $s(20.5, -11), width: 5.6, h0: 0, h1: 2.1 },
+    { id: "ramp_r2", from: $s(15, 0.5), to: $s(15, -5.0), width: 5.6, h0: 0, h1: 2.1 },
   ];
   // 4 块对称弹跳板：两块直飞高台，两块边路奇袭
   base.jumpPads = [
-    { id: "pad_b_high", pos: { x: -25, y: 21 }, radius: 2.3, target: { x: -15, y: 10 }, arcHeight: 5.4, cooldown: 5.0 },
-    { id: "pad_r_high", pos: { x: 25, y: -21 }, radius: 2.3, target: { x: 15, y: -10 }, arcHeight: 5.4, cooldown: 5.0 },
-    { id: "pad_top_flank", pos: { x: -34, y: -24 }, radius: 2.2, target: { x: -22, y: -34 }, arcHeight: 4.8, cooldown: 6.0 },
-    { id: "pad_bot_flank", pos: { x: 34, y: 24 }, radius: 2.2, target: { x: 22, y: 34 }, arcHeight: 4.8, cooldown: 6.0 },
+    { id: "pad_b_high", pos: $s(-25, 21), radius: 2.5, target: $s(-15, 10), arcHeight: 5.8, cooldown: 5.0 },
+    { id: "pad_r_high", pos: $s(25, -21), radius: 2.5, target: $s(15, -10), arcHeight: 5.8, cooldown: 5.0 },
+    { id: "pad_top_flank", pos: $s(-34, -24), radius: 2.4, target: $s(-22, -34), arcHeight: 5.2, cooldown: 6.0 },
+    { id: "pad_bot_flank", pos: $s(34, 24), radius: 2.4, target: $s(22, 34), arcHeight: 5.2, cooldown: 6.0 },
   ];
   // 4 条对称传送带：河道加速通道 + 上下路快进带
   base.conveyors = [
-    { id: "conv_river_nw", from: { x: -12, y: -12 }, to: { x: -24, y: -24 }, width: 4.2, speed: 4.8 },
-    { id: "conv_river_se", from: { x: 12, y: 12 }, to: { x: 24, y: 24 }, width: 4.2, speed: 4.8 },
-    { id: "conv_mid_b", from: { x: -28, y: 28 }, to: { x: -18, y: 18 }, width: 4.0, speed: 4.4 },
-    { id: "conv_mid_r", from: { x: 28, y: -28 }, to: { x: 18, y: -18 }, width: 4.0, speed: 4.4 },
+    { id: "conv_river_nw", from: $s(-12, -12), to: $s(-24, -24), width: 4.8, speed: 4.8 },
+    { id: "conv_river_se", from: $s(12, 12), to: $s(24, 24), width: 4.8, speed: 4.8 },
+    { id: "conv_mid_b", from: $s(-28, 28), to: $s(-18, 18), width: 4.6, speed: 4.4 },
+    { id: "conv_mid_r", from: $s(28, -28), to: $s(18, -18), width: 4.6, speed: 4.4 },
   ];
   return base;
 }
@@ -2792,7 +2831,7 @@ function cloneMapData(m) {
 function normalizeMapData(raw) {
   const base = buildClassicBaseMap();
   if (!raw || typeof raw !== "object") return base;
-  const bound = Number.isFinite(raw.bound) ? Math.max(36, Math.min(72, raw.bound)) : base.bound;
+  const bound = Number.isFinite(raw.bound) ? Math.max(36, Math.min(96, raw.bound)) : base.bound;
   const pt = (p) => ({ x: Number(p?.x) || 0, y: Number(p?.y) || 0 });
   const polyArr = (arr) =>
     Array.isArray(arr)
@@ -2860,7 +2899,7 @@ function normalizeMapData(raw) {
             bot: raw.lanes.bot.map(pt),
           }
         : base.lanes,
-    laneWidth: Number.isFinite(raw.laneWidth) ? Math.max(5, Math.min(16, raw.laneWidth)) : base.laneWidth,
+    laneWidth: Number.isFinite(raw.laneWidth) ? Math.max(5, Math.min(20, raw.laneWidth)) : base.laneWidth,
     bases:
       Array.isArray(raw.bases) && raw.bases.length === 2
         ? raw.bases.map((b, i) => {
@@ -2922,7 +2961,7 @@ function normalizeMapData(raw) {
           })
         : base.camps,
     river: Array.isArray(raw.river) && raw.river.length >= 2 ? raw.river.map(pt) : base.river,
-    riverWidth: Number.isFinite(raw.riverWidth) ? Math.max(4, Math.min(18, raw.riverWidth)) : base.riverWidth,
+    riverWidth: Number.isFinite(raw.riverWidth) ? Math.max(4, Math.min(22, raw.riverWidth)) : base.riverWidth,
     platforms,
     ramps,
     jumpPads,
@@ -3041,25 +3080,26 @@ function p8(n, t) {
 
 const Fn = -0.13,
   Wz = 0.52,
-  mn = 64,
+  mn = 76,
   H1 = { lane: 6, river: 6, solid: 4, base: 6, bush: 3, camp: 6, pad: 6 };
 
 function Bf(n) {
   switch (n) {
     case "abyss_drake":
     case "star_colossus":
-      return 5.2;
+      return 5.8;
     case "frost_golem":
     case "ember_golem":
-      return 3.6;
+      return 4.0;
     default:
-      return 2.8;
+      return 3.1;
   }
 }
 
 const Rx = 3.3,
   Sm = 6.6,
   Cx = {
+    gold_clam: 3,
     frost_golem: 1,
     ember_golem: 2,
     mossback: 3,
@@ -3193,6 +3233,7 @@ class qz {
     this.riverLine = [r(s, i, 40), ...e, r(a, o, 40)];
     for (const l of t.towers) this.pads.push({ pos: l.pos, r: Rx });
     for (const l of t.bases) this.pads.push({ pos: l.core, r: Sm });
+    this.hasMidBridge = this.riverDist(0, 0) < -1 && this.laneDist(0, 0) < -1;
   }
   pt(t, e) {
     return ((this.tmp.x = t), (this.tmp.y = e), this.tmp);
@@ -3320,15 +3361,39 @@ class qz {
     }
     return null;
   }
-  heightAt(t, e) {
+  midBridgeHeight(t, e) {
+    if (!this.hasMidBridge) return null;
+    const along = (t - e) * 0.70710678,
+      across = (t + e) * 0.70710678,
+      aa = Math.abs(along),
+      ab = Math.abs(across);
+    if (aa > 9.0 || ab > 4.65) return null;
+    const u = Math.min(1, aa / 8.8),
+      h = 0.56 * Math.pow(Math.max(0, 1 - u * u), 1.15),
+      w = (1 - $1(4.15, 4.65, ab)) * (1 - $1(8.55, 9.0, aa));
+    return w > 0.005 ? { h, w } : null;
+  }
+  groundBedHeightAt(t, e) {
     if (this.hasElevation) {
       const elev = this.elevationAt(t, e);
       if (elev > 0.01) return elev;
     }
     const s = this.riverDist(t, e);
     if (s > 0.4) return 0;
-    const i = $1(1, -1.5, this.laneDist(t, e));
+    const i = this.hasMidBridge ? 0 : $1(1, -1.5, this.laneDist(t, e));
     return -(Wz * (1 - 0.42 * i)) * $1(0.4, -1.9, s);
+  }
+  heightAt(t, e) {
+    if (this.hasElevation) {
+      const elev = this.elevationAt(t, e);
+      if (elev > 0.01) return elev;
+    }
+    const s = this.riverDist(t, e),
+      mb = this.midBridgeHeight(t, e);
+    if (s > 0.4) return mb ? mb.h * mb.w : 0;
+    const i = this.hasMidBridge ? 0 : $1(1, -1.5, this.laneDist(t, e)),
+      rh = -(Wz * (1 - 0.42 * i)) * $1(0.4, -1.9, s);
+    return mb ? rh + (mb.h - rh) * mb.w : rh;
   }
   inWater(t, e) {
     return this.heightAt(t, e) < Fn && this.boundDist(t, e) > -1;

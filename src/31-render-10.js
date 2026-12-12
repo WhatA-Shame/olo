@@ -811,6 +811,73 @@ class of {
   }
 }
 
+function bGC() {
+  const s = new Wa(),
+    root = s.add("root", -1, 0, 0, 0),
+    body = s.add("body", root, 0, 0.34, 0),
+    lid = s.add("lid", body, 0, 0.44, -0.52),
+    pearl = s.add("pearl", body, 0, 0.5, 0.08),
+    a = new Ls();
+  a.crease = 34;
+  // 底部金琥珀扇贝壳
+  a.bone(body).paint(0xd89624, { c2: 0x8f5610, mat: K.metal, by: (x0, y0) => (y0 + 0.1) / 0.45, line: 0 });
+  a.ball(0, 0.22, 0.02, 0.68, 0.24, 0.62, 0);
+  // 扇壳放射状肋纹
+  for (let k = -2; k <= 2; k++) {
+    const ang = k * 0.34;
+    a.paint(0xf5c84c, { c2: 0xab6c12, mat: K.metal, line: 0 });
+    a.ball(Math.sin(ang) * 0.42, 0.26, Math.cos(ang) * 0.38, 0.14, 0.13, 0.28, 0);
+  }
+  // 贝壳内部柔软粉金肉垫 + 一对溜圆萌眼
+  a.paint(0xf4b698, { c2: 0xd97d68, mat: K.skin, line: 0 });
+  a.ball(0, 0.36, 0.05, 0.48, 0.14, 0.42, 0);
+  a.paint(0x161218, { mat: K.gem, line: 0 });
+  a.ball(-0.18, 0.46, 0.36, 0.075, 0.085, 0.065, 0);
+  a.ball(0.18, 0.46, 0.36, 0.075, 0.085, 0.065, 0);
+  a.paint(0xffffff, { mat: K.glow, line: 0 });
+  a.ball(-0.16, 0.49, 0.41, 0.028, 0.028, 0.025, 0);
+  a.ball(0.2, 0.49, 0.41, 0.028, 0.028, 0.025, 0);
+  // 居中发光大珍珠 + 叠放小金币
+  a.bone(pearl).paint(0xfff4c2, { c2: 0xffd24c, mat: K.glow, line: 0 });
+  a.ball(0, 0.52, 0.08, 0.21, 0.2, 0.21, 0);
+  a.paint(0xffcf30, { c2: 0xc9820e, mat: K.metal, line: 0 });
+  a.ball(-0.26, 0.43, -0.02, 0.13, 0.055, 0.13, 0);
+  a.ball(0.26, 0.44, -0.04, 0.13, 0.055, 0.13, 0);
+  a.ball(0.16, 0.47, 0.16, 0.11, 0.05, 0.11, 0);
+  // 上方铰链贝盖（游动时一张一合）
+  a.bone(lid).paint(0xf6c945, { c2: 0xa66310, mat: K.metal, by: (_x, y0) => (y0 - 0.3) / 0.5, line: 0 });
+  a.ball(0, 0.62, 0.04, 0.68, 0.22, 0.62, 0);
+  for (let k = -2; k <= 2; k++) {
+    const ang = k * 0.34;
+    a.paint(0xffe074, { c2: 0xc98212, mat: K.metal, line: 0 });
+    a.ball(Math.sin(ang) * 0.44, 0.68, Math.cos(ang) * 0.36, 0.13, 0.11, 0.28, 0);
+  }
+  a.bakeGrounding(0.9, 0.42, 0.8);
+  return {
+    key: "monster:gold_clam",
+    geometry: a.build(),
+    rig: s,
+    height: 1.35,
+    radius: 0.85,
+    scale: 1.05,
+    stride: 1.2,
+    triangles: a.triangleCount,
+    attach: { chest: { joint: pearl, x: 0, y: 0.16, z: 0.08 } },
+    blend: () => 0.12,
+    animate(pose, inp, out) {
+      const t = inp.time || 0,
+        spd = inp.moving ? 6.5 : 2.6,
+        bob = Math.sin(t * spd) * 0.08,
+        flap = 0.26 + Math.abs(Math.sin(t * spd * 0.72)) * (inp.moving ? 0.38 : 0.16);
+      pose.move(body, 0, bob, 0);
+      pose.rot(body, Math.sin(t * spd * 0.5) * 0.07, 0, Math.cos(t * spd * 0.5) * 0.08);
+      pose.rot(lid, -flap, 0, 0);
+      pose.move(pearl, 0, Math.sin(t * 4.2) * 0.04, 0);
+      out.glow = 1.25 + Math.sin(t * 4.5) * 0.25;
+    },
+  };
+}
+
 const Gx = {
     "hero:chijin": bNw,
     "hero:fengling": PU,
@@ -822,6 +889,7 @@ const Gx = {
     "minion:siege": QU,
     "minion:super": JU,
     ...IO,
+    "monster:gold_clam": bGC,
     "monster:mossback": lO,
     "monster:glimwing": pO,
     "monster:fly_egg": pO,
@@ -980,6 +1048,18 @@ void main() {
     float a = 1.0 - smoothstep(0.15, 1.05, r);
     alpha = a * a * vCol.a;
     col = vCol.rgb;
+  } else if (style > 3.5) {
+    // 涉水轻柔水波涟漪：双层细薄扩开的水纹 + 微微断续波光（无任何发光光环）
+    float prog = clamp(vStyle.y, 0.0, 1.0);
+    float ang = atan(p.y, p.x);
+    float shimmer = 0.72 + 0.28 * sin(ang * 3.0 + vStyle.z * 6.2831853) * cos(ang * 2.0 - uTime * 2.2);
+    float w1 = mix(0.068, 0.032, prog);
+    float rMain = 1.0 - smoothstep(w1 * 0.38, w1 + aa, abs(r - 0.92));
+    float rSub = (1.0 - smoothstep(w1 * 0.32, w1 * 0.88 + aa, abs(r - 0.62))) * 0.52 * (1.0 - prog * 0.45);
+    float fade = smoothstep(0.0, 0.14, prog) * pow(1.0 - prog, 1.35);
+    alpha = saturate((rMain + rSub) * shimmer) * fade * vCol.a;
+    col = vCol.rgb;
+    glow = vec3(0.0);
   } else {
     float cs = cos(vStyle.y);
     float sn = sin(vStyle.y);
@@ -1376,7 +1456,8 @@ function lB(n) {
     o = [],
     r = [],
     ghosts = [],
-    l = new GO(320),
+    waterRipples = [],
+    l = new GO(440),
     c = new jO(16),
     f = Math.hypot(as.x, as.z) || 1,
     d = -as.x / f,
@@ -1405,6 +1486,7 @@ function lB(n) {
     neutral: new Ut(Yt.neutral.main),
     player: new Ut(Yt.player.main),
     shadow: new Ut(659488),
+    ripple: new Ut(0.84, 0.96, 0.98),
     redIron: new Ut(0.4, 0.2, 0.15),
     deadTint: new Ut(8949920),
     xSelf: new Ut(10354522),
@@ -1413,6 +1495,13 @@ function lB(n) {
     xAlly: new Ut(5810943),
     xEnemy: new Ut(16734792),
     xNeutral: new Ut(15911008),
+  };
+  const wadeY = (gh) => {
+    if (gh >= 0) return gh;
+    const wl = n.terrain.waterLevel;
+    // 平滑涉水下沉：过水面后多没入一小截，让脚和小腿下半段自然浸在河水下
+    const sub = Math.max(0, Math.min(1, (wl - gh) / 0.16));
+    return Math.max(wl - 0.5, gh - sub * 0.14);
   };
   let I = n.frame.playerTeam;
   const visT = (D) => ((D === 0 || D === 1) && globalThis.__sfFlipTeams ? 1 - D : D),
@@ -1566,8 +1655,112 @@ function lB(n) {
       }
     };
   ct(n.frame.state);
+  const dirtMoundDef = (() => {
+      const rg = new Wa(),
+        rtB = rg.add("root", -1, 0, 0, 0),
+        a = new Ls();
+      a.crease = 34;
+      a.bone(rtB).paint(0x6e5134, { c2: 0x3f2d1c, mat: K.rock, by: (x0, y0, z0) => y0 / 0.85, line: 0 });
+      a.lathe(
+        [
+          [0.0, 1.18],
+          [0.24, 1.02],
+          [0.54, 0.72],
+          [0.74, 0.36],
+          [0.82, 0.08],
+        ],
+        {
+          seg: 11,
+          cap0: !1,
+          cap1: !0,
+          shape: (ang, r) => 0.88 + 0.14 * Math.sin(ang * 3 + r * 1.4) + 0.08 * Math.cos(ang * 5),
+        },
+      );
+      // 堆口外围零散翻出的泥块碎土
+      for (let k = 0; k < 7; k++) {
+        const ang = (k / 7) * Math.PI * 2 + 0.25,
+          dist = 0.88 + (k % 3) * 0.14,
+          rad = 0.16 + (k % 2) * 0.06;
+        a.paint(k % 2 === 0 ? 0x7b5c3c : 0x56402a, { c2: 0x3b2a19, mat: K.rock, line: 0 });
+        a.ball(Math.cos(ang) * dist, rad * 0.48, Math.sin(ang) * dist, rad * 1.15, rad * 0.68, rad, 0);
+      }
+      a.bakeGrounding(1.15, 0.45, 0.82);
+      return {
+        key: "fx:pangolin_mound",
+        geometry: a.build(),
+        rig: rg,
+        height: 0.9,
+        radius: 1.25,
+        scale: 1,
+        stride: 1,
+        triangles: a.triangleCount,
+        attach: {},
+        blend: () => 0,
+        animate(pose, inp, out) {
+          const shAmt = inp.p || 0,
+            wob = shAmt > 0.01 ? Math.sin(inp.time * 28) * 0.08 * shAmt : 0;
+          pose.scale(rtB, 1 + wob, 1 - wob * 0.7, 1 + wob);
+          out.glow = 0;
+        },
+      };
+    })(),
+    burrowMounds = new Map(),
+    baseShops = new Map(),
+    syncShops = (Q) => {
+      const mp = Q?.map;
+      if (!mp?.bases) return;
+      const d = mp.bound;
+      for (const b of mp.bases) {
+        if (!b?.fountain || Math.abs(b.fountain.x) < 40 || Math.abs(b.fountain.y) < 40) continue;
+        const vt = visT(b.team),
+          isBL = b.fountain.x < 0,
+          bx = isBL ? -d - 1.5 : d + 1.5,
+          bz = isBL ? d + 1.5 : -d - 1.5,
+          bYaw = isBL ? Math.PI * 0.75 : -Math.PI * 0.25,
+          sideSign = isBL ? 1 : -1,
+          mx = bx + Math.cos(bYaw) * (sideSign * 2.6) + Math.sin(bYaw) * 2.1,
+          mz = bz - Math.sin(bYaw) * (sideSign * 2.6) + Math.cos(bYaw) * 2.1,
+          mYaw = bYaw - sideSign * 0.18;
+        const specs = [
+          [`shop:${b.team}`, `mob:shop:${vt}`, bx, 0.08, bz, bYaw, 4.0, 5.6, 0.17 + b.team * 0.37],
+          [`merchant:${b.team}`, `mob:merchant:${vt}`, mx, 0.05, mz, mYaw, 1.8, 2.5, 0.43 + b.team * 0.41],
+        ];
+        for (const [slotId, key, sx, sy, sz, yaw, rad, h, seed] of specs) {
+          const cur = baseShops.get(slotId);
+          if (cur && cur.key === key) continue;
+          if (!Zw(key)) continue;
+          const def = qc(key),
+            look = sh();
+          look.team.copy(P(b.team));
+          look.opacity = 1;
+          look.xrayAmount = 0;
+          look.glow = 1;
+          baseShops.set(slotId, {
+            key,
+            x: sx,
+            y: sy,
+            z: sz,
+            yaw,
+            radius: rad,
+            height: h,
+            puppet: new of(def, seed),
+            batch: G(def),
+            look,
+          });
+        }
+      }
+    };
+  syncShops(n.frame.state);
   const rt = () => {
-      (e.clear(), (i.length = 0), (r.length = 0), (ghosts.length = 0), (k = !1), (M = !0));
+      (e.clear(),
+        (i.length = 0),
+        (r.length = 0),
+        (ghosts.length = 0),
+        (waterRipples.length = 0),
+        burrowMounds.clear(),
+        baseShops.clear(),
+        (k = !1),
+        (M = !0));
     },
     mt = () => {
       const D = n.camera;
@@ -1603,7 +1796,7 @@ function lB(n) {
       ((D.alive = Q.alive),
         (D.x = J),
         (D.z = Z),
-        (D.y = f0[Q.kind] ? Math.max(0, gh) : gh >= 0 ? gh : gh * 0.6),
+        (D.y = f0[Q.kind] ? Math.max(0, gh) : wadeY(gh)),
         (D.hp = Q.stats.maxHp > 0 ? Q.hp / Q.stats.maxHp : 1),
         Q.alive && !ot && ((D.fresh = !0), (D.opacity = 0)));
       const isTdUnit = Q.heroId === "thunderdragon" || !!Q.summon?.tdMini;
@@ -1662,7 +1855,7 @@ function lB(n) {
           D.z = Z - Math.cos(D.yaw) * effOff;
         }
         const bgRaw = n.terrain.heightAt(D.x, D.z),
-          baseGround = bgRaw >= 0 ? bgRaw : bgRaw * 0.6;
+          baseGround = wadeY(bgRaw);
         if (pb > 0.002) {
           const ballSc = D.dbPushScSmooth || tgtSc,
             uSc = Math.max(0, Math.min(1, (ballSc - 0.88) / 3.16)),
@@ -2134,6 +2327,71 @@ function lB(n) {
         if (_rs) _rs(Q, D, O, dtPole);
         D.scaleMul = Q.buffs && Q.buffs.some((bf) => bf.id === "dungbeetle_swallowed") ? 0.52 : 1;
       }
+      // 穿山甲打洞视觉：钻地3秒逐渐下沉并堆起土堆；钻地后完全藏入小土堆（不可攻击），最后2秒土堆剧烈抖动提示憋不住气即将钻出
+      if (Q.kind === "monster" && Q.monsterType === "mossback") {
+        const mb = Q.monBurrow || 0,
+          mp0 = Q.monBurrowP || 0;
+        if (mb === 1) {
+          D.y -= Math.pow(mp0, 1.3) * 1.15;
+          D.yaw += Math.sin(g * 26) * 0.12;
+          let mObj = burrowMounds.get(Q.id);
+          if (!mObj) {
+            const lk = sh();
+            lk.opacity = 1;
+            lk.xrayAmount = 0;
+            lk.glow = 0;
+            mObj = { puppet: new of(dirtMoundDef, (Q.id % 17) * 0.19), batch: G(dirtMoundDef), look: lk };
+            burrowMounds.set(Q.id, mObj);
+          }
+          mObj.seen = !0;
+          mObj.x = D.x;
+          mObj.y = Math.max(0, gh);
+          mObj.z = D.z;
+          mObj.scale = 0.38 + mp0 * 0.72;
+          mObj.shake = 0.55;
+        } else if (mb === 2) {
+          D.y -= 2.45;
+          D.targetOpacity = 0;
+          let mObj = burrowMounds.get(Q.id);
+          if (!mObj) {
+            const lk = sh();
+            lk.opacity = 1;
+            lk.xrayAmount = 0;
+            lk.glow = 0;
+            mObj = { puppet: new of(dirtMoundDef, (Q.id % 17) * 0.19), batch: G(dirtMoundDef), look: lk };
+            burrowMounds.set(Q.id, mObj);
+          }
+          mObj.seen = !0;
+          mObj.x = D.x;
+          mObj.y = Math.max(0, gh);
+          mObj.z = D.z;
+          mObj.scale = 1.08;
+          mObj.shake = mp0 < 0.2 ? (0.2 - mp0) / 0.2 : 0.08;
+        }
+      }
+      // 苍蝇蛋孵化视觉：苍蝇队长挨打后4秒内蛋体膨胀摇晃并泛暖橘脉动光晕
+      if (Q.kind === "monster" && Q.monsterType === "fly_egg") {
+        if (Q.monHatch > 0) {
+          const hp0 = Q.monHatch;
+          D.scaleMul = 1 + hp0 * 0.34 + Math.sin(g * (10 + hp0 * 22)) * 0.075 * hp0;
+          D.yaw += Math.sin(g * (14 + hp0 * 18)) * 0.24 * hp0;
+          D.tintColor.setRGB(1.0, 0.55, 0.18);
+          D.tintAmount = 0.18 + 0.42 * hp0 * (0.55 + 0.45 * Math.sin(g * (12 + hp0 * 18)));
+        } else {
+          D.tintAmount = 0;
+        }
+      }
+      // 金钱贝贝视觉：河道中轻快浮游，接近中路桥底时潜水下沉并半隐入河水
+      if (Q.kind === "monster" && Q.monsterType === "gold_clam") {
+        const dv = Q.monDive || 0;
+        D.y += 0.18 + Math.sin(g * 5.2 + Q.id) * 0.06 - dv * 1.48;
+        if (dv > 0.15) {
+          D.targetOpacity = Math.max(0.06, 1 - dv * 0.94);
+        }
+        const shine = Math.min(0.32, 0.08 + ((Q.goldCoins || 1) - 1) * 0.035);
+        D.tintColor.setRGB(1.0, 0.86, 0.32);
+        D.tintAmount = shine * (0.65 + 0.35 * Math.sin(g * 4.5));
+      }
       mgLift > 0.001
         ? (D.lift = mgLift)
         : D.poleT > 0.001
@@ -2280,25 +2538,51 @@ function lB(n) {
       } else {
         D.ghostAcc = 0.04;
       }
-      if (D.shield > 0 && D.team !== 2 && D.dying < 0) {
-        const lt = Math.max(0, D.shieldBreak),
-          stCol = R.shield[visT(D.team)];
-        D.kind === "core"
-          ? c.push(D.x, 0.95, D.z, 3.05, 5.4, 16, stCol, D.shield * D.opacity, lt)
-          : c.push(
-              D.x,
-              0.36,
-              D.z,
-              D.height > 9.2 ? 2.1 : 1.9,
-              D.height - 3.3,
-              12,
-              stCol,
-              D.shield * D.opacity,
-              lt,
-            );
-      }
+      // 已彻底移除防御塔与主水晶的护盾屏障特效（仅保留机制无敌）
       if (!f0[D.kind] && D.dying < 0) {
-        const O = n.terrain.inWater(D.x, D.z) ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(D.x, D.z) + 0.05,
+        const inWat = n.terrain.inWater(D.x, D.z);
+        if (inWat && D.alive && D.lift < 0.16 && D.opacity > 0.15) {
+          // 涉水移动时在水面激起轻柔细密的水波涟漪，站立时偶发极轻水纹
+          if (Z < 3 && Z > 0.004) {
+            D.rippleDist = (D.rippleDist || 0) + Z;
+            const stepD = D.kind === "hero" ? 0.62 : 0.85;
+            if (D.rippleDist >= stepD) {
+              D.rippleDist = 0;
+              if (waterRipples.length < 96) {
+                waterRipples.push({
+                  x: D.x,
+                  z: D.z,
+                  age: 0,
+                  dur: 0.92,
+                  r0: Math.max(0.26, D.radius * 0.42),
+                  r1: Math.max(1.08, D.radius * 1.65),
+                  alpha: D.kind === "hero" ? 0.56 : 0.42,
+                  seed: (D.id * 0.37 + g * 1.7) % 1,
+                });
+              }
+            }
+          } else {
+            D.rippleIdle = (D.rippleIdle || 0) + $;
+            if (D.rippleIdle >= 1.65) {
+              D.rippleIdle = 0;
+              if (waterRipples.length < 96) {
+                waterRipples.push({
+                  x: D.x,
+                  z: D.z,
+                  age: 0,
+                  dur: 1.15,
+                  r0: Math.max(0.24, D.radius * 0.38),
+                  r1: Math.max(0.86, D.radius * 1.28),
+                  alpha: 0.32,
+                  seed: (D.id * 0.53 + g * 0.9) % 1,
+                });
+              }
+            }
+          }
+        } else {
+          D.rippleDist = 0.45;
+        }
+        const O = inWat ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(D.x, D.z) + 0.05,
           Y = D.opacity * (p ? 1 : 1.4),
           gt = 1 / (1 + D.lift * 0.35),
           ft = D.radius * 0.25 + D.lift * 0.5;
@@ -2379,6 +2663,7 @@ function lB(n) {
           M && ((M = !1), ct(Q)),
           mt());
         for (let ut = 0; ut < i.length; ut++) i[ut].seen = !1;
+        for (const mObj of burrowMounds.values()) mObj.seen = !1;
         s.clear();
         const $ = Q.units;
         for (let ut = 0; ut < $.length; ut++) {
@@ -2448,6 +2733,47 @@ function lB(n) {
           G.batch.push(G.skel, G.look);
           y++;
         }
+        syncShops(Q);
+        for (const shItem of baseShops.values()) {
+          if (!nt(shItem.x, shItem.z, shItem.radius, shItem.height)) continue;
+          const inp = shItem.puppet.input;
+          inp.anim = "idle";
+          inp.time = g;
+          inp.t = g;
+          inp.p = 0;
+          shItem.puppet.update(0, D.dt, shItem.x, shItem.y, shItem.z, shItem.yaw, 1);
+          shItem.look.glow = shItem.puppet.output.glow;
+          shItem.batch.push(shItem.puppet.skeleton, shItem.look);
+          y++;
+        }
+        for (const [mId, mObj] of burrowMounds) {
+          if (!mObj.seen) {
+            burrowMounds.delete(mId);
+            continue;
+          }
+          if (!nt(mObj.x, mObj.z, 1.8, 1.2)) continue;
+          const inp = mObj.puppet.input;
+          inp.anim = "idle";
+          inp.time = g;
+          inp.t = g;
+          inp.p = mObj.shake || 0;
+          mObj.puppet.update(0, D.dt, mObj.x, mObj.y, mObj.z, (mId * 1.37) % 6.28, mObj.scale || 1);
+          mObj.batch.push(mObj.puppet.skeleton, mObj.look);
+          y++;
+        }
+        for (let ut = waterRipples.length - 1; ut >= 0; ut--) {
+          const rp = waterRipples[ut];
+          rp.age += D.dt;
+          if (rp.age >= rp.dur) {
+            waterRipples.splice(ut, 1);
+            continue;
+          }
+          if (!nt(rp.x, rp.z, rp.r1 + 0.4, 0.2)) continue;
+          const pf = rp.age / rp.dur,
+            ease = 1 - (1 - pf) * (1 - pf),
+            rad = rp.r0 + (rp.r1 - rp.r0) * ease;
+          l.push(rp.x, n.terrain.waterLevel + 0.024, rp.z, rad, R.ripple, rp.alpha, 4, pf, rp.seed);
+        }
         if (S) {
           n.rig.getFocus(w);
           for (const ut of Qw()) {
@@ -2457,7 +2783,6 @@ function lB(n) {
             const Z = new of(N, 0);
             (Z.update(0, 0, w.x, 0, w.z, 0, 1), J.push(Z.skeleton, b));
           }
-          c.push(w.x, 0.36, w.z, 1.9, 4, 12, R.shield[0], 1, 0);
         }
         for (let ut = 0; ut < o.length; ut++) o[ut].end();
         (l.end(), c.end());

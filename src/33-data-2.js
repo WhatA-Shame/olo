@@ -1172,6 +1172,26 @@ const ln = {
     },
     color: "#dfa973",
   },
+  redbean_milktea: {
+    id: "redbean_milktea",
+    name: "红豆奶茶",
+    category: "consumable",
+    group: "野区掉落",
+    tier: 1,
+    cost: 0,
+    noBuy: !0,
+    stack: 2,
+    stats: {},
+    active: {
+      name: "吸口红豆奶茶",
+      cd: 1,
+      kind: "consume",
+      instantHealPct: 0.14,
+      desc: "击杀红豆小蘑菇掉落（不可购买）。立刻回复 14% 最大生命，并在 6 秒内每秒额外回复 4% 最大生命；装备栏已满时拾取将直接饮用。",
+      buffs: [{ id: "hp_regen", value: 0.04, duration: 6 }],
+    },
+    color: "#c84a58",
+  },
   cola_bottle: {
     id: "cola_bottle",
     name: "大瓶可乐",
@@ -1864,7 +1884,7 @@ const NB = {
     ember_might: () =>
       `红buff：普攻附带灼烧，并让目标减速 ${Ps(yn.emberSlow)}。打掉红buff 怪获得，持续 ${yn.buffDuration} 秒。`,
     star_blessing: () =>
-      `巨灵buff(星陨祝福)：伤害 +${Ps(yn.blessingDamage)}，持续回血，我方小兵更强。打掉星陨巨灵后全队获得，持续 ${yn.blessingDuration} 秒。`,
+      `肥石buff：伤害 +${Ps(yn.blessingDamage)}，持续回血，我方小兵更强。打掉肥石巨人后全队获得，持续 ${yn.blessingDuration} 秒。`,
     panyue_passive: (n) => `覆土蓄势 ${n.stacks}/3：第 3 次普攻改为重锹砸地，附带额外魔法伤害与减速。`,
     panyue_bulwark: () => "竖锹怒目：护盾生效中，盾破或到期即结束。",
     mushroom_passive: (n) => `菌丝蓄势 ${n.stacks}/6：叠满 7 层时爆开，额外造成最大生命伤害并给自己一层等量护盾。`,
@@ -2125,10 +2145,10 @@ const w3 = {
     double_kill: "双杀",
     triple_kill: "三杀",
     quadra_kill: "四杀",
-    penta_kill: "五杀·星陨降临",
-    killing_spree: "星芒乍现",
-    unstoppable: "星火燎原",
-    legendary: "星陨传说",
+    penta_kill: "五杀·神人降临",
+    killing_spree: "大杀特杀",
+    unstoppable: "无人可挡",
+    legendary: "神人传说",
     shutdown: "终结",
   };
 

@@ -1240,7 +1240,7 @@ const XS = {
     ),
     fx_drake_breath_warn: At(
       "状态与系统",
-      "河道巨龙·吐息预警(蓄息)",
+      "粪海狂蛆·喷吐预警(蓄力)",
       (n) => {
         const t = Math.min(1.6, Math.max(0.4, n.dur));
         (n.noise({ flt: "bandpass", fc: 350, fc1: 2200, fct: t, q: 1.6, a: t * 0.95, d: 0.06, g: 0.7 }),
@@ -1307,7 +1307,7 @@ const XS = {
     ),
     fx_drake_breath: At(
       "状态与系统",
-      "河道巨龙·吐息喷吐",
+      "粪海狂蛆·污液喷吐",
       (n) => {
         const t = Math.min(1.6, Math.max(0.3, n.dur)),
           e = Math.max(0.05, t - 0.12),
@@ -1563,10 +1563,10 @@ const XS = {
         len: 0.8,
         jitter: 0.06,
         variants: [
-          { label: "苔背獾", v: 0 },
-          { label: "霜晶巨鹿", v: 1 },
-          { label: "炽焰巨熊", v: 2 },
-          { label: "荧翅蛾", v: 5 },
+          { label: "穿山甲", v: 0 },
+          { label: "雪花冰箱精", v: 1 },
+          { label: "熔岩油桶怪", v: 2 },
+          { label: "苍蝇队长", v: 5 },
         ],
       },
     ),
@@ -1643,8 +1643,8 @@ const XS = {
         range: 400,
         rev: 0.34,
         variants: [
-          { label: "河道巨龙", v: 0 },
-          { label: "星陨巨灵", v: 1 },
+          { label: "粪海狂蛆", v: 0 },
+          { label: "肥石巨人", v: 1 },
         ],
       },
     ),
@@ -1744,8 +1744,8 @@ const XS = {
         range: 400,
         rev: 0.32,
         variants: [
-          { label: "河道巨龙", v: 0 },
-          { label: "星陨巨灵", v: 1 },
+          { label: "粪海狂蛆", v: 0 },
+          { label: "肥石巨人", v: 1 },
         ],
       },
     ),

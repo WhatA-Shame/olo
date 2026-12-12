@@ -129,140 +129,114 @@ void main() {
     nz2 = vnoise(vWorldPos.xz * 7.1 + seed * 3.0);
   }
 
+  float bumpH = 0.0;
+  float decalSpec = 0.08;
+  float decalGloss = 20.0;
+
   if (type < 0.5) {
-    // ── 塔座：三环石板 + 八角金星 + 队伍色光环 ──
-    vec2 sr = stoneRings(r, a, seed);
-    paint = vColorB * sr.x * mix(0.62, 1.0, sr.y) * (0.92 + 0.16 * nz2);
-    float st = sdStar(p, 0.4, 8.0, 3.2);
-    float starLine = 1.0 - smoothstep(0.012, 0.012 + aa * 1.5, abs(st));
-    paint = mix(paint, vec3(0.9, 0.68, 0.26), starLine * 0.85);
-    paint = mix(paint, vColorB * 0.6, (1.0 - smoothstep(-0.02, 0.0, st)) * 0.35);
-    alpha = 1.0 - smoothstep(0.965, 1.0, r + (nz - 0.5) * 0.03);
-    float pulse = 0.7 + 0.3 * sin(t * 1.7 + seed * 5.0);
-    ln += band(r, 0.83, 0.012, aa) * 1.5 * pulse;
-    // 环上 8 颗菱形星钉
-    float ca = (fract(a / TAU * 8.0) - 0.5) * TAU / 8.0 * 0.56;
-    float dia = abs(ca) * 5.0 + abs(r - 0.56) * 6.0;
-    ln += (1.0 - smoothstep(0.16, 0.22, dia)) * 1.2 * pulse;
+    // ── 防御塔基座地贴：彻底去掉旧版泥巴圆环与放射缝丑地板，改用干爽利落的微暗石座接触阴影 + 紧贴 3D 矮石环外沿的精雕压缝 ──
+    float innerShadow = (1.0 - smoothstep(0.32, 0.64, r)) * 0.42;
+    float rimGroove = exp(-pow((r - 0.635) * 28.0, 2.0)) * 0.28;
+    float subtleRim = smoothstep(0.56, 0.64, r) * (1.0 - smoothstep(0.66, 0.78, r)) * 0.16;
+    paint = mix(vec3(0.06, 0.065, 0.075), vColorB * 0.62, subtleRim * 2.2);
+    alpha = clamp(innerShadow + rimGroove + subtleRim * 0.5, 0.0, 0.56);
+    bumpH = subtleRim * 0.35;
+    decalSpec = 0.06;
+    decalGloss = 16.0;
   } else if (type < 1.5) {
-    // ── 水晶座：大星盘 ──
-    vec2 sr = stoneRings(r * 1.02, a, seed);
-    paint = vColorB * sr.x * mix(0.6, 1.0, sr.y) * (0.92 + 0.16 * nz2);
-    float st = sdStar(p, 0.66, 8.0, 2.6);
-    float st2 = sdStar(vec2(p.x * 0.7071 - p.y * 0.7071, p.x * 0.7071 + p.y * 0.7071), 0.5, 8.0, 3.4);
-    float line = max(1.0 - smoothstep(0.008, 0.008 + aa * 1.5, abs(st)), 1.0 - smoothstep(0.006, 0.006 + aa * 1.5, abs(st2)));
-    paint = mix(paint, vec3(0.9, 0.68, 0.26), line * 0.88);
-    paint = mix(paint, vColorB * 1.12, (1.0 - smoothstep(-0.01, 0.0, st)) * 0.5);
-    alpha = 1.0 - smoothstep(0.975, 1.0, r + (nz - 0.5) * 0.02);
-    float pulse = 0.75 + 0.25 * sin(t * 1.3);
-    ln += band(r, 0.9, 0.008, aa) * 2.4;
-    ln += band(r, 0.45, 0.006, aa) * 2.0 * pulse;
-    ln += runes(r, a + t * 0.06, 0.805, 0.045, 28.0, seed, aa) * 1.9 * pulse;
-    // 从中心向外流动的能量纹
-    float rays = pow(abs(sin(a * 4.0)), 24.0) * smoothstep(0.42, 0.5, r) * (1.0 - smoothstep(0.6, 0.74, r));
-    ln += rays * (0.6 + 0.6 * sin(r * 30.0 - t * 3.0)) * 1.4;
+    // ── 水晶底座：不再高高贴一层平铺砖块贴图（彻底避免和高地石板重影叠加），仅保留极柔和的基座接缝阴影 ──
+    float octR = max(max(abs(p.x), abs(p.y)), (abs(p.x) + abs(p.y)) * 0.7071);
+    float innerAo = (1.0 - smoothstep(0.28, 0.88, octR)) * 0.36;
+    paint = vec3(0.06, 0.065, 0.075);
+    alpha = innerAo;
+    bumpH = 0.0;
+    decalSpec = 0.02;
+    decalGloss = 12.0;
   } else if (type < 2.5) {
-    // ── 泉水：石沿(上面压着一圈矮石环几何) + 浅水池：池底星纹、焦散、涟漪；敌方踏入时水面转红翻涌 ──
+    // ── 野猪山泉热汤浴池：厚重凿石池沿 + 清透翡翠热矿泉 + 阳光波纹闪烁（无发光符文圈） ──
     float alert = seed < 0.75 ? uAlert.x : uAlert.y;
-    float rimM = smoothstep(0.86, 0.875, r);
-    vec2 sr = stoneRings(0.99, a * 1.0, seed);
-    vec3 rimCol = vColorB * sr.x * mix(0.6, 1.0, smoothstep(0.0, 0.02, abs(fract(a / TAU * 24.0) - 0.5) - 0.03)) * (0.9 + 0.2 * nz2);
-    rimCol = mix(rimCol, vec3(0.9, 0.68, 0.26), band(r, 0.93, 0.008, aa));
-    // 池底：环形石板 + 八芒星刻纹
-    vec2 fr = stoneRings(r * 1.14, a + 0.3, seed + 2.0);
-    vec3 floorCol = vColorB * 0.8 * fr.x * mix(0.62, 1.0, fr.y);
-    float st = sdStar(p, 0.52, 8.0, 2.8);
-    float st2 = sdStar(vec2(p.x * 0.7071 - p.y * 0.7071, p.x * 0.7071 + p.y * 0.7071), 0.3, 4.0, 2.4);
-    floorCol = mix(floorCol, vColorB * 1.1, (1.0 - smoothstep(-0.01, 0.0, st)) * 0.4);
-    floorCol = mix(floorCol, vec3(0.9, 0.68, 0.26), (1.0 - smoothstep(0.006, 0.006 + aa * 1.5, abs(st))) * 0.8);
-    // 水体：越往池心越深，吸收掉暖色
-    float depth = smoothstep(0.86, 0.2, r);
-    vec3 waterTint = mix(vColorA, vec3(1.0, 0.25, 0.12), alert);
-    vec3 pool = floorCol * mix(vec3(0.9, 0.97, 1.0), vec3(0.5, 0.78, 0.9), depth) + waterTint * 0.07 * depth;
-    // 焦散：两层反向漂移的噪声相减取脊
-    vec2 cq = vWorldPos.xz * 1.5;
-    float c1 = vnoise(cq + vec2(t * 0.22, t * 0.13));
-    float c2 = vnoise(cq * 1.3 - vec2(t * 0.17, -t * 0.19) + 3.7);
-    float caust = pow(clamp(1.0 - abs(c1 - c2) * 3.2, 0.0, 1.0), 5.0);
-    pool += vec3(0.75, 1.0, 0.95) * caust * (0.1 + 0.16 * depth);
-    // 涟漪：从池心缓缓外扩的细环；有敌人时变成急促的翻涌
-    float rip = sin(r * mix(46.0, 30.0, alert) - t * mix(2.2, 7.0, alert) + nz * 3.0);
-    pool += vec3(0.9, 1.0, 1.0) * smoothstep(0.86, 1.0, rip) * (1.0 - r) * mix(0.1, 0.3, alert);
-    pool = mix(pool, pool * vec3(1.25, 0.5, 0.45) + vec3(0.12, 0.0, 0.0), alert * 0.7);
+    float edgeR = r + (nz - 0.5) * 0.03;
+    float rimM = smoothstep(0.83, 0.88, edgeR);
+    float rimSeg = floor(a / TAU * 18.0 + seed * 3.0);
+    float rimF = fract(a / TAU * 18.0 + seed * 3.0);
+    float rimGap = smoothstep(0.03, 0.085, min(rimF, 1.0 - rimF));
+    vec3 rimCol = vColorB * (0.76 + 0.28 * hash12(vec2(rimSeg, seed * 7.0))) * mix(0.46, 1.0, rimGap) * (0.88 + 0.24 * nz2);
+    float depth = smoothstep(0.86, 0.12, r);
+    vec3 stoneBed = mix(vec3(0.22, 0.28, 0.26), vec3(0.1, 0.24, 0.27), nz) * (0.85 + 0.3 * nz2);
+    vec3 springWater = mix(vec3(0.24, 0.66, 0.62), vec3(0.06, 0.38, 0.46), depth);
+    vec3 pool = mix(stoneBed, springWater, 0.52 + 0.42 * depth);
+    vec2 cq = vWorldPos.xz * 1.25;
+    float c1 = vnoise(cq + vec2(t * 0.22, t * 0.15));
+    float c2 = vnoise(cq * 1.5 - vec2(t * 0.18, -t * 0.2) + 4.3);
+    float eddy = smoothstep(0.6, 0.88, 1.0 - abs(c1 - c2) * 2.3);
+    pool = mix(pool, vec3(0.68, 0.95, 0.92), eddy * (0.24 + 0.18 * depth));
+    float boil = sin(r * mix(26.0, 20.0, alert) - t * mix(2.2, 6.8, alert) + nz * 4.5);
+    pool = mix(pool, vec3(0.86, 0.98, 0.97), smoothstep(0.85, 1.0, boil) * (1.0 - r) * 0.26);
+    pool = mix(pool, pool * vec3(1.5, 0.38, 0.28) + vec3(0.14, 0.02, 0.01), alert * 0.75);
     paint = mix(pool, rimCol, rimM);
-    alpha = (1.0 - smoothstep(0.985, 1.0, r)) * mix(0.96, 1.0, rimM);
-    float inside = 1.0 - rimM;
-    float pulse = 0.75 + 0.25 * sin(t * 1.5);
-    // 池底发光星盘：细线，不再是满屏的法阵
-    ln += (1.0 - smoothstep(0.005, 0.005 + aa * 1.5, abs(st2))) * 1.5 * pulse * inside;
-    ln += band(r, 0.66, 0.005, aa) * 1.1 * inside;
-    ln += runes(r, a - t * 0.06, 0.76, 0.045, 18.0, seed, aa) * 0.9 * pulse * inside;
-    glow += waterTint * (1.0 - smoothstep(0.0, 0.34, r)) * 0.2 * pulse;
-    // 警示环：敌方在泉水里时池沿亮起红圈
-    ln += band(r, 0.84, 0.012, aa) * 2.0 * alert * (0.6 + 0.4 * sin(t * 9.0));
+    alpha = (1.0 - smoothstep(0.96, 1.0, edgeR)) * mix(0.96, 1.0, rimM);
+    glow += vec3(0.85, 0.18, 0.08) * alert * (1.0 - rimM) * (0.14 + 0.1 * sin(t * 8.0));
+    bumpH = mix((c1 - c2) * 0.55 + boil * 0.15, rimGap * 0.6 + nz2 * 0.25, rimM);
+    decalSpec = mix(0.75, 0.24 * rimGap, rimM);
+    decalGloss = mix(64.0, 26.0, rimM);
   } else if (type < 3.5) {
-    // ── 小营地：风化的残环 ──
-    float broken = smoothstep(0.42, 0.6, vnoise(vec2(a * 2.2, seed * 9.0)) * 0.7 + nz * 0.3);
-    float ringM = band(r, 0.86, 0.075, aa * 2.0) * broken;
-    float joint = smoothstep(0.02, 0.05, abs(fract(a / TAU * 18.0 + seed) - 0.5) - 0.02);
-    paint = vColorB * (0.8 + 0.3 * hash12(vec2(floor(a / TAU * 18.0 + seed), seed))) * mix(0.6, 1.0, joint);
-    alpha = ringM * 0.95;
-    ln += runes(r, a, 0.66, 0.05, 16.0, seed, aa) * broken * 0.3 * (0.6 + 0.4 * sin(t * 1.1 + seed));
+    // ── 小野怪营地：湿润翻土泥窝与落叶草梗（无石圈、无光环） ──
+    float wr = r + (nz - 0.5) * 0.34 + (nz2 - 0.5) * 0.14;
+    float pitMask = 1.0 - smoothstep(0.42, 0.94, wr);
+    float puddle = smoothstep(0.52, 0.78, nz + (1.0 - r) * 0.22);
+    float hoof = smoothstep(0.74, 0.88, vnoise(vWorldPos.xz * 4.6 + seed * 9.0));
+    vec3 dryMud = vec3(0.28, 0.21, 0.15) * (0.78 + 0.42 * nz2);
+    vec3 wetMud = vec3(0.13, 0.1, 0.08) * (0.85 + 0.3 * nz);
+    vec3 straw = vec3(0.48, 0.41, 0.24);
+    paint = mix(dryMud, wetMud, puddle * 0.82);
+    paint = mix(paint, straw, hoof * (1.0 - puddle) * 0.42);
+    alpha = pitMask * (0.48 + 0.34 * puddle);
+    bumpH = (1.0 - puddle) * nz2 * 0.45;
+    decalSpec = mix(0.06, 0.55, puddle);
+    decalGloss = mix(12.0, 56.0, puddle);
   } else if (type < 4.5) {
-    // ── 增益营地：双环法阵 + 六芒；霜 = 冰晶地面，焰 = 焦土裂纹 ──
+    // ── 增益营地：冰霜岩洼 / 烧烤炭灰焦坑（无双环与符文） ──
     float ember = step(0.5, vParam.w);
-    float pulse = 0.7 + 0.3 * sin(t * 1.6 + seed * 3.0);
-    float crack = vnoise(vWorldPos.xz * 1.9 + seed) - vnoise(vWorldPos.xz * 1.9 + seed + 4.7);
-    float crackLine = 1.0 - smoothstep(0.0, 0.07, abs(crack));
-    float patchM = (1.0 - smoothstep(0.55, 0.95, r + (nz - 0.5) * 0.3));
-    vec3 scorched = vec3(0.09, 0.07, 0.07);
-    vec3 frost = vec3(0.78, 0.9, 1.0) * (0.75 + 0.3 * nz2);
-    paint = mix(frost, scorched, ember);
-    // (地面的霜/焦土染色已经由地表着色器按营地主题画了：这里只留一层很淡的底和法阵线，亮度比第一版降四成)
-    alpha = patchM * mix(0.18 * smoothstep(0.35, 0.65, nz + (1.0 - r) * 0.3), 0.3, ember);
-    ln += crackLine * patchM * mix(0.12, 0.0, ember) * pulse;
-    ln += band(r, 0.9, 0.01, aa) * 1.2 * pulse;
-    ln += band(r, 0.74, 0.006, aa) * 0.9;
-    ln += runes(r, a + t * 0.08, 0.82, 0.05, 22.0, seed, aa) * 1.0 * pulse;
-    float st = sdStar(p, 0.5, 6.0, 2.2);
-    ln += (1.0 - smoothstep(0.006, 0.006 + aa * 1.5, abs(st))) * 0.8;
+    float wr = r + (nz - 0.5) * 0.38 + (nz2 - 0.5) * 0.16;
+    float patchM = 1.0 - smoothstep(0.42, 0.96, wr);
+    float crack = abs(vnoise(vWorldPos.xz * 2.1 + seed) - vnoise(vWorldPos.xz * 2.1 + seed + 4.7));
+    float crackLine = 1.0 - smoothstep(0.0, 0.065, crack);
+    vec3 slush = mix(vec3(0.36, 0.52, 0.64), vec3(0.76, 0.88, 0.95), smoothstep(0.32, 0.72, nz2));
+    vec3 ash = mix(vec3(0.07, 0.06, 0.055), vec3(0.18, 0.15, 0.13), nz2);
+    paint = mix(slush, ash, ember);
+    float coalMask = ember * crackLine * (1.0 - smoothstep(0.15, 0.72, wr)) * smoothstep(0.45, 0.8, nz);
+    paint = mix(paint, vec3(0.62, 0.18, 0.04), coalMask * 0.8);
+    glow += vec3(0.72, 0.22, 0.04) * coalMask * (0.34 + 0.16 * sin(t * 2.1 + seed * 5.0));
+    alpha = patchM * mix(0.48 * smoothstep(0.28, 0.72, nz + (1.0 - r) * 0.3), 0.7, ember);
+    bumpH = nz2 * 0.4 - crackLine * 0.45;
+    decalSpec = mix(0.62, 0.1, ember);
+    decalGloss = mix(54.0, 14.0, ember);
   } else if (type < 5.5) {
-    // ── 史诗营地：浮在水面上的巨大法阵，缓慢转动 ──
+    // ── 史诗 Boss 潭底：深岩泉池底泥与微光涡纹（无旋转法阵、无符文光环） ──
     float colossus = step(0.5, vParam.w);
-    float pulse = 0.65 + 0.35 * sin(t * 1.2 + seed);
-    float ca = cos(t * 0.07);
-    float sa = sin(t * 0.07);
-    vec2 pr = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
-    float st = sdStar(pr, 0.62, mix(6.0, 8.0, colossus), mix(2.0, 2.8, colossus));
-    float st2 = sdStar(vec2(pr.x * ca + pr.y * sa, -pr.x * sa + pr.y * ca), 0.34, mix(3.0, 4.0, colossus), 2.0);
-    // (亮度比第一版降一半：潭里最亮的应该是巨龙/巨灵本身)
-    ln += (1.0 - smoothstep(0.006, 0.006 + aa * 1.5, abs(st))) * 1.1;
-    ln += (1.0 - smoothstep(0.005, 0.005 + aa * 1.5, abs(st2))) * 0.9 * pulse;
-    ln += band(r, 0.93, 0.009, aa) * 1.2;
-    ln += band(r, 0.86, 0.004, aa) * 0.8;
-    ln += band(r, 0.7, 0.005, aa) * 0.8 * pulse;
-    ln += runes(r, a - t * 0.05, 0.78, 0.045, 30.0, seed, aa) * 1.0 * pulse;
-    ln += runes(r, a + t * 0.09, 0.2, 0.05, 9.0, seed + 3.0, aa) * 0.8;
-    // 水面被法阵映亮
-    glow += vColorA * (1.0 - smoothstep(0.2, 1.0, r)) * 0.07 * pulse;
-    paint = vColorB;
-    alpha = (1.0 - smoothstep(0.3, 1.0, r)) * 0.16;
+    float wr = r + (nz - 0.5) * 0.3;
+    float basin = 1.0 - smoothstep(0.35, 0.98, wr);
+    float scum = smoothstep(0.46, 0.76, vnoise(vWorldPos.xz * 0.65 + vec2(t * 0.05, -t * 0.04) + seed));
+    vec3 bogCol = mix(vec3(0.08, 0.11, 0.14), vec3(0.16, 0.22, 0.24), scum);
+    vec3 stewCol = mix(vec3(0.16, 0.11, 0.07), vec3(0.32, 0.24, 0.14), scum);
+    paint = mix(bogCol, stewCol, colossus);
+    alpha = basin * (0.34 + 0.24 * scum);
+    bumpH = scum * 0.35;
+    decalSpec = 0.22;
+    decalGloss = 24.0;
   } else if (type < 6.5) {
-    // ── 柔光斑 ──
     float f = 1.0 - r;
-    glow += vColorA * f * f * (0.8 + 0.2 * sin(t * 1.3 + seed * 6.0)) * vParam.w;
+    glow += vColorA * f * f * vParam.w * 0.18;
   } else if (type < 8.5) {
-    // ── 涟漪圈：两道错开半个周期的细环，从中心向外扩并淡出 ──
     float period = 4.0 + 3.0 * fract(seed * 7.31);
     for (int i = 0; i < 2; i++) {
       float ph = fract(t / period + seed + float(i) * 0.5);
       float ring = band(r, 0.12 + ph * 0.82, 0.018 + 0.012 * ph, aa * 1.5) * (1.0 - ph) * smoothstep(0.0, 0.12, ph);
-      glow += vColorA * ring * 0.34;
-      alpha = max(alpha, ring * 0.12);
+      glow += vColorA * ring * 0.18;
+      alpha = max(alpha, ring * 0.1);
     }
     paint = vColorA;
   } else {
-    // ── 地洞：深色洞口 + 一圈刨出来的浮土 ──
     vec2 hq = vec2(p.x, p.y * 1.25);
     float hr = length(hq) + (nz - 0.5) * 0.12;
     float hole = 1.0 - smoothstep(0.42, 0.56, hr);
@@ -270,6 +244,7 @@ void main() {
     paint = mix(vColorB * (0.75 + 0.5 * nz2), vec3(0.012, 0.01, 0.012), hole);
     paint *= mix(1.0, 0.55, smoothstep(0.75, 0.5, hr) * (1.0 - hole));
     alpha = max(hole, mound * 0.9);
+    bumpH = mound * 0.4 - hole * 0.6;
   }
 
   float lm = clamp(ln, 0.0, 1.0);
@@ -277,12 +252,20 @@ void main() {
   alpha = max(alpha, lm * 0.92);
   glow += vColorA * ln * 0.55;
 
-  vec3 N = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  // Screen-space procedural micro-normal relief so stone slabs, curbs & ripples catch directional sunlight
+  vec3 dN = normalize(vec3(-dFdx(bumpH) * 2.2, 1.0, -dFdy(bumpH) * 2.2));
+  vec3 N = normalize((viewMatrix * vec4(dN, 0.0)).xyz);
+  vec3 L = kitSunDir();
+  vec3 V = normalize(vViewPosition);
   float shadow = kitShadow();
-  vec3 irr = kitTintAmbient(kitAmbient(N), kitLightTint(vWorldPos.xz)) + kitSunColor() * max(dot(N, kitSunDir()), 0.0) * shadow + kitPointLights(N, -vViewPosition);
+  float ndl = max(dot(N, L), 0.0);
+  vec3 sun = kitSunColor();
+  vec3 irr = kitTintAmbient(kitAmbient(N), kitLightTint(vWorldPos.xz)) + sun * ndl * shadow + kitPointLights(N, -vViewPosition);
   paint *= mix(uShadeTintGround, vec3(1.0), shadow);
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), decalGloss) * decalSpec * shadow;
   float fowV = kitFowVis(vWorldPos.xz);
-  vec3 litPaint = kitApplyFow(paint * RECIPROCAL_PI * irr, vWorldPos.xz);
+  vec3 litPaint = kitApplyFow(paint * RECIPROCAL_PI * irr + sun * RECIPROCAL_PI * spec, vWorldPos.xz);
   glow *= mix(0.18, 1.0, fowV);
   // 先对「未预乘」的受光颜色做色调映射/色彩空间转换，再预乘并叠加发光：
   // 这样 low 档直出屏幕时半透明边缘不会出现亮边(HDR 路径下这两步是空操作，结果不变)
@@ -298,6 +281,7 @@ void main() {
 }
 `,
   kF = {
+    gold_clam: { glow: 16766541, stone: 11898944 },
     mossback: { glow: 12116090, stone: 11120804 },
     glimwing: { glow: 8382688, stone: 10793140 },
     fly_egg: { glow: 10351744, stone: 10793140 },
@@ -353,7 +337,8 @@ function SF(n) {
       }));
   }
   for (const i of t.camps) {
-    const a = kF[i.monsterType],
+    if (i.monsterType === "gold_clam") continue;
+    const a = kF[i.monsterType] ?? kF.mossback,
       o = Bf(i.monsterType),
       r = i.monsterType === "abyss_drake" || i.monsterType === "star_colossus",
       l = i.monsterType === "frost_golem" || i.monsterType === "ember_golem";
@@ -680,88 +665,81 @@ function k8(n, t, e, s) {
 }
 
 function DF(n = 1024) {
+  // 手绘风格山地野草地贴图：细腻多层草叶笔触、光斑苔藓与柔和阴影层次（告别杂乱涂鸦）
   return fx(
     n,
     n,
     (t) => {
       const e = n / 512;
       k8(t, n, 256, (r, l) => {
-        const c = un(r * 7, l * 7, 4, 13, 7),
-          f = un(r * 48, l * 48, 2, 29, 48),
-          d = 120 + (c - 0.5) * 40 + (f - 0.5) * 16;
-        return [d * 0.98, d * 1.02, d * 0.96];
+        const c = un(r * 6, l * 6, 4, 17, 6),
+          f = un(r * 28, l * 28, 3, 41, 28),
+          m = un(r * 12 + 2.1, l * 12 - 1.4, 3, 73, 12);
+        const d = 116 + (c - 0.5) * 44 + (f - 0.5) * 20 + (m - 0.5) * 14;
+        const cool = (1 - c) * 0.08;
+        return [d * (0.94 - cool), d * 1.04, d * (0.92 + cool * 1.3)];
       });
-      const s = new ke(2024);
+      const s = new ke(9527);
       t.lineCap = "round";
-      const i = (r, l, c, f, d, h, u, m) => {
-          const x = r + Math.cos(c) * f,
-            p = l + Math.sin(c) * f,
-            g = Math.cos(c + Math.PI / 2),
-            y = Math.sin(c + Math.PI / 2),
-            v = (r + x) / 2 + g * h * f,
-            _ = (l + p) / 2 + y * h * f,
-            k = t.createLinearGradient(r, l, x, p),
-            M = Math.round(u * 0.55);
-          (k.addColorStop(0, `rgba(${M},${Math.round(M * 1.06)},${Math.round(M * 0.95)},${m * 0.5})`),
-            k.addColorStop(
-              1,
-              `rgba(${Math.round(u)},${Math.round(Math.min(255, u * 1.05))},${Math.round(u * 0.78)},${m})`,
-            ),
-            (t.fillStyle = k),
-            t.beginPath(),
-            t.moveTo(r - g * d, l - y * d),
-            t.quadraticCurveTo(v - g * d * 0.6, _ - y * d * 0.6, x, p),
-            t.quadraticCurveTo(v + g * d * 0.6, _ + y * d * 0.6, r + g * d, l + y * d),
-            t.closePath(),
-            t.fill());
-        },
-        a = Math.round(150 * e * e);
-      for (let r = 0; r < a; r++) {
+      // 柔和的手绘苔藓与嫩草块面底蕴
+      const patches = Math.round(90 * e * e);
+      for (let r = 0; r < patches; r++) {
         const l = s.range(0, n),
           c = s.range(0, n),
-          f = -Math.PI / 2 + s.range(-0.7, 0.7),
-          d = 4 + s.int(5),
-          h = s.chance(0.6),
-          u = s.range(22, 44) * e;
-        nh(n, l, c, u * 1.3, (m, x) => {
-          const p = t.createRadialGradient(m, x, 0, m, x, u * 0.55);
-          (p.addColorStop(0, "rgba(46,62,44,0.3)"),
-            p.addColorStop(1, "rgba(46,62,44,0)"),
-            (t.fillStyle = p),
-            t.beginPath(),
-            t.arc(m, x, u * 0.55, 0, Math.PI * 2),
-            t.fill());
+          rad = s.range(18, 46) * e,
+          isLight = s.chance(0.48);
+        nh(n, l, c, rad, (m, x) => {
+          const g = t.createRadialGradient(m, x, 0, m, x, rad);
+          g.addColorStop(0, isLight ? "rgba(168,186,128,0.18)" : "rgba(42,64,46,0.22)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ((t.fillStyle = g), t.beginPath(), t.arc(m, x, rad, 0, Math.PI * 2), t.fill());
         });
-        for (let m = 0; m < d; m++) {
-          const x = f + ((m + 0.5) / d - 0.5) * 1.5 + s.range(-0.1, 0.1),
-            p = u * s.range(0.65, 1.1),
-            g = s.range(2.2, 3.8) * e,
-            y = s.range(-0.22, 0.22),
-            v = h ? s.range(165, 215) : s.range(120, 160),
-            _ = s.range(0.4, 0.62);
-          nh(n, l, c, p + 6, (k, M) => i(k, M, x, p, g, y, v, _));
+      }
+      // 细腻定向手绘草簇：细长流畅的微弯草叶，有明暗层次
+      const tufts = Math.round(240 * e * e);
+      for (let r = 0; r < tufts; r++) {
+        const l = s.range(0, n),
+          c = s.range(0, n),
+          baseAng = -Math.PI * 0.42 + s.range(-0.55, 0.55),
+          blades = 4 + s.int(4),
+          isSunlit = s.chance(0.55),
+          u = s.range(10, 22) * e;
+        for (let m = 0; m < blades; m++) {
+          const spread = ((m / Math.max(1, blades - 1)) - 0.5) * 1.15 + s.range(-0.18, 0.18),
+            x = baseAng + spread,
+            p = u * s.range(0.58, 1.08),
+            g = s.range(1.0, 2.0) * e,
+            v = isSunlit ? s.range(148, 198) : s.range(72, 112),
+            al = s.range(0.24, 0.46);
+          nh(n, l, c, p + 4, (k, M) => {
+            ((t.strokeStyle = `rgba(${Math.round(v * 0.92)},${Math.round(v * 1.06)},${Math.round(v * 0.8)},${al})`),
+              (t.lineWidth = g),
+              t.beginPath(),
+              t.moveTo(k + spread * 3 * e, M),
+              t.quadraticCurveTo(
+                k + Math.cos(x + 0.18) * p * 0.55,
+                M + Math.sin(x + 0.18) * p * 0.55,
+                k + Math.cos(x) * p,
+                M + Math.sin(x) * p,
+              ),
+              t.stroke());
+          });
         }
       }
-      const o = Math.round((n * n) / (420 * e * e));
-      for (let r = 0; r < o; r++) {
+      // 细碎高光草尖与微暗根隙
+      const blades = Math.round((n * n) / (460 * e * e));
+      for (let r = 0; r < blades; r++) {
         const l = s.range(0, n),
           c = s.range(0, n),
-          f = -Math.PI / 2 + s.range(-0.9, 0.9),
-          d = s.chance(0.5),
-          h = 3 + s.int(4);
-        for (let u = 0; u < h; u++) {
-          const m = l + s.range(-7, 7) * e,
-            x = c + s.range(-5, 5) * e,
-            p = s.range(7, 15) * e,
-            g = f + s.range(-0.45, 0.45),
-            y = d ? s.range(150, 200) : s.range(66, 104),
-            v = s.range(0.2, 0.42);
-          ((t.strokeStyle = `rgba(${Math.round(y * (d ? 1 : 0.92))},${Math.round(y * 1.04)},${Math.round(y * (d ? 0.8 : 0.95))},${v})`),
-            (t.lineWidth = s.range(1.2, 2.4) * e),
-            nh(n, m, x, p + 4, (_, k) => {
-              (t.beginPath(), t.moveTo(_, k), t.lineTo(_ + Math.cos(g) * p, k + Math.sin(g) * p), t.stroke());
-            }));
-        }
+          f = -Math.PI * 0.45 + s.range(-0.7, 0.7),
+          p = s.range(5, 12) * e,
+          y = s.chance(0.54) ? s.range(158, 206) : s.range(54, 86),
+          al = s.range(0.16, 0.34);
+        ((t.strokeStyle = `rgba(${Math.round(y * 0.96)},${Math.round(y * 1.05)},${Math.round(y * 0.82)},${al})`),
+          (t.lineWidth = s.range(0.9, 1.7) * e),
+          nh(n, l, c, p + 3, (_, k) => {
+            (t.beginPath(), t.moveTo(_, k), t.lineTo(_ + Math.cos(f) * p, k + Math.sin(f) * p), t.stroke());
+          }));
       }
     },
     { repeat: !0, anisotropy: 8 },
@@ -769,6 +747,7 @@ function DF(n = 1024) {
 }
 
 function zF(n, t, e) {
+  // 高地夯实土路与河床碎石砾土贴图：细腻土质颗粒、自然卵石与定向光影浮雕
   const s = -t,
     i = e;
   return fx(
@@ -776,33 +755,47 @@ function zF(n, t, e) {
     n,
     (a) => {
       k8(a, n, 256, (l, c) => {
-        const f = un(l * 5, c * 5, 4, 51, 5),
-          d = un(l * 60, c * 60, 2, 63, 60),
-          h = un(l * 10 + 4.1, c * 10, 3, 77, 10);
-        let u = 126 + (f - 0.5) * 50 + (d - 0.5) * 26;
-        return (Math.abs(h - 0.5) < 0.014 && (u -= 22), [u * 1.02, u * 0.99, u * 0.94]);
+        const f = un(l * 5, c * 5, 4, 59, 5),
+          d = un(l * 44, c * 44, 3, 83, 44),
+          h = un(l * 10 + 3.1, c * 10, 3, 97, 10);
+        let u = 124 + (f - 0.5) * 52 + (d - 0.5) * 28;
+        Math.abs(h - 0.5) < 0.018 && (u -= 26);
+        return [u * 1.05, u * 0.96, u * 0.88];
       });
-      const o = new ke(808),
-        r = Math.round((n * n) / 3200);
+      const o = new ke(4411);
+      // 柔和的地形压实土波与浅凹槽
+      for (let l = 0; l < 42; l++) {
+        const c = o.range(0, n),
+          f = o.range(0, n),
+          rad = o.range(14, 34);
+        nh(n, c, f, rad, (x, p) => {
+          const g = a.createRadialGradient(x, p, 0, x, p, rad);
+          g.addColorStop(0, o.chance(0.5) ? "rgba(38,28,20,0.18)" : "rgba(196,178,152,0.14)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ((a.fillStyle = g), a.beginPath(), a.arc(x, p, rad, 0, Math.PI * 2), a.fill());
+        });
+      }
+      // 精细嵌土碎石与自然鹅卵石（带清晰投影与受光高光顶面）
+      const r = Math.round((n * n) / 2100);
       for (let l = 0; l < r; l++) {
         const c = o.range(0, n),
           f = o.range(0, n),
-          d = o.range(2, 7.5) * (o.chance(0.12) ? 1.8 : 1),
+          d = o.range(1.8, 6.2) * (o.chance(0.14) ? 1.75 : 1),
           h = o.range(0, Math.PI),
-          u = o.range(128, 190),
-          m = o.range(0.6, 0.95);
+          u = o.range(114, 194),
+          m = o.range(0.58, 0.92);
         nh(n, c, f, d + 4, (x, p) => {
-          ((a.fillStyle = "rgba(40,34,30,0.32)"),
+          ((a.fillStyle = "rgba(24,22,28,0.4)"),
             a.beginPath(),
-            a.ellipse(x + s * d * 0.4, p + i * d * 0.4, d, d * m, h, 0, Math.PI * 2),
+            a.ellipse(x + s * d * 0.48, p + i * d * 0.48, d, d * m, h, 0, Math.PI * 2),
             a.fill(),
-            (a.fillStyle = `rgb(${Math.round(u)},${Math.round(u * 0.97)},${Math.round(u * 0.92)})`),
+            (a.fillStyle = `rgb(${Math.round(u * 1.03)},${Math.round(u * 0.96)},${Math.round(u * 0.89)})`),
             a.beginPath(),
             a.ellipse(x, p, d, d * m, h, 0, Math.PI * 2),
             a.fill(),
-            (a.fillStyle = "rgba(255,255,250,0.3)"),
+            (a.fillStyle = "rgba(255,248,234,0.28)"),
             a.beginPath(),
-            a.ellipse(x - s * d * 0.3, p - i * d * 0.3, d * 0.5, d * m * 0.42, h, 0, Math.PI * 2),
+            a.ellipse(x - s * d * 0.24, p - i * d * 0.24, d * 0.55, d * m * 0.45, h, 0, Math.PI * 2),
             a.fill());
         });
       }
@@ -831,122 +824,123 @@ function g3(n, t, e) {
   );
 }
 
-const NF = 5;
-
 function FF(n, t = 512, e = 8) {
-  const s = NF,
-    i = new ke(4127),
-    a = s * s,
-    o = new Float32Array(a),
-    r = new Float32Array(a),
-    l = new Uint8Array(a),
-    c = new Float32Array(a),
-    f = new Float32Array(a),
-    d = new Uint8Array(a);
-  for (let A = 0; A < a; A++) {
-    ((o[A] = (A % s) + 0.5 + i.range(-0.26, 0.26)), (r[A] = Math.floor(A / s) + 0.5 + i.range(-0.26, 0.26)));
-    const C = i.next();
-    ((l[A] = C < 0.3 ? 0 : C < 0.58 ? 1 : C < 0.8 ? 2 : 3),
-      (c[A] = i.range(-0.13, 0.13)),
-      (f[A] = i.range(-0.13, 0.13)),
-      (d[A] = i.chance(0.5) ? 1 : 0));
+  // 高品质野猪城山地手工凿岩巨石板铺装（自然错缝山岩大板 + 立体倒角法线 + 细腻裂纹与苔缝）
+  const i = new ke(8861),
+    rows = 8,
+    rowSplits = [],
+    rowMeta = [];
+  for (let r = 0; r < rows; r++) {
+    const segs = 3 + (r % 2 === 0 ? 1 : 0) + (i.chance(0.35) ? 1 : 0);
+    const cuts = [0];
+    for (let k = 1; k < segs; k++) cuts.push(k / segs + i.range(-0.075, 0.075));
+    cuts.push(1);
+    rowSplits.push(cuts);
+    const pieces = [];
+    for (let k = 0; k < segs; k++) {
+      pieces.push({
+        id: i.range(0.06, 0.98),
+        tone: i.range(-0.11, 0.11),
+        tiltX: i.range(-0.48, 0.48),
+        tiltY: i.range(-0.48, 0.48),
+        crack: i.chance(0.32) ? 1 : 0,
+        warm: i.range(0, 1),
+      });
+    }
+    rowMeta.push(pieces);
   }
-  const h = new Float32Array(a * 3),
-    u = new Float32Array(a * 3),
-    m = new Float32Array(a * 3),
-    x = new Float32Array(a * 3),
-    p = new Uint8Array(a * 3);
-  for (let A = 0; A < a * 3; A++)
-    ((h[A] = i.range(-1, 1)),
-      (u[A] = i.range(0.06, 1)),
-      (m[A] = i.range(-1, 1)),
-      (x[A] = i.range(-1, 1)),
-      (p[A] = i.chance(0.16) ? 1 : 0));
+
   const g = t * t,
     y = new Float32Array(g),
     v = new Float32Array(g),
     _ = new Float32Array(g),
-    k = new Uint16Array(g),
-    M = new Float32Array(g),
-    S = 0.05;
+    idArr = new Float32Array(g),
+    txArr = new Float32Array(g),
+    tyArr = new Float32Array(g),
+    M = new Float32Array(g);
+
   for (let A = 0; A < t; A++)
     for (let C = 0; C < t; C++) {
       const R = C / t,
         I = A / t,
-        P = R * s,
-        F = I * s,
-        L = Math.floor(P),
-        B = Math.floor(F);
-      let G = 9,
-        q = 9,
-        et = 0,
-        ct = 0,
-        rt = 0;
-      for (let j = -1; j <= 1; j++)
-        for (let at = -1; at <= 1; at++) {
-          const Rt = (L + at + s) % s,
-            kt = (B + j + s) % s,
-            V = kt * s + Rt,
-            U = P - (o[V] - Rt + L + at),
-            ht = F - (r[V] - kt + B + j),
-            lt = Math.abs(U),
-            O = Math.abs(ht),
-            Y = Math.hypot(U, ht) * 0.2 + Math.max(lt, O) * 0.8;
-          Y < G ? ((q = G), (G = Y), (et = V), (ct = U), (rt = ht)) : Y < q && (q = Y);
+        wobbleY = (un(R * 5 + 1.3, I * 5, 2, 19, 5) - 0.5) * 0.028,
+        wobbleX = (un(R * 5, I * 5 + 2.7, 2, 29, 5) - 0.5) * 0.024,
+        uy = (((I + wobbleY) % 1) + 1) % 1,
+        ux = (((R + wobbleX) % 1) + 1) % 1,
+        ry = uy * rows,
+        rIdx = Math.floor(ry) % rows,
+        rf = ry - Math.floor(ry),
+        cuts = rowSplits[rIdx],
+        pieces = rowMeta[rIdx];
+
+      let pIdx = 0;
+      for (let k = 0; k < pieces.length; k++) {
+        if (ux >= cuts[k] && ux < cuts[k + 1]) {
+          pIdx = k;
+          break;
         }
-      let mt = (q - G) * 0.5,
-        nt = 0;
-      const H = l[et];
-      if (H === 1 || H === 3) {
-        const j = ct - c[et];
-        if (((nt = j > 0 ? 1 : 0), (mt = Math.min(mt, Math.abs(j))), H === 3 && nt === d[et])) {
-          const at = rt - f[et];
-          (at > 0 && (nt = 2), (mt = Math.min(mt, Math.abs(at))));
-        }
-      } else if (H === 2) {
-        const j = rt - f[et];
-        ((nt = j > 0 ? 1 : 0), (mt = Math.min(mt, Math.abs(j))));
       }
-      const st = et * 3 + nt,
-        tt = un(R * 6, I * 6, 3, 5, 6),
-        it = u1(R * 28, I * 28, 9, 28),
-        D = u1(R * 90, I * 90, 13, 90);
-      mt += (it - 0.5) * 0.008;
-      const Q = 0.0085 + (tt - 0.5) * 0.003,
-        $ = A * t + C,
-        ut = lh((mt - Q) / 0.009),
-        N = lh((mt - Q) / S);
-      let J = (1 - (1 - N) * (1 - N)) * (0.86 + (tt - 0.5) * 0.3 + (D - 0.5) * 0.07),
-        Z = 0.5 + h[st] * 0.055 + (tt - 0.5) * 0.09 + (D - 0.5) * 0.035;
-      const ot = Vc(0.78, 0.92, u1(R * 19 + 3.7, I * 19, 31, 19)) * (1 - Vc(0.02, 0.13, mt - Q));
-      if (((J -= ot * 0.4), (Z -= ot * 0.05), p[st] && mt > Q + 0.035)) {
-        const j = un(R * 7 + u[st] * 13, I * 7 + u[st] * 5, 2, 77, 7),
-          at = 1 - Vc(0.004, 0.013, Math.abs(j - 0.5));
-        ((J -= at * 0.5), (Z -= at * 0.1));
+      const pc = pieces[pIdx],
+        c0 = cuts[pIdx],
+        c1 = cuts[pIdx + 1],
+        pw = Math.max(0.06, c1 - c0),
+        px = (ux - c0) / pw,
+        $ = A * t + C;
+
+      // 粗糙凿石边缘与立体斜面倒角
+      const roughEdge = (u1(R * 32, I * 32, 71, 32) - 0.5) * 0.04;
+      const distY = Math.min(rf, 1 - rf) + roughEdge * 0.55;
+      const distX = Math.min(px, 1 - px) * pw * rows + roughEdge * 0.65;
+      // 柔和圆角，让石板轮廓更像手工凿制的古道石块而非呆板矩形
+      const cornerX = Math.max(0, 0.16 - distX);
+      const cornerY = Math.max(0, 0.16 - distY);
+      const dEdge = Math.min(distY, distX) - Math.hypot(cornerX, cornerY) * 0.32;
+      const gap = 0.068;
+      const faceMask = lh((dEdge - gap) / 0.042);
+      const bevel = lh((dEdge - gap) / 0.18);
+
+      // 多尺度石材凿面凹凸与矿脉颗粒
+      const macro = un(R * 6 + pc.id * 5, I * 6 + pc.id * 3, 3, 11, 6);
+      const grain = un(R * 26 + pc.id * 11, I * 26, 3, 89, 26);
+      const fine = u1(R * 80, I * 80, 17, 80);
+      // 清晰的鼓起倒角与受光边缘棱线
+      const dome = 1 - (1 - bevel) * (1 - bevel);
+      const edgeHighlight = Vc(0.04, 0.14, bevel) * (1 - Vc(0.18, 0.42, bevel));
+      let hVal = dome * (0.86 + (macro - 0.5) * 0.18) + (grain - 0.5) * 0.16 + (fine - 0.5) * 0.06;
+      let toneVal = 0.52 + pc.tone + (macro - 0.5) * 0.12 + (grain - 0.5) * 0.1 + edgeHighlight * 0.08;
+
+      if (pc.crack && dEdge > gap + 0.06) {
+        const cr = un(R * 10 + pc.id * 17, I * 10 + pc.id * 3, 2, 103, 10);
+        const crLine = 1 - Vc(0.004, 0.017, Math.abs(cr - 0.5));
+        hVal -= crLine * 0.42;
+        toneVal -= crLine * 0.14;
       }
-      ((y[$] = ut > 0 ? Math.max(0.02, J) * ut : 0),
-        (v[$] = Z),
-        (_[$] = ut),
-        (k[$] = st),
-        (M[$] = lh(un(R * 4 + 9.3, I * 4 + 2.1, 3, 41, 4) * 0.8 + (1 - Vc(0, 0.13, mt - Q)) * 0.34 - 0.05)));
+
+      y[$] = faceMask > 0 ? Math.max(0.03, hVal) * faceMask : 0;
+      v[$] = lh(toneVal);
+      _[$] = faceMask;
+      idArr[$] = pc.warm;
+      txArr[$] = pc.tiltX;
+      tyArr[$] = pc.tiltY;
+      M[$] = lh(un(R * 5 + 4.1, I * 5 + 8.3, 3, 43, 5) * 0.72 + (1 - bevel) * 0.48 - 0.08);
     }
+
   const b = new Uint8Array(g * 4),
     w = new Uint8Array(g * 4),
     T = (A, C) => y[((C + t) % t) * t + ((A + t) % t)],
-    E = 2.4 / (800 / t) / 2;
+    E = 3.4 / (800 / t) / 2;
   for (let A = 0; A < t; A++)
     for (let C = 0; C < t; C++) {
       const R = A * t + C,
-        I = k[R],
         P = _[R];
-      let F = -(T(C + 1, A) - T(C - 1, A)) * E + m[I] * 0.03 * P,
-        L = -(T(C, A + 1) - T(C, A - 1)) * E + x[I] * 0.03 * P;
+      let F = -(T(C + 1, A) - T(C - 1, A)) * E + txArr[R] * 0.04 * P,
+        L = -(T(C, A + 1) - T(C, A - 1)) * E + tyArr[R] * 0.04 * P;
       const B = 1 / Math.hypot(F, L, 1);
       ((F *= B), (L *= B));
       const G = (F * n.x + B * n.y + L * n.z) / n.y;
       ((b[R * 4] = so(v[R] * 255)),
         (b[R * 4 + 1] = so(P * 255)),
-        (b[R * 4 + 2] = so(u[I] * 255)),
+        (b[R * 4 + 2] = so(idArr[R] * 255)),
         (b[R * 4 + 3] = so(G * 127.5)),
         (w[R * 4] = so((F * 0.5 + 0.5) * 255)),
         (w[R * 4 + 1] = so((L * 0.5 + 0.5) * 255)),
@@ -1167,132 +1161,115 @@ void main() {
   albedo = mix(albedo, dirt, dirtMask);
   albedo = mix(albedo, cGrassDark * (gt * 3.2 + 0.4) * 0.62, bushSoil * 0.85);
 
-  // ── 兵线石板路：路内铺满，只有最外沿零星缺块；路缘石(几何)外面是一条窄夯土带，再过渡到草 ──
-  float laneN = (nB.g - 0.5) * 0.45 + (nB.b - 0.5) * 0.25;
+  // ── 野猪城兵线古道：手工凿制山岩大石板 + 苔缝泥边 + 磨损光泽 ──
+  float laneN = (nB.g - 0.5) * 0.58 + (nB.b - 0.5) * 0.24;
   float dl = dLane + laneN;
-  // tStone：r 明暗 g 石面蒙版 b 石块 id a 烘好的倒角受光；tStoneN：rg 法线 b 高度 a 苔藓噪声
-  // (只有兵线、塔座、基地附近才用得到：其余地方省掉这两次采样)
   vec4 sd = vec4(0.5, 1.0, 0.5, 0.5);
   vec4 sn = vec4(0.5, 0.5, 0.8, 0.3);
-  if (dLane < 1.4 || dPad < 1.0 || dBase < 0.8) {
-    sd = texture2D(tStone, wp * 0.125);
+  if (dLane < 1.6 || dPad < 1.2 || dBase < 0.95) {
+    vec2 rwp = vec2(wp.x * 0.927 - wp.y * 0.375, wp.x * 0.375 + wp.y * 0.927);
+    sd = texture2D(tStone, rwp * 0.135);
     #if DETAIL >= 1
-    sn = texture2D(tStoneN, wp * 0.125);
+    sn = texture2D(tStoneN, rwp * 0.135);
     #endif
   }
-  float keepT = smoothstep(-0.55, 0.3, dl);
-  float paved = step(keepT * keepT * 0.85, sd.b);
-  float earth = 1.0 - smoothstep(0.3, 0.8, dl);
-  vec3 laneEarth = cLaneEarth * dt * (0.94 + 0.2 * nA.b);
-  float wear = smoothstep(-1.2, -3.2, dLane);
-  float tone = mix(sd.r * 2.0, 1.0, 0.4 * wear) * (1.0 + 0.03 * wear);
-  vec3 laneStone = mix(cLane, cLaneAlt, smoothstep(0.5, 0.9, sd.b) * 0.7);
-  // 主光很暖：反照率往冷灰收一点，受光后才是「暖灰米」而不是土黄
-  laneStone = mix(laneStone, vec3(dot(laneStone, vec3(0.3, 0.5, 0.2))) * vec3(0.95, 1.0, 1.1), 0.42) * tone * (0.95 + 0.12 * nA.r) * uLaneGain;
-  // 苔：路边、墙脚与近水处，从石缝往石面上爬
-  float nearWall = 1.0 - smoothstep(0.3, 2.0, dSolid);
-  float nearRiver = 1.0 - smoothstep(0.4, 3.0, dRiver);
-  float mossAmt = (1.0 - wear) * smoothstep(0.5, 0.82, sn.a + nA.b * 0.3 - 0.12 + (nearWall + nearRiver) * 0.26);
-  float face = smoothstep(0.3, 0.7, sd.g);
-  vec3 pave = mix(mix(mix(cGrout, laneStone, 0.22), cMoss * 0.8, mossAmt * 0.5), mix(laneStone, cMoss * tone, mossAmt * 0.22), face);
+  float keepT = smoothstep(-0.7, 0.35, dl);
+  float edgeRng = fract(sd.b * 7.31 + nB.r * 0.55);
+  float paved = step(keepT * keepT * 0.85, edgeRng + 0.1);
+  float earth = 1.0 - smoothstep(0.25, 1.05, dl);
+  vec3 laneEarth = cLaneEarth * dt * (0.9 + 0.22 * nA.b);
+  float laneCenterDist = abs(dLane + uLaneHalf);
+  float rutBand = 1.0 - smoothstep(0.24, 0.62, abs(laneCenterDist - uLaneHalf * 0.46 + (nA.r - 0.5) * 0.3));
+  float wear = smoothstep(-0.8, -2.8, dLane);
+  float tone = mix(sd.r * 1.75 + 0.12, 1.0, 0.28 * wear);
+  vec3 slabCol = mix(cLaneAlt, cLane, smoothstep(0.18, 0.84, sd.b));
+  slabCol = mix(slabCol, slabCol * vec3(1.06, 1.02, 0.94), wear * 0.35);
+  vec3 laneMat = slabCol * tone * (0.94 + 0.14 * nA.r) * uLaneGain;
+  float nearWall = 1.0 - smoothstep(0.3, 2.4, dSolid);
+  float nearRiver = 1.0 - smoothstep(0.4, 3.2, dRiver);
+  float mossAmt = (1.0 - wear * 0.72) * smoothstep(0.46, 0.8, sn.a + nA.b * 0.32 - 0.08 + (nearWall + nearRiver) * 0.28);
+  float face = smoothstep(0.22, 0.68, sd.g);
+  vec3 groutCol = mix(cGrout * 0.85, cHumus * dt * 0.88, 0.36);
+  vec3 pave = mix(mix(groutCol, cMoss * 0.82, mossAmt * 0.56), mix(laneMat, cMoss * tone, mossAmt * 0.22), face);
+  pave = mix(pave, cHumus * dt * 0.82, rutBand * (0.16 + 0.22 * (1.0 - face)));
   #if DETAIL >= 1
-  // 缝内阴影：按高度压暗
-  pave *= mix(0.78, 1.0, smoothstep(0.0, 0.35, sn.b));
+  pave *= mix(0.72, 1.0, smoothstep(0.0, 0.38, sn.b));
   #else
-  pave *= mix(0.62, 1.0, face) * (0.4 + 1.2 * sd.a);
+  pave *= mix(0.62, 1.0, face) * (0.48 + 1.05 * sd.a);
   #endif
-  albedo = mix(albedo, laneEarth, earth);
-  float laneMask = 1.0 - smoothstep(-0.12, 0.1, dl);
-  float stoneMask = laneMask * paved;
+  // ── 兵线草丛处自然让出石板，改成嵌在石板路边缘的泥土苔藓花坛床（彻底解决草丛长在石砖里！） ──
+  float bushBedCut = smoothstep(-0.08, 0.82, dBush + (nB.r - 0.5) * 0.42);
+  albedo = mix(albedo, laneEarth, earth * bushBedCut);
+  float laneMask = 1.0 - smoothstep(-0.18, 0.16, dl);
+  float stoneMask = laneMask * paved * bushBedCut;
 
-  // ── 基地地台：以水晶为圆心的同心环形铺装 + 发光轴线；塔座用队伍石色的石板 ──
+  // ── 野猪城高地要塞巨石铺装（零铁轨、零重影叠加水晶砖、与三路石板自然过渡）：
+  // 45° 精凿错缝要塞巨石大板 + 自然磨光石板主道 + 一体化内嵌八角水晶石台凹槽 ──
   float team = step(0.0, wp.x - wp.y);
-  float plazaMask = 1.0 - smoothstep(-0.12, 0.06, dBase);
-  float padMask = (1.0 - smoothstep(-0.25, 0.25, dPad + (nB.g - 0.5) * 0.5)) * (1.0 - plazaMask);
+  float plazaMask = 1.0 - smoothstep(-0.22, 0.14, dBase + (nB.g - 0.5) * 0.22);
+  float padMask = (1.0 - smoothstep(-0.25, 0.25, dPad + (nB.g - 0.5) * 0.42)) * (1.0 - plazaMask);
   vec3 bStone = team > 0.5 ? cBaseStone[1] : cBaseStone[0];
   vec3 bTrim = team > 0.5 ? cBaseTrim[1] : cBaseTrim[0];
-  vec3 bGlow = team > 0.5 ? cBaseGlow[1] : cBaseGlow[0];
   vec3 plaza = bStone;
   vec2 plazaTilt = vec2(0.0);
-  if (dBase < 0.6) {
-    int ti = team > 0.5 ? 1 : 0;
-    vec2 q = wp - uBaseCore[ti];
-    float r = length(q) + 1e-4;
-    float ang = atan(q.y, q.x);
-    // 环带：两宽一窄为一组(5.2 米一组)，窄环是深色的饰带
-    float rr = r / 5.2;
-    float ri = floor(rr);
-    float rf = fract(rr) * 5.2;
-    float band = rf < 2.15 ? 0.0 : (rf < 4.3 ? 1.0 : 2.0);
-    float b0 = band < 0.5 ? 0.0 : (band < 1.5 ? 2.15 : 4.3);
-    float bw = band > 1.5 ? 0.9 : 2.15;
-    float rin = rf - b0;
-    float ringId = ri * 3.0 + band;
-    float rMid = ri * 5.2 + b0 + bw * 0.5;
-    // 每环的石块数按周长取整，相邻环错缝
-    float nSeg = max(6.0, floor(TAU * rMid / (band > 1.5 ? 1.15 : 2.4)));
-    float af = ang / TAU * nSeg + ringId * 0.37;
-    float segId = mod(floor(af), nSeg);
-    float sf = fract(af);
-    float dA = min(sf, 1.0 - sf) * (TAU * r / nSeg);
-    float dR = min(rin, bw - rin);
-    float e = min(dA, dR);
-    float hs = hash12(vec2(segId, ringId) + team * 17.0);
-    float joint = smoothstep(0.018, 0.04, e);
-    plaza = bStone * (0.78 + 0.22 * hs) * (0.88 + 0.24 * nA.g) * (0.72 + 0.56 * sd.r) * (0.9 + 0.2 * dt.g);
-    plaza *= band > 1.5 ? 0.74 : 1.0;
-    // 饰带中线嵌一道细金线
-    plaza = mix(plaza, bTrim, (1.0 - smoothstep(0.02, 0.045, abs(rin - 0.45))) * step(1.5, band) * 0.85);
-    plaza *= mix(0.5, 1.0, joint);
-    // 倒角：石面朝最近的接缝微微下倾
-    vec2 rad = q / r;
-    vec2 toJoint = dR < dA ? rad * (rin < bw * 0.5 ? -1.0 : 1.0) : vec2(-rad.y, rad.x) * (sf < 0.5 ? -1.0 : 1.0);
-    plazaTilt = toJoint * (1.0 - smoothstep(0.02, 0.1, e)) * 0.42 + (hash22(vec2(segId, ringId)) - 0.5) * 0.09 * joint;
-    // 通向三路入口与泉水的轴线嵌线(队伍色，发光)
-    float axis = 0.0;
-    float axisBand = 0.0;
-    float axisEdge = 0.0;
-    float flowK = 0.0;
-    for (int i = 0; i < 4; i++) {
-      vec2 d = uBaseAxis[ti * 4 + i];
-      float along = dot(q, d);
-      float perp = abs(q.x * d.y - q.y * d.x);
-      float on = step(${n0(Sm * 0.94)}, along);
-      float ln = (1.0 - smoothstep(0.045, 0.085, perp)) * on;
-      axis = max(axis, ln);
-      axisBand = max(axisBand, (1.0 - smoothstep(0.52, 0.56, perp)) * on);
-      axisEdge = max(axisEdge, (1.0 - smoothstep(0.015, 0.035, abs(perp - 0.54))) * on);
-      flowK = max(flowK, ln * (0.5 + 0.5 * sin(along * 0.9 - t * 1.8)));
-    }
-    // 轴线：一条略亮的整石带，两侧细缝，中线嵌发光条
-    plaza = mix(plaza, bStone * 1.16 * (0.8 + 0.4 * sd.r), axisBand * 0.9);
-    plaza *= 1.0 - 0.45 * axisEdge;
-    plaza = mix(plaza, bGlow * 0.5, axis * 0.85);
-    #if DETAIL >= 2
-    emissive += bGlow * axis * (0.35 + 0.5 * flowK) * plazaMask;
-    #else
-    emissive += bGlow * axis * 0.55 * plazaMask;
-    #endif
+  float metalMask = 0.0;
+  if (dBase < 0.95) {
+    vec2 corePos = team > 0.5 ? uBaseCore[1] : uBaseCore[0];
+    vec2 q = wp - corePos;
+    // 1) 沿基地对角线 45° 铺设的大尺度精凿错缝巨石板，叠加真实石材法线与风化层次
+    vec2 dq = vec2(q.x * 0.7071 - q.y * 0.7071, q.x * 0.7071 + q.y * 0.7071);
+    vec2 tileScale = vec2(0.36, 0.54);
+    vec2 tg = dq * tileScale;
+    float rowI = floor(tg.y);
+    vec2 bg = vec2(tg.x + 0.5 * mod(rowI, 2.0), tg.y);
+    vec2 bid = floor(bg);
+    vec2 bf = fract(bg);
+    float bHash = hash12(bid + team * 23.0);
+    float bHash2 = hash12(bid * 1.7 + 19.3 + team * 7.0);
+    float edgeD = min(min(bf.x, 1.0 - bf.x) * 1.45, min(bf.y, 1.0 - bf.y));
+    float chip = (nB.r - 0.5) * 0.036;
+    float joint = smoothstep(0.026, 0.072, edgeD + chip);
+    float bevelBand = smoothstep(0.032, 0.078, edgeD) * (1.0 - smoothstep(0.095, 0.17, edgeD));
+    float stoneGrain = mix(0.84, 1.16, sd.r * 0.65 + dt.g * 0.35);
+    vec3 accentTint = team > 0.5 ? vec3(0.44, 0.34, 0.35) : vec3(0.58, 0.66, 0.75);
+    vec3 slabBase = mix(bStone * 0.85, bStone * 1.13, bHash) * stoneGrain * (0.92 + 0.16 * nA.g);
+    slabBase = mix(slabBase, accentTint * stoneGrain, smoothstep(0.56, 0.88, bHash2) * 0.24);
+    slabBase += bStone * (0.12 * bevelBand);
+    vec3 mortar = mix(bStone * 0.38, cHumus * dt * 0.65, 0.42);
+    plaza = mix(mortar, slabBase, joint);
+    vec2 bSlope = vec2(step(0.5, bf.x) * 2.0 - 1.0, step(0.5, bf.y) * 2.0 - 1.0) * (1.0 - smoothstep(0.028, 0.15, edgeD)) * 0.32;
+    plazaTilt = bSlope + (sn.rg - 0.5) * 0.52 * joint + (hash22(bid) - 0.5) * 0.06 * joint;
+
+    // 3) 一体化内嵌水晶八角石台基座（直接融在高地石板里，不再叠加双层贴图！）
+    float coreOct = max(max(abs(q.x), abs(q.y)), (abs(q.x) + abs(q.y)) * 0.7071);
+    float coreSocket = 1.0 - smoothstep(3.6, 4.15, coreOct);
+    float coreRimBand = smoothstep(3.55, 3.85, coreOct) * (1.0 - smoothstep(4.25, 4.55, coreOct));
+    vec3 socketStone = bStone * 0.68 * stoneGrain * mix(0.65, 1.0, joint);
+    plaza = mix(plaza, socketStone, coreSocket * 0.72);
+    plaza = mix(plaza, bStone * 0.78 * stoneGrain, coreRimBand * 0.55);
+
+    // 墙脚苔藓与自然战尘风化层次
+    float grime = smoothstep(0.52, 0.88, nA.r * 0.55 + nB.g * 0.45);
+    float wallMoss = (1.0 - smoothstep(0.3, 2.2, dSolid)) * smoothstep(0.42, 0.78, nB.r + 0.15);
+    plaza = mix(plaza, cHumus * dt * 0.76, grime * 0.14);
+    plaza = mix(plaza, cMoss * 0.68, wallMoss * 0.28);
   }
-  // 地台边缘：一圈深色的压边石 + 金线
-  float rimB = smoothstep(-1.0, -0.85, dBase) * (1.0 - smoothstep(-0.12, 0.0, dBase));
-  float rimLine = smoothstep(-0.62, -0.55, dBase) * (1.0 - smoothstep(-0.47, -0.4, dBase));
-  plaza = mix(plaza, bStone * 0.7 * (0.55 + 0.9 * sd.r) * mix(0.6, 1.0, face), rimB);
-  plaza = mix(plaza, bTrim, rimLine);
-  // 门槛线：兵线进入基地处横一条队伍色发光嵌线，线外是指向外面的人字刻纹
-  float inLane = 1.0 - smoothstep(-0.9, -0.4, dLane);
-  float sill = (1.0 - smoothstep(0.05, 0.09, abs(dBase + 0.28))) * inLane;
-  // (dLane + 半路宽 = 到兵线中心线的距离：人字的尖在路中央、朝外)
-  float chevP = dBase + 0.45 * max(0.0, uLaneHalf - abs(dLane + uLaneHalf));
-  float chev = (1.0 - smoothstep(0.05, 0.1, abs(fract(chevP / 0.85) - 0.5))) * smoothstep(0.25, 0.5, dBase) * (1.0 - smoothstep(2.2, 2.8, chevP)) * inLane;
-  emissive += bGlow * sill * 0.75;
+  // 高地边缘厚重精凿压边石框（纯天然块石压边，删除生硬暗铁压条；兵线口处柔化成磨损过渡石阶）
+  float rimB = smoothstep(-1.05, -0.72, dBase) * (1.0 - smoothstep(-0.08, 0.08, dBase));
+  float rimJoint = smoothstep(0.04, 0.13, abs(fract((wp.x + wp.y) * 0.38) - 0.5));
+  float gateBlend = 1.0 - smoothstep(-0.4, 1.8, dLane);
+  vec3 rimStone = bStone * 0.76 * (0.88 + 0.24 * sd.r) * mix(0.64, 1.0, rimJoint);
+  plaza = mix(plaza, mix(rimStone, mix(rimStone, pave, 0.42), gateBlend), rimB * 0.86);
+
+  // 高地与草地/兵线相接处的碎石土尘缓冲带，让建筑边缘不突兀
+  float baseApron = smoothstep(-0.15, 0.25, dBase) * (1.0 - smoothstep(0.25, 1.35, dBase + (nB.r - 0.5) * 0.45));
+  albedo = mix(albedo, mix(laneEarth, bStone * 0.62 * dt, 0.35), baseApron * 0.55 * bushBedCut);
 
   albedo = mix(albedo, pave, stoneMask * (1.0 - plazaMask));
-  albedo = mix(albedo, albedo * 0.72 + bTrim * 0.05, chev * (1.0 - plazaMask) * 0.8);
-  // 塔座：石板换成偏队伍石色的铺装底(星纹由贴花叠在上面)
-  albedo = mix(albedo, mix(pave, bStone * tone * mix(0.6, 1.0, face), 0.65), padMask * face);
-  plaza = mix(plaza, bGlow * 0.5, sill);
+  albedo = mix(albedo, pave * 0.96, padMask * 0.45 * bushBedCut);
   albedo = mix(albedo, plaza, plazaMask);
+  // 草丛下湿润黑腐土层在最外围轻轻托住草根，确保草与石板交界处自然长在泥土里
+  albedo = mix(albedo, cGrassDark * (gt * 3.0 + 0.36) * 0.58, (1.0 - bushBedCut) * 0.68 * (1.0 - plazaMask));
 
   // ── 落叶(路边 1.5 米带、野区通道、营地空地)──
   float open = (1.0 - plazaMask) * (1.0 - under) * (1.0 - padMask);
@@ -1367,27 +1344,16 @@ void main() {
       lf.a = max(lf.a, l3.a);
       #endif
     } else if (camp.z < 5.5) {
-      // 沉渊潭：潭底加深，紫色发光水藻纹
-      float pm = (1.0 - smoothstep(4.2, 6.4, cr)) * under;
-      albedo *= mix(vec3(1.0), vec3(0.42, 0.4, 0.62), pm);
-      #if DETAIL >= 1
-      float an = texture2D(tNoise, wp * 0.083 + vec2(t * 0.004, 0.61)).g;
-      float algae = (1.0 - smoothstep(0.008, 0.035, abs(an - 0.5))) * pm;
-      emissive += vec3(0.56, 0.3, 1.0) * algae * (0.35 + 0.4 * pulse);
-      #endif
+      // 沉渊泥沼潭：浑浊深暗淤泥与暗紫苔斑（删除发光紫电线）
+      float pm = (1.0 - smoothstep(4.2, 6.6, cr)) * under;
+      float bog = smoothstep(0.35, 0.75, nB.r * 0.6 + nA.g * 0.4);
+      albedo *= mix(vec3(1.0), mix(vec3(0.32, 0.34, 0.36), vec3(0.45, 0.38, 0.46), bog), pm);
       pitGlow = pm;
     } else {
-      // 坠星潭：潭底放射状熔蚀纹 + 指向中心的金色嵌线(脉动向内收)
-      float pm = (1.0 - smoothstep(4.2, 6.4, cr)) * under;
-      float ca = atan(cq.y, cq.x);
-      float ray = abs(fract(ca / TAU * 16.0 + 0.5 * step(0.5, fract(cr * 0.31))) - 0.5);
-      float melt = smoothstep(0.5, 0.2, ray + (nB.r - 0.5) * 0.5);
-      albedo *= mix(vec3(1.0), mix(vec3(0.5, 0.44, 0.4), vec3(0.78, 0.66, 0.5), melt), pm);
-      #if DETAIL >= 1
-      float ray2 = abs(fract(ca / TAU * 8.0) - 0.5);
-      float line = (1.0 - smoothstep(0.012, 0.03, ray2 * cr * 0.785)) * smoothstep(1.2, 1.8, cr) * (1.0 - smoothstep(4.4, 5.0, cr));
-      emissive += vec3(1.0, 0.72, 0.26) * line * pm * (0.3 + 0.5 * (0.5 + 0.5 * sin(cr * 1.6 + t * 1.5)));
-      #endif
+      // 野猪霸主炖锅潭：焦暗锅底泥渍与浑浊油脂漩涡（彻底删除放射状发光金线）
+      float pm = (1.0 - smoothstep(4.2, 6.8, cr)) * under;
+      float grease = smoothstep(0.32, 0.72, nB.g * 0.55 + nA.r * 0.45);
+      albedo *= mix(vec3(1.0), mix(vec3(0.36, 0.28, 0.2), vec3(0.62, 0.46, 0.28), grease), pm);
       pitGlow = pm;
     }
   }
@@ -1426,15 +1392,19 @@ void main() {
   albedo = mix(albedo, albedo * 0.5 + cScatter * 0.06, puddle);
   #endif
 
-  // ── 法线：几何法线 → 石板/铺装的细节法线 ──
+  // ── 法线：几何法线 → 石板/铺装/草土微起伏法线（让每一块地形都吃出真实光影） ──
   vec3 Nw = normalize(vNormalW);
   #if DETAIL >= 1
   vec2 nxy = sn.rg * 2.0 - 1.0;
   float nMask = max(stoneMask * (1.0 - plazaMask), padMask) * (1.0 - puddle);
+  // 泥土与草地微坡度扰动，打破塑料平面感
+  vec2 groundMicro = (vec2(nB.r - nA.r, nB.g - nA.g)) * 0.16 * (1.0 - plazaMask) * (1.0 - puddle);
+  Nw = normalize(Nw + vec3(groundMicro.x, 0.0, groundMicro.y));
   Nw = normalize(mix(Nw, vec3(nxy.x, sqrt(max(0.05, 1.0 - dot(nxy, nxy))), nxy.y), nMask));
   Nw = normalize(Nw + vec3(plazaTilt.x, 0.0, plazaTilt.y) * plazaMask);
   #endif
   vec3 N = normalize((viewMatrix * vec4(Nw, 0.0)).xyz);
+  vec3 V = normalize(vViewPosition);
   vec3 L = kitSunDir();
   float ndl = max(dot(N, L), 0.0);
 
@@ -1447,11 +1417,11 @@ void main() {
   float sunK = 1.0;
   #if DETAIL >= 1
   // 缓慢飘过的云影：让大片地面有明暗流动
-  shadow *= 1.0 - 0.14 * smoothstep(0.48, 0.7, texture2D(tNoise, wp * 0.0061 + vec2(t * 0.004, -t * 0.0025)).r);
+  shadow *= 1.0 - 0.16 * smoothstep(0.46, 0.7, texture2D(tNoise, wp * 0.0061 + vec2(t * 0.004, -t * 0.0025)).r);
   // 树下的叶影斑驳：离墙近的地方，太阳光被一层缓慢漂移的碎影打花
-  float canopy = (1.0 - smoothstep(1.2, 4.5, dSolid)) * (1.0 - plazaMask);
+  float canopy = (1.0 - smoothstep(1.2, 4.8, dSolid)) * (1.0 - plazaMask);
   float dap = smoothstep(0.36, 0.62, texture2D(tNoise, wp * 0.163 + vec2(t * 0.007, t * 0.004)).b);
-  sunK *= mix(1.0, 0.7 + 0.3 * dap, canopy * 0.8);
+  sunK *= mix(1.0, 0.68 + 0.32 * dap, canopy * 0.82);
   #endif
   #if WATER >= 1
   // 焦散：两个尺度反向滚动取交叠，只在受光的浅水里
@@ -1461,44 +1431,56 @@ void main() {
     float c1 = texture2D(tCaust, cuv + uFlow * t * 0.018 + vec2(t * 0.011, -t * 0.007)).r;
     #if WATER >= 2
     float c2 = texture2D(tCaust, cuv * 0.71 - vec2(t * 0.013, t * 0.009) + 0.31).g;
-    float caust = (c1 + c2) * 0.42 + min(c1, c2) * 1.5;
+    float caust = (c1 + c2) * 0.46 + min(c1, c2) * 1.65;
     #else
-    float caust = c1 * 0.8;
+    float caust = c1 * 0.85;
     #endif
-    // (渡口是兵线必经之处：焦散收掉一半，免得单位脚下一片碎光)
-    float cdep = smoothstep(0.03, 0.14, wdepth) * (1.0 - 0.45 * smoothstep(0.26, 0.4, wdepth)) * (1.0 - 0.6 * pitGlow) * (1.0 - 0.5 * stoneMask);
+    float cdep = smoothstep(0.03, 0.14, wdepth) * (1.0 - 0.42 * smoothstep(0.28, 0.44, wdepth)) * (1.0 - 0.55 * pitGlow) * (1.0 - 0.5 * stoneMask);
     caustic = cCaustic * caust * cdep * under;
   }
   #else
   vec3 caustic = vec3(0.0);
   #endif
 
-  // 墙脚/草丛根部的接触阴影
-  float ao = mix(0.5, 1.0, smoothstep(-0.1, 1.5, dSolid)) * mix(0.8, 1.0, smoothstep(-0.4, 0.5, dBush));
-  float contact = mix(0.7, 1.0, smoothstep(0.0, 0.7, dSolid));
+  // 墙脚/草丛根部的接触阴影（更厚实的接地压暗，让悬崖与树木真正立在地上）
+  float ao = mix(0.42, 1.0, smoothstep(-0.1, 1.85, dSolid)) * mix(0.76, 1.0, smoothstep(-0.4, 0.55, dBush));
+  float contact = mix(0.62, 1.0, smoothstep(0.0, 0.85, dSolid));
   float lit = shadow * contact;
   vec3 amb = kitTintAmbient(kitAmbient(N) * ao, kitLightTint(wp0));
   vec3 sun = kitSunColor();
-  vec3 irradiance = amb + sun * (ndl * lit * sunK) * (1.0 + caustic * 1.15) + kitPointLights(N, -vViewPosition);
+  vec3 irradiance = amb + sun * (ndl * lit * sunK) * (1.0 + caustic * 1.25) + kitPointLights(N, -vViewPosition);
   vec3 col = albedo * RECIPROCAL_PI * irradiance;
-  // 暗部偏冷(只偏色不压暗)
-  col *= mix(uShadeTintGround * 0.9, vec3(1.0), lit);
+  // 暗部偏冷青蓝（拉开暖阳 vs 冷影的电影级光影对比！）
+  col *= mix(uShadeTintGround * 0.88, vec3(1.0), lit);
+
+  // ── 真实材质高光与菲涅尔光泽（石板微光、高地抛光石、锻铁金属、湿润河岸与水洼反光） ──
+  vec3 H = normalize(L + V);
+  float ndh = max(dot(N, H), 0.0);
+  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+  float stoneGlossMask = stoneMask * (1.0 - plazaMask) * face * smoothstep(0.2, 0.85, sn.b);
+  float specAmt = 0.04;
+  float specPow = 16.0;
+  specAmt = mix(specAmt, 0.24, stoneGlossMask);
+  specPow = mix(specPow, 28.0, stoneGlossMask);
+  specAmt = mix(specAmt, 0.3, plazaMask);
+  specPow = mix(specPow, 34.0, plazaMask);
+  specAmt = mix(specAmt, 0.78, metalMask * plazaMask);
+  specPow = mix(specPow, 56.0, metalMask * plazaMask);
+  float wetSpec = max(wet * 0.85, puddle);
+  specAmt = mix(specAmt, 0.76, wetSpec);
+  specPow = mix(specPow, 68.0, wetSpec);
+  float sp = pow(ndh, specPow) * specAmt * lit * sunK * (1.0 - under);
+  col += sun * RECIPROCAL_PI * sp;
+  // 石面与湿润河岸的微弱天光菲涅尔反射，让石材与湿土有质感通透度
+  float reflW = (stoneGlossMask * 0.08 + plazaMask * (0.1 + metalMask * 0.22) + wet * 0.24) * fres * (1.0 - under);
+  col = mix(col, cSkyRefl * (0.55 + 0.45 * lit), clamp(reflW, 0.0, 0.42));
+
   #if DETAIL >= 1
-  // 水洼的天光反射与(高画质)太阳碎闪
-  col = mix(col, cSkyRefl * (0.45 + 0.55 * lit), puddle * 0.34);
+  col = mix(col, cSkyRefl * (0.48 + 0.52 * lit), puddle * 0.38);
   #if DETAIL >= 2
-  float gl = smoothstep(0.86, 0.95, texture2D(tNoise, wp * 0.9 + vec2(t * 0.02, -t * 0.013)).b);
-  col += sun * RECIPROCAL_PI * gl * puddle * lit * 0.5;
+  float gl = smoothstep(0.84, 0.94, texture2D(tNoise, wp * 0.9 + vec2(t * 0.02, -t * 0.013)).b);
+  col += sun * RECIPROCAL_PI * gl * puddle * lit * 0.62;
   #endif
-  #endif
-  #if WATER >= 2
-  // 水底星屑：稀疏成簇的发光碎晶，缓慢闪烁
-  if (under > 0.001) {
-    vec4 sp4 = texture2D(tNoise, wp * 0.094 + 0.63);
-    float cluster = smoothstep(0.62, 0.76, nA.b * 0.6 + nB.r * 0.5);
-    float spark = smoothstep(0.07, 0.02, sp4.a) * cluster;
-    emissive += cStar * spark * (0.55 + 0.45 * sin(t * 1.7 + sp4.g * 40.0 + wp.x)) * 0.9 * under;
-  }
   #endif
   col += emissive;
   col = kitApplyFow(col, wp0);
@@ -1523,7 +1505,11 @@ function HF(n) {
         g = Math.max(-f, Math.min(f, x)),
         y = c(p, g);
       let v = l.get(y);
-      return (v === void 0 && ((v = o.length / 3), o.push(p, n.heightAt(p, g), g), l.set(y, v)), v);
+      return (
+        v === void 0 &&
+          ((v = o.length / 3), o.push(p, n.groundBedHeightAt ? n.groundBedHeightAt(p, g) : n.heightAt(p, g), g), l.set(y, v)),
+        v
+      );
     },
     h = (m, x, p) => {
       const g = d(m, x),
@@ -1619,10 +1605,11 @@ function GF(n, t, e, s, i, a) {
       x.push(new Ee(M.x - v.core.x, M.y - v.core.y).normalize());
     }
   }
-  const p = [];
+  const p = [],
+    staticCamps = h.camps.filter((c) => c.monsterType !== "gold_clam");
   for (let v = 0; v < f3; v++) {
-    const _ = h.camps[v];
-    p.push(_ ? new dt(_.pos.x, _.pos.y, Cx[_.monsterType]) : new dt(9999, 9999, 0));
+    const _ = staticCamps[v];
+    p.push(_ ? new dt(_.pos.x, _.pos.y, Cx[_.monsterType] ?? 3) : new dt(9999, 9999, 0));
   }
   const g = new An({
       uniforms: Ff({
@@ -1652,12 +1639,12 @@ function GF(n, t, e, s, i, a) {
         cDirt: { value: u(d.dirt) },
         cHumus: { value: u(d.dirtDark) },
         cSand: { value: u(d.sand) },
-        cGravel: { value: u(9274994) },
-        cScatter: { value: u(d.water).lerp(u(6265512), 0.35) },
+        cGravel: { value: u(8284760) },
+        cScatter: { value: u(d.water).lerp(u(3909816), 0.35) },
         cCaustic: { value: u(d.caustic) },
-        cSkyRefl: { value: u(12375794) },
-        cStar: { value: u(10481919) },
-        cLeaf: { value: [u(13208116), u(9145918), u(10704174)] },
+        cSkyRefl: { value: u(15129288) },
+        cStar: { value: u(16766320) },
+        cLeaf: { value: [u(13866044), u(10261306), u(11883068)] },
         cPetal: { value: [u(d.petalPink), u(d.petalWhite)] },
         cBaseStone: { value: globalThis.__sfFlipTeams ? [u(Yt.red.plaza), u(Yt.blue.plaza)] : [u(Yt.blue.plaza), u(Yt.red.plaza)] },
         cBaseTrim: { value: globalThis.__sfFlipTeams ? [u(Yt.red.trim), u(Yt.blue.trim)] : [u(Yt.blue.trim), u(Yt.red.trim)] },
@@ -1807,11 +1794,11 @@ function jF(n, t) {
 
 const bf = Math.PI * 2,
   qF = Yt.env,
-  xs = yt(11775136),
-  Oo = yt(8223356),
-  ef = yt(13023644),
+  xs = yt(12495240),
+  Oo = yt(7890774),
+  ef = yt(14009512),
   x3 = yt(qF.amber),
-  _f = yt(14264650),
+  _f = yt(14855480),
   Wc = new Ke();
 
 function j_(n, t, e, s, i, a, o, r, l, c = 0) {
@@ -1819,61 +1806,84 @@ function j_(n, t, e, s, i, a, o, r, l, c = 0) {
 }
 
 function XF() {
-  const n = new Be();
-  (gn(
+  // 歪脖铁钩烤油灯柱：粗石压脚 + 弯曲生锈铁灯杆 + 吊挂铁笼烤油火球
+  const n = new Be(),
+    iron0 = yt(2630694),
+    iron1 = yt(5194822),
+    tusk = yt(16116434);
+  Ts(n, 0, 0.06, 0, 0.36, 0.22, 0.34, { detail: 0, bump: 0.22, seed: 41, bottom: Oo, top: xs, flat: !0 });
+  gn(
     n,
     [
-      [0, -0.1, 0, 0.36],
-      [0, 0.1, 0, 0.36],
-      [0, 0.14, 0, 0.3],
-      [0, 0.24, 0, 0.3],
-      [0, 0.28, 0, 0.2],
+      [0, -0.05, 0, 0.1],
+      [-0.04, 0.62, 0, 0.08],
+      [0.02, 1.24, 0, 0.065],
+      [0.24, 1.56, 0, 0.052],
+      [0.44, 1.48, 0, 0.036],
     ],
-    { sides: 8, c0: Oo, c1: xs },
-  ),
-    gn(
-      n,
-      [
-        [0, 0.28, 0, 0.15],
-        [0, 0.82, 0, 0.11],
-        [0, 0.86, 0, 0.17],
-        [0, 0.93, 0, 0.19],
-      ],
-      { sides: 8, c0: Pt(Oo, xs, 0.5), c1: xs, cap: !0 },
-    ));
+    { sides: 6, c0: iron0, c1: iron1, cap: !0 },
+  );
+  // 弯杆顶的一根翘起小獠牙饰件
+  gn(
+    n,
+    [
+      [0.2, 1.54, 0, 0.04],
+      [0.26, 1.76, 0, 0.014],
+    ],
+    { sides: 5, c0: Ht(tusk, 0.8), c1: tusk, cap: !0 },
+  );
+  // 铁链垂吊的铁笼油灯
+  gn(
+    n,
+    [
+      [0.42, 1.46, 0, 0.018],
+      [0.42, 1.24, 0, 0.018],
+    ],
+    { sides: 4, c0: iron0, c1: iron1 },
+  );
   for (let t = 0; t < 4; t++) {
     const e = (t / 4) * bf + Math.PI / 4,
-      s = Math.cos(e) * 0.16,
-      i = Math.sin(e) * 0.16;
+      s = 0.42 + Math.cos(e) * 0.15,
+      i = Math.sin(e) * 0.15;
     gn(
       n,
       [
-        [s, 0.93, i, 0.03],
-        [s, 1.2, i, 0.03],
+        [s, 0.9, i, 0.022],
+        [s, 1.22, i, 0.022],
       ],
-      { sides: 4, c0: Oo, c1: xs },
+      { sides: 4, c0: iron0, c1: iron1 },
     );
   }
-  return (
-    Xo(n, 0, 0.95, 0, 0.26, 0.085, 0, 0, Ht(x3, 0.85), [1, 0.86, 0.55], 1, 7),
-    gn(
-      n,
-      [
-        [0, 1.19, 0, 0.27],
-        [0, 1.23, 0, 0.29],
-        [0, 1.3, 0, 0.17],
-        [0, 1.44, 0, 0.045],
-        [0, 1.52, 0, 0.03],
-      ],
-      { sides: 8, c0: Oo, c1: Pt(xs, ef, 0.5), cap: !0 },
-    ),
-    Ts(n, 0, 1.55, 0, 0.045, 0.045, 0.045, { detail: 0, seed: 3, bottom: _f, top: Ht(_f, 1.2), glow: 0.2 }),
-    n.build()
+  gn(
+    n,
+    [
+      [0.42, 0.86, 0, 0.18],
+      [0.42, 0.92, 0, 0.2],
+    ],
+    { sides: 7, c0: iron0, c1: iron1, cap: !0 },
   );
+  gn(
+    n,
+    [
+      [0.42, 1.22, 0, 0.23],
+      [0.42, 1.32, 0, 0.08],
+    ],
+    { sides: 7, c0: iron0, c1: iron1, cap: !0 },
+  );
+  Ts(n, 0.42, 1.05, 0, 0.11, 0.13, 0.11, {
+    detail: 1,
+    bump: 0.1,
+    seed: 7,
+    bottom: [1, 0.46, 0.1],
+    top: [1, 0.9, 0.46],
+    glow: 1,
+  });
+  return n.build();
 }
 
 function E8(n, t, e, s, i, a, o, r) {
-  const l = [0.62, 0.9, 0.95],
+  // 粗犷发光猪鼻双獠牙图腾刻纹（取代规整星轨与八芒星）
+  const l = [1, 0.72, 0.28],
     c = (d, h) => {
       for (let u = 0; u < d.length - 1; u++) {
         const [m, x] = d[u],
@@ -1884,45 +1894,50 @@ function E8(n, t, e, s, i, a, o, r) {
           k = (-v / _) * h,
           M = (y / _) * h,
           b = [
-            t(m - k, x - M, 0.012),
-            t(m + k, x + M, 0.012),
-            t(p + k, g + M, 0.012),
-            t(p - k, g - M, 0.012),
+            t(m - k, x - M, 0.014),
+            t(m + k, x + M, 0.014),
+            t(p + k, g + M, 0.014),
+            t(p - k, g - M, 0.014),
           ].map((w) => n.vertex(w[0], w[1], w[2], l, e, s, i, 0, o, 0, 1));
         (n.quad(b[0], b[1], b[2], b[3]), n.quad(b[3], b[2], b[1], b[0]));
       }
     };
-  for (let d = 0; d < 3; d++) {
-    const h = a * (0.42 + d * 0.22),
-      u = 0.5 + nn(d, r, 5) * 0.8,
-      m = 1.5 + nn(d, r, 9) * 1.2,
-      x = [];
-    for (let p = 0; p <= 6; p++) {
-      const g = u + (m * p) / 6;
-      x.push([Math.cos(g) * h, Math.sin(g) * h]);
+  // 扁圆猪鼻轮廓
+  const snout = [];
+  for (let d = 0; d <= 12; d++) {
+    const h = (d / 12) * bf;
+    snout.push([Math.cos(h) * a * 0.46, Math.sin(h) * a * 0.32]);
+  }
+  c(snout, a * 0.032);
+  // 两个发光鼻孔椭圆
+  for (const sgn of [-1, 1]) {
+    const hole = [];
+    for (let d = 0; d <= 8; d++) {
+      const h = (d / 8) * bf;
+      hole.push([sgn * a * 0.17 + Math.cos(h) * a * 0.08, Math.sin(h) * a * 0.13]);
     }
-    c(x, a * 0.022);
+    c(hole, a * 0.026);
+    // 两侧上翘大獠牙弧线
+    const tusk = [];
+    for (let d = 0; d <= 5; d++) {
+      const u = d / 5;
+      tusk.push([sgn * a * (0.48 + u * 0.34 - u * u * 0.14), a * (-0.28 + u * 0.68)]);
+    }
+    c(tusk, a * 0.03);
   }
-  const f = [];
-  for (let d = 0; d <= 16; d++) {
-    const h = (d / 16) * bf,
-      u = a * (d % 2 === 0 ? 0.2 : 0.09);
-    f.push([Math.cos(h) * u, Math.sin(h) * u]);
-  }
-  c(f, a * 0.02);
 }
 
 function q_(n) {
   const t = new ke(n),
     e = new Be(),
-    s = 1.1,
-    i = 0.2,
-    a = t.range(1.35, 1.6),
-    o = t.range(0.2, 0.45) * (t.chance(0.5) ? 1 : -1),
+    s = 1.16,
+    i = 0.24,
+    a = t.range(1.4, 1.72),
+    o = t.range(0.24, 0.5) * (t.chance(0.5) ? 1 : -1),
     r = (g, y, v) => [g, y, v],
     l = -0.15,
     c = s / 2,
-    f = c * 0.9,
+    f = c * 0.86,
     d = i / 2,
     h = a - Math.max(0, o),
     u = a + Math.min(0, o),
@@ -1963,8 +1978,8 @@ function q_(n) {
     x(0, 1, 5, 4, p, xs),
     x(2, 3, 7, 6, p, xs),
     x(4, 5, 6, 7, ef, ef),
-    E8(e, (g, y, v) => [d * 0.93 + v, 0.2 + (a - 0.35) * 0.52 + y, g], 1, 0, 0, 0.42, 0.4, n),
-    Ts(e, 0, 0.02, 0.1, 0.34, 0.14, 0.62, { detail: 0, bump: 0.2, seed: n, bottom: Oo, top: xs, flat: !0 }),
+    E8(e, (g, y, v) => [d * 0.93 + v, 0.22 + (a - 0.35) * 0.5 + y, g], 1, 0, 0, 0.44, 0.55, n),
+    Ts(e, 0, 0.04, 0.1, 0.38, 0.18, 0.66, { detail: 0, bump: 0.22, seed: n, bottom: Oo, top: xs, flat: !0 }),
     e.build()
   );
 }
@@ -1972,64 +1987,96 @@ function q_(n) {
 function X_(n) {
   const t = new ke(n),
     e = new Be(),
-    s = t.range(1.1, 1.5);
+    s = t.range(1.15, 1.55);
   return (
     Wc.makeRotationZ(t.range(0.03, 0.09)).setPosition(0, 0.02, 0),
-    yf(e, Wc, s, 0.95, 0.16, 0.03, xs, Pt(Oo, xs, 0.4)),
-    E8(e, (i, a, o) => [i, 0.185 + o + i * 0.05, a], 0, 1, 0, 0.36, 0.3, n),
+    yf(e, Wc, s, 0.98, 0.18, 0.03, xs, Pt(Oo, xs, 0.4)),
+    E8(e, (i, a, o) => [i, 0.205 + o + i * 0.05, a], 0, 1, 0, 0.38, 0.45, n),
     Wc.makeRotationY(t.range(0.3, 0.9)).setPosition(s * 0.5 + 0.32, 0, t.range(-0.2, 0.2)),
-    yf(e, Wc, 0.42, 0.5, 0.13, 0.03, Ht(xs, 0.94), Oo),
+    yf(e, Wc, 0.44, 0.52, 0.14, 0.03, Ht(xs, 0.94), Oo),
     e.build()
   );
 }
 
 function YF() {
+  // 残破野猪战旗：歪扭木杆 + 顶部交叉双獠牙装饰 + 燕尾撕裂战旗布
   const n = new Be(),
-    t = yt(5915446);
-  (gn(
+    t = yt(5390382),
+    tusk = yt(16116434);
+  gn(
     n,
     [
-      [0, -0.1, 0, 0.055],
-      [0, 2.6, 0, 0.04],
+      [0, -0.1, 0, 0.068],
+      [0.03, 1.2, 0, 0.056],
+      [-0.02, 2.65, 0, 0.042],
     ],
-    { sides: 5, c0: Ht(t, 0.7), c1: t },
-  ),
-    Ts(n, 0, 2.66, 0, 0.07, 0.09, 0.07, { detail: 0, seed: 5, bottom: _f, top: Ht(_f, 1.25), glow: 0.15 }));
+    { sides: 5, c0: Ht(t, 0.7), c1: t, cap: !0 },
+  );
+  // 杆顶双弯曲獠牙冠
+  for (const sgn of [-1, 1]) {
+    gn(
+      n,
+      [
+        [-0.02, 2.55, 0, 0.038],
+        [-0.02 + sgn * 0.16, 2.68, 0, 0.026],
+        [-0.02 + sgn * 0.2, 2.86, 0, 0.008],
+      ],
+      { sides: 4, c0: Ht(tusk, 0.8), c1: tusk, cap: !0 },
+    );
+  }
   const e = 3,
-    s = 2.52,
-    i = 0.72,
-    a = 1.05;
+    s = 2.5,
+    i = 0.82,
+    a = 1.18;
   let o = null;
   for (let r = 0; r <= e; r++) {
     const l = r / e,
-      c = (i / 2) * (1 - l),
+      c = (i / 2) * (1 - l * 0.65),
       f = 0.04 + l * a,
-      d = 0.86 + 0.14 * (1 - l),
-      h = n.vertex(0, s - i / 2 + c, f, [d, d, d], 1, 0.1, 0, l * l * 1.1, 0, 1, 1),
-      u = n.vertex(0, s - i / 2 - c, f, [d * 0.9, d * 0.9, d * 0.9], 1, 0.1, 0, l * l * 1.1, 0, 1, 1);
+      d = 0.84 + 0.16 * (1 - l),
+      h = n.vertex(0, s - i / 2 + c, f, [d, d, d], 1, 0.1, 0, l * l * 1.15, 0, 1, 1),
+      u = n.vertex(0, s - i / 2 - c * (r === e ? 0.45 : 1), f, [d * 0.88, d * 0.88, d * 0.88], 1, 0.1, 0, l * l * 1.15, 0, 1, 1);
     (o && (n.quad(o[0], o[1], u, h), n.quad(h, u, o[1], o[0])), (o = [h, u]));
   }
   return n.build();
 }
 
 function Y_(n) {
+  // 半埋进河岸泥巴里的歪斜铁箍泔水木桶 / 猪圈拴绳木桩
   const t = new ke(n),
     e = new Be(),
-    s = t.range(0.36, 0.44);
-  return (
+    wood0 = yt(5390382),
+    wood1 = yt(8674380),
+    iron = yt(2630694),
+    s = t.range(0.46, 0.58);
+  gn(
+    e,
+    [
+      [0, -0.1, 0, 0.22],
+      [0.01, s * 0.38, 0, 0.26],
+      [0.02, s * 0.72, 0, 0.25],
+      [0.03, s, 0, 0.21],
+    ],
+    { sides: 7, c0: wood0, c1: wood1, cap: !0 },
+  );
+  // 两道黑铁桶箍
+  for (const h of [s * 0.32, s * 0.76]) {
     gn(
       e,
       [
-        [0, -0.08, 0, 0.17],
-        [0, s * 0.5, 0, 0.14],
-        [0, s * 0.56, 0, 0.115],
-        [0, s * 0.66, 0, 0.115],
-        [0, s * 0.72, 0, 0.15],
-        [0, s, 0, 0.13],
+        [0.01, h - 0.03, 0, 0.275],
+        [0.01, h + 0.03, 0, 0.275],
       ],
-      { sides: 6, c0: Oo, c1: xs, cap: !0 },
-    ),
-    e.build()
-  );
+      { sides: 7, c0: iron, c1: Ht(iron, 1.35) },
+    );
+  }
+  // 桶顶冒出一点发亮的绿泥/发酵汁液
+  Ts(e, 0.03, s + 0.01, 0, 0.16, 0.04, 0.16, {
+    detail: 0,
+    seed: n,
+    bottom: yt(6916676),
+    top: yt(10539332),
+  });
+  return e.build();
 }
 export { SF, TF, vf, PF, S8, T8, GF, jF, bf, xs, Oo, ef, x3, _f, j_, XF, q_, X_, YF, Y_ };

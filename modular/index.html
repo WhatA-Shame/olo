@@ -459,7 +459,7 @@
           } catch (e) { return ''; }
         }
 
-        // 2) 打开星陨原生风格留言板弹窗
+        // 2) 打开神人联盟原生风格留言板弹窗
         var activeClose = null;
         function openGuestbook(rootEl, matchTag) {
           if (!rootEl) return;
@@ -477,14 +477,14 @@
           dialog.className = 'sf-dialog sf-panel sf-dialog--gb';
           dialog.setAttribute('role', 'dialog');
           dialog.setAttribute('aria-modal', 'true');
-          dialog.setAttribute('aria-label', '星陨留言板');
+          dialog.setAttribute('aria-label', '神人留言板');
           dialog.tabIndex = -1;
 
           var head = document.createElement('div');
           head.className = 'sf-dialog__head';
           var title = document.createElement('h2');
           title.className = 'sf-dialog__title sf-metal';
-          title.textContent = '星陨留言板';
+          title.textContent = '神人留言板';
           var headMeta = document.createElement('span');
           headMeta.className = 'sf-gb__head-meta';
           var closeBtn = document.createElement('button');
@@ -575,13 +575,13 @@
           }
 
           function renderReply(r, mainId, byId) {
-            var nick = r.nickname || '星陨召唤师';
+            var nick = r.nickname || '神人玩家';
             var loc = r.location ? '<span class="sf-gb__loc">· ' + esc(r.location) + '</span>' : '';
             var tgt = r.reply_to_id && r.reply_to_id !== mainId ? byId[r.reply_to_id] : null;
             var quote = '';
             if (tgt) {
               var qText = String(tgt.content || '');
-              quote = '<div class="sf-gb__quote">回复 <b>@' + esc(tgt.nickname || '星陨召唤师') + '</b>：' +
+              quote = '<div class="sf-gb__quote">回复 <b>@' + esc(tgt.nickname || '神人玩家') + '</b>：' +
                 esc(qText.slice(0, 44)) + (qText.length > 44 ? '…' : '') + '</div>';
             }
             return '<div class="sf-gb__reply' + (r.is_official === 1 ? ' is-official' : '') + '">' +
@@ -598,8 +598,8 @@
           }
 
           function renderCard(c) {
-            var nick = c.nickname || '星陨召唤师';
-            var initial = Array.from(nick.trim())[0] || '星';
+            var nick = c.nickname || '神人玩家';
+            var initial = Array.from(nick.trim())[0] || '神';
             var loc = c.location ? '<span class="sf-gb__loc">· ' + esc(c.location) + '</span>' : '';
             var byId = {};
             byId[c.id] = c;
@@ -696,8 +696,8 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 page: PAGE_KEY,
-                name: nick || '星陨召唤师',
-                nickname: nick || '星陨召唤师',
+                name: nick || '神人玩家',
+                nickname: nick || '神人玩家',
                 content: ct
               })
             })
@@ -775,8 +775,8 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   page: PAGE_KEY,
-                  name: rNick || '星陨召唤师',
-                  nickname: rNick || '星陨召唤师',
+                  name: rNick || '神人玩家',
+                  nickname: rNick || '神人玩家',
                   content: rContent,
                   parent_id: pid,
                   reply_to_id: replyTargets[pid] || null

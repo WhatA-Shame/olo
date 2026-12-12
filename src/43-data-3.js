@@ -523,7 +523,343 @@ function CW(n) {
   }
 }
 
-const S6 = [];
+const S6 = [],
+  INV_SQRT2 = Math.SQRT1_2;
+
+function drakePoopList(sim) {
+  return sim._drakePoops ?? (sim._drakePoops = []);
+}
+
+function clearDrakePoops(sim) {
+  const list = drakePoopList(sim);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i];
+    if (!p.removed) {
+      p.removed = !0;
+      p.zone && Xk(sim, p.zone);
+    }
+  }
+  list.length = 0;
+}
+
+function spawnDrakePoop(sim, drake, rawPos) {
+  const pos = { x: rawPos.x, y: rawPos.y };
+  sim.nav.nearestFree(pos.x, pos.y, 0.7, pos);
+  const list = drakePoopList(sim);
+  while (list.length >= 12) {
+    const old = list.shift();
+    if (old && !old.removed) {
+      old.removed = !0;
+      old.zone && Xk(sim, old.zone);
+    }
+  }
+  const rec = { pos: { x: pos.x, y: pos.y }, radius: 1.15, zone: null, removed: !1 };
+  rec.zone = Zo(sim, {
+    visual: "maggot_poop_s",
+    owner: drake,
+    pos,
+    radius: 1.15,
+    duration: 28,
+    tickInterval: 0,
+    onEnd() {
+      if (!rec.removed) {
+        rec.removed = !0;
+        const idx = list.indexOf(rec);
+        idx >= 0 && list.splice(idx, 1);
+      }
+    },
+  });
+  list.push(rec);
+  sim.fx("maggot_onhit", pos, 2, { unitId: drake.id });
+  return rec;
+}
+
+function syncDrakePoopAura(sim, drake) {
+  const rad = 13.5;
+  let cnt = 0;
+  const dList = drakePoopList(sim);
+  for (let i = 0; i < dList.length; i++) {
+    const p = dList[i];
+    if (!p.removed && Math.hypot(p.pos.x - drake.pos.x, p.pos.y - drake.pos.y) <= rad) cnt++;
+  }
+  const mList = sim._maggotPoops;
+  if (mList) {
+    for (let i = 0; i < mList.length; i++) {
+      const p = mList[i];
+      if (!p.removed && Math.hypot(p.pos.x - drake.pos.x, p.pos.y - drake.pos.y) <= rad) cnt++;
+    }
+  }
+  cnt = Math.min(12, cnt);
+  const prev = drake.mon.lastPoopCount || 0;
+  if (cnt > 0) {
+    const ex = Dh(drake, "maggot_aura");
+    if (ex && ex.stacks === cnt) {
+      ex.timeLeft = 0.85;
+    } else {
+      const b = Wn(sim, drake, "maggot_aura", {
+        duration: 0.85,
+        value: 0.16,
+        stacks: cnt,
+        maxStacks: 12,
+        sourceId: drake.id,
+        key: "maggot_aura",
+        merge: "replace",
+      });
+      b && (b.stacks = cnt);
+      drake.mon.lastPoopCount = cnt;
+      _o(sim, drake);
+    }
+  } else if (prev > 0 || Ba(drake, "maggot_aura")) {
+    Va(sim, drake, "maggot_aura");
+    drake.mon.lastPoopCount = 0;
+    _o(sim, drake);
+  }
+}
+
+function pickVictimT2Spot(n, team) {
+  const t2s = [];
+  for (let i = 0; i < n.map.towers.length; i++) {
+    const tw = n.map.towers[i];
+    if (tw.team === team && tw.tier === 2) t2s.push(tw);
+  }
+  const pick = t2s.length > 0 ? t2s[Math.floor(n.rng.next() * t2s.length)] : null,
+    base = n.map.bases[team],
+    ft = base ? base.fountain : { x: team === 0 ? -64 : 64, y: team === 0 ? 64 : -64 };
+  let tx = pick ? pick.pos.x : ft.x,
+    ty = pick ? pick.pos.y : ft.y;
+  const dx = ft.x - tx,
+    dy0 = ft.y - ty,
+    dl = Math.hypot(dx, dy0) || 1;
+  tx += (dx / dl) * 2.9;
+  ty += (dy0 / dl) * 2.9;
+  const out = { x: tx, y: ty };
+  n.nav.nearestFree(tx, ty, 1.2, out, fy);
+  return out;
+}
+
+function startColossusThrow(n, colossus, victim) {
+  if (!victim || !victim.alive || victim.invulnerable || victim.rt.untargetable || Ba(victim, "colossus_thrown"))
+    return !1;
+  Ga(victim);
+  Hl(victim);
+  victim.rt.dash && iu(n, victim, "interrupted");
+  Ba(victim, "recall") && Va(n, victim, "recall");
+  const landPos = pickVictimT2Spot(n, victim.team),
+    dx = victim.pos.x - colossus.pos.x,
+    dy0 = victim.pos.y - colossus.pos.y,
+    dl = Math.hypot(dx, dy0) || 1,
+    nx = dx / dl,
+    ny = dy0 / dl,
+    grabX = colossus.pos.x + nx * 2.25,
+    grabY = colossus.pos.y + ny * 2.25,
+    grabDur = 0.45,
+    flyDur = 2.2,
+    totalDur = grabDur + flyDur,
+    startX = victim.pos.x,
+    startY = victim.pos.y;
+  colossus.facing = Math.atan2(ny, nx);
+  colossus.mon.throwCdAt = n.state.time + 35.0;
+  eu(n, colossus, "cast_ult", 0.78, !0);
+  n.fx("hit_crit", victim.pos, 2, { unitId: colossus.id, targetId: victim.id });
+  const buf = {
+    id: "colossus_thrown",
+    key: "colossus_thrown",
+    sourceId: colossus.id,
+    duration: totalDur,
+    timeLeft: totalDur,
+    value: 0,
+    stacks: 1,
+    maxStacks: 1,
+    tickInterval: 0.03,
+    tickLeft: 0.03,
+    _landed: !1,
+    onTick(sim, u, b) {
+      if (!u.alive) return;
+      const el = Math.max(0, totalDur - b.timeLeft);
+      if (el < grabDur) {
+        const p = el / grabDur,
+          ep = p * p * (3 - 2 * p);
+        u.prevPos.x = u.pos.x;
+        u.prevPos.y = u.pos.y;
+        u.pos.x = startX + (grabX - startX) * ep;
+        u.pos.y = startY + (grabY - startY) * ep;
+        u.jumpZ = 4.2 * ep;
+        u.colossusThrowCam = ep;
+        u.facing = Math.atan2(-ny, -nx);
+      } else {
+        const f = Math.min(1, (el - grabDur) / flyDur);
+        u.prevPos.x = u.pos.x;
+        u.prevPos.y = u.pos.y;
+        u.pos.x = grabX + (landPos.x - grabX) * f;
+        u.pos.y = grabY + (landPos.y - grabY) * f;
+        u.jumpZ = 4.2 * (1 - f) + 22.5 * Math.sin(Math.PI * f);
+        u.colossusThrowCam = f < 0.86 ? 1 : Math.max(0, (1 - f) / 0.14);
+        u.facing += 0.28;
+      }
+    },
+    onExpire(sim, u, b) {
+      if (b._landed) return;
+      b._landed = !0;
+      u.jumpZ = 0;
+      u.colossusThrowCam = 0;
+      if (!u.alive) return;
+      u.prevPos.x = landPos.x;
+      u.prevPos.y = landPos.y;
+      u.pos.x = landPos.x;
+      u.pos.y = landPos.y;
+      sim.fx("spring_shoes_land", landPos, 2, { unitId: u.id, from: { x: grabX, y: grabY }, to: landPos });
+      sim.fx("hit_crit", landPos, 2, { unitId: colossus.id, targetId: u.id });
+      const trueDmg = u.stats.maxHp * 0.15;
+      Bo(sim, colossus, u, trueDmg, "true", "skill");
+    },
+    onRemove(_sim, u) {
+      u.jumpZ = 0;
+      u.colossusThrowCam = 0;
+    },
+  };
+  victim.buffs.push(buf);
+  Vf(victim);
+  return !0;
+}
+
+function updateGoldClam(n, t, e) {
+  const s = t.rt,
+    i = t.mon;
+  if (s.dash) {
+    py(n, t, e);
+    return;
+  }
+  const u = (t.pos.x + t.pos.y) * 0.5,
+    lat = (t.pos.y - t.pos.x) * INV_SQRT2,
+    absU = Math.abs(u);
+  if (i.clamFleeLeft > 0) i.clamFleeLeft = Math.max(0, i.clamFleeLeft - e);
+  // 经过河道中段后重新解锁折返加钱判定
+  if (absU < 12) i.clamTurnArmed = !0;
+
+  // 来到下路/上路河道末端时判定是否提前折返(+110)或游到底再折返(+165)
+  const addBounty = (amt) => {
+    t.goldBounty = (t.goldBounty || 55) + amt;
+    t.goldCoins = Math.max(1, Math.round(t.goldBounty / 55));
+    n.fx("gold_gain", t.pos, 2, { unitId: t.id, value: amt });
+  };
+  if (i.clamDir > 0) {
+    if (i.clamTurnArmed && u >= 31 && u < 53) {
+      let botHero = !1;
+      for (let hi = 0; hi < n.heroes.length; hi++) {
+        const h = n.heroes[hi];
+        if (!h.alive) continue;
+        if (h.pos.x + h.pos.y >= 56 && Math.abs(h.pos.x - h.pos.y) <= 26) {
+          botHero = !0;
+          break;
+        }
+      }
+      if (botHero) {
+        i.clamDir = -1;
+        i.clamTurnArmed = !1;
+        addBounty(110);
+      }
+    } else if (i.clamTurnArmed && u >= 54.5) {
+      i.clamDir = -1;
+      i.clamTurnArmed = !1;
+      addBounty(165);
+    } else if (u >= 56.5) {
+      i.clamDir = -1;
+    }
+  } else {
+    if (i.clamTurnArmed && u <= -31 && u > -53) {
+      let topHero = !1;
+      for (let hi = 0; hi < n.heroes.length; hi++) {
+        const h = n.heroes[hi];
+        if (!h.alive) continue;
+        if (h.pos.x + h.pos.y <= -56 && Math.abs(h.pos.x - h.pos.y) <= 26) {
+          topHero = !0;
+          break;
+        }
+      }
+      if (topHero) {
+        i.clamDir = 1;
+        i.clamTurnArmed = !1;
+        addBounty(110);
+      }
+    } else if (i.clamTurnArmed && u <= -54.5) {
+      i.clamDir = 1;
+      i.clamTurnArmed = !1;
+      addBounty(165);
+    } else if (u <= -56.5) {
+      i.clamDir = 1;
+    }
+  }
+
+  // 接近中路石桥时提前潜水，从桥底游过期间不可选中、无法被攻击
+  const wantDive = absU < 9.4 ? 1 : 0;
+  t.monDive = Math.max(0, Math.min(1, (t.monDive || 0) + (wantDive ? 1 : -1) * e * 3.4));
+  if (absU < 7.8) {
+    Wn(n, t, "untargetable", { duration: 0.45, sourceId: t.id, key: "gold_clam_dive", merge: "replace" });
+    i.clamMidDive = !0;
+  } else if (i.clamMidDive) {
+    i.clamMidDive = !1;
+    Va(n, t, "untargetable", "gold_clam_dive");
+  }
+
+  if (s.stunned || s.rooted) {
+    t.moving = !1;
+    return;
+  }
+
+  // 沿河道绕开存活的粪海狂蛆与肥石巨人
+  let targetLat = 0;
+  for (let ui = 0; ui < n.units.length; ui++) {
+    const b = n.units[ui];
+    if (b.kind !== "monster" || !b.alive || (b.monsterType !== "abyss_drake" && b.monsterType !== "star_colossus"))
+      continue;
+    const bu = (b.pos.x + b.pos.y) * 0.5,
+      blat = (b.pos.y - b.pos.x) * INV_SQRT2,
+      du = Math.abs(u - bu);
+    if (du < 13.5) {
+      const k = 1 - du / 13.5,
+        avoidSign = blat >= 0 ? -1 : 1;
+      targetLat += avoidSign * 4.35 * (k * k * (3 - 2 * k));
+    }
+  }
+  // 挨打加速逃窜时额外向远离攻击者的河道一侧闪避
+  if (i.clamFleeLeft > 0 && i.clamFleeFrom) {
+    const flat = (i.clamFleeFrom.y - i.clamFleeFrom.x) * INV_SQRT2,
+      awaySign = lat >= flat ? 1 : -1;
+    targetLat += awaySign * 2.2;
+  }
+  targetLat = Math.max(-4.35, Math.min(4.35, targetLat));
+
+  const spd = t.stats.moveSpeed * (i.clamFleeLeft > 0 ? 1.68 : 1.0),
+    lookU = Math.max(-57.5, Math.min(57.5, u + i.clamDir * 4.2)),
+    goalX = lookU - targetLat * INV_SQRT2,
+    goalY = lookU + targetLat * INV_SQRT2,
+    dx = goalX - t.pos.x,
+    dy0 = goalY - t.pos.y,
+    dl = Math.hypot(dx, dy0);
+  if (dl > 0.05) {
+    const step = Math.min(dl, spd * e),
+      nx = t.pos.x + (dx / dl) * step,
+      ny = t.pos.y + (dy0 / dl) * step;
+    const terrain = n.nav?.terrain;
+    if (terrain ? terrain.solidDist(nx, ny) >= 0.45 : n.nav.isFree(nx, ny, t.rt.navR)) {
+      t.pos.x = nx;
+      t.pos.y = ny;
+    } else {
+      const safe = { x: nx, y: ny };
+      n.nav.nearestFree(nx, ny, t.rt.navR, safe, 12);
+      t.pos.x = safe.x;
+      t.pos.y = safe.y;
+    }
+    const wantFace = Math.atan2(dy0, dx);
+    let diff = wantFace - t.facing;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    t.facing += diff * Math.min(1, e * 9);
+    t.moving = !0;
+  } else {
+    t.moving = !1;
+  }
+}
 
 function LW(n, t, e) {
   const s = yn,
@@ -536,6 +872,7 @@ function LW(n, t, e) {
     c = {
       id: n.allocId(),
       ownerId: t.id,
+      targetId: e.id,
       pos: { x: t.pos.x, y: t.pos.y },
       dir: { x: a, y: o },
       radius: s.breathRadius,
@@ -548,6 +885,8 @@ function LW(n, t, e) {
       ticksLeft: s.breathTicks,
       nextTick: i + s.breathWarn,
       tickDamage: (t.stats.ad * s.breathAdRatio) / s.breathTicks,
+      sprayAcc: 0,
+      poopDropped: !1,
     };
   ((t.mon.breath = c),
     (t.mon.specialAt = i + s.breathEvery),
@@ -573,6 +912,12 @@ function Jk(n, t) {
 }
 
 function IW(n, t, e) {
+  // 像活蛆一样的连续喷粪：发喷吐粒子、叠加视觉污染与粘粪层数，累计满 3 秒掉落粪污
+  n.fx("maggot_spray_tick", t.pos, 2, {
+    unitId: t.id,
+    dir: { x: e.dir.x, y: e.dir.y },
+    range: e.radius,
+  });
   const s = n.grid.query(e.pos.x, e.pos.y, e.radius, S6),
     i = e.angle * 0.5,
     a = [];
@@ -590,7 +935,34 @@ function IW(n, t, e) {
       a.push(r);
     }
   }
-  for (const o of a) o.alive && Bo(n, t, o, e.tickDamage, "magic", "skill");
+  const tickStep = yn.breathTime / yn.breathTicks,
+    coatTicks = Math.max(1, Math.round(3.0 / tickStep));
+  for (const o of a) {
+    if (!o.alive) continue;
+    const dealt = Bo(n, t, o, e.tickDamage, "magic", "skill");
+    if (o.id === n.state.playerId && (dealt > 0 || e.tickDamage > 0)) {
+      screenFx.add("poop", { dur: 4.0, intensity: 0.24, accum: !0 });
+    }
+    if (o.alive) {
+      const b = Wn(n, o, "maggot_coated", {
+        duration: 4.5,
+        stacks: 1,
+        maxStacks: coatTicks,
+        sourceId: t.id,
+        key: "maggot_coated",
+      });
+      if (b && b.stacks >= coatTicks) {
+        Va(n, o, "maggot_coated");
+        spawnDrakePoop(n, t, o.pos);
+        e.poopDropped = !0;
+      }
+    }
+  }
+  e.sprayAcc = (e.sprayAcc || 0) + tickStep;
+  if (!e.poopDropped && e.sprayAcc >= 3.0) {
+    e.poopDropped = !0;
+    spawnDrakePoop(n, t, { x: t.pos.x + e.dir.x * 4.5, y: t.pos.y + e.dir.y * 4.5 });
+  }
 }
 
 function PW(n, t, e) {
@@ -598,27 +970,34 @@ function PW(n, t, e) {
   if (!s) return !1;
   const i = yn,
     a = n.state.time;
-  return (
-    (s.age += e),
-    (t.facing = Math.atan2(s.dir.y, s.dir.x)),
-    !s.spraying &&
-      a + 1e-9 >= s.start + s.warn &&
-      ((s.spraying = !0),
-      n.fx("drake_breath", s.pos, 2, {
-        unitId: t.id,
-        dir: { x: s.dir.x, y: s.dir.y },
-        radius: s.radius,
-        angle: s.angle,
-        value: i.breathTime,
-      })),
-    s.spraying &&
-      s.ticksLeft > 0 &&
-      a + 1e-9 >= s.nextTick &&
-      (s.ticksLeft--, (s.nextTick += i.breathTime / i.breathTicks), IW(n, t, s)),
-    a + 1e-9 >= s.start + s.duration
-      ? (Jk(n, t), t.rt.atkCd < i.breathRecover && (t.rt.atkCd = i.breathRecover), !1)
-      : !0
-  );
+  s.age += e;
+  // 喷吐期间缓慢转向追踪目标，保持活蛆式持续喷粪压迫感
+  if (s.spraying && s.targetId >= 0) {
+    const tgt = n.byId.get(s.targetId);
+    if (tgt && tgt.alive && Ui(t, tgt)) {
+      const want = Math.atan2(tgt.pos.y - t.pos.y, tgt.pos.x - t.pos.x),
+        cur = Math.atan2(s.dir.y, s.dir.x);
+      let diff = want - cur;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const step = Math.max(-1.6 * e, Math.min(1.6 * e, diff)),
+        ang = cur + step;
+      s.dir.x = Math.cos(ang);
+      s.dir.y = Math.sin(ang);
+    }
+  }
+  t.facing = Math.atan2(s.dir.y, s.dir.x);
+  if (!s.spraying && a + 1e-9 >= s.start + s.warn) {
+    s.spraying = !0;
+  }
+  if (s.spraying && s.ticksLeft > 0 && a + 1e-9 >= s.nextTick) {
+    s.ticksLeft--;
+    s.nextTick += i.breathTime / i.breathTicks;
+    IW(n, t, s);
+  }
+  return a + 1e-9 >= s.start + s.duration
+    ? (Jk(n, t), t.rt.atkCd < i.breathRecover && (t.rt.atkCd = i.breathRecover), !1)
+    : !0;
 }
 
 function monsterPreferSummon(n, mon, campPos, leash, curTarget) {
@@ -649,8 +1028,32 @@ function monsterPreferSummon(n, mon, campPos, leash, curTarget) {
 
 function DW(sim, n, t) {
   if (!(t.team === 2 || !t.alive)) {
+    // 金钱贝贝无法攻击，受击立即加速转向远离攻击英雄
+    if (n.monsterType === "gold_clam") {
+      n.mon.clamFleeLeft = 2.6;
+      n.mon.clamFleeFrom = { x: t.pos.x, y: t.pos.y };
+      const ahead = (t.pos.x + t.pos.y - (n.pos.x + n.pos.y)) * n.mon.clamDir;
+      if (ahead > -1.0) n.mon.clamDir = -n.mon.clamDir;
+      return;
+    }
+    if (n.monsterType === "star_colossus" && t.kind === "hero") {
+      (n.mon.attackers ??= new Map()).set(t.id, sim.state.time);
+    }
     const campPos = n.mon.camp.def.pos;
+    // 攻击苍蝇队长时，营地内所有存活的苍蝇蛋立刻开始 4 秒孵化
+    if (n.monsterType === "glimwing") {
+      for (const e of n.mon.camp.members) {
+        if (e.alive && e.monsterType === "fly_egg" && !e.mon.hatching) {
+          e.mon.hatching = !0;
+          e.mon.hatchLeft = 4.0;
+          e.mon.hatchTargetId = t.id;
+          e.monHatch = 0.01;
+          sim.fx("buff_gain", e.pos, 2, { unitId: e.id });
+        }
+      }
+    }
     for (const e of n.mon.camp.members) {
+      if (e.monsterType === "fly_egg") continue;
       if (e.mon.state === ry) {
         e.mon.state = N3;
         const pref = monsterPreferSummon(sim, e, campPos, yn.leash, t);
@@ -660,11 +1063,119 @@ function DW(sim, n, t) {
   }
 }
 
+function findPangolinWallSpot(n, t) {
+  let bestX = t.mon.home.x,
+    bestY = t.mon.home.y,
+    bestScore = 1e9;
+  const terrain = n.nav?.terrain;
+  if (!terrain) return { x: bestX, y: bestY };
+  for (let ai = 0; ai < 16; ai++) {
+    const ang = (ai / 16) * Math.PI * 2,
+      cx = Math.cos(ang),
+      cy0 = Math.sin(ang);
+    for (let dist = 1.6; dist <= 6.4; dist += 0.8) {
+      const px = t.pos.x + cx * dist,
+        py = t.pos.y + cy0 * dist,
+        sd = terrain.solidDist(px, py);
+      if (sd >= 0.45 && sd <= 1.55) {
+        const sc = dist + sd * 1.4;
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestX = px;
+          bestY = py;
+        }
+        break;
+      }
+      if (sd < 0.35) break;
+    }
+  }
+  return { x: bestX, y: bestY };
+}
+
 function zW(n, t, e) {
   const s = t.rt,
     i = t.mon,
     a = t.stats;
+  if (t.monsterType === "gold_clam") {
+    updateGoldClam(n, t, e);
+    return;
+  }
+  if (t.monsterType === "abyss_drake") syncDrakePoopAura(n, t);
   if (($m(n, t, e), i.breath && PW(n, t, e))) return;
+  // 苍蝇蛋：永不移动、永不攻击；若苍蝇队长受击触发孵化，4 秒后破茧化为全新苍蝇队长（血量与伤害完全一致）
+  if (t.monsterType === "fly_egg") {
+    if (i.hatching) {
+      i.hatchLeft -= e;
+      t.monHatch = Math.max(0.01, Math.min(1, 1 - i.hatchLeft / 4.0));
+      if (i.hatchLeft <= 0) {
+        const nf = tW(n, i.camp, 0);
+        nf.pos.x = t.pos.x;
+        nf.pos.y = t.pos.y;
+        nf.mon.home = { x: t.pos.x, y: t.pos.y };
+        nf.facing = t.facing;
+        i.camp.members.push(nf);
+        n.addUnit(nf);
+        const tgt = n.byId.get(i.hatchTargetId);
+        if (tgt && tgt.alive && tgt.team !== 2 && Ui(nf, tgt)) {
+          nf.mon.state = N3;
+          nf.targetId = tgt.id;
+        }
+        n.fx("buff_gain", t.pos, 2, { unitId: nf.id });
+        t.alive = !1;
+        const ei = i.camp.members.indexOf(t);
+        if (ei >= 0) i.camp.members.splice(ei, 1);
+        const ui = n.units.indexOf(t);
+        if (ui >= 0) n.units.splice(ui, 1);
+        n.byId.delete(t.id);
+      }
+    }
+    return;
+  }
+  // 穿山甲打洞：血量低于 33% 靠墙逃跑，3 秒内持续钻地（期间仍可快速击杀）；钻进地缝后化作土堆不可选中 10 秒，憋不住气才钻出
+  if (t.monsterType === "mossback") {
+    if (i.burrowPhase === 2) {
+      i.burrowTimer -= e;
+      t.monBurrow = 2;
+      t.monBurrowP = Math.max(0, Math.min(1, i.burrowTimer / 10.0));
+      if (i.burrowTimer <= 0) {
+        i.burrowPhase = 3;
+        t.monBurrow = 0;
+        t.monBurrowP = 0;
+        Ba(t, "untargetable") && Va(n, t, "untargetable");
+        eu(n, t, "hit", 0.45, !0);
+        n.fx("buff_gain", t.pos, 2, { unitId: t.id });
+      }
+      return;
+    }
+    if (i.burrowPhase === 1) {
+      i.burrowTimer -= e;
+      t.monBurrow = 1;
+      t.monBurrowP = Math.max(0, Math.min(1, 1 - i.burrowTimer / 3.0));
+      if (!s.stunned && !s.rooted && i.burrowWall) {
+        const dxW = i.burrowWall.x - t.pos.x,
+          dyW = i.burrowWall.y - t.pos.y;
+        if (dxW * dxW + dyW * dyW > 0.42 * 0.42) dy(n, t, i.burrowWall.x, i.burrowWall.y, e * 1.15);
+      }
+      if (i.burrowTimer <= 0) {
+        i.burrowPhase = 2;
+        i.burrowTimer = 10.0;
+        t.monBurrow = 2;
+        t.monBurrowP = 1;
+        Ga(t);
+        Wn(n, t, "untargetable", { duration: 10.2, sourceId: t.id, key: "mossback_burrow", merge: "replace" });
+      }
+      return;
+    }
+    if (i.state === N3 && !i.burrowPhase && t.hp > 0 && t.hp <= a.maxHp * 0.33 && !s.stunned) {
+      i.burrowPhase = 1;
+      i.burrowTimer = 3.0;
+      i.burrowWall = findPangolinWallSpot(n, t);
+      t.monBurrow = 1;
+      t.monBurrowP = 0.01;
+      Ga(t);
+      return;
+    }
+  }
   if (s.dash) {
     py(n, t, e);
     return;
@@ -673,12 +1184,13 @@ function zW(n, t, e) {
   const o = i.camp.def;
   if (
     (i.state !== N3
-      ? (i.specialAt = -1)
-      : i.specialAt < 0 && t.monsterType === "abyss_drake" && (i.specialAt = n.state.time + yn.breathFirst),
+      ? ((i.specialAt = -1), t.monsterType === "star_colossus" && i.attackers?.clear())
+      : (i.specialAt < 0 && t.monsterType === "abyss_drake" && (i.specialAt = n.state.time + yn.breathFirst),
+        t.monsterType === "star_colossus" && i.throwCdAt < 0 && (i.throwCdAt = n.state.time + 2.5)),
     i.state === N3)
   ) {
     let f = n.byId.get(t.targetId);
-    const d = yn.leash,
+    const d = t.monsterType === "abyss_drake" ? 11.2 : yn.leash,
       h = t.pos.x - o.pos.x,
       u = t.pos.y - o.pos.y;
     let m = !!f && Ui(t, f) && h * h + u * u <= d * d;
@@ -696,8 +1208,29 @@ function zW(n, t, e) {
       }
     }
     if (m && f) {
+      // 肥石巨人防单挑高抛：35 秒冷却，随机抓一名进攻英雄高抛至其己方随机 2 塔并造成 15% 最大生命真伤
+      if (t.monsterType === "star_colossus" && n.state.time >= i.throwCdAt && s.windupLeft <= 0) {
+        const pool = [];
+        for (let hi = 0; hi < n.heroes.length; hi++) {
+          const hero = n.heroes[hi];
+          if (!hero.alive || hero.invulnerable || hero.rt.untargetable || Ba(hero, "colossus_thrown")) continue;
+          const dh = Math.hypot(hero.pos.x - t.pos.x, hero.pos.y - t.pos.y),
+            recentAtk = n.state.time - (i.attackers?.get(hero.id) ?? -99) <= 5.5;
+          if ((recentAtk && dh <= 12.5) || (hero.id === f.id && dh <= 10.5)) pool.push(hero);
+        }
+        if (pool.length > 0) {
+          const victim = pool[Math.floor(n.rng.next() * pool.length)];
+          if (startColossusThrow(n, t, victim)) {
+            if (victim.id === t.targetId) {
+              const other = pool.find((x0) => x0.id !== victim.id);
+              t.targetId = other ? other.id : -1;
+            }
+            return;
+          }
+        }
+      }
       if (i.specialAt >= 0 && n.state.time >= i.specialAt && s.windupLeft <= 0) {
-        const x = yn.breathRadius - 1,
+        const x = yn.breathRadius - 0.5,
           p = f.pos.x - t.pos.x,
           g = f.pos.y - t.pos.y;
         if (p * p + g * g <= x * x) {
@@ -705,7 +1238,8 @@ function zW(n, t, e) {
           return;
         }
       }
-      Gm(n, t, f, e, !0);
+      // 粪海狂蛆不能移动，只能原地转向并远程喷粪
+      Gm(n, t, f, e, a.moveSpeed > 0);
       return;
     }
     if (h * h + u * u <= d * d) {
@@ -731,13 +1265,14 @@ function zW(n, t, e) {
     c = r * r + l * l;
   if (i.state === h6) {
     (t.hp < a.maxHp && (t.hp = Math.min(a.maxHp, t.hp + a.maxHp * kW * e)),
-      c > 0.3 * 0.3
+      a.moveSpeed > 0 && c > 0.3 * 0.3
         ? s.rooted || dy(n, t, i.home.x, i.home.y, e)
         : ((i.state = ry), (t.facing = Math.atan2(-i.home.y, -i.home.x))));
     return;
   }
   (t.hp < a.maxHp && (t.hp = Math.min(a.maxHp, t.hp + a.maxHp * SW * e)),
-    c > 0.6 * 0.6 && !s.rooted && Kk(n, t, i.home.x, i.home.y, e));
+    i.burrowPhase === 3 && t.hp >= a.maxHp * 0.99 && (i.burrowPhase = 0),
+    a.moveSpeed > 0 && c > 0.6 * 0.6 && !s.rooted && Kk(n, t, i.home.x, i.home.y, e));
 }
 
 function NW(n, t, e) {
@@ -748,6 +1283,7 @@ function NW(n, t, e) {
   (o >= 0 && a.members.splice(o, 1),
     a.members.length === 0 && (a.respawnAt = s.time + a.def.respawn),
     Jk(n, t),
+    t.monsterType === "abyss_drake" && clearDrakePoops(n),
     n.fx("monster_slain", t.pos, 2, { unitId: t.id }));
   let r = null;
   if (e && e.kind === "hero") r = e;
@@ -756,7 +1292,10 @@ function NW(n, t, e) {
     h && h.kind === "hero" && (r = h);
   }
   if (!r) return;
-  (r.cs++, D0(n, r, i.gold, "monster", t.pos));
+  const goldReward = t.monsterType === "gold_clam" ? Math.max(55, Math.round(t.goldBounty || i.gold)) : i.gold;
+  (r.cs++,
+    D0(n, r, goldReward, "monster", t.pos),
+    t.monsterType === "gold_clam" && n.fx("gold_gain", t.pos, r.team, { unitId: r.id, value: goldReward }));
   const l = va.shareRadius * va.shareRadius,
     c = [r];
   for (const h of n.heroes) {
@@ -770,6 +1309,50 @@ function NW(n, t, e) {
   for (const h of r.h.hooks) h.onKill && h.onKill(n, r, t);
   const d = yn;
   switch (t.monsterType) {
+    case "red_mushroom": {
+      // 击杀红豆小蘑菇掉落不可购买的消耗品「红豆奶茶」；若装备栏已满则当场饮用回血
+      const rb = ln.redbean_milktea;
+      if (r.alive && rb) {
+        const maxS = rb.stack ?? 2;
+        let slot = -1;
+        for (let idx = 0; idx < CONSUMABLE_ORDER.length; idx++) {
+          const k = CONSUMABLE_ORDER[idx];
+          if (r.items[k] === "redbean_milktea" && (r.rt.itemN[k] ?? 1) < maxS) {
+            slot = k;
+            break;
+          }
+        }
+        const fresh = slot < 0;
+        if (fresh) {
+          for (let idx = 0; idx < CONSUMABLE_ORDER.length; idx++) {
+            const k = CONSUMABLE_ORDER[idx];
+            if (r.items[k] === null) {
+              slot = k;
+              break;
+            }
+          }
+        }
+        if (slot >= 0) {
+          r.items[slot] = "redbean_milktea";
+          r.rt.itemN[slot] = fresh ? 1 : (r.rt.itemN[slot] || 1) + 1;
+          r.rt.itemCd[slot] = 0;
+          lS(n, r);
+          n.fx("buff_gain", r.pos, r.team, { unitId: r.id });
+        } else {
+          // 装备栏全满 → 直接饮用回复生命
+          const act = rb.active;
+          if (act?.instantHealPct > 0) xS(n, r, r, r.stats.maxHp * act.instantHealPct, !0);
+          for (const b of act?.buffs ?? [])
+            Wn(n, r, b.id, { duration: b.duration, value: b.value, sourceId: r.id, key: "item_redbean_milktea" });
+          n.fx("buff_gain", r.pos, r.team, { unitId: r.id });
+          for (let hi = 0; hi < r.h.hooks.length; hi++) {
+            const hk = r.h.hooks[hi];
+            hk.onConsumeItem && hk.onConsumeItem(n, r, "redbean_milktea");
+          }
+        }
+      }
+      break;
+    }
     case "frost_golem":
       r.alive &&
         (Wn(n, r, "frost_insight", { duration: d.buffDuration, key: "camp", merge: "replace" }),
@@ -1974,6 +2557,21 @@ function sS(n, t, e, s, i, a, o) {
     return;
   }
   (n.fx(l, hitPos, t ? t.team : 2, { targetId: e.id }), Bo(n, t, e, r, i, "basic"));
+  if (t && t.kind === "monster") {
+    // 粪海狂蛆远程喷粪普攻：33% 概率在落点掉落一块粪污
+    if (t.monsterType === "abyss_drake") {
+      n.fx("maggot_onhit", hitPos, 2, { unitId: t.id, targetId: e.id });
+      if (n.rng.next() < 0.33) spawnDrakePoop(n, t, hitPos);
+    }
+    // 肥石巨人普攻附带 1 秒眩晕（对每个单位 4 秒内最多生效一次）
+    if (t.monsterType === "star_colossus" && e.alive && !Ss(e)) {
+      const cdMap = (t.mon.stunUntil ??= new Map());
+      if (n.state.time >= (cdMap.get(e.id) || 0)) {
+        Wn(n, e, "stun", { duration: 1.0, sourceId: t.id, key: "colossus_aa_stun", merge: "max" });
+        cdMap.set(e.id, n.state.time + 4.0);
+      }
+    }
+  }
 }
 
 function Gm(n, t, e, s, i) {
@@ -2180,6 +2778,13 @@ function Vf(n) {
         s = !0;
         i = !0;
         a = !0;
+        break;
+      case "colossus_thrown":
+        e = !0;
+        s = !0;
+        i = !0;
+        a = !0;
+        noAtk = !0;
         break;
       case "thunderdragon_diving":
         noAtk = !0;
@@ -2600,7 +3205,7 @@ function swapItem(n, t, from, to) {
 
 function cS(n, t, e, s = !1) {
   const i = ln[e];
-  if (!i) return !1;
+  if (!i || i.noBuy) return !1;
   if (t.bannedItems?.has(e)) return Do(n, t, "banned", s);
   const a = t.items;
   const snap = t.isPlayer && isHeroInFountain(n, t) ? captureShopSnap(t) : null;
@@ -2890,8 +3495,8 @@ function useItemActive(n, t, e) {
       break;
     }
     case "consume": {
-      // 所有消耗品均走持续回复，绝不瞬回生命/法力；仅保留代价扣血与持续状态效果
       if (act.costHpPct > 0) t.hp = Math.max(1, t.hp - t.hp * act.costHpPct);
+      if (act.instantHealPct > 0) xS(n, t, t, t.stats.maxHp * act.instantHealPct, !0);
       for (const b of act.buffs ?? [])
         Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id}` });
       // 会糊自己眼睛的消耗品（迷幻菇）：15 秒内每秒施加 1 层迷幻滤镜（可连吃两朵叠满 30 层）

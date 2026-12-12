@@ -10039,7 +10039,7 @@ async function Uq(n, t, e, s) {
       },
       y = Mq(g),
       v = y.state;
-    if ((r.setProgress(dl.scene, "铺展星陨高原…"), await zc(), p())) return null;
+    if ((r.setProgress(dl.scene, "铺展野猪城…"), await zc(), p())) return null;
     i.insertBefore(c, i.firstChild);
     const _ = n.getSettings().quality,
       k = (lt, O) => (Y) => r.setProgress(lt + (O - lt) * Math.max(0, Math.min(1, Y)));

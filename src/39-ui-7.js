@@ -302,6 +302,33 @@ function mG(n) {
         U = w(Z.pos.y),
         ht = Y4[Z.monsterType];
       if (!ot || ot.alive) {
+        if (Z.monsterType === "gold_clam") {
+          const live = n.state.units.find(
+            (u) =>
+              u.kind === "monster" &&
+              u.monsterType === "gold_clam" &&
+              u.alive &&
+              (vTeam === 2 || u.visible[vTeam === 1 ? 1 : 0]),
+          );
+          if (live && (live.monDive || 0) < 0.65) {
+            const lx = b(live.pos.x),
+              ly = w(live.pos.y),
+              lr0 = 3.2 * d;
+            (N.beginPath(),
+              N.arc(lx, ly, lr0, 0, Math.PI * 2),
+              (N.fillStyle = ht),
+              N.fill(),
+              (N.lineWidth = Math.max(1, 1.2 * d)),
+              (N.strokeStyle = "rgba(6, 10, 22, 0.9)"),
+              N.stroke(),
+              N.beginPath(),
+              N.arc(lx, ly, lr0 + 1.8 * d, 0, Math.PI * 2),
+              (N.strokeStyle = "rgba(255, 240, 145, 0.85)"),
+              (N.lineWidth = Math.max(1, d)),
+              N.stroke());
+          }
+          continue;
+        }
         (L(N, at, V, U, kt),
           (N.fillStyle = ht),
           N.fill(),

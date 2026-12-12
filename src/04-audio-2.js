@@ -1211,6 +1211,7 @@ const FX_SFX_MAP = {},
     fengling_ult_rain: "area_fengling_rain",
   },
   hu = {
+    gold_clam: 5,
     mossback: 0,
     frost_golem: 1,
     ember_golem: 2,

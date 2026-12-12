@@ -599,7 +599,7 @@ const BUFF_GROUPS = [
     items: [
       ['frost_insight', '蓝buff', 'buff', '冷却缩减 +20%（总上限 40%），回蓝更快。', '击杀蓝buff 怪'],
       ['ember_might', '红buff', 'buff', '普攻附带灼烧，并让目标减速。', '击杀红buff 怪'],
-      ['star_blessing', '巨灵buff', 'buff', '伤害提高、持续回血、我方小兵更强。', '击杀星陨巨灵，全队获得'],
+      ['star_blessing', '肥石buff', 'buff', '伤害提高、持续回血、我方小兵更强。', '击杀肥石巨人，全队获得'],
     ],
   },
   {

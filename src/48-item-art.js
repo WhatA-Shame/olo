@@ -1238,6 +1238,18 @@ const DRAW = {
       `<path d="M21 26l2 22" ${RIM} stroke-width="2.4"/>` +
     `</g>`,
 
+  redbean_milktea: () =>
+    `<g>` +
+      `<path d="M37 6l2.5 14" stroke="url(#gRed)" stroke-width="4.6" stroke-linecap="round"/>` +
+      `<path d="M37 6l2.5 14" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` +
+      `<path d="M16 20h32l-4 34c-.5 2.5-2.5 4-5 4H25c-2.5 0-4.5-1.5-5-4z" fill="#e8b8b2" ${O(2.4)}/>` +
+      `<path d="M19 36h26l-1.8 18c-.5 2.5-2.5 4-5 4H25.8c-2.5 0-4.5-1.5-5-4z" fill="#b83a48" opacity="0.88"/>` +
+      `<ellipse cx="32" cy="20" rx="17" ry="4.5" fill="url(#gCream)" ${O(2.1)}/>` +
+      `<ellipse cx="25" cy="48" rx="3.4" ry="2.4" fill="#6b1520"/><ellipse cx="32" cy="51" rx="3.6" ry="2.5" fill="#7d1b28"/><ellipse cx="39" cy="47" rx="3.4" ry="2.4" fill="#6b1520"/>` +
+      `<ellipse cx="29" cy="42" rx="3.1" ry="2.2" fill="#8e2030"/><ellipse cx="36" cy="41" rx="3.1" ry="2.2" fill="#7d1b28"/>` +
+      `<path d="M21 26l2 22" ${RIM} stroke-width="2.4"/>` +
+    `</g>`,
+
   cola_bottle: () =>
     `<g>` +
       `<rect x="26" y="7" width="12" height="5" rx="2" fill="url(#gRed)" ${O(2)}/>` +

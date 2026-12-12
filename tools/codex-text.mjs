@@ -28,7 +28,7 @@ const pad = (s, n) => {
 const out = [];
 const w = (s = '') => out.push(s);
 
-w('星陨战纪 Starfall — 英雄图鉴（纯文本导出）');
+w('神人联盟 OLO — 英雄图鉴（纯文本导出）');
 w('='.repeat(76));
 w('');
 w('来源：游戏运行时图鉴数据（src/48-codex.js buildCodexEntries → Se / US / f5），');
@@ -189,7 +189,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>星陨战纪 — 英雄图鉴（纯文本）</title>
+<title>神人联盟 — 英雄图鉴（纯文本）</title>
 <style>
   html,body{margin:0;background:#fff;color:#111}
   pre{

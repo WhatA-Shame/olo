@@ -383,7 +383,7 @@ function AG(n) {
       for (const Zt of Yd(Tt)) r.push(gt(Zt.order, lt(Zt, Tt), ln[Zt.finalId].category === "boots"));
     } else if (i === "consumable") {
       fountainBar.hidden = !1;
-      const allCons = IB.filter((be) => be.category === "consumable");
+      const allCons = IB.filter((be) => be.category === "consumable" && !be.noBuy);
       const groups = new Map();
       for (const grp of CONS_GROUPS) groups.set(grp, []);
       for (const be of allCons) {
@@ -399,7 +399,7 @@ function AG(n) {
       }
     } else {
       fountainBar.hidden = !0;
-      const Zt = IB.filter((be) => be.category === i).sort((be, ce) => be.cost - ce.cost);
+      const Zt = IB.filter((be) => be.category === i && !be.noBuy).sort((be, ce) => be.cost - ce.cost);
       for (const be of Zt) r.push(gt(0, be.id, !1));
     }
     ((!a || a.kind !== "inv") && (a = _t(Tt)), (j.scrollTop = 0), Ue());

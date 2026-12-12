@@ -596,10 +596,10 @@ ${bg}${bg3d}${underlay}${body}
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>星陨战纪 · UI Kit（原版快照）</title>
+<title>神人联盟 · UI Kit（原版快照）</title>
 <!--
   ════════════════════════════════════════════════════════════════
-  星陨战纪 Starfall · UI Kit
+  神人联盟 OLO · UI Kit
   ────────────────────────────────────────────────────────────────
   这是从游戏运行时抓下来的「原版 UI」静态快照，用于改版设计。
 

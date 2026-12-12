@@ -1609,6 +1609,7 @@ const dG = jx(
 `) + `.sf-hud__mini::after { background-image: ${dG}; }`,
   W2 = [Qe.blue, Qe.red],
   Y4 = {
+    gold_clam: "#ffd84d",
     mossback: "#e2cf7a",
     glimwing: "#e2cf7a",
     fly_egg: "#e2cf7a",
@@ -1620,6 +1621,7 @@ const dG = jx(
     star_colossus: "#ffd76a",
   },
   uG = {
+    gold_clam: "dot",
     mossback: "diamond",
     glimwing: "diamond",
     fly_egg: "diamond",

@@ -240,13 +240,18 @@ const u_ = new Ke(),
   g_ = new dt();
 
 function cN(n, t) {
+  // 野猪城兵线路沿：彻底取代规整石条路缘石 -> 粗犷歪斜原木滚木 + 泥石挡块 + 矮木桩
   const e = t.map,
-    s = e.laneWidth / 2 + d_,
-    i = new ke(4242);
+    s = e.laneWidth / 2 + d_ + 0.06,
+    i = new ke(4242),
+    wood0 = yt(4860448),
+    wood1 = yt(7950406),
+    barkD = yt(3087122),
+    mudRock = yt(6903620);
   let a = 0;
   for (const o of Object.values(e.lanes))
     for (const r of [-1, 1]) {
-      let l = i.range(0, 0.6);
+      let l = i.range(0, 0.9);
       for (let c = 1; c < o.length; c++) {
         const f = o[c - 1],
           d = o[c],
@@ -257,40 +262,76 @@ function cN(n, t) {
           p = u * r;
         let g = l;
         for (; g < h;) {
-          const y = i.range(0.9, 1.4),
+          const y = i.range(1.15, 2.05),
             v = g + y / 2,
-            _ = i.range(0.03, 0.07);
+            _ = i.range(0.18, 0.72);
           if (((g += y + _), v > h)) break;
-          const k = f.x + u * v + x * s,
-            M = f.y + m * v + p * s,
+          const k = f.x + u * v + x * (s + i.range(-0.08, 0.14)),
+            M = f.y + m * v + p * (s + i.range(-0.08, 0.14)),
             S = i.next(),
             b = i.next(),
             w = i.next(),
             T = i.next();
           if (
-            Math.abs(t.laneDist(k, M) - d_) > 0.07 ||
-            t.riverDist(k, M) < 0.9 ||
-            t.baseDist(k, M) < 0.35 ||
-            t.padDist(k, M) < 0.45 ||
-            t.wallDist(k, M, 2) < 0.14 ||
-            t.boundDist(k, M) < 0.25 ||
-            S < 0.15
+            Math.abs(t.laneDist(k, M) - (d_ + 0.06)) > 0.22 ||
+            t.riverDist(k, M) < 1.0 ||
+            t.baseDist(k, M) < 0.45 ||
+            t.padDist(k, M) < 0.55 ||
+            t.wallDist(k, M, 2) < 0.18 ||
+            t.boundDist(k, M) < 0.3 ||
+            S < 0.26
           )
             continue;
-          const E = b < 0.1,
-            A = (0.06 + T * 0.06) * (E ? 0.6 : 1),
-            C = Math.atan2(-m, u) + (E ? (i.next() - 0.5) * 0.3 : (i.next() - 0.5) * 0.05);
-          (m_.set(E ? (i.next() - 0.5) * 0.16 : 0, C, E ? (i.next() - 0.5) * 0.12 : 0, "YXZ"),
-            p_.setFromEuler(m_),
-            g_.set(k, E ? -0.02 : 0, M),
-            u_.compose(g_, p_, lN));
-          const R =
-              t.solidDist(k, M, 3) < 1.8 || t.riverDist(k, M) < 3 ? i.range(0.15, 0.5) : i.range(0, 0.12),
-            I = Ht(Pt(Pt(aN, oN, w), h_, R), 0.92 + w * 0.14),
-            P = n.at(k, M, !1),
+          const P = n.at(k, M, !1),
             F = P.triangleCount;
-          (yf(P, u_, y, iN * i.range(0.9, 1.1), A, 0.035, I, Pt(rN, h_, R * 0.6)),
-            (a += P.triangleCount - F));
+          if (b < 0.52) {
+            // 粗凿山地古道路缘石条（与石板路自然咬合，受光棱角清晰）
+            const yaw = Math.atan2(-m, u) + (i.next() - 0.5) * 0.14,
+              ca = Math.cos(yaw),
+              sa = Math.sin(yaw),
+              halfL = y * 0.44,
+              rad = i.range(0.1, 0.15),
+              midY = rad * i.range(0.45, 0.72),
+              cStone0 = Pt(rN, mudRock, 0.45),
+              cStone1 = Ht(Pt(mudRock, oN, w * 0.65), i.range(0.88, 1.12));
+            gn(
+              P,
+              [
+                [k - ca * halfL, midY * 0.68, M + sa * halfL, rad * 0.86],
+                [k, midY, M, rad],
+                [k + ca * halfL, midY * 0.74, M - sa * halfL, rad * 0.84],
+              ],
+              { sides: 4, c0: cStone0, c1: cStone1, cap: !0 },
+            );
+            if (T > 0.62) {
+              const px = k + ca * (halfL * 0.7) + x * 0.14,
+                pz = M - sa * (halfL * 0.7) + p * 0.14,
+                sh = i.range(0.26, 0.44);
+              gn(
+                P,
+                [
+                  [px, -0.06, pz, 0.072],
+                  [px + x * 0.03, sh, pz + p * 0.03, 0.048],
+                ],
+                { sides: 5, c0: barkD, c1: wood1, cap: !0 },
+              );
+            }
+          } else {
+            // 粗犷半埋地面的切面山岩路牙石块
+            const rx = i.range(0.22, 0.4),
+              ry = i.range(0.11, 0.21),
+              rz = i.range(0.16, 0.3),
+              colRock = Ht(Pt(mudRock, oN, w * 0.55), i.range(0.86, 1.12));
+            Ts(P, k, ry * 0.36, M, rx, ry, rz, {
+              detail: 0,
+              bump: 0.24,
+              seed: Math.floor(k * 17 + M * 31) & 1023,
+              bottom: rN,
+              top: colRock,
+              flat: !0,
+            });
+          }
+          a += P.triangleCount - F;
         }
         l = Math.max(0, g - h);
       }
@@ -694,77 +735,96 @@ const na = Yt.env,
 function c2(n, t) {
   const e = new ke(n),
     s = new Be(),
-    i = e.range(1.75, 2.15),
-    a = e.range(-0.22, 0.22),
-    o = e.range(-0.18, 0.18);
+    i = e.range(1.75, 2.2),
+    a = e.range(-0.34, 0.34),
+    o = e.range(-0.26, 0.26),
+    bark0 = yt(3809822),
+    bark1 = yt(6566448);
+  // Gnarled lumpy trunk with organic bend
   gn(
     s,
     [
-      [0, -0.2, 0, 0.3],
-      [a * 0.3, i * 0.4, o * 0.3, 0.2],
-      [a * 0.8, i * 0.85, o * 0.8, 0.14],
+      [0, -0.25, 0, 0.38],
+      [a * 0.25, i * 0.28, o * 0.25, 0.29],
+      [a * 0.65, i * 0.6, o * 0.55, 0.24],
+      [a * 0.92, i * 0.9, o * 0.85, 0.16],
       [a, i + 0.95, o, 0.06],
     ],
-    { sides: 5, c0: Rh, c1: Ch, sway0: 0, sway1: 0.15 },
+    { sides: 6, c0: bark0, c1: bark1, sway0: 0, sway1: 0.14 },
   );
+  // Flared gnarled roots anchoring deeply into mud
+  for (let u = 0; u < 3; u++) {
+    const ra = (u / 3) * Dn + e.range(-0.4, 0.4),
+      rx = Math.cos(ra),
+      rz = Math.sin(ra),
+      rl = e.range(0.55, 0.82);
+    gn(
+      s,
+      [
+        [rx * 0.14, 0.42, rz * 0.14, 0.14],
+        [rx * rl * 0.62, 0.12, rz * rl * 0.62, 0.1],
+        [rx * rl, -0.22, rz * rl, 0.05],
+      ],
+      { sides: 4, c0: bark0, c1: Ht(bark0, 0.85) },
+    );
+  }
   const r = yt(t?.dark ?? na.canopyDark),
     l = yt(t?.mid ?? na.canopy),
     c = yt(t?.light ?? na.canopyLight),
     f = [a, i + 0.35, o],
     d = e.range(0, Dn);
   for (let u = 0; u < 3; u++) {
-    const m = d + (u / 3) * Dn + e.range(-0.3, 0.3),
-      x = e.range(0.56, 0.7),
-      p = e.range(0.86, 1),
+    const m = d + (u / 3) * Dn + e.range(-0.35, 0.35),
+      x = e.range(0.58, 0.8),
+      p = e.range(0.88, 1.08),
       g = a + Math.cos(m) * x,
       y = o + Math.sin(m) * x,
-      v = i + e.range(-0.05, 0.14);
-    (u < 2 &&
-      gn(
-        s,
-        [
-          [a * 0.7, i * 0.72, o * 0.7, 0.08],
-          [g * 0.75 + a * 0.25, v - 0.12, y * 0.75 + o * 0.25, 0.04],
-        ],
-        { sides: 3, c0: Rh, c1: Ch, sway1: 0.2 },
-      ),
+      v = i + e.range(-0.08, 0.18);
+    (gn(
+      s,
+      [
+        [a * 0.65, i * 0.68, o * 0.65, 0.11],
+        [g * 0.75 + a * 0.25, v - 0.14, y * 0.75 + o * 0.25, 0.055],
+      ],
+      { sides: 5, c0: bark0, c1: bark1, sway1: 0.2 },
+    ),
       Ho(s, g, v, y, p, {
-        lobes: 8,
-        dark: Ht(r, 0.9),
-        mid: Pt(r, l, 0.55),
-        light: Pt(r, l, 0.95),
+        lobes: 7,
+        dark: Ht(r, 0.88),
+        mid: Pt(r, l, 0.58),
+        light: Pt(r, l, 0.96),
         seed: n + u * 13,
-        sway0: 0.3,
-        sway1: 0.55,
+        sway0: 0.28,
+        sway1: 0.56,
         puffCenter: f,
         puff: 0.35,
-        thick: 0.5,
+        thick: 0.54,
       }));
   }
   const h = 2 + e.int(2);
   for (let u = 0; u < h; u++) {
-    const m = d + Math.PI / 3 + (u / h) * Dn + e.range(-0.35, 0.35),
-      x = e.range(0.32, 0.46),
-      p = e.range(0.72, 0.86);
-    Ho(s, a + Math.cos(m) * x, i + e.range(0.5, 0.64), o + Math.sin(m) * x, p, {
-      lobes: 8,
+    const m = d + Math.PI / 3 + (u / h) * Dn + e.range(-0.4, 0.4),
+      x = e.range(0.32, 0.5),
+      p = e.range(0.7, 0.88);
+    Ho(s, a + Math.cos(m) * x, i + e.range(0.48, 0.68), o + Math.sin(m) * x, p, {
+      lobes: 7,
       dark: r,
       mid: l,
-      light: Pt(l, c, 0.28),
+      light: Pt(l, c, 0.32),
       seed: n + 50 + u * 17,
       sway0: 0.4,
-      sway1: 0.7,
+      sway1: 0.72,
       puffCenter: f,
       puff: 0.35,
-      thick: 0.52,
+      thick: 0.54,
     });
   }
   return (
-    Ho(s, a + e.range(-0.12, 0.12), i + e.range(1.02, 1.14), o + e.range(-0.12, 0.12), e.range(0.6, 0.7), {
+    Ho(s, a + e.range(-0.18, 0.18), i + e.range(1.0, 1.18), o + e.range(-0.18, 0.18), e.range(0.58, 0.72), {
       lobes: 7,
       dark: Pt(r, l, 0.7),
-      mid: Pt(l, c, 0.3),
-      light: Pt(l, c, 0.62),
+      mid: Pt(l, c, 0.35),
+      light: Pt(l, c, 0.68),
       seed: n + 99,
       sway0: 0.55,
       sway1: 0.85,
@@ -779,74 +839,103 @@ function c2(n, t) {
 function fN(n) {
   const t = new ke(n),
     e = new Be(),
-    s = t.range(2, 2.4),
-    i = t.range(-0.3, 0.3);
+    s = t.range(2.05, 2.45),
+    i = t.range(-0.42, 0.42),
+    bark0 = yt(3614232),
+    bark1 = yt(6175534);
+  // Hunched swamp mud-willow trunk with bent knee
   gn(
     e,
     [
-      [0, -0.2, 0, 0.28],
-      [i * 0.4, s * 0.5, 0, 0.19],
-      [i, s, 0.05, 0.12],
-      [i * 1.1, s + 0.7, 0.05, 0.05],
+      [0, -0.25, 0, 0.34],
+      [i * 0.35, s * 0.35, -0.08, 0.24],
+      [i * 0.95, s * 0.82, 0.06, 0.16],
+      [i * 1.15, s + 0.68, 0.1, 0.06],
     ],
-    { sides: 5, c0: Rh, c1: Ch, sway1: 0.15 },
+    { sides: 5, c0: bark0, c1: bark1, sway1: 0.15 },
   );
-  const a = yt(2779730),
-    o = yt(5938274),
-    r = yt(11128946),
+  // Crooked swamp root arches
+  for (let h = 0; h < 2; h++) {
+    const a0 = h * Math.PI + t.range(-0.5, 0.5);
+    gn(
+      e,
+      [
+        [Math.cos(a0) * 0.15, 0.45, Math.sin(a0) * 0.15, 0.11],
+        [Math.cos(a0) * 0.55, 0.22, Math.sin(a0) * 0.55, 0.08],
+        [Math.cos(a0) * 0.78, -0.22, Math.sin(a0) * 0.78, 0.05],
+      ],
+      { sides: 4, c0: bark0, c1: bark0 },
+    );
+  }
+  const a = yt(3621668),
+    o = yt(7306808),
+    r = yt(12369996),
+    dropGlow = yt(15648332),
     l = [i, s + 0.2, 0],
     c = t.range(0, Dn),
     f = [];
   for (let h = 0; h < 3; h++) {
-    const u = c + (h / 3) * Dn + t.range(-0.25, 0.25),
-      m = t.range(0.55, 0.7),
-      x = t.range(0.85, 1),
+    const u = c + (h / 3) * Dn + t.range(-0.28, 0.28),
+      m = t.range(0.56, 0.74),
+      x = t.range(0.84, 1.02),
       p = i + Math.cos(u) * m,
       g = Math.sin(u) * m,
-      y = s + t.range(0, 0.15);
+      y = s + t.range(-0.04, 0.16);
     (f.push([p, y, g, x]),
       Ho(e, p, y, g, x, {
-        lobes: 8,
+        lobes: 7,
         dark: a,
         mid: Pt(a, o, 0.7),
         light: o,
         seed: n + h * 7,
         sway0: 0.35,
-        sway1: 0.6,
+        sway1: 0.62,
         puffCenter: l,
         puff: 0.35,
         thick: 0.5,
       }));
   }
-  Ho(e, i, s + 0.68, 0, 0.82, {
-    lobes: 8,
+  Ho(e, i, s + 0.66, 0, 0.84, {
+    lobes: 7,
     dark: Pt(a, o, 0.5),
     mid: o,
     light: r,
     seed: n + 41,
     sway0: 0.5,
-    sway1: 0.8,
+    sway1: 0.82,
     puffCenter: l,
     puff: 0.25,
     thick: 0.5,
   });
-  const d = 9;
+  // Thick hanging moss/slime curtains with amber sap-drip bulbs
+  const d = 10;
   for (let h = 0; h < d; h++) {
     const u = f[h % 3],
       m = t.range(0, Dn),
-      x = u[0] + Math.cos(m) * u[3] * t.range(0.6, 0.92),
-      p = u[2] + Math.sin(m) * u[3] * t.range(0.6, 0.92),
+      x = u[0] + Math.cos(m) * u[3] * t.range(0.58, 0.92),
+      p = u[2] + Math.sin(m) * u[3] * t.range(0.58, 0.92),
       g = u[1] + 0.02,
-      y = t.range(0.8, 1.35),
-      v = 0.045,
+      y = t.range(0.88, 1.5),
+      v = 0.055,
       _ = Math.cos(m + 1.57) * v,
       k = Math.sin(m + 1.57) * v,
       M = e.vertex(x - _, g, p - k, o, Math.cos(m), 0.3, Math.sin(m), 0.4),
       S = e.vertex(x + _, g, p + k, o, Math.cos(m), 0.3, Math.sin(m), 0.4),
-      b = e.vertex(x - _ * 0.7, g - y * 0.55, p - k * 0.7, Pt(o, r, 0.5), Math.cos(m), 0.3, Math.sin(m), 0.9),
-      w = e.vertex(x + _ * 0.7, g - y * 0.55, p + k * 0.7, Pt(o, r, 0.5), Math.cos(m), 0.3, Math.sin(m), 0.9),
-      T = e.vertex(x, g - y, p, r, Math.cos(m), 0.3, Math.sin(m), 1.4);
+      b = e.vertex(x - _ * 0.68, g - y * 0.56, p - k * 0.68, Pt(o, r, 0.55), Math.cos(m), 0.3, Math.sin(m), 0.95),
+      w = e.vertex(x + _ * 0.68, g - y * 0.56, p + k * 0.68, Pt(o, r, 0.55), Math.cos(m), 0.3, Math.sin(m), 0.95),
+      T = e.vertex(x, g - y, p, r, Math.cos(m), 0.3, Math.sin(m), 1.45);
     (e.quad(M, S, w, b), e.tri(b, w, T));
+    if (h % 3 === 0) {
+      Ts(e, x, g - y - 0.04, p, 0.055, 0.08, 0.055, {
+        detail: 0,
+        seed: n + h * 11,
+        bottom: dropGlow,
+        top: r,
+        glow: 0.45,
+        swayBottom: 1.45,
+        swayTop: 1.35,
+      });
+    }
   }
   return bs(e);
 }
@@ -854,22 +943,23 @@ function fN(n) {
 function dN(n) {
   const t = new ke(n),
     e = new Be(),
-    s = t.range(1.7, 2.3);
+    s = t.range(1.75, 2.35),
+    lean = t.range(-0.28, 0.28);
   gn(
     e,
     [
-      [0, -0.2, 0, 0.26],
-      [0, s + 0.5, 0, 0.1],
+      [0, -0.25, 0, 0.3],
+      [lean, s + 0.5, lean * 0.5, 0.11],
     ],
     { sides: 4, c0: Rh, c1: Ch },
   );
   const i = yt(na.canopyDark),
     a = yt(na.canopy),
     o = yt(na.canopyLight),
-    r = t.range(1.2, 1.5),
-    l = [0, s, 0];
+    r = t.range(1.25, 1.58),
+    l = [lean, s, lean * 0.5];
   return (
-    Ho(e, 0, s, 0, r, {
+    Ho(e, lean, s, lean * 0.5, r, {
       lobes: 6,
       dark: i,
       mid: Pt(i, a, 0.7),
@@ -879,19 +969,19 @@ function dN(n) {
       sway1: 0.55,
       puffCenter: l,
       puff: 0.3,
-      thick: 0.6,
+      thick: 0.62,
     }),
-    Ho(e, t.range(-0.3, 0.3), s + r * 0.5, t.range(-0.3, 0.3), r * 0.68, {
+    Ho(e, lean + t.range(-0.35, 0.35), s + r * 0.5, lean * 0.5 + t.range(-0.35, 0.35), r * 0.7, {
       lobes: 6,
       dark: Pt(i, a, 0.6),
-      mid: Pt(a, o, 0.4),
+      mid: Pt(a, o, 0.42),
       light: o,
       seed: n + 3,
       sway0: 0.5,
       sway1: 0.8,
       puffCenter: l,
       puff: 0.3,
-      thick: 0.6,
+      thick: 0.62,
     }),
     bs(e)
   );
@@ -900,33 +990,43 @@ function dN(n) {
 function hN(n) {
   const t = new ke(n),
     e = new Be(),
-    s = t.range(3.2, 4.4);
+    s = t.range(3.3, 4.5),
+    leanX = t.range(-0.32, 0.32),
+    leanZ = t.range(-0.25, 0.25);
+  // Crooked wild boar-bristle spiky pine
   gn(
     e,
     [
-      [0, -0.2, 0, 0.22],
-      [0, s * 0.5, 0, 0.12],
+      [0, -0.25, 0, 0.26],
+      [leanX * 0.5, s * 0.35, leanZ * 0.5, 0.17],
+      [leanX, s * 0.68, leanZ, 0.1],
     ],
-    { sides: 5, c0: Rh, c1: Ch },
+    { sides: 5, c0: yt(3744032), c1: yt(6307890) },
   );
-  const i = 3,
-    a = yt(1857096),
-    o = yt(6202722);
+  const i = 4,
+    a = yt(2766886),
+    o = yt(7568452),
+    tipC = yt(11442254);
   for (let r = 0; r < i; r++) {
-    const l = s * (0.22 + r * 0.24),
-      c = l + s * 0.36,
-      f = (1.25 - r * 0.33) * t.range(0.9, 1.1),
-      d = 7,
-      h = Pt(a, o, r * 0.18),
-      u = Pt(a, o, 0.45 + r * 0.2),
-      m = e.vertex(0, c, 0, u, 0, 1, 0, 0.5 + r * 0.2),
+    const frac = r / (i - 1),
+      cx = leanX * frac,
+      cz = leanZ * frac,
+      l = s * (0.2 + r * 0.2),
+      c = l + s * 0.34,
+      f = (1.35 - r * 0.27) * t.range(0.9, 1.12),
+      d = 8,
+      h = Pt(a, o, r * 0.2),
+      u = Pt(o, tipC, 0.35 + r * 0.2),
+      m = e.vertex(cx, c, cz, u, 0, 1, 0, 0.52 + r * 0.18),
       x = [];
     for (let p = 0; p < d; p++) {
-      const g = (p / d) * Dn + r * 0.4,
-        y = f * (0.9 + nn(p, r, n) * 0.2),
+      const g = (p / d) * Dn + r * 0.55,
+        jag = p % 2 === 0 ? 1.24 : 0.72,
+        y = f * jag * (0.88 + nn(p, r, n) * 0.24),
+        upKick = p % 2 === 0 ? 0.14 : -0.18,
         v = Math.cos(g) * 0.8,
         _ = Math.sin(g) * 0.8;
-      x.push(e.vertex(Math.cos(g) * y, l - (p % 2) * 0.12, Math.sin(g) * y, h, v, 0.6, _, 0.3 + r * 0.15));
+      x.push(e.vertex(cx + Math.cos(g) * y, l + upKick, cz + Math.sin(g) * y, p % 2 === 0 ? u : h, v, 0.58, _, 0.35 + r * 0.16));
     }
     for (let p = 0; p < d; p++) e.tri(x[p], m, x[(p + 1) % d]);
   }
@@ -938,13 +1038,13 @@ function uN(n) {
     e = new Be(),
     s = yt(na.canopyDark),
     i = yt(na.canopy),
-    a = Pt(i, yt(na.canopyLight), 0.55),
+    a = Pt(i, yt(na.canopyLight), 0.58),
     o = 2 + t.int(2),
     r = [0, 0.1, 0];
   for (let l = 0; l < o; l++) {
     const c = t.range(0, Dn),
-      f = l === 0 ? 0 : t.range(0.28, 0.5),
-      d = l === 0 ? t.range(0.52, 0.66) : t.range(0.34, 0.46);
+      f = l === 0 ? 0 : t.range(0.28, 0.52),
+      d = l === 0 ? t.range(0.54, 0.68) : t.range(0.34, 0.48);
     Ho(e, Math.cos(c) * f, d * (l === 0 ? 0.42 : 0.22), Math.sin(c) * f, d, {
       lobes: 6,
       dark: s,
@@ -955,7 +1055,7 @@ function uN(n) {
       sway1: 0.3,
       puffCenter: r,
       puff: 0.35,
-      thick: 0.62,
+      thick: 0.64,
     });
   }
   return bs(e);
@@ -979,10 +1079,10 @@ function pN(n, t, e, s, i, a, o, r, l, c, f) {
       const A = g * b + y * w + v * T - E;
       A > 0 && ((g -= b * A), (y -= w * A), (v -= T * A));
     }
-    const _ = 1 + (nn(p, r, 71) - 0.5) * 0.1,
+    const _ = 1 + (nn(p, r, 71) - 0.5) * 0.14,
       k = Math.max(-0.42, y * _),
       M = Math.min(1, Math.max(0, (k + 0.42) / 1.2)),
-      S = Ht(Pt(c, f, M * M * (3 - 2 * M)), 0.94 + nn(p, r, 5) * 0.12);
+      S = Ht(Pt(c, f, M * M * (3 - 2 * M)), 0.92 + nn(p, r, 5) * 0.16);
     n.vertex(t + g * _ * i, e + k * a, s + v * _ * o, S, 0, 1, 0, 0, 0, 0, 0.68 + 0.32 * M);
   }
   for (const [p, g, y] of d.tris) n.tri(x + p, x + g, x + y);
@@ -995,61 +1095,81 @@ function y_(n, t) {
     a = yt(na.rockLight),
     o = t ? 2 + e.int(2) : 1;
   for (let r = 0; r < o; r++) {
-    const l = r === 0 ? 1 : e.range(0.42, 0.66),
+    const l = r === 0 ? 1 : e.range(0.42, 0.68),
       c = e.range(0, Dn),
-      f = r === 0 ? 0 : e.range(0.68, 0.95);
+      f = r === 0 ? 0 : e.range(0.68, 0.96);
     pN(
       s,
       Math.cos(c) * f,
       l * e.range(0.28, 0.42),
       Math.sin(c) * f,
-      l * e.range(0.9, 1.2),
-      l * e.range(0.62, 0.9),
-      l * e.range(0.8, 1.1),
+      l * e.range(0.92, 1.24),
+      l * e.range(0.62, 0.92),
+      l * e.range(0.82, 1.12),
       n + r * 7,
       t && r === 0 ? 1 : 0,
       Pt(i, a, 0.15),
-      Pt(i, a, 0.85),
+      Pt(i, a, 0.88),
     );
   }
   return (s.computeNormals(35), bs(s));
 }
 
 function v_(n, t) {
+  // Wild curved ivory boar-tusk & glowing mineral salt-lick cluster (replaces star crystals)
   const e = new ke(n),
     s = new Be(),
-    i = t ? 5 + e.int(3) : 3 + e.int(2),
-    a = [0.5, 0.5, 0.5],
-    o = [1, 1, 1];
-  for (let r = 0; r < i; r++) {
-    const l = r === 0,
-      c = e.range(0, Dn),
-      f = l ? 0 : e.range(0.22, 0.5) * (t ? 1.5 : 1),
-      d = (l ? e.range(1.1, 1.5) : e.range(0.45, 0.95)) * (t ? 1.7 : 1),
-      h = d * e.range(0.13, 0.18),
-      u = l ? e.range(-0.12, 0.12) : e.range(0.25, 0.6);
-    Xo(
+    sc = t ? 1.55 : 0.95,
+    tuskCount = t ? 3 + e.int(2) : 2 + e.int(2),
+    bone0 = yt(10059860),
+    bone1 = yt(15916488),
+    mud0 = yt(5256744),
+    mud1 = yt(8215880);
+  // Curved giant boar tusks erupting organically from mud rubble
+  for (let r = 0; r < tuskCount; r++) {
+    const ang = (r / tuskCount) * Dn + e.range(-0.35, 0.35),
+      dx = Math.cos(ang),
+      dz = Math.sin(ang),
+      h = (r === 0 ? e.range(1.25, 1.65) : e.range(0.68, 1.15)) * sc,
+      rad = h * e.range(0.11, 0.15),
+      out = h * e.range(0.32, 0.52),
+      bx = dx * (r === 0 ? 0.08 : 0.26 * sc),
+      bz = dz * (r === 0 ? 0.08 : 0.26 * sc);
+    gn(
       s,
-      Math.cos(c) * f,
-      0,
-      Math.sin(c) * f,
-      d,
-      h,
-      Math.sin(c) * u,
-      -Math.cos(c) * u,
-      a,
-      o,
-      l ? 1 : 0.8,
-      n + r,
+      [
+        [bx, -0.18, bz, rad * 1.15],
+        [bx + dx * out * 0.45, h * 0.36, bz + dz * out * 0.45, rad * 0.92],
+        [bx + dx * out * 0.85, h * 0.72, bz + dz * out * 0.85, rad * 0.56],
+        [bx + dx * out * 0.58, h * 1.02, bz + dz * out * 0.58, rad * 0.14],
+      ],
+      { sides: 6, c0: bone0, c1: bone1, cap: !0 },
     );
   }
-  return (
-    Ts(s, 0, 0.05, 0, t ? 0.9 : 0.5, 0.22, t ? 0.9 : 0.5, {
+  // Grounded sculpted basalt boulders framing the curved ivory boar tusks (no cheap neon crystals)
+  const rock0 = yt(na.rockDark),
+    rock1 = yt(na.rockLight);
+  const chunkCount = t ? 3 : 2;
+  for (let r = 0; r < chunkCount; r++) {
+    const ang = e.range(0, Dn),
+      dist = e.range(0.18, 0.42) * sc,
+      rad = e.range(0.24, 0.44) * sc;
+    Ts(s, Math.cos(ang) * dist, rad * 0.32, Math.sin(ang) * dist, rad * 1.15, rad * 0.72, rad * 0.95, {
       detail: 0,
-      bump: 0.2,
+      bump: 0.24,
+      seed: n + r * 9,
+      bottom: rock0,
+      top: rock1,
+      flat: !0,
+    });
+  }
+  return (
+    Ts(s, 0, 0.04, 0, 0.72 * sc, 0.28 * sc, 0.72 * sc, {
+      detail: 0,
+      bump: 0.24,
       seed: n,
-      bottom: [0.22, 0.24, 0.3],
-      top: [0.4, 0.43, 0.5],
+      bottom: rock0,
+      top: Pt(rock0, rock1, 0.55),
       flat: !0,
     }),
     bs(s)
@@ -1057,54 +1177,73 @@ function v_(n, t) {
 }
 
 function b_(n, t) {
+  // Stacked crooked stone pig-trough & boar-tusk totem column
   const e = new ke(n),
     s = new Be(),
-    i = yt(12170924),
-    a = yt(8223874),
-    o = t ? e.range(2.3, 3.2) : e.range(0.9, 1.6),
-    r = 0.34;
+    stoneHi = yt(12362888),
+    stoneLo = yt(7758676),
+    bone = yt(15654090),
+    o = t ? e.range(2.35, 3.2) : e.range(1.05, 1.7),
+    r = 0.38;
+  // Wide heavy stone trough base
   gn(
     s,
     [
-      [0, -0.2, 0, r * 1.75],
-      [0, 0.22, 0, r * 1.75],
-      [0, 0.34, 0, r * 1.25],
+      [0, -0.25, 0, r * 1.85],
+      [0, 0.24, 0, r * 1.72],
+      [0, 0.36, 0, r * 1.28],
     ],
-    { sides: 4, c0: a, c1: i, cap: !1 },
+    { sides: 5, c0: stoneLo, c1: stoneHi, cap: !1 },
   );
-  const l = Math.max(2, Math.round(o / 0.7));
+  // Crooked stacked stone drums
+  const l = Math.max(2, Math.round(o / 0.66));
   let c = 0.34;
   for (let d = 0; d < l; d++) {
     const h = (o - 0.34) / l,
-      u = d === 0 ? 0 : e.range(-0.03, 0.03);
+      ux = d === 0 ? 0 : e.range(-0.06, 0.06),
+      uz = d === 0 ? 0 : e.range(-0.06, 0.06),
+      rad = r * (1.06 - d * 0.04);
     (gn(
       s,
       [
-        [u, c, u, r * 1.02],
-        [u, c + h * 0.1, u, r],
-        [u, c + h * 0.9, u, r * 0.98],
-        [u, c + h, u, r * 1.02],
+        [ux, c, uz, rad * 1.04],
+        [ux, c + h * 0.14, uz, rad * 0.94],
+        [ux, c + h * 0.86, uz, rad * 0.98],
+        [ux, c + h, uz, rad * 1.05],
       ],
-      { sides: 8, c0: Pt(a, i, 0.3 + d * 0.12), c1: i, cap: d === l - 1 },
+      { sides: 6, c0: Pt(stoneLo, stoneHi, 0.25 + d * 0.15), c1: stoneHi, cap: d === l - 1 },
     ),
       (c += h));
   }
-  const f = 0.34 + (o - 0.34) * 0.62;
-  return (
+  // Carved glowing snout-band collar + twin curved tusks poking from upper drum
+  const f = 0.34 + (o - 0.34) * 0.66;
+  gn(
+    s,
+    [
+      [0, f, 0, r * 1.08],
+      [0, f + 0.12, 0, r * 1.08],
+    ],
+    { sides: 6, c0: [1, 0.92, 0.72], c1: [1, 0.96, 0.82], glow: 0.75 },
+  );
+  for (const side of [-1, 1]) {
     gn(
       s,
       [
-        [0, f, 0, r * 1.06],
-        [0, f + 0.1, 0, r * 1.06],
+        [side * r * 0.82, f + 0.06, 0.08, 0.09],
+        [side * (r * 1.55), f + 0.22, 0.22, 0.065],
+        [side * (r * 1.48), f + 0.56, 0.14, 0.02],
       ],
-      { sides: 8, c0: [1, 1, 1], c1: [1, 1, 1], glow: 1 },
-    ),
-    Ts(s, e.range(-0.1, 0.1), o + 0.08, e.range(-0.1, 0.1), r * 0.9, 0.2, r * 0.8, {
+      { sides: 5, c0: Pt(stoneLo, bone, 0.5), c1: bone, cap: !0 },
+    );
+  }
+  // Rough chipped snout-stone cap
+  return (
+    Ts(s, e.range(-0.08, 0.08), o + 0.1, e.range(-0.08, 0.08), r * 1.02, 0.24, r * 0.88, {
       detail: 0,
-      bump: 0.25,
+      bump: 0.26,
       seed: n,
-      bottom: a,
-      top: i,
+      bottom: stoneLo,
+      top: stoneHi,
       flat: !0,
     }),
     bs(s)
@@ -1112,37 +1251,40 @@ function b_(n, t) {
 }
 
 function mN(n) {
+  // Bloated fleshy pig-snout toadstools with twin dark nostril pores
   const t = new ke(n),
     e = new Be(),
     s = 2 + t.int(2),
-    i = [0.78, 0.74, 0.64];
+    stalkC = yt(13480854),
+    nostrilC = yt(3085346);
   for (let a = 0; a < s; a++) {
     const o = t.range(0, Dn),
-      r = a === 0 ? 0 : t.range(0.24, 0.42),
-      l = a === 0 ? t.range(0.42, 0.58) : t.range(0.2, 0.36),
+      r = a === 0 ? 0 : t.range(0.26, 0.45),
+      l = a === 0 ? t.range(0.46, 0.64) : t.range(0.24, 0.4),
       c = Math.cos(o) * r,
       f = Math.sin(o) * r,
-      d = t.range(-0.08, 0.08);
+      d = t.range(-0.09, 0.09);
+    // Fat bulbous stem
     gn(
       e,
       [
-        [c, -0.05, f, l * 0.15],
-        [c + d * 0.5, l * 0.6, f + d * 0.5, l * 0.1],
-        [c + d, l, f + d, l * 0.12],
+        [c, -0.06, f, l * 0.22],
+        [c + d * 0.4, l * 0.48, f + d * 0.4, l * 0.15],
+        [c + d, l, f + d, l * 0.18],
       ],
-      { sides: 5, c0: Ht(i, 0.7), c1: i },
+      { sides: 6, c0: Ht(stalkC, 0.72), c1: stalkC },
     );
-    const h = l * t.range(0.52, 0.68),
-      u = e.vertex(c + d, l - h * 0.1, f + d, Ht(i, 0.9), 0, -1, 0),
+    const h = l * t.range(0.58, 0.74),
+      u = e.vertex(c + d, l - h * 0.1, f + d, Ht(stalkC, 0.9), 0, -1, 0),
       m = [];
     for (let x = 0; x < 7; x++) {
       const p = (x / 7) * Dn;
       m.push(
         e.vertex(
-          c + d + Math.cos(p) * h * 0.96,
+          c + d + Math.cos(p) * h * 1.02,
           l + h * 0.1,
-          f + d + Math.sin(p) * h * 0.96,
-          Ht(i, 1.08),
+          f + d + Math.sin(p) * h * 0.84,
+          Ht(stalkC, 1.06),
           Math.cos(p) * 0.4,
           -0.8,
           Math.sin(p) * 0.4,
@@ -1150,199 +1292,238 @@ function mN(n) {
       );
     }
     for (let x = 0; x < 7; x++) e.tri(u, m[x], m[(x + 1) % 7]);
-    Ts(e, c + d, l + h * 0.1, f + d, h, h * 0.52, h, {
+    // Slightly oval pig-snout cap
+    Ts(e, c + d, l + h * 0.1, f + d, h * 1.04, h * 0.48, h * 0.84, {
       detail: 1,
-      bump: 0.03,
+      bump: 0.05,
       seed: n + a,
-      bottom: [0.55, 0.55, 0.55],
-      top: [1, 1, 1],
-      glow: 0.35,
+      bottom: [0.62, 0.54, 0.56],
+      top: [1, 0.94, 0.94],
+      glow: 0.32,
       team: 1,
       cutBelow: -0.05,
     });
-    for (let x = 0; x < 3; x++) {
-      const p = t.range(0, Dn),
-        g = h * t.range(0.3, 0.6),
-        y = l + h * 0.1 + h * 0.52 * Math.sqrt(Math.max(0, 1 - (g * g) / (h * h))) + 0.006,
-        v = c + d + Math.cos(p) * g,
-        _ = f + d + Math.sin(p) * g,
-        k = h * t.range(0.1, 0.16),
-        M = [1, 0.97, 0.86],
-        S = e.vertex(v - k, y, _, M, 0, 1, 0),
-        b = e.vertex(v, y, _ + k, M, 0, 1, 0),
-        w = e.vertex(v + k, y, _, M, 0, 1, 0),
-        T = e.vertex(v, y, _ - k, M, 0, 1, 0);
-      e.quad(S, b, w, T);
+    // Two dark oval pig-nostril dots right on top of the cap!
+    for (const side of [-1, 1]) {
+      Ts(e, c + d + side * h * 0.34, l + h * 0.5, f + d, h * 0.14, h * 0.08, h * 0.2, {
+        detail: 0,
+        seed: n + a * 5 + side,
+        bottom: nostrilC,
+        top: Ht(nostrilC, 1.2),
+      });
     }
   }
   return bs(e);
 }
 
 function gN(n) {
+  // 粗犷岩壁木质层菌与裂隙石苔架（自然亚光木石色，无原版霓虹发光菌盖）
   const t = new ke(n),
     e = new Be(),
-    s = 2 + t.int(2);
+    s = 2 + t.int(2),
+    bark0 = yt(0x463526),
+    bark1 = yt(0x7c6345),
+    moss = yt(0x526b3a);
   for (let i = 0; i < s; i++) {
-    const a = i * t.range(0.16, 0.24),
-      o = t.range(0.2, 0.32) * (1 - i * 0.15),
-      r = t.range(-0.15, 0.15),
-      l = [0.45, 0.45, 0.45],
-      c = [0.86, 0.86, 0.86],
-      f = e.vertex(-0.03, a + 0.07, r, l, 0.2, 1, 0, 0, 0, 1, 0.7),
-      d = [],
-      h = 6;
-    for (let m = 0; m <= h; m++) {
-      const x = -Math.PI / 2 + (m / h) * Math.PI;
-      d.push(
-        e.vertex(
-          Math.cos(x) * o,
-          a,
-          r + Math.sin(x) * o * 1.2,
-          c,
-          Math.cos(x) * 0.5,
-          0.8,
-          Math.sin(x) * 0.5,
-          0,
-          0.5,
-          1,
-        ),
-      );
-    }
-    for (let m = 0; m < h; m++) e.tri(f, d[m + 1], d[m]);
-    const u = e.vertex(-0.03, a - 0.07, r, [0.7, 0.66, 0.56], 0, -1, 0);
-    for (let m = 0; m < h; m++) e.tri(u, d[m], d[m + 1]);
+    const a = i * t.range(0.18, 0.28),
+      o = t.range(0.24, 0.38) * (1 - i * 0.14),
+      r = t.range(-0.18, 0.18),
+      c0 = i % 2 === 0 ? bark0 : moss,
+      c1 = i % 2 === 0 ? bark1 : Pt(bark1, moss, 0.45);
+    Ts(e, o * 0.42, a, r, o * 0.85, 0.09, o * 1.15, {
+      detail: 0,
+      bump: 0.24,
+      seed: n + i * 13,
+      bottom: Ht(c0, 0.78),
+      top: c1,
+      flat: !0,
+    });
   }
   return bs(e);
 }
 
 function __(n, t, e, s, i = !1) {
+  // i = true: 河岸粗糙木桩与铁环系缆标柱（彻底取代原版发光风铃花）
+  // i = false: 弯曲锻铁獠牙火把架与炭火笼（彻底取代原版发光花灯茎）
   const a = new ke(n),
     o = new Be(),
-    r = yt(3107397),
-    l = yt(5938262),
-    c = 2 + a.int(2),
-    f = i ? 0.6 : 1;
-  for (let d = 0; d < c; d++) {
-    const h = (d / c) * Dn + a.range(-0.5, 0.5),
-      u = a.range(0.9, 1.5) * f,
-      m = a.range(0.35, 0.6) * f,
-      x = Math.cos(h),
-      p = Math.sin(h),
-      g = x * m,
-      y = p * m;
+    wood0 = yt(0x3f2e20),
+    wood1 = yt(0x6e533a),
+    iron0 = yt(0x282b2e),
+    iron1 = yt(0x4e5256),
+    bone = yt(0xe4d6b8);
+  if (i) {
+    const h = a.range(0.75, 1.15),
+      lean = a.range(-0.14, 0.14),
+      leanZ = a.range(-0.14, 0.14);
     gn(
       o,
       [
-        [0, -0.05, 0, 0.05 * f],
-        [x * m * 0.25, u * 0.6, p * m * 0.25, 0.04 * f],
-        [x * m * 0.7, u, p * m * 0.7, 0.03 * f],
-        [g, u * 0.86, y, 0.02 * f],
+        [0, -0.14, 0, 0.14],
+        [lean * 0.5, h * 0.52, leanZ * 0.5, 0.115],
+        [lean, h, leanZ, 0.095],
       ],
-      { sides: 3, c0: r, c1: l, sway0: 0, sway1: 0.5 },
+      { sides: 6, c0: wood0, c1: wood1, cap: !0 },
     );
-    const v = a.range(0.13, 0.18) * (i ? 0.75 : 1);
-    Ts(o, g, u * 0.86 - v * 1.1, y, v, v * 1.25, v, {
-      detail: 1,
-      seed: n + d,
-      bottom: t,
-      top: e,
-      glow: s,
-      swayBottom: 0.55,
-      swayTop: 0.5,
-      team: i ? 1 : 0,
+    // 桩身锻铁箍
+    gn(
+      o,
+      [
+        [lean * 0.72, h * 0.72, leanZ * 0.72, 0.125],
+        [lean * 0.82, h * 0.84, leanZ * 0.82, 0.125],
+      ],
+      { sides: 6, c0: iron0, c1: iron1 },
+    );
+    // 桩脚伴生石块与短木桩
+    Ts(o, 0.18, 0.06, -0.1, 0.18, 0.14, 0.16, {
+      detail: 0,
+      bump: 0.22,
+      seed: n + 3,
+      bottom: yt(na.rockDark),
+      top: yt(na.rockLight),
+      flat: !0,
     });
+    gn(
+      o,
+      [
+        [-0.2, -0.08, 0.14, 0.085],
+        [-0.24, h * 0.48, 0.18, 0.068],
+      ],
+      { sides: 5, c0: Ht(wood0, 0.85), c1: wood1, cap: !0 },
+    );
+    return bs(o);
   }
-  for (let d = 0; d < 4; d++) {
-    const h = (d / 4) * Dn + a.range(-0.3, 0.3);
-    Dx(o, 0, 0.02, 0, Math.cos(h), Math.sin(h), 0.36 * f, 0.07 * f, 0.14 * f, 0.06, r, l, 0.15, 2);
+  const h = a.range(1.05, 1.42),
+    ox = a.range(0.18, 0.34);
+  gn(
+    o,
+    [
+      [0, -0.1, 0, 0.095],
+      [ox * 0.25, h * 0.48, 0, 0.072],
+      [ox * 0.75, h * 0.9, 0, 0.055],
+      [ox, h, 0, 0.045],
+    ],
+    { sides: 5, c0: iron0, c1: iron1, cap: !0 },
+  );
+  // 顶部小型炭火铁篮与两根短獠牙托角
+  gn(
+    o,
+    [
+      [ox, h - 0.06, 0, 0.08],
+      [ox, h + 0.14, 0, 0.16],
+    ],
+    { sides: 6, c0: iron0, c1: iron1, cap: !0 },
+  );
+  for (const sgn of [-1, 1]) {
+    gn(
+      o,
+      [
+        [ox, h + 0.02, sgn * 0.08, 0.032],
+        [ox + 0.06, h + 0.24, sgn * 0.18, 0.012],
+      ],
+      { sides: 4, c0: wood1, c1: bone, cap: !0 },
+    );
   }
+  Ts(o, ox, h + 0.16, 0, 0.11, 0.1, 0.11, {
+    detail: 0,
+    bump: 0.18,
+    seed: n + 7,
+    bottom: t,
+    top: e,
+    glow: Math.min(0.65, s * 0.65),
+  });
   return bs(o);
 }
 
 function xN(n) {
+  // 粗犷峡谷锯齿宽蕨与野棘叶丛（取代原版对称温柔小蕨）
   const t = new ke(n),
     e = new Be(),
-    s = yt(3107400),
-    i = yt(8368730),
-    a = 5 + t.int(3);
+    s = yt(0x284323),
+    i = yt(0x5d7e32),
+    tip = yt(0x889942),
+    a = 4 + t.int(3);
   for (let o = 0; o < a; o++) {
-    const r = (o / a) * Dn + t.range(-0.35, 0.35),
-      l = t.range(0.42, 0.7);
+    const r = (o / a) * Dn + t.range(-0.42, 0.42),
+      l = t.range(0.46, 0.78),
+      arch = l * t.range(0.32, 0.56);
     Dx(
       e,
-      0,
-      0,
-      0,
+      Math.cos(r) * 0.06,
+      0.01,
+      Math.sin(r) * 0.06,
       Math.cos(r),
       Math.sin(r),
       l,
-      t.range(0.07, 0.1),
-      l * t.range(0.45, 0.7),
-      l * 0.3,
+      t.range(0.085, 0.13),
+      arch,
+      l * 0.36,
       s,
-      Pt(i, [0.7, 0.9, 0.5], t.next() * 0.4),
-      0.6,
+      Pt(i, tip, t.next() * 0.6),
+      0.48,
     );
   }
   return bs(e);
 }
 
 function yN(n) {
+  // 岩壁垂挂粗藤根与暗苔须
   const t = new ke(n),
     e = new Be(),
-    s = yt(3828286),
-    i = yt(7317584),
-    a = yt(10274918),
+    s = yt(0x3a3222),
+    i = yt(0x4b692f),
+    a = yt(0x748f40),
     o = 4,
-    r = 0.045,
+    r = 0.052,
     l = [],
     c = t.range(0, Dn);
   for (let f = 0; f <= o; f++) {
     const d = f / o,
-      h = Math.sin(c + d * 4) * 0.07 * d,
+      h = Math.sin(c + d * 4.2) * 0.08 * d,
       u = 0.06 + 0.03 * Math.sin(c * 2 + d * 3),
       m = -d,
-      x = r * (1 - d * 0.7);
-    l.push(e.vertex(u, m, h - x, s, 1, 0.2, 0, d * 0.5), e.vertex(u, m, h + x, s, 1, 0.2, 0, d * 0.5));
+      x = r * (1 - d * 0.65);
+    l.push(e.vertex(u, m, h - x, s, 1, 0.2, 0, d * 0.42), e.vertex(u, m, h + x, s, 1, 0.2, 0, d * 0.42));
   }
   for (let f = 0; f < o; f++) e.quad(l[f * 2], l[f * 2 + 1], l[f * 2 + 3], l[f * 2 + 2]);
-  for (let f = 0; f < 6; f++) {
-    const d = (f + 0.6) / 6.4,
+  for (let f = 0; f < 5; f++) {
+    const d = (f + 0.5) / 5.5,
       h = f % 2 === 0 ? 1 : -1,
-      u = Math.sin(c + d * 4) * 0.07 * d,
-      m = t.range(0.09, 0.14),
+      u = Math.sin(c + d * 4.2) * 0.08 * d,
+      m = t.range(0.1, 0.16),
       x = Pt(i, a, t.next()),
-      p = e.vertex(0.07, -d, u, Ht(x, 0.8), 1, 0.3, 0, d * 0.6),
-      g = e.vertex(0.1, -d - m * 0.25, u + h * m, x, 1, 0.3, 0, d * 0.8),
-      y = e.vertex(0.09, -d - m * 1.2, u + h * m * 0.35, x, 1, 0.3, 0, d * 0.9);
+      p = e.vertex(0.07, -d, u, Ht(x, 0.78), 1, 0.3, 0, d * 0.5),
+      g = e.vertex(0.11, -d - m * 0.28, u + h * m, x, 1, 0.3, 0, d * 0.7),
+      y = e.vertex(0.09, -d - m * 1.15, u + h * m * 0.32, x, 1, 0.3, 0, d * 0.8);
     e.tri(p, g, y);
   }
   return bs(e);
 }
 
 function vN(n) {
+  // 崖沿参差野草根苔（色调深沉自然，紧贴石棱，不再飘浮泛黄）
   const t = new ke(n),
     e = new Be(),
-    s = yt(na.cliffGrass),
-    i = yt(10668128),
+    s = yt(na.moss),
+    i = yt(na.cliffGrass),
     a = 3 + t.int(2);
   for (let o = 0; o < a; o++) {
-    const r = t.range(-0.7, 0.7),
-      l = t.range(0.34, 0.6);
+    const r = t.range(-0.75, 0.75),
+      l = t.range(0.28, 0.52);
     Dx(
       e,
-      t.range(-0.1, 0.05),
-      0.02,
-      t.range(-0.25, 0.25),
+      t.range(-0.14, 0.04),
+      0.01,
+      t.range(-0.28, 0.28),
       Math.cos(r),
       Math.sin(r),
       l,
-      t.range(0.05, 0.075),
-      l * 0.3,
-      l * t.range(0.7, 1.1),
-      Ht(s, t.range(0.85, 1.05)),
-      i,
-      1,
+      t.range(0.055, 0.085),
+      l * 0.24,
+      l * t.range(0.75, 1.12),
+      Ht(s, t.range(0.78, 0.96)),
+      Ht(i, t.range(0.88, 1.06)),
+      0.75,
       2,
     );
   }
@@ -1350,315 +1531,429 @@ function vN(n) {
 }
 
 function bN(n) {
+  // 河崖野猪峡荆棘莎草丛与断枯河木根（彻底取代原版河岸香蒲芦苇！）
   const t = new ke(n),
     e = new Be(),
-    s = yt(4880956),
-    i = yt(11059046);
-  for (let o = 0; o < 6; o++) {
-    const r = t.range(0, Dn),
-      l = Math.cos(r) * t.range(0, 0.16),
-      c = Math.sin(r) * t.range(0, 0.16),
-      f = t.range(0.7, 1.25),
-      d = t.range(0.05, 0.3),
-      h = t.range(0.03, 0.045),
-      u = Math.cos(r),
-      m = Math.sin(r),
-      x = e.vertex(l - m * h, 0, c + u * h, s, 0, 1, 0, 0),
-      p = e.vertex(l + m * h, 0, c - u * h, s, 0, 1, 0, 0),
-      g = e.vertex(
-        l + u * d * 0.4 - m * h * 0.7,
-        f * 0.6,
-        c + m * d * 0.4 + u * h * 0.7,
-        Pt(s, i, 0.6),
-        0,
-        1,
-        0,
-        0.45,
-      ),
-      y = e.vertex(
-        l + u * d * 0.4 + m * h * 0.7,
-        f * 0.6,
-        c + m * d * 0.4 - u * h * 0.7,
-        Pt(s, i, 0.6),
-        0,
-        1,
-        0,
-        0.45,
-      ),
-      v = e.vertex(l + u * d, f, c + m * d, i, 0, 1, 0, 1);
-    (e.quad(x, p, y, g), e.tri(g, y, v));
-  }
-  const a = yt(6964784);
-  for (let o = 0; o < 2; o++) {
-    const r = t.range(0, Dn),
-      l = Math.cos(r) * 0.1,
-      c = Math.sin(r) * 0.1,
-      f = t.range(1, 1.4);
-    (gn(
+    darkG = yt(0x2b4528),
+    midG = yt(0x557537),
+    bronze = yt(0x887946),
+    wood0 = yt(0x3b2c1e),
+    wood1 = yt(0x634a34);
+  // 底部湿石/枯木根桩
+  Ts(e, 0, 0.06, 0, 0.22, 0.13, 0.2, {
+    detail: 0,
+    bump: 0.26,
+    seed: n + 5,
+    bottom: yt(na.rockDark),
+    top: yt(na.rock),
+    flat: !0,
+  });
+  // 斜伸出崖脚的枯树枝桠
+  const brA = t.range(0, Dn),
+    brH = t.range(0.55, 0.9);
+  gn(
+    e,
+    [
+      [0, 0.02, 0, 0.055],
+      [Math.cos(brA) * 0.24, brH * 0.58, Math.sin(brA) * 0.24, 0.036],
+      [Math.cos(brA) * 0.42, brH, Math.sin(brA) * 0.42, 0.014],
+    ],
+    { sides: 4, c0: wood0, c1: wood1, cap: !0, sway0: 0, sway1: 0.18 },
+  );
+  // 6 丛向外散开的锐利宽叶峡谷莎草（无香蒲棒！）
+  for (let o = 0; o < 7; o++) {
+    const r = (o / 7) * Dn + t.range(-0.32, 0.32),
+      l = t.range(0.55, 1.05),
+      tipC = o % 3 === 0 ? bronze : midG;
+    Dx(
       e,
-      [
-        [l, 0, c, 0.018],
-        [l, f, c, 0.014],
-      ],
-      { sides: 3, c0: s, c1: Pt(s, i, 0.5), sway0: 0, sway1: 0.6 },
-    ),
-      gn(
-        e,
-        [
-          [l, f - 0.02, c, 0.045],
-          [l, f + 0.22, c, 0.045],
-          [l, f + 0.3, c, 0.012],
-        ],
-        { sides: 4, c0: a, c1: Ht(a, 1.25), sway0: 0.6, sway1: 0.75 },
-      ));
+      Math.cos(r) * 0.08,
+      0.04,
+      Math.sin(r) * 0.08,
+      Math.cos(r),
+      Math.sin(r),
+      l,
+      t.range(0.055, 0.082),
+      l * t.range(0.45, 0.72),
+      l * 0.25,
+      darkG,
+      tipC,
+      0.65,
+      3,
+    );
   }
   return bs(e);
 }
 
 function _N(n) {
+  // 荒野荆棘蓟球与峡谷野果簇（彻底取代原版五瓣小白花雏菊！）
   const t = new ke(n),
     e = new Be(),
-    s = yt(5214280),
-    i = 3;
-  for (let a = 0; a < i; a++) {
-    const o = (a / i) * Dn + t.range(-0.4, 0.4),
-      r = t.range(0.08, 0.2),
-      l = Math.cos(o) * r,
-      c = Math.sin(o) * r,
-      f = t.range(0.12, 0.22),
-      d = e.vertex(l - 0.012, 0, c, Ht(s, 0.7), 0, 1, 0, 0),
-      h = e.vertex(l + 0.012, 0, c, Ht(s, 0.7), 0, 1, 0, 0),
-      u = e.vertex(l, f, c, s, 0, 1, 0, 0.5);
-    e.tri(d, h, u);
-    const m = t.range(0.1, 0.13),
-      x = e.vertex(l, f + 0.025, c, [1, 0.85, 0.4], 0, 1, 0, 0.5),
-      p = t.range(0, Dn);
-    for (let g = 0; g < 5; g++) {
-      const y = p + (g / 5) * Dn,
-        v = 0.42,
-        _ = e.vertex(
-          l + Math.cos(y - v) * m * 0.75,
-          f + 0.012,
-          c + Math.sin(y - v) * m * 0.75,
-          [0.92, 0.92, 0.92],
-          0,
-          1,
-          0,
-          0.5,
-          0,
-          1,
-        ),
-        k = e.vertex(l + Math.cos(y) * m, f + 0.004, c + Math.sin(y) * m, [1, 1, 1], 0, 1, 0, 0.5, 0, 1),
-        M = e.vertex(
-          l + Math.cos(y + v) * m * 0.75,
-          f + 0.012,
-          c + Math.sin(y + v) * m * 0.75,
-          [0.92, 0.92, 0.92],
-          0,
-          1,
-          0,
-          0.5,
-          0,
-          1,
-        );
-      e.quad(x, M, k, _);
-    }
+    leaf0 = yt(0x2d4a26),
+    leaf1 = yt(0x5c7c34),
+    a = 3 + t.int(2);
+  // 贴地一圈带刺宽托叶
+  for (let r = 0; r < 5; r++) {
+    const ang = (r / 5) * Dn + t.range(-0.3, 0.3);
+    Dx(e, 0, 0.01, 0, Math.cos(ang), Math.sin(ang), t.range(0.18, 0.28), 0.045, 0.08, 0.05, leaf0, leaf1, 0.2, 2);
+  }
+  // 粗梗野蓟绒球花苞
+  for (let r = 0; r < a; r++) {
+    const ang = (r / a) * Dn + t.range(-0.4, 0.4),
+      dist = t.range(0.05, 0.18),
+      cx = Math.cos(ang) * dist,
+      cz = Math.sin(ang) * dist,
+      h = t.range(0.16, 0.3);
+    gn(
+      e,
+      [
+        [cx * 0.5, 0, cz * 0.5, 0.02],
+        [cx, h, cz, 0.016],
+      ],
+      { sides: 4, c0: leaf0, c1: leaf1, sway0: 0, sway1: 0.35 },
+    );
+    Ts(e, cx, h + 0.04, cz, 0.075, 0.068, 0.075, {
+      detail: 0,
+      bump: 0.22,
+      seed: n + r * 11,
+      bottom: [0.76, 0.74, 0.72],
+      top: [1, 1, 1],
+      team: 1,
+      swayBottom: 0.35,
+      swayTop: 0.42,
+      flat: !0,
+    });
   }
   return bs(e);
 }
 
 function wN(n) {
+  // 多层错落野生峡谷草丛（5 簇长短错落弯曲草叶，根部压暗更接地气）
   const t = new ke(n),
     e = new Be(),
-    s = yt(5212740),
-    i = yt(8368206),
-    a = yt(11849576),
-    o = 3;
+    s = yt(0x2d4a26),
+    i = yt(0x587f35),
+    a = yt(0x88a84b),
+    o = 5;
   for (let r = 0; r < o; r++) {
-    const l = (r / o) * Dn + t.range(-0.6, 0.6),
-      c = t.range(0.2, 0.36),
-      f = t.range(0.035, 0.05),
-      d = t.range(0.08, 0.2),
+    const l = (r / o) * Dn + t.range(-0.48, 0.48),
+      c = t.range(0.16, 0.32),
+      f = t.range(0.032, 0.052),
+      d = t.range(0.09, 0.24),
       h = Math.cos(l),
       u = Math.sin(l),
-      m = e.vertex(h * 0.03 + u * f, 0, u * 0.03 - h * f, s, 0, 1, 0, 0),
-      x = e.vertex(h * 0.03 - u * f, 0, u * 0.03 + h * f, s, 0, 1, 0, 0),
-      p = e.vertex(h * d * 0.5 + u * f * 0.7, c * 0.6, u * d * 0.5 - h * f * 0.7, i, 0, 1, 0, 0.5),
-      g = e.vertex(h * d * 0.5 - u * f * 0.7, c * 0.6, u * d * 0.5 + h * f * 0.7, i, 0, 1, 0, 0.5),
-      y = e.vertex(h * d, c, u * d, a, 0, 1, 0, 1);
+      m = e.vertex(h * 0.04 + u * f, -0.02, u * 0.04 - h * f, s, 0, 1, 0, 0),
+      x = e.vertex(h * 0.04 - u * f, -0.02, u * 0.04 + h * f, s, 0, 1, 0, 0),
+      p = e.vertex(h * d * 0.55 + u * f * 0.68, c * 0.62, u * d * 0.55 - h * f * 0.68, i, 0, 1, 0, 0.45),
+      g = e.vertex(h * d * 0.55 - u * f * 0.68, c * 0.62, u * d * 0.55 + h * f * 0.68, i, 0, 1, 0, 0.45),
+      y = e.vertex(h * d, c, u * d, a, 0, 1, 0, 0.9);
     (e.quad(m, x, g, p), e.tri(p, g, y));
   }
   return bs(e);
 }
 
 function MN() {
+  // Ragged split-tail wild-boar war banner crowned with twin curved tusks
   const n = new Be(),
-    t = yt(5915446),
-    e = yt(15251530),
-    s = 4.2;
-  (gn(
+    wood = yt(4861732),
+    rust = yt(8276530),
+    bone = yt(15785686),
+    gold = yt(15251530),
+    darkN = yt(2693924),
+    s = 4.25;
+  gn(
     n,
     [
-      [0, -0.2, 0, 0.09],
-      [0, s, 0, 0.07],
+      [0, -0.22, 0, 0.11],
+      [0.04, s * 0.48, 0, 0.085],
+      [-0.02, s, 0, 0.07],
     ],
-    { sides: 6, c0: Ht(t, 0.7), c1: t },
-  ),
+    { sides: 6, c0: Ht(wood, 0.72), c1: wood },
+  );
+  // Rough bone crossbar
+  gn(
+    n,
+    [
+      [-0.72, s - 0.34, 0, 0.06],
+      [0, s - 0.3, 0, 0.048],
+      [0.72, s - 0.34, 0, 0.06],
+    ],
+    { sides: 5, c0: Pt(rust, bone, 0.65), c1: bone, cap: !0 },
+  );
+  // Twin curved ivory boar-tusks crowning the pole!
+  for (const side of [-1, 1]) {
     gn(
       n,
       [
-        [-0.62, s - 0.35, 0, 0.045],
-        [0.62, s - 0.35, 0, 0.045],
+        [side * 0.05, s - 0.06, 0, 0.075],
+        [side * 0.34, s + 0.14, 0.04, 0.058],
+        [side * 0.44, s + 0.5, 0.02, 0.018],
       ],
-      { sides: 5, c0: e, c1: e },
-    ),
-    Xo(n, 0, s - 0.05, 0, 0.5, 0.11, 0, 0, e, Ht(e, 1.3), 0.25, 5));
+      { sides: 5, c0: Pt(rust, bone, 0.45), c1: bone, cap: !0 },
+    );
+  }
+  Xo(n, 0, s - 0.02, 0, 0.42, 0.1, 0, 0, rust, gold, 0.15, 5);
+  // Tattered split-tail war cloth
   const i = 4,
     a = 6,
-    o = 1.1,
-    r = 2.5,
-    l = s - 0.38,
+    o = 1.18,
+    r = 2.6,
+    l = s - 0.36,
     c = [];
   for (let p = 0; p <= a; p++) {
     const g = [],
       y = p / a;
     for (let v = 0; v <= i; v++) {
       const _ = v / i,
-        k = (_ - 0.5) * o,
-        M = p === a ? Math.abs(_ - 0.5) * 2 * 0.36 - 0.36 : 0,
-        S = l - y * r - M,
-        b = Math.abs(_ - 0.5) > 0.38,
-        w = 0.82 + 0.18 * (1 - y) + (b ? 0.06 : 0),
-        T = b || p === 0 ? e : [w, w, w];
-      g.push(n.vertex(k, S, 0.06, T, 0, 0.15, 1, y * y * 0.9, 0, b || p === 0 ? 0 : 1, 1));
+        k = (_ - 0.5) * o * (1 + Math.sin(y * 3.1) * 0.06),
+        notch = p === a ? (v === 2 ? -0.52 : (v % 2) * 0.24 - 0.12) : 0,
+        S = l - y * r - notch,
+        b = Math.abs(_ - 0.5) > 0.39,
+        w = 0.8 + 0.2 * (1 - y) + (b ? 0.06 : 0),
+        T = b || p === 0 ? gold : [w, w, w];
+      g.push(n.vertex(k, S, 0.06, T, 0, 0.15, 1, y * y * 0.95, 0, b || p === 0 ? 0 : 1, 1));
     }
     c.push(g);
   }
   for (let p = 0; p < a; p++)
     for (let g = 0; g < i; g++) n.quad(c[p][g], c[p + 1][g], c[p + 1][g + 1], c[p][g + 1]);
-  const f = l - r * 0.42,
-    d = 0.2,
-    h = n.vertex(0, f + d * 1.5, 0.075, e, 0, 0, 1, 0.16, 0.3),
-    u = n.vertex(-d, f, 0.075, e, 0, 0, 1, 0.2, 0.3),
-    m = n.vertex(0, f - d * 1.5, 0.075, e, 0, 0, 1, 0.26, 0.3),
-    x = n.vertex(d, f, 0.075, e, 0, 0, 1, 0.2, 0.3);
-  return (n.quad(h, u, m, x), bs(n));
+  // Bold glowing wild-boar snout medallion on the cloth (oval + 2 dark nostril dots)
+  const f = l - r * 0.4,
+    rx = 0.28,
+    ry = 0.19,
+    ct = n.vertex(0, f, 0.078, gold, 0, 0, 1, 0.2, 0.32);
+  const ring = [];
+  for (let p = 0; p < 10; p++) {
+    const ang = (p / 10) * Dn;
+    ring.push(n.vertex(Math.cos(ang) * rx, f + Math.sin(ang) * ry, 0.076, gold, 0, 0, 1, 0.2, 0.3));
+  }
+  for (let p = 0; p < 10; p++) n.tri(ct, ring[p], ring[(p + 1) % 10]);
+  for (const side of [-1, 1]) {
+    const nx = side * 0.1,
+      n0 = n.vertex(nx - 0.04, f - 0.06, 0.086, darkN, 0, 0, 1, 0.2),
+      n1 = n.vertex(nx + 0.04, f - 0.06, 0.086, darkN, 0, 0, 1, 0.2),
+      n2 = n.vertex(nx + 0.04, f + 0.06, 0.086, darkN, 0, 0, 1, 0.2),
+      n3 = n.vertex(nx - 0.04, f + 0.06, 0.086, darkN, 0, 0, 1, 0.2);
+    n.quad(n0, n1, n2, n3);
+  }
+  return bs(n);
 }
 
 function kN() {
-  const n = new Be();
+  // Squat cast-iron pig-belly roasting cauldron on rugged hearth stones
+  const n = new Be(),
+    iron0 = yt(2696234),
+    iron1 = yt(4867142),
+    rimC = yt(12352840),
+    stoneC = yt(6969946);
+  // Stone hearth base + 3 stubby iron cauldron feet
   gn(
     n,
     [
-      [0, -0.2, 0, 0.5],
-      [0, 0.25, 0, 0.5],
-      [0, 0.4, 0, 0.3],
-      [0, 1.5, 0, 0.24],
-      [0, 1.65, 0, 0.42],
-      [0, 1.85, 0, 0.46],
+      [0, -0.22, 0, 0.68],
+      [0, 0.18, 0, 0.62],
     ],
-    { sides: 6, c0: [0.6, 0.62, 0.68], c1: [1, 1, 1], cap: !0 },
+    { sides: 7, c0: Ht(stoneC, 0.72), c1: stoneC, cap: !0 },
   );
-  const s = yt(15251530);
-  return (
+  for (let k = 0; k < 3; k++) {
+    const ang = (k / 3) * Dn;
     gn(
       n,
       [
-        [0, 1.86, 0, 0.5],
-        [0, 1.96, 0, 0.5],
+        [Math.cos(ang) * 0.44, 0.12, Math.sin(ang) * 0.44, 0.11],
+        [Math.cos(ang) * 0.34, 0.62, Math.sin(ang) * 0.34, 0.09],
       ],
-      { sides: 6, c0: s, c1: s, cap: !0 },
-    ),
-    bs(n)
+      { sides: 5, c0: iron0, c1: iron1 },
+    );
+  }
+  // Plump rounded iron potbelly + flanged lip
+  gn(
+    n,
+    [
+      [0, 0.42, 0, 0.36],
+      [0, 0.75, 0, 0.66],
+      [0, 1.18, 0, 0.7],
+      [0, 1.48, 0, 0.56],
+      [0, 1.62, 0, 0.64],
+      [0, 1.72, 0, 0.58],
+    ],
+    { sides: 8, c0: iron0, c1: iron1, cap: !0 },
   );
+  // Bronze/rusted rim band & twin ear-handles
+  gn(
+    n,
+    [
+      [0, 1.6, 0, 0.67],
+      [0, 1.7, 0, 0.67],
+    ],
+    { sides: 8, c0: rimC, c1: Ht(rimC, 1.15) },
+  );
+  for (const side of [-1, 1]) {
+    gn(
+      n,
+      [
+        [side * 0.62, 1.44, 0, 0.06],
+        [side * 0.8, 1.24, 0, 0.055],
+        [side * 0.66, 1.02, 0, 0.06],
+      ],
+      { sides: 5, c0: iron0, c1: rimC },
+    );
+  }
+  return bs(n);
 }
 
 function SN() {
+  // Glowing roasting charcoal bed + dancing campfire/tusk flames roaring out of cauldron
   const n = new Be();
-  return (
-    Xo(n, 0, 2.25, 0, 0.95, 0.2, 0, 0, [0.75, 0.75, 0.75], [1, 1, 1], 1, 3),
-    Xo(n, 0, 2.3, 0, 0.42, 0.2, Math.PI, 0, [0.75, 0.75, 0.75], [1, 1, 1], 1, 4),
-    bs(n)
-  );
+  Ts(n, 0, 1.7, 0, 0.52, 0.16, 0.52, {
+    detail: 1,
+    bump: 0.18,
+    seed: 19,
+    bottom: [0.65, 0.25, 0.08],
+    top: [1, 0.82, 0.45],
+    glow: 0.95,
+  });
+  Xo(n, 0, 1.74, 0, 1.05, 0.24, 0, 0, [0.9, 0.45, 0.15], [1, 0.96, 0.72], 1, 3);
+  Xo(n, 0.18, 1.72, -0.1, 0.68, 0.14, 0.2, -0.16, [0.85, 0.35, 0.1], [1, 0.88, 0.5], 1, 7);
+  Xo(n, -0.16, 1.72, 0.14, 0.62, 0.13, -0.18, 0.2, [0.85, 0.35, 0.1], [1, 0.88, 0.5], 1, 11);
+  return bs(n);
 }
 
 function TN(n) {
   const t = new ke(n),
     e = new Be(),
-    s = yt(11118240),
-    i = yt(7302776),
-    a = t.range(0.4, 0.7),
-    o = t.range(0.22, 0.45),
-    r = t.range(0.28, 0.4);
+    s = yt(11441268),
+    i = yt(7166022),
+    a = t.range(0.42, 0.75),
+    o = t.range(0.24, 0.48),
+    r = t.range(0.28, 0.44);
   return (
-    Ts(e, 0, o * 0.45, 0, a, o, r, { detail: 0, bump: 0.12, seed: n, bottom: i, top: s, flat: !0 }),
+    Ts(e, 0, o * 0.45, 0, a, o, r, { detail: 0, bump: 0.18, seed: n, bottom: i, top: s, flat: !0 }),
     bs(e)
   );
 }
 
 function EN(n) {
+  // 彻底取代原版荷叶：半沉河道的粗糙腐木浮桩 / 苔藓河岩踏石组（偶数=漂流木桩，奇数=叠层苔岩礁）
   const t = new ke(n),
     e = new Be(),
-    s = yt(4165461),
-    i = yt(7977058),
-    a = yt(5216848),
-    o = 10,
-    r = t.range(0.45, 0.8),
-    l = e.vertex(0, 0.012, 0, s, 0, 1, 0),
-    c = [],
-    f = [];
-  for (let d = 0; d <= o; d++) {
-    const h = r * 0.5 + (d / o) * (Dn - r),
-      u = 0.94 + 0.06 * Math.sin(d * 2.1 + n);
-    (c.push(e.vertex(Math.cos(h) * 0.55, 0.014, Math.sin(h) * 0.55, d % 2 === 0 ? i : a, 0, 1, 0)),
-      f.push(
-        e.vertex(
-          Math.cos(h) * u,
-          0.03,
-          Math.sin(h) * u,
-          Ht(i, 0.92),
-          Math.cos(h) * 0.3,
-          0.95,
-          Math.sin(h) * 0.3,
-        ),
-      ));
+    wood0 = yt(0x36281c),
+    wood1 = yt(0x6c523b),
+    iron = yt(0x282b2e),
+    moss = yt(0x456333),
+    rock0 = yt(na.rockDark),
+    rock1 = yt(na.rockLight);
+  if (n % 2 === 0) {
+    // 裂口斜浸水中的粗大漂流圆木 + 断枝残节 + 生锈铁箍
+    const len = t.range(1.45, 2.05),
+      rad = t.range(0.18, 0.25);
+    gn(
+      e,
+      [
+        [-len * 0.52, -0.06, -0.05, rad * 1.08],
+        [-len * 0.16, 0.08, 0.04, rad],
+        [len * 0.22, 0.06, -0.03, rad * 0.92],
+        [len * 0.52, -0.04, 0.05, rad * 0.72],
+      ],
+      { sides: 7, c0: wood0, c1: wood1, cap: !0 },
+    );
+    // 断叉枝桠挑出水面
+    gn(
+      e,
+      [
+        [-len * 0.08, 0.08, 0.02, rad * 0.45],
+        [-len * 0.04, 0.34, 0.24, rad * 0.26],
+        [0.02, 0.52, 0.36, rad * 0.1],
+      ],
+      { sides: 5, c0: wood0, c1: wood1, cap: !0 },
+    );
+    // 铁箍与一片附着河苔
+    gn(
+      e,
+      [
+        [len * 0.14, 0.06, -0.02, rad * 0.98],
+        [len * 0.26, 0.06, -0.03, rad * 0.98],
+      ],
+      { sides: 7, c0: iron, c1: Ht(iron, 1.35) },
+    );
+    Ts(e, -len * 0.22, rad * 0.85, 0.02, 0.28, 0.07, 0.18, {
+      detail: 0,
+      bump: 0.22,
+      seed: n + 3,
+      bottom: Ht(moss, 0.8),
+      top: moss,
+      flat: !0,
+    });
+    return bs(e);
   }
-  for (let d = 0; d < o; d++) (e.tri(l, c[d + 1], c[d]), e.quad(c[d], c[d + 1], f[d + 1], f[d]));
+  // 变体 B：半浸水面的叠层扁平玄武岩涉水礁石 + 湿滑青苔顶
+  Ts(e, 0, -0.02, 0, 0.72, 0.22, 0.58, {
+    detail: 1,
+    bump: 0.2,
+    seed: n,
+    bottom: rock0,
+    top: Pt(rock1, moss, 0.35),
+    flat: !0,
+  });
+  Ts(e, 0.56, -0.06, 0.28, 0.38, 0.17, 0.34, {
+    detail: 0,
+    bump: 0.24,
+    seed: n + 7,
+    bottom: rock0,
+    top: rock1,
+    flat: !0,
+  });
+  Ts(e, -0.48, -0.05, -0.24, 0.32, 0.16, 0.3, {
+    detail: 0,
+    bump: 0.22,
+    seed: n + 13,
+    bottom: rock0,
+    top: Pt(rock0, moss, 0.45),
+    flat: !0,
+  });
   return bs(e);
 }
 
 function AN() {
-  const n = new Be();
+  // 彻底取代原版河中荷花：半浮在急流里的斜倾铁箍野猪酿酒木桶（厚实橡木板 + 两道黑铁箍 + 木塞）
+  const n = new Be(),
+    oak0 = yt(0x4a311e),
+    oak1 = yt(0x8a5e39),
+    iron0 = yt(0x23272b),
+    iron1 = yt(0x4b5158),
+    cork = yt(0xbda176);
+  // 倾斜漂浮的酒桶桶身（沿 X 轴微倾）
   gn(
     n,
     [
-      [0, -0.1, 0, 0.02],
-      [0, 0.22, 0, 0.018],
+      [-0.36, -0.08, 0, 0.21],
+      [-0.14, 0.04, 0, 0.27],
+      [0.14, 0.14, 0, 0.27],
+      [0.36, 0.22, 0, 0.21],
     ],
-    { sides: 3, c0: yt(4160072), c1: yt(5938262), sway1: 0.3 },
+    { sides: 8, c0: oak0, c1: oak1, cap: !0, sway0: 0.08, sway1: 0.14 },
   );
-  const t = 5,
-    e = n.vertex(0, 0.5, 0, [1, 1, 1], 0, 1, 0, 0.4, 0.15, 1),
-    s = n.vertex(0, 0.2, 0, [0.75, 0.75, 0.75], 0, -1, 0, 0.3, 0, 1),
-    i = [];
-  for (let a = 0; a < t; a++) {
-    const o = (a / t) * Dn;
-    i.push(
-      n.vertex(
-        Math.cos(o) * 0.1,
-        0.31,
-        Math.sin(o) * 0.1,
-        [0.9, 0.9, 0.9],
-        Math.cos(o),
-        0.3,
-        Math.sin(o),
-        0.35,
-        0.1,
-        1,
-      ),
+  // 两道黑铁箍
+  for (const u of [-0.18, 0.18]) {
+    const y = 0.07 + u * 0.42;
+    gn(
+      n,
+      [
+        [u - 0.04, y - 0.015, 0, 0.285],
+        [u + 0.04, y + 0.015, 0, 0.285],
+      ],
+      { sides: 8, c0: iron0, c1: iron1, sway0: 0.1, sway1: 0.12 },
     );
   }
-  for (let a = 0; a < t; a++) (n.tri(i[a], e, i[(a + 1) % t]), n.tri(s, i[a], i[(a + 1) % t]));
+  // 桶顶突出的一小截木塞
+  Ts(n, 0.04, 0.35, 0.08, 0.055, 0.075, 0.055, {
+    detail: 0,
+    seed: 19,
+    bottom: oak0,
+    top: cork,
+    swayBottom: 0.12,
+    swayTop: 0.14,
+  });
   return bs(n);
 }
 
@@ -1672,8 +1967,8 @@ function CN() {
     e = {
       trees: n(4, (i) => c2(i), 11),
       accentTrees: [
-        c2(211, { dark: 12085892, mid: 15247800, light: 16770026 }),
-        c2(223, { dark: 9071156, mid: 12884554, light: 15257742 }),
+        c2(211, { dark: 11292766, mid: 14908556, light: 16760498 }),
+        c2(223, { dark: 8667422, mid: 12999722, light: 16493654 }),
       ],
       willows: n(2, fN, 307),
       farTrees: n(3, dN, 17),
@@ -1733,101 +2028,138 @@ const ah = Math.PI * 2,
   ip = new Ke();
 
 function LN(n) {
+  // Massive Boar-Fortress Gate Totem with sculpted Boar Head & twin curving ivory tusks
   const t = new Be(),
     e = n.stoneDark,
-    s = n.stone;
+    s = n.stone,
+    bone0 = yt(12361868),
+    bone1 = yt(16114896),
+    iron = yt(3091764);
   gn(
     t,
     [
-      [0, -0.2, 0, 0.92],
-      [0, 0.45, 0, 0.92],
-      [0, 0.55, 0, 0.78],
-      [0, 0.8, 0, 0.78],
-      [0, 0.9, 0, 0.62],
-      [0, 3.1, 0, 0.54],
-      [0, 3.22, 0, 0.72],
-      [0, 3.5, 0, 0.76],
-      [0, 3.6, 0, 0.6],
+      [0, -0.25, 0, 1.04],
+      [0, 0.48, 0, 0.98],
+      [0, 0.62, 0, 0.8],
+      [0, 2.35, 0, 0.66],
+      [0, 2.55, 0, 0.82],
+      [0, 3.35, 0, 0.78],
+      [0, 3.56, 0, 0.62],
     ],
-    { sides: 4, c0: e, c1: s, cap: !0 },
+    { sides: 6, c0: e, c1: s, cap: !0 },
   );
-  for (const i of [1.25, 2.75])
+  // Heavy riveted iron bands & bronze collars
+  for (const i of [0.95, 2.28])
     gn(
       t,
       [
-        [0, i, 0, 0.64],
-        [0, i + 0.14, 0, 0.63],
+        [0, i, 0, 0.78],
+        [0, i + 0.16, 0, 0.76],
       ],
-      { sides: 4, c0: n.trim, c1: Ht(n.trim, 1.15) },
+      { sides: 6, c0: iron, c1: n.trim },
     );
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * ah + Math.PI / 4,
-      o = Math.cos(a),
-      r = Math.sin(a),
-      l = 0.415,
-      c = 0.05,
-      f = -r * c,
-      d = o * c,
-      h = n.glow,
-      u = t.vertex(o * l - f, 1.55, r * l - d, h, o, 0, r, 0, 0.35),
-      m = t.vertex(o * l + f, 1.55, r * l + d, h, o, 0, r, 0, 0.35),
-      x = t.vertex(o * (l - 0.02) + f, 2.6, r * (l - 0.02) + d, h, o, 0, r, 0, 0.35),
-      p = t.vertex(o * (l - 0.02) - f, 2.6, r * (l - 0.02) - d, h, o, 0, r, 0, 0.35);
-    t.quad(u, m, x, p);
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * ah;
-    Xo(t, Math.cos(a) * 0.5, 3.55, Math.sin(a) * 0.5, 0.38, 0.09, 0, 0, n.trim, Ht(n.trim, 1.2), 0.1, i);
+  // Sculpted Boar-Snout Capital facing outward (+X) with twin glowing nostrils & jutting tusks!
+  ip.makeTranslation(0.62, 2.88, 0);
+  yf(t, ip, 0.56, 0.74, 0.44, 0.08, Pt(s, n.trim, 0.2), e);
+  for (const side of [-1, 1]) {
+    // Carved dark stone nostril sockets on the stone boar snout
+    Ts(t, 0.9, 3.08, side * 0.16, 0.07, 0.11, 0.08, {
+      detail: 0,
+      seed: 11 + side,
+      bottom: [0.08, 0.08, 0.09],
+      top: [0.16, 0.15, 0.16],
+    });
+    // Floppy stone boar ears sticking out the sides of the capital
+    ip.makeTranslation(0.05, 3.22, side * 0.82);
+    yf(t, ip, 0.34, 0.42, 0.2, 0.04, s, e);
+    // Huge upward-curving ivory boar tusks jutting from cheeks!
+    gn(
+      t,
+      [
+        [0.44, 2.66, side * 0.46, 0.16],
+        [0.86, 2.84, side * 0.86, 0.12],
+        [0.98, 3.38, side * 0.96, 0.075],
+        [0.82, 3.92, side * 0.84, 0.022],
+      ],
+      { sides: 6, c0: bone0, c1: bone1, cap: !0 },
+    );
   }
   return t.build();
 }
 
 function IN(n) {
-  const t = new Be();
-  return (
-    Xo(t, 0, 4, 0, 1.15, 0.26, 0, 0, n.crystal[0], n.crystal[1], n.crystalGlow, 3),
-    Xo(
-      t,
-      0,
-      4.05,
-      0,
-      0.5,
-      0.26,
-      Math.PI,
-      0,
-      n.crystal[0],
-      Pt(n.crystal[0], n.crystal[1], 0.6),
-      n.crystalGlow,
-      4,
-    ),
-    t.build()
+  // Forged iron fire-cage beacon crowning the Boar Gate Totem
+  const t = new Be(),
+    iron = yt(2959920);
+  gn(
+    t,
+    [
+      [0, 3.55, 0, 0.52],
+      [0, 3.74, 0, 0.56],
+    ],
+    { sides: 6, c0: iron, c1: n.trim, cap: !0 },
   );
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * ah + Math.PI / 4,
+      rx = Math.cos(a),
+      rz = Math.sin(a);
+    gn(
+      t,
+      [
+        [rx * 0.46, 3.7, rz * 0.46, 0.045],
+        [rx * 0.52, 4.35, rz * 0.52, 0.04],
+        [rx * 0.24, 4.88, rz * 0.24, 0.035],
+      ],
+      { sides: 4, c0: iron, c1: n.trim },
+    );
+  }
+  // Roaring team-tinted flame/ember core inside the iron cage
+  Xo(t, 0, 3.76, 0, 1.12, 0.32, 0, 0, n.crystal[0], n.crystal[1], n.crystalGlow, 3);
+  Xo(t, 0.14, 3.8, -0.1, 0.72, 0.16, 0.18, -0.15, n.crystal[0], n.crystal[1], n.crystalGlow, 7);
+  Xo(t, -0.14, 3.8, 0.12, 0.68, 0.15, -0.16, 0.18, n.crystal[0], n.crystal[1], n.crystalGlow, 9);
+  return t.build();
 }
 
 function PN(n) {
-  const t = new Be();
-  return (
-    ip.identity(),
-    yf(t, ip, 0.95, 0.6, 0.62, 0.02, n.stone, Pt(n.stoneDark, n.stone, 0.5)),
-    ip.makeTranslation(0, 0.62, 0),
-    yf(t, ip, 1.05, 0.7, 0.12, 0.03, Pt(n.stone, [1, 1, 1], 0.12), n.stone),
-    t.build()
-  );
+  // Spiked Tusk-and-Timber Palisade Battlement along high-ground wall
+  const t = new Be(),
+    bone0 = yt(12361868),
+    bone1 = yt(16114896),
+    wood = yt(5388840);
+  ip.identity();
+  yf(t, ip, 1.02, 0.64, 0.66, 0.04, n.stone, Pt(n.stoneDark, n.stone, 0.45));
+  ip.makeTranslation(0, 0.66, 0);
+  yf(t, ip, 1.12, 0.72, 0.14, 0.04, Pt(n.stone, wood, 0.25), n.stoneDark);
+  // Twin aggressive sharpened tusks / palisade spikes jutting forward & up!
+  for (const side of [-0.32, 0.32]) {
+    gn(
+      t,
+      [
+        [side, 0.64, 0.06, 0.09],
+        [side * 1.12, 0.96, 0.22, 0.06],
+        [side * 1.18, 1.28, 0.32, 0.018],
+      ],
+      { sides: 5, c0: bone0, c1: bone1, cap: !0 },
+    );
+  }
+  return t.build();
 }
 
 function DN(n) {
+  // Heavy curved boar-rib fortress buttress with iron strap & tusk knee-spur
   const t = new Be(),
-    e = 0.42,
+    e = 0.44,
     s = n.stoneDark,
     i = n.stone,
+    bone = yt(15654090),
     a = [
-      [0.5, -0.1],
-      [0.5, 0.35],
-      [0.38, 0.5],
-      [0.3, 1.5],
-      [0.18, 1.65],
-      [0.1, 2.3],
-      [0, 2.4],
+      [0.58, -0.12],
+      [0.54, 0.42],
+      [0.42, 0.6],
+      [0.34, 1.55],
+      [0.2, 1.72],
+      [0.12, 2.34],
+      [0, 2.46],
     ],
     o = (r, l, c, f, d, h) => {
       const u = l[0] - r[0],
@@ -1858,30 +2190,39 @@ function DN(n) {
       o([-0.1, c, e], [l, c, e], [f, d, e], [-0.1, d, e], Ht(m, 0.9), Ht(x, 0.9)),
       o([l, c, -e], [-0.1, c, -e], [-0.1, d, -e], [f, d, -e], Ht(m, 0.9), Ht(x, 0.9)));
   }
-  return (
-    o(
-      [0.39, 0.5, e + 0.005],
-      [0.39, 0.5, -e - 0.005],
-      [0.385, 0.58, -e - 0.005],
-      [0.385, 0.58, e + 0.005],
-      n.trim,
-      n.trim,
-    ),
-    t.build()
+  o(
+    [0.44, 0.56, e + 0.01],
+    [0.44, 0.56, -e - 0.01],
+    [0.43, 0.68, -e - 0.01],
+    [0.43, 0.68, e + 0.01],
+    n.trim,
+    n.trim,
   );
+  // Upward tusk spur on the buttress knee
+  gn(
+    t,
+    [
+      [0.42, 0.62, 0, 0.11],
+      [0.72, 0.84, 0, 0.075],
+      [0.74, 1.24, 0, 0.02],
+    ],
+    { sides: 5, c0: Pt(s, bone, 0.5), c1: bone, cap: !0 },
+  );
+  return t.build();
 }
 
 function zN(n, t) {
+  // Relief-carved Wild Boar Snout & Twin-Tusk Wall Crest (replaces star/wing emblems!)
   const e = new Be(),
-    s = 0.85,
+    s = 0.9,
     i = 16,
-    a = e.vertex(0.1, 0, 0, n.stone, 1, 0, 0),
+    a = e.vertex(0.11, 0, 0, n.stone, 1, 0, 0),
     o = [],
     r = [];
   for (let h = 0; h < i; h++) {
     const u = (h / i) * ah;
     (o.push(
-      e.vertex(0.1, Math.sin(u) * s * 0.9, Math.cos(u) * s * 0.9, Pt(n.stoneDark, n.stone, 0.7), 1, 0, 0),
+      e.vertex(0.11, Math.sin(u) * s * 0.9, Math.cos(u) * s * 0.9, Pt(n.stoneDark, n.stone, 0.68), 1, 0, 0),
     ),
       r.push(
         e.vertex(
@@ -1900,80 +2241,90 @@ function zN(n, t) {
     (e.tri(a, o[h], o[u]), e.quad(o[h], r[h], r[u], o[u]));
   }
   const l = Pt(n.glow, n.trim, 0.25),
-    c = 0.115,
-    f = (h, u, m) => {
-      const x = h.length;
+    c = 0.125,
+    f = (h, u, closed = !0) => {
+      const x = closed ? h.length : h.length - 1;
       for (let p = 0; p < x; p++) {
         const [g, y] = h[p],
-          [v, _] = h[(p + 1) % x],
+          [v, _] = h[(p + 1) % h.length],
           k = v - g,
           M = _ - y,
           S = Math.hypot(k, M) || 1,
           b = (-M / S) * u,
           w = (k / S) * u,
-          T = e.vertex(c, g - b, y - w, l, 1, 0, 0, 0, 0.4),
-          E = e.vertex(c, g + b, y + w, l, 1, 0, 0, 0, 0.4),
-          A = e.vertex(c, v + b, _ + w, l, 1, 0, 0, 0, 0.4),
-          C = e.vertex(c, v - b, _ - w, l, 1, 0, 0, 0, 0.4);
+          T = e.vertex(c, g - b, y - w, l, 1, 0, 0, 0, 0.45),
+          E = e.vertex(c, g + b, y + w, l, 1, 0, 0, 0, 0.45),
+          A = e.vertex(c, v + b, _ + w, l, 1, 0, 0, 0, 0.45),
+          C = e.vertex(c, v - b, _ - w, l, 1, 0, 0, 0, 0.45);
         (e.quad(T, E, A, C), e.quad(C, A, E, T));
       }
-    },
-    d = [];
-  for (let h = 0; h < 20; h++) {
-    const u = (h / 20) * ah;
-    d.push([Math.sin(u) * s * 0.72, Math.cos(u) * s * 0.72]);
+    };
+  // Outer pig-snout oval outline
+  const snout = [];
+  for (let h = 0; h < 18; h++) {
+    const u = (h / 18) * ah;
+    snout.push([Math.sin(u) * 0.34, Math.cos(u) * 0.48]);
   }
-  if ((f(d, 0.03), t))
-    for (const h of [-1, 0, 1]) {
-      const u = h === 0 ? 0.56 : 0.4,
-        m = h * 0.26,
-        x = -0.34;
-      f(
-        [
-          [x, m - 0.13],
-          [x + u * 0.45, m - 0.15 + h * 0.03],
-          [x + u, m + h * 0.06],
-          [x + u * 0.5, m + 0.13 + h * 0.03],
-          [x, m + 0.13],
-        ],
-        0.028,
-      );
+  f(snout, 0.036, !0);
+  // Twin glowing nostril ovals inside the snout
+  for (const side of [-1, 1]) {
+    const nos = [];
+    for (let h = 0; h < 10; h++) {
+      const u = (h / 10) * ah;
+      nos.push([Math.sin(u) * 0.15, side * 0.18 + Math.cos(u) * 0.095]);
     }
-  else {
-    const h = [];
-    for (let u = 0; u < 16; u++) {
-      const m = (u / 16) * ah,
-        x = s * (u % 2 === 0 ? 0.6 : 0.27);
-      h.push([Math.cos(m) * x, Math.sin(m) * x]);
-    }
-    f(h, 0.03);
+    f(nos, 0.028, !0);
+  }
+  // Twin sweeping upward boar tusks flanking the snout (extra fierce flare on red side)
+  const flare = t ? 1.15 : 1.0;
+  for (const side of [-1, 1]) {
+    f(
+      [
+        [-0.24, side * 0.34],
+        [-0.12, side * 0.64 * flare],
+        [0.18, side * 0.72 * flare],
+        [0.48, side * 0.56],
+      ],
+      0.036,
+      !1,
+    );
   }
   return e.build();
 }
 
 function NN(n) {
-  const t = new Be();
-  return (
+  // Mini Stone Boar-Snout Fountain Lantern Post
+  const t = new Be(),
+    bone = yt(15654090);
+  gn(
+    t,
+    [
+      [0, -0.06, 0, 0.24],
+      [0, 0.14, 0, 0.22],
+      [0, 0.2, 0, 0.16],
+      [0, 0.34, 0, 0.2],
+    ],
+    { sides: 6, c0: n.stoneDark, c1: n.stone, cap: !0 },
+  );
+  // Glowing oval pig-snout lantern cap + tiny tusks
+  Ts(t, 0, 0.42, 0, 0.14, 0.1, 0.11, {
+    detail: 1,
+    seed: 5,
+    bottom: n.glow,
+    top: Pt(n.glow, [1, 1, 1], 0.5),
+    glow: 1,
+  });
+  for (const side of [-1, 1]) {
     gn(
       t,
       [
-        [0, -0.05, 0, 0.2],
-        [0, 0.1, 0, 0.2],
-        [0, 0.14, 0, 0.13],
-        [0, 0.22, 0, 0.11],
-        [0, 0.26, 0, 0.16],
+        [side * 0.14, 0.32, 0, 0.038],
+        [side * 0.24, 0.46, 0, 0.014],
       ],
-      { sides: 8, c0: n.stoneDark, c1: n.stone, cap: !0 },
-    ),
-    Ts(t, 0, 0.32, 0, 0.075, 0.09, 0.075, {
-      detail: 0,
-      seed: 5,
-      bottom: n.glow,
-      top: Pt(n.glow, [1, 1, 1], 0.5),
-      glow: 1,
-    }),
-    t.build()
-  );
+      { sides: 4, c0: n.stone, c1: bone, cap: !0 },
+    );
+  }
+  return t.build();
 }
 
 function w_(n) {
@@ -2071,7 +2422,7 @@ function $N(n, t, e, s = {}) {
   let x = 0;
   for (const w of m) x = Math.max(x, w.maxD);
   const p = x < 2.62 ? "ridge" : nn(e, 11, 5) < 0.5 ? "terrace" : "steep",
-    g = p === "ridge" ? 1.75 + nn(e, 7, 1) * 0.35 : 2.3 + Math.min(0.7, x * 0.13) + nn(e, 7, 1) * 0.35,
+    g = p === "ridge" ? 1.95 + nn(e, 7, 1) * 0.48 : 2.55 + Math.min(0.85, x * 0.14) + nn(e, 7, 1) * 0.45,
     y = [];
   for (const w of s.niches ?? []) {
     let T = -1,
@@ -2092,24 +2443,24 @@ function $N(n, t, e, s = {}) {
   const v = [];
   for (let w = 0; w < d; w++) {
     const T = p === "terrace",
-      E = a.chance(T ? 0.15 : 0.35);
+      E = a.chance(T ? 0.16 : 0.36);
     v.push({
-      inset: a.range(0, T ? 0.34 : 0.22),
-      rimDy: (a.next() - 0.5) * (p === "ridge" ? 0.9 : 0.7),
-      ledgeY: E ? a.range(0.35, 0.6) : Mn(0.55, g * 0.68, a.next()),
-      shelf: E ? a.range(0.02, 0.06) : T ? a.range(0.25, 0.6) : a.range(0.1, 0.3),
-      tone: a.range(0.86, 1.12),
-      bare: a.chance(0.28),
+      inset: a.range(0, T ? 0.38 : 0.26),
+      rimDy: (a.next() - 0.5) * (p === "ridge" ? 1.2 : 0.95),
+      ledgeY: E ? a.range(0.35, 0.62) : Mn(0.58, g * 0.72, a.next()),
+      shelf: E ? a.range(0.02, 0.07) : T ? a.range(0.28, 0.66) : a.range(0.12, 0.34),
+      tone: a.range(0.82, 1.16),
+      bare: a.chance(0.42),
       moss: a.next(),
-      batter: a.range(0, 0.16),
-      groove: a.range(0.08, 0.3),
+      batter: a.range(0, 0.18),
+      groove: a.range(0.12, 0.38),
     });
   }
   const _ = (w) => {
       const T = l[w],
         E = v[T.col],
-        A = (un(h[w].s * 0.16, e * 0.37, 2, e) - 0.5) * 0.5;
-      return g + E.rimDy + A - T.groove * 0.14;
+        A = (un(h[w].s * 0.19, e * 0.37, 2, e) - 0.5) * 0.72;
+      return g + E.rimDy + A - T.groove * 0.18;
     },
     k = M_.filter((w, T) => T < 3 || w < x - 0.25 || T === M_.length - 1),
     M = 7 + k.length,
@@ -2346,5 +2697,5 @@ class QN {
   }
 }
 
-const p3 = [yt(O0.petalWhite), yt(16770720), yt(O0.petalPink), yt(13623551), yt(14731519), yt(16764832)];
+const p3 = [yt(0xd9483b), yt(0xe89b32), yt(0xc95278), yt(0xe8c448), yt(0x9b4b8a), yt(0xefe0b8)];
 export { sN, tl, yf, cN, Ts, gn, Xo, Ho, b8, _8, CN, d3, w_, h3, $N, ae, vr, O0, zx, oh, u3, XN, op, YN, KN, ZN, QN, p3 };

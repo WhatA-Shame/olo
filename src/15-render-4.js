@@ -68,8 +68,8 @@ const Og = (n) => (n < 0 ? 0 : n > 255 ? 255 : n);
 function hL() {
   return fL("rock", () =>
     fx(
-      256,
-      256,
+      512,
+      512,
       (n, t) => {
         const e = t,
           s = n.createImageData(e, e),
@@ -78,26 +78,46 @@ function hL() {
           for (let r = 0; r < e; r++) {
             const l = r / e,
               c = o / e,
-              f = un(l * 4, c * 4, 3, 3, 4),
-              d = un(l * 2 + f * 0.6, c * 9 + f * 1.6, 3, 11, 2, 9),
-              h = Math.abs(((c * 7 + f * 1.4) % 1) - 0.5);
-            let u = 196 + (d - 0.5) * 56;
-            h < 0.04 && (u -= 18 * (1 - h / 0.04));
-            const m = un(l * 48, c * 48, 2, 23, 48);
-            u += (m - 0.5) * 30;
+              f = un(l * 4, c * 4, 4, 3, 4),
+              f2 = un(l * 9, c * 9, 3, 19, 9),
+              // Layered geological bedding planes with organic warp
+              strataPos = c * 8 + f * 1.45 + (f2 - 0.5) * 0.45,
+              strataFrac = ((strataPos % 1) + 1) % 1,
+              bandId = Math.floor(strataPos),
+              bandTone = (nn(bandId, 7, 13) - 0.5) * 44,
+              // Broad chiseled facet planes
+              d = un(l * 3 + f * 0.55, c * 11 + f * 1.35, 4, 11, 3, 11),
+              // Fine mineral grit & chisel grain
+              m = un(l * 44, c * 44, 3, 23, 44),
+              micro = un(l * 96, c * 96, 2, 41, 96);
+            let u = 186 + bandTone + (d - 0.5) * 68 + (m - 0.5) * 34 + (micro - 0.5) * 18;
+            // Deep crevice at strata bottom + bright sun-catching ledge lip right above it
+            const seam = Math.min(strataFrac, 1 - strataFrac);
+            if (seam < 0.055) u -= 62 * (1 - seam / 0.055);
+            else if (strataFrac > 0.055 && strataFrac < 0.16) u += 28 * (1 - (strataFrac - 0.055) / 0.105);
+            // Vertical fracture joints staggered per stratum
+            const vx = (((l * 5 + nn(bandId, 3, 5) * 2.7 + f * 0.65) % 1) + 1) % 1;
+            const vSeam = Math.min(vx, 1 - vx);
+            if (vSeam < 0.028) u -= 44 * (1 - vSeam / 0.028);
+            const warmShift = (f2 - 0.5) * 14;
             const x = (o * e + r) * 4;
-            ((i[x] = Og(u)), (i[x + 1] = Og(u * 0.985)), (i[x + 2] = Og(u * 1)), (i[x + 3] = 255));
+            ((i[x] = Og(u + warmShift)),
+              (i[x + 1] = Og(u + warmShift * 0.35)),
+              (i[x + 2] = Og(u - warmShift * 0.65)),
+              (i[x + 3] = 255));
           }
         n.putImageData(s, 0, 0);
         const a = new ke(99);
         n.lineCap = "round";
-        for (let o = 0; o < 46; o++) {
+        // Crisp chiseled cracks and bevel edge highlights
+        for (let o = 0; o < 110; o++) {
           const r = a.range(0, e),
             l = a.range(0, e),
-            c = a.range(10, 42),
-            f = a.range(-0.25, 0.25);
-          ((n.strokeStyle = a.chance(0.5) ? "rgba(255,255,255,0.16)" : "rgba(40,44,60,0.14)"),
-            (n.lineWidth = a.range(1, 2.6)),
+            c = a.range(16, 68),
+            f = a.range(-0.34, 0.34),
+            isDark = a.chance(0.55);
+          ((n.strokeStyle = isDark ? "rgba(22,26,42,0.28)" : "rgba(255,248,232,0.24)"),
+            (n.lineWidth = isDark ? a.range(1.2, 3.0) : a.range(1.0, 2.4)),
             nh(e, r, l, c, (d, h) => {
               (n.beginPath(),
                 n.moveTo(d - Math.cos(f) * c * 0.5, h - Math.sin(f) * c * 0.5),
@@ -105,8 +125,18 @@ function hL() {
                 n.stroke());
             }));
         }
+        // Subtle moss/mineral speckles
+        for (let o = 0; o < 80; o++) {
+          const r = a.range(0, e),
+            l = a.range(0, e),
+            rad = a.range(2.5, 9);
+          n.fillStyle = a.chance(0.5) ? "rgba(38,44,58,0.12)" : "rgba(240,228,205,0.10)";
+          nh(e, r, l, rad, (d, h) => {
+            (n.beginPath(), n.arc(d, h, rad, 0, Math.PI * 2), n.fill());
+          });
+        }
       },
-      { repeat: !0, anisotropy: 4 },
+      { repeat: !0, anisotropy: 8 },
     ),
   );
 }
@@ -423,17 +453,38 @@ void main() {
   tw = tw * tw * tw * tw;
   tw /= tw.x + tw.y + tw.z;
   vec3 tp = vWorldPos * uTriScale;
-  vec3 triTex = (texture2D(tMap, tp.zy).rgb * tw.x + texture2D(tMap, tp.xz).rgb * tw.y + texture2D(tMap, tp.xy).rgb * tw.z) * uMapGain;
+  vec3 txX = texture2D(tMap, tp.zy).rgb;
+  vec3 txY = texture2D(tMap, tp.xz).rgb;
+  vec3 txZ = texture2D(tMap, tp.xy).rgb;
+  vec3 triRaw = txX * tw.x + txY * tw.y + txZ * tw.z;
+  vec3 triTex = triRaw * uMapGain;
+  // Analytical triplanar micro-bump: gives cliffs, rocks & masonry crisp sunlit chisel relief
+  // Attenuated on wind-swaying foliage (vFx.x > 0) so canopies remain painterly-soft
+  float triMask = 1.0 - smoothstep(0.06, 0.32, vFx.x);
+  #ifdef TOON_MAP_MASK
+  triMask *= vFx.z;
+  #endif
+  if (triMask > 0.02) {
+    float eps = 0.0045;
+    float h0 = dot(triRaw, vec3(0.3, 0.59, 0.11));
+    float hx = dot(texture2D(tMap, tp.zy + vec2(eps, 0.0)).rgb * tw.x + texture2D(tMap, tp.xz + vec2(eps, 0.0)).rgb * tw.y + texture2D(tMap, tp.xy + vec2(eps, 0.0)).rgb * tw.z, vec3(0.3, 0.59, 0.11));
+    float hy = dot(texture2D(tMap, tp.zy + vec2(0.0, eps)).rgb * tw.x + texture2D(tMap, tp.xz + vec2(0.0, eps)).rgb * tw.y + texture2D(tMap, tp.xy + vec2(0.0, eps)).rgb * tw.z, vec3(0.3, 0.59, 0.11));
+    float du = hx - h0;
+    float dv = hy - h0;
+    vec3 wGrad = vec3(du * (tw.y + tw.z), dv * (tw.x + tw.z), du * tw.x + dv * tw.y);
+    wGrad -= Nw * dot(wGrad, Nw);
+    vec3 bumpedW = normalize(Nw - wGrad * (2.6 * triMask));
+    N = normalize((viewMatrix * vec4(bumpedW, 0.0)).xyz);
+    Nw = bumpedW;
+  }
   #ifdef TOON_MAP_MASK
   base.rgb *= mix(vec3(1.0), triTex, vFx.z);
   #else
-  base.rgb *= triTex;
+  base.rgb *= mix(vec3(1.0), triTex, 0.26 + 0.38 * triMask);
   #endif
   #endif
   #ifdef TOON_MAP_TOP
   // 顶面：按世界 xz 平铺的草贴图 + 大块色斑(与地表草地同一套做法，崖顶和地面连成一片)
-  // 过渡放在 0.32~0.6：崖顶中轴线附近隆起处的斜面(法线 y 0.6~0.8)也铺满草贴图，不再是一块块没有纹理的浅色三角；
-  // 竖直的岩面本来就被 aFx.z 蒙版挡在外面
   float topW = smoothstep(0.32, 0.6, Nw.y);
   #ifdef TOON_MAP_MASK
   topW *= 1.0 - vFx.z;
@@ -448,13 +499,11 @@ void main() {
   vec2 tn = 0.5 + 0.5 * vec2(sin(vWorldPos.x * 0.13 + sin(vWorldPos.z * 0.11) * 1.7), sin(vWorldPos.z * 0.17 - vWorldPos.x * 0.09 + 1.3));
   #endif
   vec3 topTint = mix(vec3(0.84, 0.97, 1.06), vec3(1.0), smoothstep(0.34, 0.62, tn.x));
-  // 日晒那一档往橄榄收(不再发黄)，幅度减半
   topTint = mix(topTint, vec3(1.08, 1.04, 0.84), smoothstep(0.5, 0.74, tn.y) * 0.5);
   tg *= mix(vec3(1.0), topTint, uMapTop.z);
   #endif
   base.rgb *= mix(vec3(1.0), tg, topW);
-  // 崖顶草向灰收一点：贴图乘上顶点色之后饱和度比色表高一截(实测 0.6 上下)，崖顶是画框，不该比场内的草还艳
-  base.rgb = mix(base.rgb, vec3(dot(base.rgb, vec3(0.2126, 0.7152, 0.0722))), topW * 0.16);
+  base.rgb = mix(base.rgb, vec3(dot(base.rgb, vec3(0.2126, 0.7152, 0.0722))), topW * 0.14);
   #endif
   #ifdef TOON_MAP_MASK
   base.rgb *= uTint;
@@ -487,16 +536,19 @@ void main() {
 
   // 轮廓光：受光侧暖边(暗部只留一点)
   float fres = pow(1.0 - saturate(dot(N, V)), uRim.y);
-  col += uRimColor * (fres * uRim.x * (0.3 + 0.7 * lit));
+  col += uRimColor * (fres * uRim.x * (0.28 + 0.72 * lit));
   #ifdef TOON_KICKER
   // 背光侧冷边：只在朝屏幕右上、且不受光的轮廓上出现，把暗面从地面上分出来
-  col += uKickColor * (kitKick(N, V, uKickDir) * (1.0 - 0.6 * lit) * uKick);
+  col += uKickColor * (kitKick(N, V, uKickDir) * (1.0 - 0.65 * lit) * uKick);
   #endif
 
   #ifdef TOON_SPECULAR
   vec3 H = normalize(L + V);
-  float sp = pow(saturate(dot(N, H)), uSpec.y);
-  col += sun * RECIPROCAL_PI * smoothstep(0.42, 0.58, sp) * uSpec.x * lit;
+  float ndh = saturate(dot(N, H));
+  float spSharp = smoothstep(0.46, 0.68, pow(ndh, uSpec.y));
+  float spBroad = pow(ndh, max(6.0, uSpec.y * 0.28)) * 0.34;
+  float specMask = 1.0 - smoothstep(0.08, 0.35, vFx.x);
+  col += sun * RECIPROCAL_PI * (spSharp * 0.78 + spBroad) * uSpec.x * lit * specMask;
   #endif
 
   col += uEmissive + base.rgb * (vFx.y * uGlowBoost);
@@ -1147,7 +1199,7 @@ void main() {
     if (vOpacity <= ditherThreshold(gl_FragCoord.xy)) discard;
   }
   vec3 line = mix(vBase * 0.35, uColor, 0.5);
-  // 逐实例的描边掺金(InstanceLook.rim)：0.5 上下是暗金(星陨祝福期间常驻)，1 是亮金(河道巨龙击杀奖励的一闪)；亮度压在泛光阈值以下
+  // 逐实例的描边掺金(InstanceLook.rim)：0.5 上下是暗金(野猪狂嚎期间常驻)，1 是亮金(河道巨龙击杀奖励的一闪)；亮度压在泛光阈值以下
   line = mix(line, vec3(1.0, 0.74, 0.26) * (0.34 + 0.86 * vRim), min(1.0, vRim * 1.7));
   gl_FragColor = vec4(line, 1.0);
   ${aa}
@@ -1567,7 +1619,7 @@ const ua = Math.PI / 180,
 class WL {
   camera;
   shakeEnabled = !0;
-  bounds = { minX: -57.5, maxX: 57.5, minZ: -57.5, maxZ: 57.5 };
+  bounds = { minX: -69, maxX: 69, minZ: -69, maxZ: 69 };
   pitch = p1 * ua;
   distance = ab;
   lead = 0;
@@ -1988,12 +2040,12 @@ function YL() {
   }
 }
 
-const as = new dt(-0.66, 1, 0.36).normalize(),
+const as = new dt(-0.74, 0.92, 0.44).normalize(),
   mf = new Ee(-as.x, -as.z).normalize(),
   KL = Math.hypot(as.x, as.z) / as.y,
-  ZL = 3.1,
-  QL = 1.45,
-  JL = 2,
+  ZL = 3.55,
+  QL = 1.28,
+  JL = 1.18,
   tI = 10,
   eI = 160,
   nI = [
@@ -2266,7 +2318,7 @@ class iI {
 }
 
 class FowMap {
-  size = 128;
+  size = 152;
   target;
   tmp;
   cur;

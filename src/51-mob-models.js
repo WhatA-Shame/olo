@@ -22,6 +22,14 @@ const CORES = ['mob_blue_core', 'mob_red_core'];
 const TOWER_H = 7.4;
 const CORE_H = 6.9;
 
+// 蓝方图书馆 + 蘑菇老登商人；红方小卖部 + 仓鼠商人（沿用角色编辑器现成模型）
+const SHOPS = [
+  ['shop_library', 'mob:shop:0', 5.4],
+  ['shop_convenience', 'mob:shop:1', 4.9],
+  ['npc_mushroom_old', 'mob:merchant:0', 2.25],
+  ['npc_hamster', 'mob:merchant:1', 1.6],
+];
+
 const READY = new Set();
 let started = null;
 
@@ -79,6 +87,56 @@ function mulYXZ(R, j, yaw, pitch, roll) {
   R.q[p4 + 1] = ry / len;
   R.q[p4 + 2] = rz / len;
   R.q[p4 + 3] = rw / len;
+}
+
+// 商店建筑与商人 NPC 专属待机动画钩子：
+//   ① 修正图集烘焙时因 flipY=false 导致倒置/反向的招牌文字 UV（"便利店" / "24H" / 饮料货架 / "图书馆"牌匾）；
+//   ② 循环播放编辑器导出的 idle 动画。
+function shopIdleRig(id) {
+  return (def, ctx) => {
+    const uvAttr = def.geometry?.getAttribute?.('uv');
+    if (uvAttr && (id === 'shop_convenience' || id === 'shop_library')) {
+      const arr = uvAttr.array;
+      for (let i = 0; i < arr.length; i += 2) {
+        const u = arr[i],
+          v = arr[i + 1];
+        if (id === 'shop_convenience') {
+          if (u > 0.235 && u < 0.71 && v > 0.795 && v < 0.928) {
+            // "便利店"招牌：图集子块垂直倒置，翻转 v 即可正立且保持从左到右"便-利-店"
+            arr[i + 1] = 1.7207 - v;
+          } else if (u >= 0 && u <= 0.235 && v > 0.795 && v <= 1.0) {
+            // "24H" 侧灯箱：翻转 v 使其正立
+            arr[i + 1] = 1.796 - v;
+          } else if (v > 0.398 && v < 0.794) {
+            // 橱窗货架饮料瓶：翻转 v 让瓶子正立摆在货架上
+            arr[i + 1] = 1.19 - v;
+          }
+        } else if (id === 'shop_library') {
+          if (u > 0.502 && v > 0.798) {
+            // "图书馆"牌匾：子块垂直倒置且牌面 u 反向，同时翻转 u/v 使其正立且从左到右读作"图书馆"
+            arr[i] = 1.5 - u;
+            arr[i + 1] = 1.796 - v;
+          } else if (u > 0.502 && v > 0.398 && v < 0.798) {
+            // 蓝瓦屋顶鱼鳞瓦：翻转 v 让瓦片顺坡朝下搭接
+            arr[i + 1] = 1.198 - v;
+          }
+        }
+      }
+      uvAttr.needsUpdate = true;
+    }
+    const base = def.animate;
+    const N = def.rig.parent.length;
+    const idle = ctx?.anim?.idle || ctx?.anim?.walk || null;
+    const playClip = ctx?.playClip;
+    def.animate = (R, I, out) => {
+      if (idle && playClip) {
+        playClip(R, idle, (I.time || 0) + (I.seed || 0) * 3.1, true, N);
+      } else {
+        base(R, I, out);
+      }
+      out.glow = 1.0;
+    };
+  };
 }
 
 // 建筑（防御塔 / 主水晶）专属动画钩子：
@@ -247,7 +305,7 @@ async function load(id, key, height, opts = {}) {
     maxH: height,
     maxW: 1e3,
     maxK: 1e3,
-    defHook: opts.structure ? structureRig(opts.kind, opts.team) : undefined,
+    defHook: opts.structure ? structureRig(opts.kind, opts.team) : opts.shop ? shopIdleRig(id) : undefined,
   });
   if (ok) READY.add(id);
   return ok;
@@ -257,9 +315,9 @@ async function load(id, key, height, opts = {}) {
 export function preloadMobModels(onStep) {
   if (started) return started;
   started = (async () => {
-    // 12 个模型全部并发拉取 + 解码：串行批次会让"等网络→等解码"反复重叠，
+    // 16 个模型全部并发拉取 + 解码：串行批次会让"等网络→等解码"反复重叠，
     // 实测比全部并发慢一倍以上（本地服务器带宽足够，瓶颈是解析）。
-    onStep?.('装载小兵与建筑…');
+    onStep?.('装载小兵、建筑与商人…');
     const jobs = [];
     for (const [type, h, blue, red] of MINIONS) {
       jobs.push(load(blue, `mob:minion:${type}:0`, h / Z.minion));
@@ -269,6 +327,9 @@ export function preloadMobModels(onStep) {
     jobs.push(load(TOWERS[1], 'mob:tower:1', TOWER_H / Z.tower, { structure: true, kind: 'tower', team: 1 }));
     jobs.push(load(CORES[0], 'mob:core:0', CORE_H / Z.core, { structure: true, kind: 'core', team: 0 }));
     jobs.push(load(CORES[1], 'mob:core:1', CORE_H / Z.core, { structure: true, kind: 'core', team: 1 }));
+    for (const [id, key, h] of SHOPS) {
+      jobs.push(load(id, key, h, { shop: true }));
+    }
     await Promise.all(jobs);
     return true;
   })();

@@ -219,7 +219,7 @@ function XH(n, t, e, lu) {
       z(
         "header",
         "sf-loading__head",
-        z("h2", "sf-title sf-metal", t.mapData?.name || getMapById(t.mapId || t.custom?.mapId || getActiveMapId()).name || "星陨高原"),
+        z("h2", "sf-title sf-metal", t.mapData?.name || getMapById(t.mapId || t.custom?.mapId || getActiveMapId()).name || "野猪城"),
         z(
           "p",
           "sf-loading__mode",

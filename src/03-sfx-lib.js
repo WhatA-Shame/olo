@@ -170,6 +170,7 @@ export const SFX_LIB = {
     { loud: -11, len: 0.36, gap: 0.08, prio: 2, rev: 0.2 },
   ),
   fx_horseman_trample_start: mkBoom('技能特效', '半马人·万马奔腾开启', 210, 66, 1450, -10, 0.42, 2.3),
+  fx_maggot_onhit: mkSquish('技能特效', '活蛆·粪团糊脸', 440, 210, -15, 0.16),
   fx_maggot_spray_tick: mkSquish('技能特效', '活蛆·喷毒飞溅', 520, 260, -16, 0.15),
   fx_maggot_vacuum: mkWhoosh('技能特效', '活蛆·大口吸粪回血', 180, 520, 1250, -12, 0.32),
   fx_maggot_ult_launch: mkSquish('技能特效', '活蛆·大招甩坨飞出', 260, 540, -11, 0.28),
