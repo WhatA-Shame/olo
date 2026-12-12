@@ -11,7 +11,7 @@ const OUT = process.argv[3] || path.join(root, 'docs', 'hero-codex-text.html');
 const data = JSON.parse(fs.readFileSync(IN, 'utf8'));
 
 const ROLE_ORDER = ['坦克', '战士', '刺客', '法师', '射手', '辅助'];
-const LANE = { top: '上路', mid: '中路', bot: '下路', jungle: '打野', none: '无' };
+const LANE = { top: '上路', mid: '中路', bot: '发育', jungle: '打野', none: '无' };
 const DMG = { phys: '物理', mag: '魔法', mix: '混合/真伤', x: '混合/真伤' };
 const DIFF = (n) => (n ? '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n)) : '—');
 const CAST = {
@@ -79,7 +79,7 @@ function liveBlock(h, idx) {
   lines.push('─'.repeat(76));
   lines.push(`【${String(idx).padStart(2, '0')}】${h.name} — ${h.title}`);
   lines.push('─'.repeat(76));
-  lines.push(`  定位：${h.role} / ${LANE[h.lane] || h.lane || '—'} / ${DMG[h.dmgType] || h.dmgType} / 难度 ${DIFF(h.difficulty)} / ${h.attackType === 'melee' ? '近战' : '远程'}（碰撞半径 ${n1(h.radius || 0)}）`);
+  lines.push(`  定位：${h.role} / ${h.laneText || LANE[h.lane] || h.lane || '—'}${h.laneSub ? `（副：${h.laneSub}）` : ''} / ${DMG[h.dmgType] || h.dmgType} / 难度 ${DIFF(h.difficulty)} / ${h.attackType === 'melee' ? '近战' : '远程'}（碰撞半径 ${n1(h.radius || 0)}）`);
   if (h.origin) lines.push(`  原型：${h.origin}`);
   if (h.one) lines.push(`  一句话：${h.one}`);
   if (h.why) lines.push(`  设计思路：${h.why}`);

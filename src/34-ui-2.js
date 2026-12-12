@@ -1038,6 +1038,12 @@ function k3(n) {
 }
 
 const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
+  // 分路展示：主位 + 可选副位。下路细分「发育 / 辅助」由英雄自己的 laneText 给出，
+  // 引擎的 lane 只有 4 个值（AI 补位要用），别往 lane 里塞第五种。
+  laneLabel = (lane, laneText, laneSub) => {
+    const main = laneText || S3[lane] || "";
+    return laneSub ? `${main} · 副${laneSub}` : main;
+  },
   T3 = {
     stun: { name: "眩晕", kind: "debuff" },
     airborne: { name: "击飞", kind: "debuff" },
@@ -2153,4 +2159,4 @@ function ny(n, t) {
     });
   return ((e.dialog = i), i);
 }
-export { Po, Vt, Ar, k3, S3, T3, rH, lH, cH, Ml, Tf, fH, Ad, dH, hH, hh, uH, Zh, pH, T4, rk, kl, ks, descHtml, Qx, Jx, lk, ty, ck, fk, ey, yH, vH, ny };
+export { Po, Vt, Ar, k3, S3, laneLabel, T3, rH, lH, cH, Ml, Tf, fH, Ad, dH, hH, hh, uH, Zh, pH, T4, rk, kl, ks, descHtml, Qx, Jx, lk, ty, ck, fk, ey, yH, vH, ny };

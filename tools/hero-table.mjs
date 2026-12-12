@@ -18,7 +18,11 @@ if (!fs.existsSync(src)) {
 
 const entries = JSON.parse(fs.readFileSync(src, 'utf8'));
 
-const LANE = { top: '上路', mid: '中路', bot: '下路', jungle: '打野' };
+const LANE = { top: '上路', mid: '中路', bot: '发育', jungle: '打野' };
+// 主位 + 可选副位：引擎 lane 只有 4 个值，下路细分（发育 / 辅助）和副位由 laneText / laneSub 给
+const laneText = (e) => e.laneText || LANE[e.lane] || '—';
+const laneFull = (e) => (e.laneSub ? `${laneText(e)}（副：${e.laneSub}）` : laneText(e));
+const laneMain = (e) => laneText(e).split('/')[0];
 const DMG = { phys: '物理', mag: '法术', mix: '混合' };
 const ATK = { melee: '近战', ranged: '远程' };
 const ROLE_ORDER = ['坦克', '战士', '刺客', '法师', '射手', '辅助', '控制'];
@@ -71,15 +75,15 @@ w();
 /* ── 总览 ── */
 w('## 一、总览');
 w();
-w('| # | 英雄 | 称号 | 定位 | 分路 | 伤害 | 难度 | 生命 | 物攻 | 护甲 | 魔抗 | 移速 | 射程 |');
-w('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+w('| # | 英雄 | 称号 | 定位 | 主位 | 副位 | 伤害 | 难度 | 生命 | 物攻 | 护甲 | 魔抗 | 移速 | 射程 |');
+w('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 live.forEach((e, i) => {
   const b = e.base || {};
   const g = e.growth || {};
   w(
     `| ${i + 1} | [${cell(e.name)}](#${i + 1}-${String(e.name).replace(/\s+/g, '')}) | ${cell(e.title)} | ${cell(
       e.role,
-    )} | ${LANE[e.lane] || '—'} | ${DMG[e.dmgType] || '—'} | ${stars(e.difficulty)} | ${num(b.hp)} +${num(
+    )} | ${laneText(e)} | ${e.laneSub || '—'} | ${DMG[e.dmgType] || '—'} | ${stars(e.difficulty)} | ${num(b.hp)} +${num(
       g.hp,
     )} | ${num(b.ad)} +${num(g.ad)} | ${num(b.armor)} +${num(g.armor)} | ${num(b.mr)} +${num(
       g.mr,
@@ -102,7 +106,8 @@ if (hpNotes.length) {
 
 // 分布小结
 const byRole = ROLE_ORDER.map((r) => [r, live.filter((e) => e.role === r).length]).filter((x) => x[1]);
-const byLane = ['top', 'jungle', 'mid', 'bot'].map((l) => [LANE[l], live.filter((e) => e.lane === l).length]);
+const LANE_ORDER = ['上路', '打野', '中路', '发育', '辅助'];
+const byLane = LANE_ORDER.map((l) => [l, live.filter((e) => laneMain(e) === l).length]).filter((x) => x[1]);
 w(`**定位分布**：${byRole.map(([r, n]) => `${r} ${n}`).join(' · ')}`);
 w();
 w(`**分路分布**：${byLane.map(([r, n]) => `${r} ${n}`).join(' · ')}`);
@@ -119,7 +124,7 @@ live.forEach((e, i) => {
   w(`### ${i + 1} ${e.name}`);
   w();
   w(
-    `**${e.role}** · ${LANE[e.lane] || '—'} · ${DMG[e.dmgType] || '—'} · ${
+    `**${e.role}** · ${laneFull(e)} · ${DMG[e.dmgType] || '—'} · ${
       ATK[e.attackType] || '—'
     } · 难度 ${stars(e.difficulty)}${e.origin ? ` · ${e.origin}` : ''}`,
   );

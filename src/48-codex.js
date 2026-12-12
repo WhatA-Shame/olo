@@ -700,6 +700,8 @@ function buildCodexEntries() {
       role: def.role,
       roleName: def.roleName || ROLE_LABEL[def.role] || def.role,
       lane: def.lane,
+      laneText: def.laneText || '',
+      laneSub: def.laneSub || '',
       dmgType: ex.dmgType || autoDmg,
       origin: ex.origin || '',
       color: def.palette?.glow || '#8fe9ff',
@@ -1443,7 +1445,8 @@ export function openCodex(root, opts = {}) {
       stateEl,
       dmgEl,
       za(entry.roleName, 'gold', Ar(entry.role)),
-      entry.lane ? za(S3[entry.lane], 'cyan', k3(entry.lane)) : null,
+      entry.lane ? za(entry.laneText || S3[entry.lane], 'cyan', k3(entry.lane)) : null,
+      entry.laneSub ? za(`副 ${entry.laneSub}`, 'mute') : null,
       entry.live
         ? za(
             entry.def.attackType === 'both' ? '远程 / 近战' : entry.def.attackType === 'melee' ? '近战' : '远程',
@@ -2556,6 +2559,7 @@ if (typeof window !== 'undefined') {
       const d = e.def;
       const out = {
         id: e.id, name: e.name, title: e.title, role: e.roleName, lane: e.lane,
+        laneText: e.laneText, laneSub: e.laneSub, laneAlt: e.def?.laneAlt || '',
         dmgType: e.dmgType, difficulty: e.difficulty, origin: e.origin,
         one: e.one, why: e.why, play: e.guide?.play, counter: e.guide?.counter, live: e.live,
       };

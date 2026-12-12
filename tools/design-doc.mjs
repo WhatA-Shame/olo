@@ -106,7 +106,7 @@ const HEROES = [
   },
   {
     id: 'panyue', dmg: 'p', no: '02', name: '巨锹神', title: '一锹定乾坤', role: '坦克', roleKey: 'tank',
-    lane: '下路', diff: 1, state: 'live', c: '#ffcf70', art: 'panyue',
+    lane: '辅助', diff: 1, state: 'live', c: '#ffcf70', art: 'panyue',
     one: '队伍的门板：怎么把队友挡在身后。',
     stats: '生命 3650 · 法力 440 · 物攻 158 · 护甲 120 · 魔抗 70 · 攻速 0.80 · 移速 5.6 · 射程 2.3',
     grow: '成长 生命 +330 · 法力 +100 · 物攻 +10 · 护甲 +24 · 魔抗 +9 · 攻速 +1.5%',
@@ -136,7 +136,7 @@ const HEROES = [
   },
   {
     id: 'fengling', dmg: 'p', no: '04', name: '转转光标', title: '双击即命中', role: '射手', roleKey: 'marksman',
-    lane: '下路', diff: 2, state: 'live', c: '#9df5d2', art: 'fengling',
+    lane: '发育', diff: 2, state: 'live', c: '#9df5d2', art: 'fengling',
     one: '把站桩输出包装成点击操作。',
     stats: '生命 2900 · 法力 440 · 物攻 168 · 护甲 78 · 魔抗 50 · 攻速 0.95 · 移速 5.5 · 射程 8.2',
     grow: '成长 生命 +205 · 法力 +100 · 物攻 +13 · 护甲 +14 · 魔抗 +6 · 攻速 +3%',
@@ -183,7 +183,7 @@ const HEROES = [
   },
   {
     id: 'horseman', dmg: 'p', no: '07', name: '半马人', title: '四条腿，两把刀', role: '战士', roleKey: 'fighter',
-    lane: '上路', diff: 2, state: 'live', ver: '1.0', c: '#b08a5a', art: 'horseman',
+    lane: '打野', diff: 2, state: 'live', ver: '1.0', c: '#b08a5a', art: 'horseman',
     one: '站着打是废物，跑起来是怪物。',
     stats: '生命 3420 · 法力 440 · 物攻 162 · 护甲 102 · 魔抗 56 · 攻速 0.82 · 移速 5.95 · 射程 2.3',
     grow: '成长 生命 +315 · 法力 +90 · 物攻 +12 · 护甲 +20 · 魔抗 +8 · 攻速 +1.8%',
@@ -198,7 +198,7 @@ const HEROES = [
   },
   {
     id: 'monkey', dmg: 'p', no: '08', name: '轮椅大圣', title: '轮椅不是限制', role: '战士', roleKey: 'fighter',
-    lane: '上路', diff: 2, state: 'live', ver: '1.1', c: '#c98a4b', art: 'monkey',
+    lane: '发育', diff: 2, state: 'live', ver: '1.1', c: '#c98a4b', art: 'monkey',
     one: '轮椅不是限制，是武器。',
     stats: '生命 3350 · 法力 440 · 物攻 174 · 护甲 108 · 魔抗 56 · 攻速 0.84 · 移速 5.65 · 射程 2.6',
     grow: '成长 生命 +345 · 法力 +90 · 物攻 +12 · 护甲 +21 · 魔抗 +9 · 攻速 +2%',
@@ -213,7 +213,7 @@ const HEROES = [
   },
   {
     id: 'cow', dmg: 'p', no: '09', name: '大脚牛', title: '一脚裂地', role: '坦克', roleKey: 'tank',
-    lane: '上路', diff: 1, state: 'live', ver: '1.0', c: '#d8c9b4', art: 'cow',
+    lane: '中路', diff: 1, state: 'live', ver: '1.0', c: '#d8c9b4', art: 'cow',
     one: '一脚下去，地板都要裂。',
     stats: '生命 2944 · 法力 450 · 物攻 158 · 护甲 118 · 魔抗 62 · 攻速 0.78 · 移速 5.55 · 射程 2.35',
     grow: '成长 生命 +355 · 法力 +90 · 物攻 +12 · 护甲 +22 · 魔抗 +9 · 攻速 +1.6%',
@@ -243,7 +243,7 @@ const HEROES = [
   },
   {
     id: 'stone', dmg: 'p', no: '11', name: '小肥石', title: '一块会滚的石头', role: '战士', roleKey: 'fighter',
-    lane: '上路', diff: 2, state: 'live', ver: '1.0', c: '#a8b0bd', art: 'stone',
+    lane: '中路', diff: 2, state: 'live', ver: '1.0', c: '#a8b0bd', art: 'stone',
     one: '用机动性换成长性的重装战士。',
     stats: '生命 4100 · 法力 440 · 物攻 160 · 护甲 128 · 魔抗 68 · 攻速 0.82 · 移速 5.25 · 射程 2.35',
     grow: '成长 生命 +350 · 法力 +85 · 物攻 +10 · 护甲 +24 · 魔抗 +10 · 攻速 +1.5%',
@@ -328,7 +328,7 @@ const HEROES = [
   },
   {
     id: 'scallion', dmg: 'p', no: '17', name: '葱仔仔', title: '一根会刺人的葱小孩', role: '射手', roleKey: 'marksman',
-    lane: '下路', diff: 2, state: 'live', ver: '1.0', c: '#7fd48a', art: 'scallion',
+    lane: '发育', diff: 2, state: 'live', ver: '1.0', c: '#7fd48a', art: 'scallion',
     one: '滑得越久，扎得越狠。',
     stats: '生命 2900 · 法力 450 · 物攻 172 · 护甲 76 · 魔抗 50 · 攻速 0.96 · 移速 5.55 · 射程 4.2',
     grow: '成长 生命 +200 · 法力 +100 · 物攻 +11 · 护甲 +14 · 魔抗 +6 · 攻速 +3.2%',
@@ -463,7 +463,7 @@ const HEROES = [
   },
   {
     id: 'frog', dmg: 'm', no: '26', name: '丑黄蛤蟆', title: '舌头比脑子快', role: '控制', roleKey: 'control',
-    lane: '中路', diff: 2, state: 'plan', c: '#e8c84a', art: 'frog',
+    lane: '辅助', diff: 2, state: 'plan', c: '#e8c84a', art: 'frog',
     one: '把距离变成资源。',
     stats: '建议：生命 3250 · 法伤成长 · 近战',
     dims: [6, 6, 9, 5, 5.5],
@@ -506,7 +506,7 @@ const HEROES = [
   },
   {
     id: 'girlhead', dmg: 'm', no: '29', name: '漂浮女脑袋', title: '一个头，一整套心理战', role: '辅助', roleKey: 'support',
-    lane: '下路', diff: 2, state: 'plan', c: '#e8a0c0', art: 'girlhead',
+    lane: '辅助', diff: 2, state: 'plan', c: '#e8a0c0', art: 'girlhead',
     one: '不挡伤害，专治操作。',
     stats: '建议：生命 2900 · 法伤 · 远程',
     dims: [4.5, 4.5, 8, 5.5, 5],

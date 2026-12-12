@@ -14,7 +14,7 @@ import { Se, US, ea } from './02-data.js';
 import { u8 } from './21-core-4.js';
 import { $8, G8, Hf, Jn, Kx, M0, Sf, T0, V8, W8, Wx, X8, Xx, Zn, _e, jx, po, q8, qx, ro, z, za, zi } from './32-ui.js';
 import { Ia, K1, X1, Y1, ln } from './33-data-2.js';
-import { Ad, Ar, Jx, Ml, Po, Qx, S3, T4, Tf, Vt, Zh, ck, dH, descHtml, ey, fH, fk, hH, hh, k3, ks, ny, rk, ty, uH } from './34-ui-2.js';
+import { Ad, Ar, Jx, Ml, Po, Qx, S3, T4, Tf, Vt, Zh, ck, dH, descHtml, ey, fH, fk, hH, hh, k3, ks, laneLabel, ny, rk, ty, uH } from './34-ui-2.js';
 import { KART_SPECS, kartSpec } from './47-kart.js';
 import { openCodex } from './48-codex.js';
 import { createFullscreenActionButton, createInstallActionButton } from './49-mobile.js';
@@ -388,7 +388,7 @@ function RH(n) {
           z(
             "span",
             "sf-hcard__meta",
-            z("span", null, _e(k3(ct.lane)), S3[ct.lane]),
+            z("span", null, _e(k3(ct.lane)), laneLabel(ct.lane, ct.laneText, ct.laneSub)),
             z("span", null, "难度", T4(ct.difficulty)),
           ),
         ),
@@ -542,7 +542,8 @@ function RH(n) {
         "div",
         "sf-select__tags",
         za(et.roleName, "gold", Ar(et.role)),
-        za(S3[et.lane], "cyan", k3(et.lane)),
+        za(et.laneText || S3[et.lane], "cyan", k3(et.lane)),
+        et.laneSub ? za(`副 ${et.laneSub}`, "mute") : null,
         za(et.attackType === "both" ? "远程 / 近战" : et.attackType === "melee" ? "近战" : "远程", "mute"),
         z("span", "sf-dim", "难度"),
         T4(et.difficulty),
