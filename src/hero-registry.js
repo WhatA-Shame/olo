@@ -9,7 +9,7 @@ import { r1 } from './03-vfx.js';
 import { AT, CT, ET, FX_SFX_MAP, RT } from './04-audio-2.js';
 import { Lt, So, W, Xt, Xu, aP, oe, pa, qe, sn, ws } from './17-three-8.js';
 import { $n, Lr, Mt, U0, xo } from './18-core.js';
-import { $D, Bb, To } from './20-core-3.js';
+import { $D, Bb, Ks, To, oi, registerBuffVfx } from './20-core-3.js';
 import { EXTRA_FX_LIB, HERO_RUN_FX } from './20-fx-lib.js';
 import { registerHeroRenderSync } from './31-render-10.js';
 import { B0, Hn, Ia, Ln, Rs, We, XB, dn, ek, fn, hn, je, ln, xe } from './33-data-2.js';
@@ -44,6 +44,7 @@ import { Hl, Oi, Ss, Xk, Zo, createSummonUnit, eu, iu, tu } from './42-ai-2.js';
 import {
   Aj,
   Ba,
+  Hm,
   Cj,
   Cs,
   Dh,
@@ -92,7 +93,7 @@ import {
   zh,
 } from './43-data-3.js';
 import { registerKartHero } from './47-kart.js';
-import { evalChainFK, registerSpecialPose, setEuler, setId, setQ, solveArmIK } from './47-kart-poses.js';
+import { addEuler, evalChainFK, registerSpecialPose, setEuler, setId, setQ, solveArmIK } from './47-kart-poses.js';
 import { CODEX_EXTRA, PLANNED_HEROES } from './48-codex.js';
 import { HERO_BALANCE, applyHeroBalanceToHero } from './hero-balance.js';
 
@@ -241,6 +242,12 @@ export function registerHero(spec) {
       }
     }
   }
+  // 自定义 BUFF 的 3D 表现：单文件英雄可以自己画（蛤蟆的背上毒包、脚下跳跃范围圈）
+  if (spec.buffVfx) {
+    for (const [bid, vDef] of Object.entries(spec.buffVfx)) {
+      registerBuffVfx(bid, vDef);
+    }
+  }
 
   // 9. 技能图标
   if (spec.icons) {
@@ -336,11 +343,12 @@ export function registerHero(spec) {
 
 // ── 分门别类打包的常用工具，单文件英雄只需一行 import 就能全拿到 ──────────
 export const sfxKit = { At, mkHit, mkWhoosh, mkChime, mkBoom, mkSquish };
-export const fxKit = { ws, W, Lt, oe, Lr, U0, qe, sn, Xt, Mt, $n, aP, So, Xu, pa, xo, To };
+export const fxKit = { ws, W, Lt, oe, Lr, U0, qe, sn, Xt, Mt, $n, aP, So, Xu, pa, xo, To, Ks, oi };
 export const svgKit = { Rs, dn, je, We, fn, xe, hn, Hn, Ln, B0 };
 export const specKit = { bi, ze, Gi, $a, E0, Nm, Pk, Nh, Se, ea, f5, z0, ln };
 export const simKit = {
   _o,
+  Hm,
   wo,
   zh,
   oa,
@@ -396,4 +404,4 @@ export const simKit = {
   Uj,
 };
 export const aiKit = { se, ye, e5, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, Nm, S1, xo };
-export const poseKit = { evalChainFK, solveArmIK, setEuler, setQ, setId };
+export const poseKit = { evalChainFK, solveArmIK, setEuler, addEuler, setQ, setId };

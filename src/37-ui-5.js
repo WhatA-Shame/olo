@@ -1158,8 +1158,23 @@ function A$(n, t) {
   }
   function j(O) {
     if (O < 0) return !1;
+    // 蛤蟆开大（frog_ult_boil）期间只能蹦跳撞人：这时点敌人不该被当成「选定目标」，
+    // 否则摇杆/普攻会一直朝着那个目标走，把蹦跳方向带偏。
+    if (n.me?.heroId === "frog" && (n.me.rt?.noAttack || n.me.buffs?.some((b) => b.id === "frog_ult_boil"))) {
+      return !1;
+    }
     const Y = n.unit(O);
-    return !!Y && Y.alive && Y.team !== n.team;
+    if (!Y || !Y.alive) return !1;
+    if (Y.team !== n.team) return !0;
+    // 女脑袋的飞吻形态：友方英雄也能点（贴上去亲一下加护盾/治疗）
+    const me = n.me;
+    return !!(
+      me &&
+      me.heroId === "girlhead" &&
+      Y.kind === "hero" &&
+      Y.id !== me.id &&
+      me.buffs.some((bf) => bf.id === "girlhead_form_kiss")
+    );
   }
   (l(s, "pointerdown", (O) => d(O.pointerType), { capture: !0 }),
     l(i, "pointerdown", (O) => {

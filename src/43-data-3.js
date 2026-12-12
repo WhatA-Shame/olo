@@ -1584,6 +1584,22 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
       v.onDamageTaken && v.onDamageTaken(n, e, t, p, f);
     }
   }
+  // 漂浮女脑袋的「暴怒印记」：队友命中被标记的敌人时，按印记存下的数值追加一次物理伤害。
+  // 递归保护 —— 追加伤害自身带 girlhead_mark 来源，不会再触发一次。
+  if (p > 0 && e.alive && t && t.team !== e.team && a !== "env" && o !== "girlhead_mark" && e.buffs?.length) {
+    const mk = Dh(e, "girlhead_fury_mark");
+    if (mk) {
+      const src = n.byId.get(mk.sourceId);
+      if (src && t.team === src.team && t.id !== mk.sourceId) {
+        Va(n, e, "girlhead_fury_mark");
+        const bonus = mk.value || 0;
+        if (bonus > 0) {
+          Bo(n, src, e, bonus, "physical", "proc", "girlhead_mark", !1);
+        }
+        n.fx("girlhead_mark_proc", Cs(e.pos), src.team, { unitId: src.id, targetId: e.id });
+      }
+    }
+  }
   if (t && t.kind === "hero")
     if (a === "skill") {
       const g = t.h.hooks;
@@ -1726,12 +1742,32 @@ function Ga(n) {
     ((t.windupLeft = 0), (t.windupTarget = -1), (t.atkCd = 0), t.act === "attack" && (t.act = null));
 }
 
+// 漂浮女脑袋的「飞吻」形态：普攻可以选友军（贴上去亲一下加护盾/治疗）。
+// 其它英雄这个判断恒为 false，所以把 Ui 换成 canAtkTarget 对别人没有影响。
+function isKissAllyTarget(t, o) {
+  return !!(
+    t &&
+    o &&
+    o.alive &&
+    o.kind === "hero" &&
+    o.team === t.team &&
+    o.id !== t.id &&
+    t.heroId === "girlhead" &&
+    Ba(t, "girlhead_form_kiss")
+  );
+}
+
+function canAtkTarget(t, o) {
+  return Ui(t, o) || isKissAllyTarget(t, o);
+}
+
 function sj(n, t) {
   const e = t.rt,
     s = n.state.time;
   return (
     t.alive &&
     !e.stunned &&
+    !e.charmed &&
     !e.highSight &&
     !e.noAttack &&
     e.dash === null &&
@@ -1771,7 +1807,7 @@ function $m(n, t, e) {
   const s = t.rt;
   if ((s.atkCd > 0 && (s.atkCd -= e), s.windupLeft <= 0)) return;
   const i = n.byId.get(s.windupTarget);
-  if (s.stunned || !i || !Ui(t, i) || !yy(t, i, KW)) {
+  if (s.stunned || s.charmed || !i || !canAtkTarget(t, i) || !yy(t, i, KW)) {
     Ga(t);
     return;
   }
@@ -1954,7 +1990,9 @@ function Gm(n, t, e, s, i) {
           !a.stunned &&
           a.dash === null &&
           n.state.time >= a.lockUntil &&
-          dy(n, t, tx, ty, s),
+          // 蛤蟆没有「迈步」这回事：普攻/点地追击一律交给蹦跳（Bm 是它自己的单跳），
+          // 否则会被 dy 的连续行走把蹦跳节奏打乱。
+          (t.heroId === "frog" && !Ba(t, "frog_run") ? Bm(t, tx, ty) : dy(n, t, tx, ty, s)),
         !1);
 }
 
@@ -2011,6 +2049,9 @@ function Vf(n) {
     noAtk = !1,
     mgUlt = !1,
     mgSky = !1,
+    // 魅惑（漂浮女脑袋大招）：被魅惑的单位沉默 + 不能主动攻击，普攻目标改成魅惑者指定的敌人
+    charmed = !1,
+    charmedBy = -1,
     c = null,
     f = 0;
   const d = n.buffs;
@@ -2028,6 +2069,12 @@ function Vf(n) {
         break;
       case "silence":
         i = !0;
+        break;
+      case "charm":
+        i = !0;
+        noAtk = !0;
+        charmed = !0;
+        charmedBy = u.sourceId ?? -1;
         break;
       case "blind":
         blinded = !0;
@@ -2137,6 +2184,10 @@ function Vf(n) {
       case "thunderdragon_diving":
         noAtk = !0;
         break;
+      case "frog_ult_boil":
+        // 蛤蟆开大期间满背毒包，只能蹦跳撞人，普攻键和点人都不该生效
+        noAtk = !0;
+        break;
       case "thunderdragon_burrow":
         a = !0;
         noAtk = !0;
@@ -2171,6 +2222,8 @@ function Vf(n) {
     (t.blinded = blinded),
     (t.highSight = highSight),
     (t.noAttack = noAtk),
+    (t.charmed = charmed),
+    (t.charmedBy = charmedBy),
     (n.shield = f),
     n.kind === "hero" && (n.invulnerable = r));
 }
@@ -3121,7 +3174,7 @@ function Mj(n, t, e, prefer) {
     a = !1;
   if (e !== void 0 && e >= 0) {
     const o = n.byId.get(e);
-    if (!o || !Ui(t, o)) {
+    if (!o || !canAtkTarget(t, o)) {
       Do(n, t, "no_target");
       return;
     }
@@ -3130,7 +3183,7 @@ function Mj(n, t, e, prefer) {
     const o = dS(n, t, pj, prefer);
     if (!o) return;
     const r = s.atkOrder ? n.byId.get(s.atkTargetId) : void 0;
-    if (!prefer && r && Ui(t, r) && (t.rt.windupLeft > 0 || (yy(t, r, oS) && B3(t, r) <= B3(t, o)))) return;
+    if (!prefer && r && canAtkTarget(t, r) && (t.rt.windupLeft > 0 || (yy(t, r, oS) && B3(t, r) <= B3(t, o)))) return;
     i = o;
   }
   if (s.atkOrder && s.atkTargetId === i.id) {
@@ -3149,7 +3202,7 @@ function kj(n, t, e) {
   if (t.rt.noAttack) return;
   const s = t.h;
   let i = n.byId.get(s.atkTargetId);
-  if (!i || !Ui(t, i)) {
+  if (!i || !canAtkTarget(t, i)) {
     if (t.rt.windupLeft > 0) return;
     const a = dS(n, t, aS);
     if (!a) {
@@ -3348,8 +3401,10 @@ function hS(n, t, e, s = !1) {
   const o = t.rt,
     r = n.state.time;
   if (a.level <= 0) return Do(n, t, "disabled", s);
-  const isWallBounce = t.heroId === "slime" && i === "s2" && Ba(t, "slime_wall_bounce");
-  if (a.cd > 0 && !isWallBounce) return Do(n, t, "cooldown", s);
+  const isWallBounce = t.heroId === "slime" && i === "s2" && Ba(t, "slime_wall_bounce"),
+    // 蛤蟆一技能是「甩舌 + 二段收舌」：二段不该再吃一次冷却，否则勾中了却拉不动
+    isFrogHookRecast = t.heroId === "frog" && i === "s1" && Ba(t, "frog_s1_recast");
+  if (a.cd > 0 && !isWallBounce && !isFrogHookRecast) return Do(n, t, "cooldown", s);
   const l = em(i),
     c = Wk(t.heroId, i),
     h = l ? null : t.h.def.skills[i],
@@ -3360,7 +3415,7 @@ function hS(n, t, e, s = !1) {
       Ba(t, "stone_train") ||
       Ba(t, "cow_squat"),
     canBypassSilence = isRecast && Ba(t, "scallion_beam");
-  if (o.stunned || (o.silenced && !l && !canBypassSilence) || (c.movement && o.rooted && !canBypassRoot)) return Do(n, t, "disabled", s);
+  if (o.stunned || o.charmed || (o.silenced && !l && !canBypassSilence) || (c.movement && o.rooted && !canBypassRoot)) return Do(n, t, "disabled", s);
   if (o.noSteerUntil > r && i !== "ult") return Do(n, t, "disabled", s);
   if (!isRecast && !isWallBounce && t.mana < a.cost) return Do(n, t, "mana", s);
   const canBypassForcedDash = (isRecast && Ba(t, "slime_ball_charge")) || isWallBounce,
@@ -3442,7 +3497,7 @@ function D6(n, t) {
 function findInRangeTarget(n, t, targetId, prefer) {
   if (targetId >= 0) {
     const o = n.byId.get(targetId);
-    return o && Ui(t, o) && yy(t, o, oS) ? o : null;
+    return o && canAtkTarget(t, o) && yy(t, o, oS) ? o : null;
   }
   const o = dS(n, t, aS, prefer);
   return o && yy(t, o, oS) ? o : null;
@@ -3507,6 +3562,8 @@ function Aj(n, t, e) {
   }
   if (!t.alive) return;
   const s = t.rt;
+  // 被魅惑（漂浮女脑袋大招）：玩家的一切指令都被吞掉，单位由魅惑逻辑带着走向施法者
+  if (s.charmed && (e.type === "move" || e.type === "moveTo" || e.type === "attack" || e.type === "stop" || e.type === "aim")) return;
   // 强制前进的引导技能（牛魔 2 技能）：期间禁止转向与普攻，移动和攻击指令直接吞掉
   if ((e.type === "move" || e.type === "moveTo" || e.type === "attack") && s.noSteerUntil > n.state.time) return;
   // 葱仔仔大招「葱击波」喷射期间不能移动，但移动/点击指令用来缓慢转向气功波方向
@@ -3754,6 +3811,26 @@ function Cj(n, t, e) {
       return;
     }
     if (!(o.stunned || i < o.lockUntil)) {
+      // 被魅惑：不受玩家输入控制，只会朝魅惑者走过去（贴到 0.85 码内就停）
+      if (o.charmed) {
+        const src = o.charmedBy >= 0 ? n.byId.get(o.charmedBy) : null;
+        if (src && src.alive && !o.rooted) {
+          const dx = src.pos.x - t.pos.x,
+            dy = src.pos.y - t.pos.y,
+            d = Math.hypot(dx, dy);
+          if (d > 0.85) {
+            const ux = dx / d,
+              uy = dy / d,
+              step = Math.min(d - 0.5, t.stats.moveSpeed * 0.45 * e);
+            if (step > 0) {
+              const moved = n.nav.moveStraight(t.pos, ux, uy, step, o.navR);
+              t.facing = Math.atan2(uy, ux);
+              o.moved = moved > 1e-4;
+            }
+          }
+        }
+        return;
+      }
       if (a.pendingCast) {
         const f = a.pendingCast;
         if (
@@ -3772,14 +3849,15 @@ function Cj(n, t, e) {
             return;
           }
         }
-        (aW(t, a.joyX, a.joyY), o.rooted || cW(n, t, e));
+        // 蛤蟆常态是蹦跳（frog_run 期间才允许正常行走），摇杆只改方向不驱动位移
+        (aW(t, a.joyX, a.joyY), o.rooted || (t.heroId === "frog" && !Ba(t, "frog_run")) || cW(n, t, e));
         return;
       }
       if (a.atkOrder) {
         kj(n, t, e);
         return;
       }
-      o.windupLeft > 0 || o.rooted || o.moveMode === Qh || cW(n, t, e);
+      o.windupLeft > 0 || o.rooted || o.moveMode === Qh || (t.heroId === "frog" && !Ba(t, "frog_run")) || cW(n, t, e);
     }
   }
 }

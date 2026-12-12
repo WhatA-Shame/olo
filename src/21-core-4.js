@@ -1237,8 +1237,16 @@ class yz {
 // 饥荒风格头顶逐字台词字幕层：支持玩家、队友与视野内敌人触发台词逐字弹出并渐变消失
 class HeroSpeechLayer {
   active = new Map();
+  emoteActive = new Map();
+  projViews = new Map();
+  glyphCache = new Map();
+  projStamp = 0;
+  rasterCanvas = null;
+  rasterCtx = null;
   a = { x: 0, y: 0, z: 0, height: 2, radius: 0.6, visible: !1, opacity: 1, unit: null };
+  a2 = { x: 0, y: 0, z: 0, height: 2, radius: 0.6, visible: !1, opacity: 1, unit: null };
   p = { x: 0, y: 0 };
+  p2 = { x: 0, y: 0 };
   unsub = null;
   constructor() {
     this.unsub = heroVoice.onSpeech((evt) => this.push(evt));
@@ -1247,201 +1255,750 @@ class HeroSpeechLayer {
     if (!evt || evt.unitId === void 0 || evt.unitId === null || !evt.text) return;
     const chars = Array.from(String(evt.text).trim());
     if (chars.length === 0) return;
-    const charMs = Math.max(46, Math.min(100, Number(evt.charMs) || 72));
+    const charMs = Math.max(10, Math.min(100, Number(evt.charMs) || 72));
+    const isEmoteLayer = evt.slot === "girlhead_emote";
     const isUlt = evt.slot === "ult" || evt.tailKind === "ult_surge";
     const isDeath = evt.slot === "death" || evt.tailKind === "death_fall";
-    const holdMs = Math.max(1350, Math.min(2500, (isUlt || isDeath ? 1450 : 1150) + chars.length * 65));
-    const fadeMs = isDeath ? 820 : 680;
-    // 预先确定分行点，防止逐字打出时换行跳动
+    const holdMs = Number.isFinite(evt.holdMs)
+      ? evt.holdMs
+      : Math.max(1350, Math.min(3000, (isUlt || isDeath ? 1450 : 1150) + chars.length * 65));
+    const fadeMs = isEmoteLayer ? 420 : isDeath ? 820 : 680;
     const lines = this.splitLines(chars);
-    this.active.set(evt.unitId, {
+    const nonSpaceTotal = chars.filter((c) => c.trim().length > 0).length;
+    const now = performance.now();
+    const entry = {
       unitId: evt.unitId,
       team: evt.team ?? 0,
       isPlayer: Boolean(evt.isPlayer),
       slot: evt.slot || "",
+      style: evt.style || "",
+      emote: evt.emote || "",
+      scaleBoost: Number(evt.scaleBoost) || 1,
       tailKind: evt.tailKind || "none",
       chars,
       lines,
-      startMs: performance.now(),
+      nonSpaceTotal,
+      startMs: now,
+      lastTouchMs: now,
+      doneAtMs: 0,
       charMs,
+      pauseMs: Number.isFinite(evt.pauseMs) ? evt.pauseMs : 0,
       holdMs,
       fadeMs,
+      speechSeq: evt.speechSeq ?? 0,
+      emoteSeq: evt.emoteSeq ?? 0,
+      launchedNonSpace: new Set(),
+      launchedAt: new Map(),
+      slotPos: new Map(),
       wx: evt.pos ? evt.pos.x : 0,
       wy: 2.4,
       wz: evt.pos ? evt.pos.y : 0,
       hasWorld: Boolean(evt.pos),
-    });
+    };
+    if (isEmoteLayer) {
+      this.emoteActive.set(evt.unitId, entry);
+    } else {
+      this.active.set(evt.unitId, entry);
+    }
+  }
+  getGlyphSprite(ch, style, isCrit = false, emote = "") {
+    const glyph = String(ch || "碎");
+    const st = style || "girlhead_chatter";
+    const emKey = st === "girlhead_basic" ? String(emote || "") : "";
+    const key = `${st}|${isCrit ? 1 : 0}|${emKey}|${glyph}`;
+    const hit = this.glyphCache.get(key);
+    if (hit) return hit;
+    if (this.glyphCache.size > 400) this.glyphCache.clear();
+
+    const G = 14;
+    const grid = new Uint8Array(G * G);
+    const isHeart = glyph === "♥" || st === "girlhead_kiss_big";
+
+    if (isHeart) {
+      const heartPattern = [
+        "..............",
+        "..XXXX..XXXX..",
+        ".XXXXXX.XXXXX.",
+        "XXXXXXXXXXXXXX",
+        "XXXXXXXXXXXXXX",
+        "XXXXXXXXXXXXXX",
+        ".XXXXXXXXXXXX.",
+        "..XXXXXXXXXX..",
+        "...XXXXXXXX...",
+        "....XXXXXX....",
+        ".....XXXX.....",
+        "......XX......",
+        "..............",
+        "..............",
+      ];
+      for (let y = 0; y < G; y++) {
+        const row = heartPattern[y];
+        for (let x = 0; x < G; x++) {
+          if (row[x] === "X") grid[y * G + x] = 1;
+        }
+      }
+    } else {
+      if (!this.rasterCanvas && typeof document !== "undefined") {
+        const rc = document.createElement("canvas");
+        rc.width = G;
+        rc.height = G;
+        this.rasterCanvas = rc;
+        this.rasterCtx = rc.getContext("2d", { willReadFrequently: true }) || rc.getContext("2d");
+      }
+      let anyLit = false;
+      const rCtx = this.rasterCtx;
+      if (rCtx && typeof rCtx.getImageData === "function") {
+        rCtx.clearRect(0, 0, G, G);
+        rCtx.fillStyle = "#ffffff";
+        rCtx.textAlign = "center";
+        rCtx.textBaseline = "middle";
+        rCtx.font = `900 ${G - 1}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+        rCtx.fillText(glyph, G * 0.5, G * 0.54);
+        const img = rCtx.getImageData(0, 0, G, G)?.data;
+        if (img) {
+          for (let i = 0; i < G * G; i++) {
+            if (img[i * 4 + 3] >= 78) {
+              grid[i] = 1;
+              anyLit = true;
+            }
+          }
+        }
+      }
+      if (!anyLit) {
+        const seed = glyph.codePointAt(0) || 65;
+        for (let y = 2; y < G - 2; y++) {
+          for (let x = 2; x < G / 2; x++) {
+            const bit = ((seed * 31 + y * 17 + x * 13) & 7) < 4;
+            if (bit || y === 3 || x === 3) {
+              grid[y * G + x] = 1;
+              grid[y * G + (G - 1 - x)] = 1;
+            }
+          }
+        }
+      }
+    }
+
+    const cell = 4;
+    const outW = G * cell;
+    const sprite = typeof document !== "undefined" ? document.createElement("canvas") : null;
+    if (!sprite) {
+      this.glyphCache.set(key, null);
+      return null;
+    }
+    sprite.width = outW;
+    sprite.height = outW;
+    const c = sprite.getContext("2d");
+    if (!c) {
+      this.glyphCache.set(key, null);
+      return null;
+    }
+
+    const isShriek = st === "girlhead_shriek";
+    const isKiss = st === "girlhead_kiss" || st === "girlhead_kiss_big";
+    const isFury = st === "girlhead_fury";
+    const isBasic = st === "girlhead_basic";
+
+    if (isShriek) {
+      for (let y = 0; y < G; y++) {
+        for (let x = 0; x < G; x++) {
+          if (!grid[y * G + x]) continue;
+          c.fillStyle = "rgba(122, 234, 255, 0.72)";
+          if (x + 1 < G) c.fillRect((x + 1) * cell, y * cell, cell, cell);
+          c.fillStyle = "rgba(205, 248, 255, 0.62)";
+          if (x - 1 >= 0) c.fillRect((x - 1) * cell, y * cell, cell, cell);
+        }
+      }
+    }
+
+    const outlineColor = isShriek ? "#062233" : isKiss ? (isHeart ? "#4e0832" : "#062b12") : isFury ? "#281200" : "#0b0714";
+    c.fillStyle = outlineColor;
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        if (grid[y * G + x]) continue;
+        const n =
+          (x > 0 && grid[y * G + x - 1]) ||
+          (x + 1 < G && grid[y * G + x + 1]) ||
+          (y > 0 && grid[(y - 1) * G + x]) ||
+          (y + 1 < G && grid[(y + 1) * G + x]);
+        if (n) c.fillRect(x * cell, y * cell, cell, cell);
+      }
+    }
+
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        if (!grid[y * G + x]) continue;
+        let fill = "#ffffff";
+        if (isShriek) {
+          fill = y < G * 0.55 ? "#a8f3ff" : "#5ee2ff";
+        } else if (isKiss) {
+          if (isHeart) {
+            fill = y < 5 && x < 7 ? "#ffe95c" : (x + y) % 3 === 0 ? "#ff9ce0" : "#ff4eb8";
+          } else {
+            fill = y < G * 0.55 ? "#8effad" : "#44eb74";
+          }
+        } else if (isFury) {
+          fill = isCrit
+            ? (x + y) % 2 === 0
+              ? "#ffe066"
+              : "#ff9b1f"
+            : y < G * 0.5
+              ? "#ffd052"
+              : "#ff981a";
+        } else if (isBasic) {
+          fill = y < G * 0.7 ? "#ffffff" : "#eef4ff";
+        } else {
+          fill = "#ffffff";
+        }
+        c.fillStyle = fill;
+        c.fillRect(x * cell, y * cell, cell - 0.55, cell - 0.55);
+      }
+    }
+
+    this.glyphCache.set(key, sprite);
+    return sprite;
   }
   splitLines(chars) {
     if (chars.length <= 13) return [chars];
-    const mid = Math.ceil(chars.length / 2);
-    let cut = -1;
     const punct = new Set(["，", ",", "。", "！", "!", "？", "?", "、", "；", ";", "…", "—", " "]);
-    for (let d = 0; d <= 4; d++) {
-      if (mid + d < chars.length - 2 && punct.has(chars[mid + d])) {
-        cut = mid + d + 1;
+    const out = [];
+    let start = 0;
+    while (start < chars.length) {
+      const rem = chars.length - start;
+      if (rem <= 14) {
+        out.push(chars.slice(start));
         break;
       }
-      if (mid - d > 3 && punct.has(chars[mid - d])) {
-        cut = mid - d + 1;
-        break;
+      const target = Math.min(chars.length - 2, start + 12);
+      let cut = -1;
+      for (let d = 0; d <= 4; d++) {
+        if (target + d < chars.length - 1 && punct.has(chars[target + d])) {
+          cut = target + d + 1;
+          break;
+        }
+        if (target - d > start + 4 && punct.has(chars[target - d])) {
+          cut = target - d + 1;
+          break;
+        }
+      }
+      if (cut < 0) cut = target;
+      out.push(chars.slice(start, cut));
+      start = cut;
+    }
+    return out;
+  }
+  syncGirlheadProjectiles(frame, now) {
+    const stamp = ++this.projStamp;
+    const projectiles = frame?.state?.projectiles;
+    if (projectiles && projectiles.length > 0) {
+      for (let i = 0; i < projectiles.length; i++) {
+        const r = projectiles[i];
+        if (!r || !r.visual || !r.visual.startsWith("girlhead_")) continue;
+        let pv = this.projViews.get(r.id);
+        if (!pv) {
+          let originScreen = null;
+          const skillItem = this.active.get(r.ownerId);
+          const emoteItem = this.emoteActive.get(r.ownerId);
+          if (emoteItem && r.ghEmoteSeq && emoteItem.emoteSeq === r.ghEmoteSeq && r.ghSlotIdx >= 0) {
+            emoteItem.launchedNonSpace.add(r.ghSlotIdx);
+            emoteItem.launchedAt.set(r.ghSlotIdx, now);
+            emoteItem.lastTouchMs = now;
+            if (emoteItem.launchedNonSpace.size >= emoteItem.nonSpaceTotal && !emoteItem.doneAtMs) {
+              emoteItem.doneAtMs = now;
+            }
+            const sp = emoteItem.slotPos.get(r.ghSlotIdx);
+            if (sp) originScreen = { x: sp.x, y: sp.y };
+          } else if (skillItem && r.ghSpeechSeq && skillItem.speechSeq === r.ghSpeechSeq && r.ghSlotIdx >= 0) {
+            const cStart = Number.isFinite(r.ghChunkStart) ? r.ghChunkStart : r.ghSlotIdx;
+            const cEnd = Number.isFinite(r.ghChunkEnd) ? r.ghChunkEnd : cStart + 1;
+            for (let k = cStart; k < cEnd; k++) {
+              skillItem.launchedNonSpace.add(k);
+              skillItem.launchedAt.set(k, now);
+            }
+            skillItem.launchedNonSpace.add(r.ghSlotIdx);
+            const sp = skillItem.slotPos.get(r.ghSlotIdx);
+            if (sp) originScreen = { x: sp.x, y: sp.y };
+          }
+          const spinDir = r.id % 2 === 0 ? 1 : -1;
+          const spinSpeed =
+            r.visual === "girlhead_shriek"
+              ? 10.5
+              : r.visual === "girlhead_fury"
+                ? 11.5
+                : r.visual === "girlhead_kiss_big"
+                  ? 6.4
+                  : r.visual === "girlhead_basic"
+                    ? 9.0
+                    : 7.4;
+          pv = {
+            id: r.id,
+            startMs: now,
+            sx: Number.isFinite(r.ghSx) ? r.ghSx : r.pos.x - r.dir.x * r.traveled,
+            sz: Number.isFinite(r.ghSy) ? r.ghSy : r.pos.y - r.dir.y * r.traveled,
+            arcSide: Number(r.ghArcSide) || 0,
+            originScreen,
+            spinDir,
+            spinSpeed,
+            trail: [],
+            seen: stamp,
+          };
+          this.projViews.set(r.id, pv);
+        } else {
+          pv.seen = stamp;
+        }
       }
     }
-    if (cut < 0) cut = mid;
-    return [chars.slice(0, cut), chars.slice(cut)];
+    for (const [id, pv] of this.projViews) {
+      if (pv.seen !== stamp) this.projViews.delete(id);
+    }
   }
-  draw(ctx, frame, anchors, project, viewW, viewH, scale, heroTops) {
-    if (this.active.size === 0) return;
+  drawGirlheadProjectiles(ctx, frame, anchors, project, viewW, viewH, scale) {
+    const projectiles = frame?.state?.projectiles;
+    if (!projectiles || projectiles.length === 0) return;
     const now = performance.now();
+    const alpha = frame.alpha ?? 1;
+    const playerTeam = frame.playerTeam;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+
+    for (let i = 0; i < projectiles.length; i++) {
+      const r = projectiles[i];
+      if (!r || !r.visual || !r.visual.startsWith("girlhead_")) continue;
+      const pv = this.projViews.get(r.id);
+      if (!pv) continue;
+
+      let wx = r.prevPos.x + (r.pos.x - r.prevPos.x) * alpha;
+      let wz = r.prevPos.y + (r.pos.y - r.prevPos.y) * alpha;
+      const visible = r.team === playerTeam || frame.fullVision || anchors.pointVisible(wx, wz);
+      if (!visible) continue;
+
+      let h0 = 1.65;
+      if (anchors.get(r.ownerId, this.a)) {
+        h0 = Math.max(1.2, Math.min(2.6, this.a.y + this.a.height * 0.85));
+      }
+      let wy = h0 * 0.85;
+      if (r.targetId >= 0) {
+        let tx = wx;
+        let tz = wz;
+        let ty = 1.05;
+        if (anchors.get(r.targetId, this.a2)) {
+          tx = this.a2.x;
+          tz = this.a2.z;
+          ty = this.a2.y + Math.min(this.a2.height * 0.52, 2.8);
+        }
+        const b = Math.hypot(wx - pv.sx, wz - pv.sz);
+        const w = Math.hypot(tx - wx, tz - wz);
+        const T = b + w > 0.01 ? b / (b + w) : 1;
+        wy = h0 + (ty - h0) * T + (r.visual === "girlhead_kiss" ? 4 * T * (1 - T) * 0.55 : 0);
+        if (pv.arcSide !== 0) {
+          const dx = tx - pv.sx;
+          const dz = tz - pv.sz;
+          const dLen = Math.hypot(dx, dz) || 1;
+          const curve = Math.sin(Math.min(1, Math.max(0, T)) * Math.PI) * pv.arcSide * 0.42;
+          wx += (-dz / dLen) * curve;
+          wz += (dx / dLen) * curve;
+          wy += Math.sin(Math.min(1, Math.max(0, T)) * Math.PI) * 0.28;
+        }
+      } else if (r.visual === "girlhead_kiss_big") {
+        wy = 1.28 + Math.sin(Math.max(0, (now - pv.startMs) * 0.001) * 10) * 0.1;
+      }
+
+      if (!project(wx, wy, wz, this.p)) continue;
+      let drawX = this.p.x;
+      let drawY = this.p.y;
+      const ageSec = Math.max(0, (now - pv.startMs) * 0.001);
+      if (pv.originScreen && ageSec < 0.16) {
+        const u = ageSec / 0.16;
+        const ease = 1 - (1 - u) * (1 - u);
+        drawX = pv.originScreen.x + (drawX - pv.originScreen.x) * ease;
+        drawY = pv.originScreen.y + (drawY - pv.originScreen.y) * ease;
+      }
+      if (drawX < -120 || drawX > viewW + 120 || drawY < -120 || drawY > viewH + 120) continue;
+
+      // 实时检查怒容暴击绑定：离开怒容或失效则立即褪去金红暴击光效
+      let isCrit = Boolean(r.ghCrit);
+      if (r.visual === "girlhead_fury" && isCrit) {
+        const ownerU = anchors.unit(r.ownerId);
+        if (ownerU && !(ownerU.buffs?.some((b) => b.id === "girlhead_form_fury") && ownerU.buffs?.some((b) => b.id === "girlhead_fury_crit"))) {
+          isCrit = false;
+        }
+      }
+
+      const glyph =
+        r.ghGlyph ||
+        (r.visual === "girlhead_basic"
+          ? ["!", "哈", "♪", "★"][r.id % 4]
+          : r.visual === "girlhead_kiss_big"
+            ? "♥"
+            : r.visual === "girlhead_shriek"
+              ? "啊"
+              : r.visual === "girlhead_kiss"
+                ? "么"
+                : r.visual === "girlhead_fury"
+                  ? "#"
+                  : "碎");
+
+      const sprite = this.getGlyphSprite(glyph, r.visual, isCrit, r.ghEmote || "");
+      if (!sprite) continue;
+
+      pv.trail.push({ x: drawX, y: drawY });
+      const maxTrail = r.visual === "girlhead_kiss_big" ? 9 : 5;
+      if (pv.trail.length > maxTrail) pv.trail.shift();
+
+      const trailColor =
+        r.visual === "girlhead_shriek"
+          ? "#7aeaff"
+          : r.visual === "girlhead_kiss"
+            ? "#5cff8a"
+            : r.visual === "girlhead_kiss_big"
+              ? "#ff74c6"
+              : r.visual === "girlhead_fury"
+                ? "#ffa62b"
+                : "#ffffff";
+
+      for (let ti = 0; ti < pv.trail.length - 1; ti++) {
+        const pt = pv.trail[ti];
+        const frac = (ti + 1) / pv.trail.length;
+        const sq = (r.visual === "girlhead_kiss_big" ? 11.5 : 3.4) * scale * frac;
+        ctx.globalAlpha = (r.visual === "girlhead_kiss_big" ? 0.62 : 0.45) * frac;
+        ctx.fillStyle = r.visual === "girlhead_kiss_big" && ti % 2 === 0 ? "#ffe65c" : trailColor;
+        ctx.fillRect(pt.x - sq * 0.5, pt.y - sq * 0.5, sq, sq);
+      }
+
+      const baseSize =
+        r.visual === "girlhead_kiss_big"
+          ? 84
+          : r.visual === "girlhead_shriek"
+            ? 28
+            : r.visual === "girlhead_fury"
+              ? 26
+              : r.visual === "girlhead_basic"
+                ? 20
+                : 24;
+      const pop =
+        r.visual === "girlhead_kiss_big"
+          ? (ageSec < 0.14 ? 0.72 + 0.45 * Math.sin((ageSec / 0.14) * Math.PI * 0.65) : 1 + 0.08 * Math.sin(ageSec * 14))
+          : ageSec < 0.14
+            ? 0.75 + 0.45 * Math.sin((ageSec / 0.14) * Math.PI * 0.65)
+            : 1;
+      const drawSize = baseSize * scale * pop;
+      const spinAngle =
+        r.visual === "girlhead_kiss_big"
+          ? Math.sin(ageSec * 8.5) * 0.28
+          : ageSec * pv.spinSpeed * pv.spinDir + r.id * 0.9;
+
+      ctx.save();
+      if (r.visual === "girlhead_kiss_big") {
+        const auraR = drawSize * 0.72;
+        const grad = ctx.createRadialGradient(drawX, drawY, drawSize * 0.1, drawX, drawY, auraR);
+        grad.addColorStop(0, "rgba(255, 194, 235, 0.78)");
+        grad.addColorStop(0.5, "rgba(255, 116, 198, 0.42)");
+        grad.addColorStop(1, "rgba(255, 78, 184, 0)");
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(drawX, drawY, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 230, 92, 0.78)";
+        ctx.lineWidth = Math.max(1.8, 2.4 * scale);
+        ctx.beginPath();
+        ctx.arc(drawX, drawY, drawSize * (0.48 + 0.06 * Math.sin(ageSec * 16)), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.98;
+      ctx.translate(drawX, drawY);
+      ctx.rotate(spinAngle);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+      ctx.restore();
+    }
+    ctx.imageSmoothingEnabled = prevSmooth;
+  }
+  drawSpeechItem(ctx, uid, item, isEmoteLayer, frame, anchors, project, viewW, viewH, scale, heroTops, now, yOffsetPx = 0) {
     const playerTeam = frame.playerTeam;
     const playerId = frame.state.playerId;
+    const unit = anchors.unit(uid);
+    if (isEmoteLayer && unit && !unit.alive) return -1;
+
+    const elapsed = now - item.startMs;
+    const typeDur = item.chars.length * item.charMs;
+    let alpha = elapsed < 80 ? Math.max(0.05, elapsed / 80) : 1;
+    let fadeT = 0;
+
+    if (isEmoteLayer) {
+      if (item.doneAtMs > 0) {
+        const doneElapsed = now - item.doneAtMs;
+        if (doneElapsed >= 280) return -1;
+        fadeT = Math.min(1, doneElapsed / 280);
+        alpha = (1 - fadeT) * (1 - fadeT);
+      } else if (Number.isFinite(item.holdMs) && item.holdMs < 600000) {
+        const idleElapsed = now - (item.lastTouchMs || item.startMs);
+        if (idleElapsed >= item.holdMs + item.fadeMs) return -1;
+        if (idleElapsed > item.holdMs) {
+          fadeT = Math.min(1, (idleElapsed - item.holdMs) / item.fadeMs);
+          alpha = (1 - fadeT) * (1 - fadeT);
+        }
+      }
+    } else {
+      const holdEnd = typeDur + item.holdMs;
+      const totalMs = holdEnd + item.fadeMs;
+      if (elapsed >= totalMs) return -1;
+      if (elapsed > holdEnd) {
+        fadeT = Math.min(1, (elapsed - holdEnd) / item.fadeMs);
+        alpha = (1 - fadeT) * (1 - fadeT);
+      }
+    }
+    if (alpha <= 0.015) return 0;
+
+    const ht = heroTops.get(uid);
+    let sx = 0;
+    let sy = 0;
+    if (ht) {
+      if (anchors.get(uid, this.a) && this.a.visible) {
+        item.wx = this.a.x;
+        item.wy = this.a.y + this.a.height + 0.35;
+        item.wz = this.a.z;
+        item.hasWorld = !0;
+      }
+      sx = ht.x;
+      sy = ht.topY - 4 * scale - yOffsetPx;
+      alpha *= ht.fade;
+    } else {
+      if (!frame.fullVision && unit && unit.alive && unit.team !== playerTeam && !unit.visible[playerTeam]) return 0;
+      if (anchors.get(uid, this.a) && this.a.visible) {
+        item.wx = this.a.x;
+        item.wy = this.a.y + this.a.height + 0.35;
+        item.wz = this.a.z;
+        item.hasWorld = !0;
+      }
+      if (!item.hasWorld || !project(item.wx, item.wy, item.wz, this.p)) return 0;
+      sx = this.p.x;
+      sy = this.p.y - 10 * scale - yOffsetPx;
+    }
+
+    sy -= fadeT * 12 * scale;
+    if (sx < -180 || sx > viewW + 180 || sy < -100 || sy > viewH + 100) return 0;
+
+    const st = item.style;
+    const isGirlhead = st.startsWith("girlhead_");
+    const isShriek = st === "girlhead_shriek";
+    const isKiss = st === "girlhead_kiss";
+    const isFury = st === "girlhead_fury";
+    const isChatter = st === "girlhead_chatter";
+    const isBasicEmote = st === "girlhead_basic";
+    const isInstantText = isEmoteLayer || isBasicEmote;
+    const isUlt = item.slot === "ult" || item.tailKind === "ult_surge";
+    const isDeath = item.slot === "death" || item.tailKind === "death_fall";
+    const isSelf = item.isPlayer || uid === playerId;
+    const isEnemy = item.team !== playerTeam;
+
+    const baseFs = isShriek ? 20 : isFury ? 17 : isKiss ? 15 : isChatter ? 14 : isBasicEmote ? 14 : isUlt ? 15 : isSelf ? 14 : 13;
+    const fs = Math.round(baseFs * scale * (item.scaleBoost || 1));
+    ctx.font = isShriek
+      ? `900 ${fs}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`
+      : isKiss
+        ? `900 ${fs}px "Comic Sans MS","YouYuan","PingFang SC","Noto Sans SC",sans-serif`
+        : `800 ${fs}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+
+    const rawChar = elapsed / item.charMs;
+    const shown = isInstantText
+      ? item.chars.length
+      : Math.min(item.chars.length, Math.max(1, Math.floor(rawChar) + 1));
+
+    const visLines = [];
+    let rem = shown;
+    for (const ln of item.lines) {
+      if (rem <= 0) break;
+      const take = Math.min(rem, ln.length);
+      visLines.push(ln.slice(0, take));
+      rem -= take;
+    }
+    if (visLines.length === 0) return 0;
+
+    const lineH = Math.round(fs * (isShriek ? 1.18 : 1.28));
+    const lineWidths = visLines.map((ln) => ctx.measureText(ln.join("")).width);
+    const maxTextW = Math.max(...lineWidths, fs);
+    const textH = Math.round(visLines.length * lineH);
+
+    const bx = Math.max(8 * scale, Math.min(viewW - maxTextW - 8 * scale, Math.round(sx - maxTextW / 2)));
+    const by = Math.max(6 * scale, Math.min(viewH - textH - 6 * scale, Math.round(sy - textH)));
+
+    let textFill = isShriek
+      ? "#8ceeff"
+      : isKiss
+        ? "#6eff96"
+        : isFury
+          ? "#ffa62b"
+          : isBasicEmote || isChatter || isGirlhead
+            ? "#ffffff"
+            : isUlt
+              ? "#ffe866"
+              : isDeath
+                ? "#cfd8e8"
+                : isSelf
+                  ? "#ffffff"
+                  : isEnemy
+                    ? "#ffcbc2"
+                    : "#d8f0ff";
+
+    const rasterStart = typeDur + Math.max(0, (item.pauseMs || 950) - 320);
+    const isRasterized = !isInstantText && isGirlhead && elapsed >= rasterStart;
+
+    ctx.globalAlpha = alpha;
+
+    let globalIdx = 0;
+    let nonSpaceIdx = 0;
+    ctx.strokeStyle = isShriek ? "#062233" : isKiss ? "#062b12" : isFury ? "#281200" : "rgba(4, 6, 14, 0.96)";
+    ctx.lineWidth = Math.max(3.2, (isShriek ? 5.6 : isFury ? 4.8 : 4.0) * scale);
+    ctx.fillStyle = textFill;
+    for (let li = 0; li < visLines.length; li++) {
+      const ln = visLines[li];
+      const lw = lineWidths[li];
+      let cx = bx + (maxTextW - lw) / 2;
+      const cy = by + lineH * li + lineH * 0.5;
+      for (let ci = 0; ci < ln.length; ci++) {
+        const ch = ln[ci];
+        const cw = ctx.measureText(ch).width;
+        const isBlank = ch.trim().length === 0;
+        const curNs = isBlank ? -1 : nonSpaceIdx++;
+        if (curNs >= 0) {
+          item.slotPos.set(curNs, { x: cx + cw * 0.5, y: cy });
+        }
+
+        if (curNs >= 0 && item.launchedNonSpace?.has(curNs)) {
+          const popElapsed = now - (item.launchedAt?.get(curNs) ?? now);
+          if (popElapsed < 160) {
+            const pFrac = 1 - popElapsed / 160;
+            const sq = (4.5 + (1 - pFrac) * 5) * scale;
+            ctx.save();
+            ctx.globalAlpha = alpha * pFrac * 0.85;
+            ctx.fillStyle = isShriek ? "#7aeaff" : isKiss ? "#5cff8a" : isFury ? "#ffa62b" : "#ffffff";
+            ctx.fillRect(cx + cw * 0.5 - sq * 0.5, cy - sq * 0.5, sq, sq);
+            ctx.restore();
+          }
+          cx += cw;
+          globalIdx++;
+          continue;
+        }
+
+        const isNewest = !isInstantText && globalIdx === shown - 1 && rawChar < item.chars.length + 0.8;
+        let oy = 0;
+        let ox = 0;
+        let sc = 1;
+        let rot = 0;
+        if (isNewest) {
+          const localT = Math.max(0, Math.min(1, (elapsed - globalIdx * item.charMs) / 95));
+          const pulse = Math.sin(localT * Math.PI);
+          oy = -pulse * (isUlt || isShriek ? 4.4 : 2.8) * scale;
+          sc = 1 + pulse * (isUlt || isShriek ? 0.24 : 0.14);
+        }
+        if (isShriek) {
+          ox += Math.sin(now * 0.055 + globalIdx * 2.3) * 2.4 * scale;
+          oy += Math.cos(now * 0.07 + globalIdx * 3.1) * 2.8 * scale;
+          rot = Math.sin(now * 0.04 + globalIdx * 1.9) * 0.14;
+          sc *= 1 + 0.08 * Math.sin(now * 0.03 + globalIdx);
+        } else if (isKiss) {
+          oy += Math.sin(now * 0.008 + globalIdx * 0.85) * 2.4 * scale;
+          rot = Math.sin(now * 0.006 + globalIdx * 1.1) * 0.09;
+        } else if (isFury) {
+          ox += Math.sin(now * 0.065 + globalIdx * 2.7) * 1.6 * scale;
+          oy += Math.cos(now * 0.06 + globalIdx * 2.1) * 1.5 * scale;
+          rot = Math.cos(now * 0.05 + globalIdx) * 0.06;
+        } else if (isBasicEmote) {
+          oy += Math.sin(now * 0.006 + globalIdx * 0.65) * 1.4 * scale;
+        }
+        if (isDeath && globalIdx >= item.chars.length - 2) {
+          oy += (globalIdx - (item.chars.length - 3)) * 0.9 * scale;
+        }
+
+        if (isRasterized && !isBlank) {
+          const sprite = this.getGlyphSprite(ch, st, false, item.emote);
+          if (sprite) {
+            const pulseSc = sc * (1 + 0.08 * Math.sin(now * 0.02 + globalIdx * 0.7));
+            const spSize = fs * 1.18 * pulseSc;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(cx + cw / 2 + ox, cy + oy);
+            ctx.rotate(rot + Math.sin(now * 0.012 + globalIdx) * 0.06);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(sprite, -spSize * 0.5, -spSize * 0.5, spSize, spSize);
+            ctx.restore();
+            cx += cw;
+            globalIdx++;
+            continue;
+          }
+        }
+
+        if (isShriek) {
+          ctx.save();
+          ctx.translate(cx + cw / 2 + ox, cy + oy);
+          ctx.rotate(rot);
+          ctx.scale(sc, sc);
+          ctx.fillStyle = "rgba(122, 234, 255, 0.6)";
+          ctx.fillText(ch, -cw / 2 + 2.0 * scale, -1.0 * scale);
+          ctx.fillStyle = "rgba(210, 250, 255, 0.55)";
+          ctx.fillText(ch, -cw / 2 - 2.0 * scale, 1.0 * scale);
+          ctx.fillStyle = "#8ceeff";
+          ctx.strokeText(ch, -cw / 2, 0);
+          ctx.fillText(ch, -cw / 2, 0);
+          ctx.restore();
+        } else if (sc !== 1 || rot !== 0 || ox !== 0) {
+          ctx.save();
+          ctx.translate(cx + cw / 2 + ox, cy + oy);
+          if (rot !== 0) ctx.rotate(rot);
+          if (sc !== 1) ctx.scale(sc, sc);
+          ctx.strokeText(ch, -cw / 2, 0);
+          ctx.fillText(ch, -cw / 2, 0);
+          ctx.restore();
+        } else {
+          ctx.strokeText(ch, cx, cy + oy);
+          ctx.fillText(ch, cx, cy + oy);
+        }
+        cx += cw;
+        globalIdx++;
+      }
+    }
+    return textH;
+  }
+  draw(ctx, frame, anchors, project, viewW, viewH, scale, heroTops) {
+    const now = performance.now();
+    this.syncGirlheadProjectiles(frame, now);
+    const hasGhProj = this.projViews.size > 0;
+    if (this.active.size === 0 && this.emoteActive.size === 0 && !hasGhProj) return;
 
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
 
+    const drawnHeights = new Map();
     for (const [uid, item] of this.active) {
-      const elapsed = now - item.startMs;
-      const typeDur = item.chars.length * item.charMs;
-      const holdEnd = typeDur + item.holdMs;
-      const totalMs = holdEnd + item.fadeMs;
-      if (elapsed >= totalMs) {
+      const h = this.drawSpeechItem(ctx, uid, item, false, frame, anchors, project, viewW, viewH, scale, heroTops, now, 0);
+      if (h < 0) {
         this.active.delete(uid);
-        continue;
+      } else if (h > 0) {
+        drawnHeights.set(uid, h);
       }
+    }
 
-      let alpha = elapsed < 80 ? Math.max(0.05, elapsed / 80) : 1;
-      let fadeT = 0;
-      if (elapsed > holdEnd) {
-        fadeT = Math.min(1, (elapsed - holdEnd) / item.fadeMs);
-        alpha = (1 - fadeT) * (1 - fadeT);
+    for (const [uid, item] of this.emoteActive) {
+      const baseH = drawnHeights.get(uid) || 0;
+      const offset = baseH > 0 ? baseH + 8 * scale : 0;
+      const h = this.drawSpeechItem(ctx, uid, item, true, frame, anchors, project, viewW, viewH, scale, heroTops, now, offset);
+      if (h < 0) {
+        this.emoteActive.delete(uid);
       }
-      if (alpha <= 0.015) continue;
+    }
 
-      const ht = heroTops.get(uid);
-      let sx = 0;
-      let sy = 0;
-      if (ht) {
-        if (anchors.get(uid, this.a) && this.a.visible) {
-          item.wx = this.a.x;
-          item.wy = this.a.y + this.a.height + 0.35;
-          item.wz = this.a.z;
-          item.hasWorld = !0;
-        }
-        sx = ht.x;
-        sy = ht.topY - 4 * scale;
-        alpha *= ht.fade;
-      } else {
-        const unit = anchors.unit(uid);
-        // 严格遵守战争迷雾：活着的不可见敌人绝不暴露台词位置
-        if (!frame.fullVision && unit && unit.alive && unit.team !== playerTeam && !unit.visible[playerTeam]) continue;
-        if (anchors.get(uid, this.a) && this.a.visible) {
-          item.wx = this.a.x;
-          item.wy = this.a.y + this.a.height + 0.35;
-          item.wz = this.a.z;
-          item.hasWorld = !0;
-        }
-        if (!item.hasWorld || !project(item.wx, item.wy, item.wz, this.p)) continue;
-        sx = this.p.x;
-        sy = this.p.y - 10 * scale;
-      }
-
-      // 渐变消失阶段轻微上浮
-      sy -= fadeT * 12 * scale;
-      if (sx < -160 || sx > viewW + 160 || sy < -80 || sy > viewH + 80) continue;
-
-      const isUlt = item.slot === "ult" || item.tailKind === "ult_surge";
-      const isDeath = item.slot === "death" || item.tailKind === "death_fall";
-      const isSelf = item.isPlayer || uid === playerId;
-      const isEnemy = item.team !== playerTeam;
-
-      const fs = Math.round((isUlt ? 15 : isSelf ? 14 : 13) * scale);
-      ctx.font = `800 ${fs}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
-
-      const rawChar = elapsed / item.charMs;
-      const shown = Math.min(item.chars.length, Math.max(1, Math.floor(rawChar) + 1));
-
-      // 按当前已经打出的字组装可见行
-      const visLines = [];
-      let rem = shown;
-      for (const ln of item.lines) {
-        if (rem <= 0) break;
-        const take = Math.min(rem, ln.length);
-        visLines.push(ln.slice(0, take));
-        rem -= take;
-      }
-      if (visLines.length === 0) continue;
-
-      const lineH = Math.round(fs * 1.28);
-      const lineWidths = visLines.map((ln) => ctx.measureText(ln.join("")).width);
-      const maxTextW = Math.max(...lineWidths, fs);
-      const textH = Math.round(visLines.length * lineH);
-
-      const bx = Math.max(8 * scale, Math.min(viewW - maxTextW - 8 * scale, Math.round(sx - maxTextW / 2)));
-      const by = Math.max(6 * scale, Math.min(viewH - textH - 6 * scale, Math.round(sy - textH)));
-
-      // 纯文字无气泡框：高对比深色描边 + 阵营/情绪明色文字，确保 3D 场景上清晰可读
-      const textFill = isUlt
-        ? "#ffe866"
-        : isDeath
-          ? "#cfd8e8"
-          : isSelf
-            ? "#fffef0"
-            : isEnemy
-              ? "#ffcbc2"
-              : "#d8f0ff";
-
-      ctx.globalAlpha = alpha;
-
-      // 逐字绘制（最新打出的字符带饥荒式轻微弹跳动效，大招/死亡末字更有表现力）
-      let globalIdx = 0;
-      ctx.strokeStyle = "rgba(4, 6, 14, 0.96)";
-      ctx.lineWidth = Math.max(3.2, 4.0 * scale);
-      ctx.fillStyle = textFill;
-      for (let li = 0; li < visLines.length; li++) {
-        const ln = visLines[li];
-        const lw = lineWidths[li];
-        let cx = bx + (maxTextW - lw) / 2;
-        const cy = by + lineH * li + lineH * 0.5;
-        for (let ci = 0; ci < ln.length; ci++) {
-          const ch = ln[ci];
-          const cw = ctx.measureText(ch).width;
-          const isNewest = globalIdx === shown - 1 && rawChar < item.chars.length + 0.8;
-          let oy = 0;
-          let sc = 1;
-          if (isNewest) {
-            const localT = Math.max(0, Math.min(1, (elapsed - globalIdx * item.charMs) / 95));
-            const pulse = Math.sin(localT * Math.PI);
-            oy = -pulse * (isUlt ? 4.2 : 2.8) * scale;
-            sc = 1 + pulse * (isUlt ? 0.22 : 0.14);
-          }
-          if (isDeath && globalIdx >= item.chars.length - 2) {
-            oy += (globalIdx - (item.chars.length - 3)) * 0.9 * scale;
-          }
-          if (sc !== 1) {
-            ctx.save();
-            ctx.translate(cx + cw / 2, cy + oy);
-            ctx.scale(sc, sc);
-            ctx.strokeText(ch, -cw / 2, 0);
-            ctx.fillText(ch, -cw / 2, 0);
-            ctx.restore();
-          } else {
-            ctx.strokeText(ch, cx, cy + oy);
-            ctx.fillText(ch, cx, cy + oy);
-          }
-          cx += cw;
-          globalIdx++;
-        }
-      }
+    if (hasGhProj) {
+      this.drawGirlheadProjectiles(ctx, frame, anchors, project, viewW, viewH, scale);
     }
     ctx.restore();
   }
   reset() {
-    this.active.clear();
+    (this.active.clear(), this.emoteActive.clear(), this.projViews.clear());
   }
   dispose() {
-    (this.unsub?.(), (this.unsub = null), this.active.clear());
+    (this.unsub?.(), (this.unsub = null), this.active.clear(), this.emoteActive.clear(), this.projViews.clear(), this.glyphCache.clear());
   }
 }
 

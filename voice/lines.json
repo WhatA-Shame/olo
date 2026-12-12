@@ -353,6 +353,21 @@
    ],
    "fxAmt": 0.35,
    "hero": "thunderdragon"
+  },
+  {
+   "id": "h_girlhead",
+   "name": "漂浮女脑袋",
+   "bank": "zh-nova",
+   "preset": "peppy",
+   "baseHz": 395,
+   "speed": 12.2,
+   "textRate": 14,
+   "volume": 0.88,
+   "tone": true,
+   "toneAmt": 0.85,
+   "fx": [],
+   "fxAmt": 0.8,
+   "hero": "girlhead"
   }
  ],
  "lines": {
@@ -2048,6 +2063,93 @@
     "id": "h_thunderdragon_14",
     "text": "赢咯！带一群小电龙偷电啃网线去！",
     "slot": "win"
+   }
+  ],
+  "h_girlhead": [
+   {
+    "id": "h_girlhead_0",
+    "text": "我有精神分裂双相抑郁原生家庭还不好，你不准骂我喔！",
+    "slot": "select"
+   },
+   {
+    "id": "h_girlhead_1",
+    "text": "谁敢动我一下试试？我当场变脸给你念叨四秒钟小作文！",
+    "slot": "start"
+   },
+   {
+    "id": "h_girlhead_2",
+    "text": "飘过来念叨你",
+    "slot": "move"
+   },
+   {
+    "id": "h_girlhead_3",
+    "text": "听我说话！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_girlhead_4",
+    "text": "啊啊啊啊啊啊",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_girlhead_5",
+    "text": "么么哒最喜欢你",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_girlhead_6",
+    "text": "我忍你很久了",
+    "slot": "ult"
+   },
+   {
+    "id": "h_girlhead_7",
+    "text": "闭嘴吧你真烦",
+    "slot": "kill"
+   },
+   {
+    "id": "h_girlhead_8",
+    "text": "又霸凌我呜",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_girlhead_9",
+    "text": "都是原生家庭害的",
+    "slot": "death"
+   },
+   {
+    "id": "h_girlhead_10",
+    "text": "你刚刚看我那眼神是不是又在霸凌我？信不信我当场尖啸给你看！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_girlhead_11",
+    "text": "别拉距离呀，过来听我讲讲我三岁那年我妈有多偏心！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_girlhead_12",
+    "text": "医生说我有双相综合征，其实我也分不清现在是想亲你还是想骂死你！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_girlhead_13",
+    "text": "刚才那位没有蓝条的哥们耐心真好，我骂了半天他竟然真的一滴蓝都不掉！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_girlhead_14",
+    "text": "赢啦赢啦！这把全靠我一张嘴把对面全部念叨自闭咯！",
+    "slot": "win"
+   },
+   {
+    "id": "h_girlhead_15",
+    "text": "左边摇完右边晃，看我转圈圈还能继续骂死你！",
+    "slot": "dance"
+   },
+   {
+    "id": "h_girlhead_16",
+    "text": "好耶好耶！全场最吵小天才登场，掌声在哪里呀！",
+    "slot": "cheer"
    }
   ]
  },

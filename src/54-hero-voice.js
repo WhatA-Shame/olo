@@ -1102,6 +1102,130 @@ class HeroVoiceEngine {
       return hasUnit;
     }
   }
+  async speakCustom(heroId, audioText, opts = {}) {
+    if (typeof window === 'undefined') return false;
+    const hasUnit = opts.unitId !== undefined && opts.unitId !== null;
+    const isPlayer = opts.isPlayer !== false;
+    const gainVal = opts.gain !== undefined ? Math.max(0, Math.min(1.85, Number(opts.gain) || 0)) : 1;
+    const wantAudio = !this.muted && this.volume > 0.01 && gainVal > 0.02 && opts.speechOnly !== true;
+    const cleanAudio = String(audioText || '').trim();
+    const displayText = String(opts.displayText ?? cleanAudio).trim();
+    if (!cleanAudio && !displayText) return false;
+
+    try {
+      await this.ensureData();
+      const baseChar = this.resolveChar(heroId);
+      if (!baseChar) return false;
+      const c = opts.charPatch ? { ...baseChar, ...opts.charPatch } : baseChar;
+      const tailKind = opts.tailKind || 'none';
+      const slot = opts.slot || 'passive';
+
+      if (hasUnit && displayText) {
+        const spd = Math.max(4, Math.min(18, Number(c.speed) || 10));
+        const charMs = opts.charMs ?? Math.max(42, Math.min(84, Math.round(700 / spd)));
+        this.emitSpeech({
+          unitId: opts.unitId,
+          heroId,
+          charId: c.id,
+          team: opts.team ?? 0,
+          isPlayer,
+          slot,
+          text: displayText,
+          style: opts.style || '',
+          scaleBoost: opts.scaleBoost || 1,
+          holdMs: opts.holdMs,
+          pauseMs: opts.pauseMs,
+          speechSeq: opts.speechSeq ?? 0,
+          emote: opts.emote || '',
+          emoteSeq: opts.emoteSeq ?? 0,
+          tailKind,
+          charMs,
+          pos: opts.pos || null,
+          at: performance.now(),
+        });
+      }
+
+      if (!wantAudio || !cleanAudio) return true;
+      const playNow = performance.now();
+      if (!isPlayer && playNow < this.activeUntil && this.activeIsPlayer) return true;
+
+      const ctx = this.unlockAudio();
+      if (!ctx) return hasUnit;
+
+      const token = ++this.playToken;
+      const ok = await this.ensureLib();
+      if (!ok || token !== this.playToken || this.muted) return hasUnit;
+
+      const cacheKey = JSON.stringify([
+        'custom',
+        c.id,
+        cleanAudio,
+        tailKind,
+        c.baseHz,
+        c.speed,
+        c.fx,
+        c.fxAmt,
+      ]);
+      let cached = this.pcmCache.get(cacheKey);
+      if (!cached) {
+        cached = await this.renderPcm(cleanAudio, c, null, tailKind);
+        if (!cached || !cached.pcm || !cached.pcm.length || token !== this.playToken || this.muted) {
+          return hasUnit;
+        }
+        if (gainVal > 1.25) {
+          cached = { ...cached, pcm: normalize(softClip(cached.pcm, 2.35), 0.98) };
+        }
+        if (this.pcmCache.size >= 100) {
+          const oldest = this.pcmCache.keys().next().value;
+          if (oldest !== undefined) this.pcmCache.delete(oldest);
+        }
+        this.pcmCache.set(cacheKey, cached);
+      }
+
+      if (token !== this.playToken || this.muted) return hasUnit;
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {});
+      }
+      if (this.activeSrc) {
+        try {
+          this.activeSrc.onended = null;
+          this.activeSrc.stop();
+          this.activeSrc.disconnect();
+        } catch {}
+        this.activeSrc = null;
+      }
+
+      const buf = ctx.createBuffer(1, cached.pcm.length, cached.sr || 48000);
+      buf.copyToChannel(cached.pcm, 0);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const slotGain = ctx.createGain();
+      slotGain.gain.value = gainVal;
+      src.connect(slotGain);
+      slotGain.connect(this.gainNode || ctx.destination);
+
+      this.activeSrc = src;
+      this.activePrio = 4;
+      this.activeIsPlayer = isPlayer;
+      this.activeUntil = performance.now() + (cached.pcm.length / (cached.sr || 48000)) * 1000;
+      src.onended = () => {
+        if (this.activeSrc === src) {
+          this.activeSrc = null;
+          this.activePrio = 0;
+          this.activeIsPlayer = false;
+          this.activeUntil = 0;
+        }
+        try {
+          slotGain.disconnect();
+        } catch {}
+      };
+      src.start(0);
+      return true;
+    } catch {
+      return hasUnit;
+    }
+  }
 }
 
 export const heroVoice = new HeroVoiceEngine();

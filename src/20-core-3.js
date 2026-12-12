@@ -6005,9 +6005,124 @@ const d8 = {
         }
       },
     },
+    charm: {
+      create(n, t) {
+        const e = Ks(n, t, Xt.rings, 0.14);
+        n.decals.at(e).y(0.06).params(2, 0.25).color(Lt(0xff74c6), 1.8, 0.9).under(W.black, 0.25);
+      },
+      update(n, t, e, s, i) {
+        const fade = f8(t, s),
+          r = e.radius + 0.52;
+        n.decals
+          .at(t.slots[0])
+          .at(e.x, e.z)
+          .radius(r)
+          .rot(t.age * 1.4)
+          .alpha(0.85 * fade);
+        const topY = e.y + e.height * 0.92;
+        for (let k = 0; k < 3; k++) {
+          const ang = t.age * 3.6 + (k * oe) / 3,
+            bob = Math.sin(t.age * 5 + k * 2) * 0.14;
+          n.sprites.icon(
+            Ft.star,
+            e.x + Math.cos(ang) * r * 0.72,
+            topY + bob,
+            e.z + Math.sin(ang) * r * 0.48,
+            0.5,
+            ang * 0.6,
+            Lt(k === 0 ? 0xffe65c : 0xff74c6),
+            1.45,
+            0.92 * fade,
+            0.22,
+            0.45,
+          );
+        }
+        for (let c = oi(n, t, i, 8); c > 0; c--) {
+          const rd = n.rnd,
+            ang = rd.next() * oe;
+          n.particles
+            .use(Mt.mote)
+            .tint(Lt(0xffc2eb), Lt(0xff4eb8))
+            .spawn(
+              e.x + Math.cos(ang) * e.radius * 0.75,
+              e.y + rd.range(0.3, e.height * 0.95),
+              e.z + Math.sin(ang) * e.radius * 0.75,
+              Math.cos(ang) * 0.5,
+              rd.range(0.9, 2.2),
+              Math.sin(ang) * 0.5,
+              0.38,
+              0.18,
+              0.03,
+            );
+        }
+      },
+    },
+    girlhead_fury_mark: {
+      create(n, t) {
+        const e = Ks(n, t, Xt.sigil, 0.18);
+        n.decals.at(e).y(0.07).params(1, 1).color(Lt(0xffa62b), 1.9, 0.92).under(Lt(0x3a1c00), 0.35);
+      },
+      update(n, t, e, s, i) {
+        const fade = f8(t, s),
+          r = c8(e, 1.48);
+        n.decals
+          .at(t.slots[0])
+          .at(e.x, e.z)
+          .radius(r)
+          .rot(-t.age * 2.2)
+          .alpha(0.9 * fade);
+        const cnt = n.lowQ ? 2 : 3,
+          orbR = e.radius + 0.52;
+        for (let k = 0; k < cnt; k++) {
+          const ang = t.phase + t.age * 3.1 + (k * oe) / cnt,
+            hy = e.y + e.height * 0.58 + Math.sin(t.age * 4.5 + k * 2.1) * 0.15;
+          n.sprites.icon(
+            Ft.star8,
+            e.x + Math.cos(ang) * orbR,
+            hy,
+            e.z + Math.sin(ang) * orbR,
+            0.52,
+            t.age * 2.4,
+            Lt(k === 0 ? 0xffd25c : 0xff8c1a),
+            1.7,
+            0.95 * fade,
+            0.35,
+            0.2,
+          );
+        }
+        for (let c = oi(n, t, i, 5); c > 0; c--) {
+          const rd = n.rnd,
+            ang = rd.next() * oe;
+          n.particles
+            .use(Mt.spark)
+            .tint(Lt(0xffd25c), Lt(0xff8c1a))
+            .spawn(
+              e.x + Math.cos(ang) * e.radius * 0.7,
+              e.y + rd.range(0.25, e.height * 0.9),
+              e.z + Math.sin(ang) * e.radius * 0.7,
+              rd.signed() * 1.2,
+              rd.range(0.8, 2.0),
+              rd.signed() * 1.2,
+              0.24,
+              0.14,
+              0.03,
+            );
+        }
+      },
+    },
   },
   az = Object.keys(d8),
   oz = new Map(az.map((n, t) => [n, t]));
+
+// 单文件英雄自己画 BUFF 表现（蛤蟆背上鼓毒包、脚下跳跃范围圈）用。
+// 登记后 rz 那条渲染循环会自动带上它，不用改这里的任何分支。
+function registerBuffVfx(id, def) {
+  d8[id] = def;
+  if (!oz.has(id)) {
+    oz.set(id, az.length);
+    az.push(id);
+  }
+}
 
 class rz {
   views = new Map();
@@ -6212,4 +6327,4 @@ function lz(n, t) {
 }
 
 const Jr = 46;
-export { $D, l8, QD, rz, Jr, Bb, To };
+export { $D, l8, QD, rz, Jr, Bb, To, Ks, oi, registerBuffVfx };

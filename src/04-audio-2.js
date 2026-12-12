@@ -1691,11 +1691,42 @@ class DT {
               ? `cast_${c.slot}`
               : `cast_${c.heroId}_${c.slot}`;
           this.at(h, c.pos, f ? 1 : 0.7, { prio: f ? 3 : 2 });
-          if (c.slot === "s1" || c.slot === "s2" || c.slot === "ult") {
+          // 女脑袋的技能台词由 girlheadSpeech 事件带着文本自己播（三种形态各一套），
+          // 这里不能再走通用技能语音，否则会念两遍。
+          if ((c.slot === "s1" || c.slot === "s2" || c.slot === "ult") && c.heroId !== "girlhead") {
             const voiceSlot = c.slot === "s1" ? "skill1" : c.slot === "s2" ? "skill2" : "ult";
             const castHero = d || (f ? a : { id: c.unitId, kind: "hero", heroId: c.heroId, team: c.team ?? 0, pos: c.pos });
             this.triggerUnitVoice(castHero, voiceSlot, e, { pos: c.pos, allowPosSeen: !d });
           }
+          break;
+        }
+        case "girlheadSpeech": {
+          const d = this.unit(c.unitId),
+            f = c.unitId === i;
+          if (!f && !(d ? this.seen(d) : this.posSeen(e, c.pos))) break;
+          if (this.hidden || this.studioMuted || this.disposed) break;
+          const pos = c.pos || (d?.pos ? { x: d.pos.x, y: d.pos.y } : null);
+          let gain = f ? 1 : pos && this.locate(pos, 32, 0) ? Math.min(0.72, this.spGain * 0.72) : 0;
+          if (c.gainMul) gain *= c.gainMul;
+          heroVoice.speakCustom(this.heroVoiceId(d, e) || c.heroId || "girlhead", c.audioText, {
+            unitId: c.unitId,
+            team: c.team ?? d?.team ?? 0,
+            isPlayer: f,
+            slot: c.slot || "passive",
+            displayText: c.displayText,
+            style: c.style,
+            scaleBoost: c.scaleBoost,
+            charPatch: c.charPatch,
+            tailKind: c.tailKind || "none",
+            holdMs: c.holdMs,
+            pauseMs: c.pauseMs,
+            speechSeq: c.speechSeq ?? 0,
+            emote: c.emote || "",
+            emoteSeq: c.emoteSeq ?? 0,
+            charMs: c.charMs,
+            pos,
+            gain,
+          });
           break;
         }
         case "fx":

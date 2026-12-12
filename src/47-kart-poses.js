@@ -2685,5 +2685,5 @@ registerSpecialPose('bighead', {
 });
 
 
-export { evalChainFK, solveArmIK, setEuler, setQ, setId };
+export { addEuler, evalChainFK, solveArmIK, setEuler, setQ, setId };
 

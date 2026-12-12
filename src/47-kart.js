@@ -534,7 +534,17 @@ function kartDef(id, opts = {}) {
         }
         if (tdExtra > 0) resetExtra(R);
       }
-    };
+    },
+    // 姿态回调的第 6 个参数。早先只传 playByName（函数），而丑黄蛤蟆那套动作是按
+    // 「一个带 pick/once/loop/hold 的工具对象」写的（h.pick(...) / h.once(...)）。
+    // 这里做成「既能当函数调用、又挂着四个方法」：老写法的 playByName(R, key, t) 照旧，
+    // 新写法 h.pick(...) 也能用，两边都不用改。对象只建一次，不进每帧热路径。
+    poseH = Object.assign((R, key, t, isLoop = true) => playByName(R, key, t, isLoop), {
+      pick,
+      once,
+      loop,
+      hold,
+    });
 
   const animate = (R, I, out) => {
     const st = I.anim;
@@ -573,7 +583,7 @@ function kartDef(id, opts = {}) {
       return;
     }
     // 角色专属全身动作覆盖（如小肥石做俯卧撑练功、电光独龙钻地态播编辑器内置钻地动画）
-    if (specialPose?.override?.(R, I, out, rig, resetPose, playByName)) {
+    if (specialPose?.override?.(R, I, out, rig, resetPose, poseH)) {
       specialPose.post?.(R, I, out, rig);
       return;
     }
@@ -595,7 +605,13 @@ function kartDef(id, opts = {}) {
       return;
     }
     if (st === 'cast_s1') {
-      once(R, pick('attackL', 'attack', 'attackR'), I.p);
+      // 角色专属施法姿态（蛤蟆甩舌要自己按「前摇进度」截 attack 的 0~2.3 帧）
+      if (specialPose?.castS1?.(R, I, out, rig, poseH)) {
+        finish();
+        return;
+      }
+      const c1 = specialPose?.pickCastClip?.(I, pick) || pick('attackL', 'attack', 'attackR');
+      once(R, c1, I.p);
       out.glow = 1 + 1.6 * Math.sin(Math.min(1, I.p) * Math.PI);
       finish();
       return;
@@ -613,6 +629,10 @@ function kartDef(id, opts = {}) {
       return;
     }
     if (st === 'leap') {
+      if (specialPose?.leap?.(R, I, out, rig, poseH)) {
+        finish();
+        return;
+      }
       once(R, pick('air', 'attackR', 'attack'), I.p);
       out.glow = 1.6 + 0.8 * Math.min(1, I.p);
       finish();
@@ -715,7 +735,8 @@ function kartDef(id, opts = {}) {
     }
     // 待机：新包已经带上真正的待机片段（3.6 秒环视），直接循环。
     // 万一老包没有 idle，这里就停在绑定姿势。
-    if (A.idle) loop(R, A.idle, I.time + (I.seed ?? 0) * 3);
+    const idleClip = specialPose?.pickIdleClip?.(I, pick) || A.idle;
+    if (idleClip) loop(R, idleClip, I.time + (I.seed ?? 0) * 3);
     out.glow = 1 + 0.1 * Math.sin(I.time * 2);
     finish();
   };
@@ -804,6 +825,20 @@ function kartDef(id, opts = {}) {
       legL,
       weapon: handR.joint !== rootJ ? { joint: handR.joint, x: 0, y: 0, z: 0.1 } : at(0.5, 0.28),
       muzzle: handR.joint !== rootJ ? { joint: handR.joint, x: 0, y: 0, z: 0.16 } : at(0.5, 0.34),
+      // 蛤蟆背上那串毒包：二技能/大招期间在这些位置长出会鼓动的脓疱。
+      // 全部挂在躯干骨（joint 2）上，跟身体一起晃，不会在蹦跳时飘走。
+      ...(id === 'frog' && N > 2
+        ? {
+            frog_boil_core: { joint: 2, x: 0, y: 0.56, z: -0.05 },
+            frog_boil_center: { joint: 2, x: 0, y: 0.94, z: -0.08 },
+            frog_boil_0: { joint: 2, x: 0.0, y: 0.955, z: -0.072 },
+            frog_boil_1: { joint: 2, x: -0.256, y: 0.875, z: 0.16 },
+            frog_boil_2: { joint: 2, x: 0.256, y: 0.885, z: 0.16 },
+            frog_boil_3: { joint: 2, x: -0.32, y: 0.942, z: -0.155 },
+            frog_boil_4: { joint: 2, x: 0.32, y: 0.932, z: -0.155 },
+            frog_boil_5: { joint: 2, x: 0.0, y: 0.848, z: -0.312 },
+          }
+        : null),
     },
     blend: () => 0.14,
     animate,

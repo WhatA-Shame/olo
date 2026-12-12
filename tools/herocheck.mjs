@@ -275,8 +275,13 @@ const main = async () => {
   const qs = [ANIM ? 'anim=' + ANIM : '', Q, 'dbg=1'].filter(Boolean).join('&');
   await send('Page.navigate', { url: URL_ + (qs ? (URL_.includes('?') ? '&' : '?') + qs : '') });
   await sleep(6000);
-  if (!(await waitFor(`[...document.querySelectorAll('button,div,a,span')].some(e=>(e.textContent||'').trim()==='开始对战')`, '标题页', 45000)))
+  // 主菜单改版后「开始对战」在选将页，标题页要先点「普通模式」。
+  if (!(await waitFor(`[...document.querySelectorAll('button,div,a,span')].some(e=>(e.textContent||'').trim()==='普通模式')`, '标题页', 45000)))
     fail('标题页没出来，页面可能报错了');
+  await clickText('普通模式');
+  await sleep(1200);
+  if (!(await waitFor(`[...document.querySelectorAll('button,div,a,span')].some(e=>(e.textContent||'').trim()==='开始对战')`, '选将页', 45000)))
+    fail('选将页没出来，页面可能报错了');
   await clickText('开始对战');
   const CARD = SKIN ? `[data-skin="${SKIN}"]` : `[data-hero="${heroId}"]`;
   if (!(await waitFor(`!!document.querySelector('${CARD}')`, '选将页', 30000)))
@@ -287,9 +292,17 @@ const main = async () => {
   // 花名册现在二十多张卡、要滚动，先把目标卡滚到可视区再量坐标，否则点空
   await ev(`(() => { const e=document.querySelector('${CARD}'); e && e.scrollIntoView({block:'center'}); })()`);
   await sleep(300);
-  const box = await ev(`(() => { const e=document.querySelector('${CARD}'); const b=e.getBoundingClientRect();
-    return JSON.stringify({x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}); })()`);
-  const p = JSON.parse(box);
+  // 选将台每次重渲染都会重建花名册 DOM，scrollIntoView 之后元素有可能已经换了一批，
+  // 一次性取值会拿到 null（getBoundingClientRect 抛错 → 整个脚本中断）。这里重试几次。
+  let p = null;
+  for (let k = 0; k < 20 && !p; k++) {
+    const box = await ev(`(() => { const e=document.querySelector('${CARD}'); if(!e) return null;
+      const b=e.getBoundingClientRect();
+      return JSON.stringify({x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}); })()`);
+    if (typeof box === 'string') p = JSON.parse(box);
+    else await sleep(200);
+  }
+  if (!p) fail(`选将页量不到 ${CARD} 的坐标`);
   await clickAt(p.x, p.y);
   await sleep(1000);
   const cls = await ev(`document.querySelector('${CARD}').className`);
@@ -1231,5 +1244,6 @@ const main = async () => {
 
 main().catch((e) => {
   console.error('\n✗ 脚本异常:', e?.message || e);
+  if (e?.stack) console.error(e.stack);
   cleanup(2);
 });
