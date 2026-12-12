@@ -26,7 +26,27 @@ const ROLE_ORDER = ['坦克', '战士', '刺客', '法师', '射手', '辅助', 
 const stars = (n) => '★'.repeat(Math.max(0, Math.min(3, n || 0))) + '☆'.repeat(Math.max(0, 3 - (n || 0)));
 const num = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(+v.toFixed(2))) : '—');
 const arr = (a) => (Array.isArray(a) ? a.map(num).join(' / ') : num(a));
+// markdown 里只有 * 需要转义（\† 会原样显示反斜杠）
+const esc = (m) => (m === '*' ? '\\*' : m);
 const cell = (s) => String(s == null || s === '' ? '—' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+
+// 分部位血量模型：这几个英雄的 base.hp 不是「一条单体血条」的意思，
+// 直接和别的英雄横向比会得出「刺客比坦克还肉」的错误结论。
+const HP_MODEL = {
+  thunderdragon: {
+    mark: '*',
+    note:
+      '生命值是**头 / 胸 / 腹 / 尾四条共享血条的总池**（约 270% 单体血量），不是一条单体血条 —— ' +
+      '横向比较要按「总池 ÷ 2.7」折成等效单体看，否则会误判成比坦克还肉。' +
+      '头部受击 +40%、尾部 −40%，胸腹尾免疫控制与减速；长身体露在草丛外还会暴露视野。',
+  },
+  skeleton: {
+    mark: '†',
+    note:
+      '生命值是**头 / 胸腔 / 手臂 / 腿四段独立血条的总和**，只有头血条归零才算死：' +
+      '挨打时手脚优先分摊 70% 伤害、胸腔 25%、头 5%，随等级获得的额外血量全加在头上。',
+  },
+};
 
 const live = entries.filter((e) => e.live);
 const planned = entries.filter((e) => !e.live);
@@ -63,10 +83,22 @@ live.forEach((e, i) => {
       g.hp,
     )} | ${num(b.ad)} +${num(g.ad)} | ${num(b.armor)} +${num(g.armor)} | ${num(b.mr)} +${num(
       g.mr,
-    )} | ${num(b.moveSpeed)} | ${num(b.attackRange)} |`,
+    )} | ${num(b.moveSpeed)} | ${num(b.attackRange)} |`.replace(
+      `${num(b.hp)} +${num(g.hp)} |`,
+      `${num(b.hp)} +${num(g.hp)}${HP_MODEL[e.id]?.mark || ''} |`,
+    ),
   );
 });
 w();
+// 生命列的脚注：分部位血量模型
+const hpNotes = live.filter((e) => HP_MODEL[e.id]);
+if (hpNotes.length) {
+  for (const e of hpNotes) {
+    const m = HP_MODEL[e.id];
+    w(`${esc(m.mark)} **${e.name}**：${m.note}`);
+    w();
+  }
+}
 
 // 分布小结
 const byRole = ROLE_ORDER.map((r) => [r, live.filter((e) => e.role === r).length]).filter((x) => x[1]);
@@ -122,6 +154,10 @@ live.forEach((e, i) => {
     w(`| ${label} | ${num(base)} | ${gs} | ${num(top)} |`);
   }
   w();
+  if (HP_MODEL[e.id]) {
+    w(`> ${esc(HP_MODEL[e.id].mark)} ${HP_MODEL[e.id].note}`);
+    w();
+  }
 
   // 被动
   if (e.passive && (e.passive.name || e.passive.text)) {
