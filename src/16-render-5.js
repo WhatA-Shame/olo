@@ -628,9 +628,9 @@ function MI() {
     const ultraLow = i <= 3 || a <= 4 || /adreno \(tm\) [3-5]\d\d|mali-4|mali-t|mali-g5[0-2]|powervr|ge8|rogue/.test(n);
     if (ultraLow) return "eco";
     const strongMobile =
-      i >= 6 &&
-      a >= 6 &&
-      /apple gpu|adreno \(tm\) [7-9]\d\d|mali-g7[1-9]\d|immortalis|xclipse/.test(n);
+      i >= 8 &&
+      a >= 8 &&
+      /apple gpu|adreno \(tm\) [7-9]\d\d|immortalis|xclipse/.test(n);
     return strongMobile ? "medium" : "low";
   }
   const o = /intel/.test(n) && !/arc/.test(n);
@@ -749,6 +749,11 @@ class RI {
   autoWindows = 0;
   lastRenderAt = 0;
   onAutoQuality = null;
+  emaDt = 1 / 60;
+  loadScale = 1;
+  _shaderSig = "";
+  _mobile = isMobileGpuEnv();
+  _shadowTick = 0;
   constructor(t, e) {
     this.container = t;
     const s = SI();
@@ -800,16 +805,42 @@ class RI {
       this.resize());
   }
   effective(t) {
-    const e = xb[t];
+    let e = xb[t];
+    if (this._mobile) {
+      if (t === "high")
+        e = {
+          ...e,
+          dprCap: Math.min(e.dprCap, 1.35),
+          shadowMapSize: Math.min(e.shadowMapSize, 1024),
+          msaa: 0,
+          bloomLevels: Math.min(e.bloomLevels, 3),
+          pointLights: Math.min(e.pointLights, 2),
+        };
+      else if (t === "medium")
+        e = {
+          ...e,
+          dprCap: Math.min(e.dprCap, 1.15),
+          shadowMapSize: Math.min(e.shadowMapSize, 512),
+          msaa: 0,
+          bloomLevels: Math.min(e.bloomLevels, 3),
+          pointLights: Math.min(e.pointLights, 1),
+        };
+      else if (t === "low") e = { ...e, dprCap: Math.min(e.dprCap, 0.92) };
+    }
     return e.post && !this.hdrOk ? { ...e, post: !1, bloom: 0, grade: !1, msaa: 0 } : e;
   }
   applyQuality() {
     const t = (this.settings = this.effective(this.quality)),
       e = this.renderer;
     e.shadowMap.enabled = t.shadows;
+    e.shadowMap.autoUpdate = !1;
     const s = t.shadowType === "pcf" ? V3 : P1;
+    const sig = `${t.shadows ? 1 : 0}|${s}|${t.unitPatterns ? 1 : 0}|${t.pointLights > 0 ? 1 : 0}`,
+      shaderDirty = this._shaderSig !== "" && this._shaderSig !== sig;
+    this._shaderSig = sig;
     if (
       (e.shadowMap.type !== s && ((e.shadowMap.type = s), (e.shadowMap.needsUpdate = !0)),
+      t.shadows && (e.shadowMap.needsUpdate = !0),
       this.lights.applyQuality(t),
       kL(t.unitPatterns),
       (this.grade.bloomStrength = t.bloom),
@@ -825,11 +856,12 @@ class RI {
     else this.post && (this.post.dispose(), (this.post = null));
     (this.tintUsed && this.applyDeathTint(),
       (e.toneMappingExposure = this.grade.exposure),
-      this.scene.traverse((i) => {
-        const a = i.material;
-        if (Array.isArray(a)) for (const o of a) o.needsUpdate = !0;
-        else a && (a.needsUpdate = !0);
-      }));
+      shaderDirty &&
+        this.scene.traverse((i) => {
+          const a = i.material;
+          if (Array.isArray(a)) for (const o of a) o.needsUpdate = !0;
+          else a && (a.needsUpdate = !0);
+        }));
   }
   setRenderScale(t) {
     const e = Math.max(0.5, Math.min(1, Number(t) || 1));
@@ -899,6 +931,7 @@ class RI {
     try {
       this.lights.fitShadow(this.rig.camera);
       const s = this.renderer;
+      s.shadowMap.enabled && (s.shadowMap.needsUpdate = !0);
       for (let i = 0; i < 2; i++)
         this.post ? this.post.render(0) : (s.setRenderTarget(null), s.render(this.scene, this.rig.camera));
     } finally {
@@ -1023,6 +1056,12 @@ class RI {
   updateCamera(t) {
     this.rig.update(t);
   }
+  shouldSkipRender() {
+    const cap = this.settings.frameCap | 0;
+    if (cap <= 0) return !1;
+    const now = performance.now();
+    return this.lastRenderAt > 0 && now - this.lastRenderAt < 1e3 / cap - 2;
+  }
   render(t, e = !0) {
     if (this.disposed || ((this.time += t), this.frame++, oL(t), this.lights.update(t), !e)) return;
     // 帧率上限（省电档）：模拟是 30Hz，渲染也压到 30Hz 就够了。
@@ -1035,11 +1074,18 @@ class RI {
       this.lastRenderAt = now;
     }
     this.fpsFrames++;
-    this.lights.fitShadow(this.rig.camera);
+    const a = this.renderer;
+    if (a.shadowMap.enabled) {
+      // 模拟本来就是 30Hz：移动端/中画质/团战承压时隔帧刷新阴影，阴影绘制开销直接减半
+      const stride = this.loadScale < 0.72 ? 3 : this._mobile || this.quality === "medium" ? 2 : 1;
+      if (stride <= 1 || this._shadowTick++ % stride === 0) {
+        this.lights.fitShadow(this.rig.camera);
+        a.shadowMap.needsUpdate = !0;
+      }
+    }
     const s = this.scene.fog,
       i = this.rig.isDebugView;
     ((s.near = i ? 600 : 42), (s.far = i ? 3e3 : 520), this.frame - this.rectFrame >= 60 && this.readRect());
-    const a = this.renderer;
     (a.info.reset(), this.lightTint.bind(!0), this.fow.bind(!0));
     const o = this.gpuTimer;
     (o && (o.attach(!0), o.begin("scene")),
@@ -1056,19 +1102,31 @@ class RI {
         (this.fpsFrames = 0)));
   }
   trackPerformance(t) {
-    if (((this.slowTime += t), this.slowFrames++, this.slowTime < 1.2)) return;
+    // 团战瞬时负载自适应：帧耗时飙升时在 0.35s 内平滑压缩粒子/装饰密度，团战结束自动回升
+    if (t > 0 && t < 0.25) {
+      this.emaDt = this.emaDt * 0.86 + t * 0.14;
+      const targetLoad =
+        this.emaDt > 1 / 26 ? 0.38 : this.emaDt > 1 / 36 ? 0.62 : this.emaDt < 1 / 48 ? 1 : this.loadScale;
+      const rate = targetLoad < this.loadScale ? 2.6 : 0.7;
+      this.loadScale += (targetLoad - this.loadScale) * Math.min(1, t * rate);
+      window.__fxkit?.setLoadScale?.(this.loadScale);
+    }
+    if (((this.slowTime += t), this.slowFrames++, this.slowTime < 0.75)) return;
     const e = this.slowTime / this.slowFrames;
     ((this.slowTime = 0), (this.slowFrames = 0));
-    if (e > 1 / 32 && this.resScale > 0.56) {
+    if (e > 1 / 34 && this.resScale > 0.56) {
       this.fastWindows = 0;
       this.autoWindows = 0;
-      if (++this.slowWindows >= 2) {
-        ((this.slowWindows = 0), (this.resScale = Math.max(0.55, this.resScale * 0.85)), this.resize());
+      const stepNeed = e > 1 / 24 ? 1 : 2;
+      if (++this.slowWindows >= stepNeed) {
+        ((this.slowWindows = 0),
+          (this.resScale = Math.max(0.55, this.resScale * (e > 1 / 24 ? 0.82 : 0.86))),
+          this.resize());
       }
-    } else if (e > 1 / 32) {
+    } else if (e > 1 / 34) {
       // 分辨率已经降到底还是掉帧 → 说明瓶颈不在填充率，直接降一档画质
       this.fastWindows = 0;
-      if (++this.autoWindows >= 3) {
+      if (++this.autoWindows >= 2) {
         this.autoWindows = 0;
         const s = TIER_ORDER[TIER_ORDER.indexOf(this.quality) - 1];
         s && this.onAutoQuality?.(s);
@@ -1291,7 +1349,8 @@ function qM(n, t, e) {
         return u.find((B) => B.name === L);
       },
     },
-    x = t.map.bound;
+    hasBay = t.map?.bases?.some((B) => B?.fountain && Math.abs(B.fountain.x) >= 40 && Math.abs(B.fountain.y) >= 40),
+    x = t.map.bound + (hasBay ? 6 : 0);
   s.rig.bounds = { minX: -x, maxX: x, minZ: -x, maxZ: x };
   let p = !1,
     g = !1;
@@ -1486,10 +1545,17 @@ function qM(n, t, e) {
         (s.render(0, !0), L?.(1));
       }
     },
+    _cap = { dt: 0 },
     P = (L, B, G, q) => {
       if (S || g) return;
-      const et = Math.min(Math.max(G, 0), 0.1),
+      if (q && s.shouldSkipRender()) {
+        _cap.dt = Math.min(0.1, _cap.dt + Math.max(0, G));
+        s.fpsAccum += Math.max(0, G);
+        return;
+      }
+      const et = Math.min(Math.max(G + _cap.dt, 0), 0.1),
         segT0 = performance.now();
+      _cap.dt = 0;
       (q && !p && ((l.state = L), (l.alpha = B), (l.playerTeam = r(L)), (l.fullVision = fv(L)), y(L, B), A()),
         (l.state = L),
         (l.alpha = B),
@@ -1498,6 +1564,7 @@ function qM(n, t, e) {
         (l.frame = s.frame + 1),
         (l.playerTeam = r(L)),
         (l.fullVision = fv(L)),
+        (l.loadScale = s.loadScale),
         y(L, B),
         w(L, B),
         E(L),
@@ -1546,6 +1613,9 @@ function qM(n, t, e) {
       },
       setQuality(L) {
         L !== s.quality && (s.setQuality(L), (p = !1));
+      },
+      setRenderScale(L) {
+        s.setRenderScale(L);
       },
       resize() {
         s.resize();

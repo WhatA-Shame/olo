@@ -687,6 +687,21 @@ class RS {
     }
     return (this.curves.set(e, s), s);
   }
+  reedCurve(t = 3.2, e = 0.24) {
+    const s = `reed_${Math.round(t * 10)}_${Math.round(e * 100)}`;
+    let i = this.curves.get(s);
+    if (i) return i;
+    const a = 1024;
+    i = new Float32Array(a);
+    const o = Math.max(0.2, t),
+      r = Math.tanh(o * e),
+      l = Math.max(Math.abs(Math.tanh(o * (1 + e)) - r), Math.abs(Math.tanh(o * (-1 + e)) - r)) || 1;
+    for (let c = 0; c < a; c++) {
+      const f = (c / (a - 1)) * 2 - 1;
+      i[c] = (Math.tanh(o * (f + e)) - r) / l;
+    }
+    return (this.curves.set(s, i), i);
+  }
   wave(t) {
     let e = this.waves.get(t);
     if (e) return e;
@@ -694,19 +709,31 @@ class RS {
       i = new Float32Array(s + 1),
       a = new Float32Array(s + 1),
       o = [0, 1, 0.3, 0.09, 0.04, 0.015],
-      r = [0, 1, 0.12, 0.55, 0.08, 0.3, 0.05, 0.14, 0.03, 0.06];
+      r = [0, 1, 0.12, 0.55, 0.08, 0.3, 0.05, 0.14, 0.03, 0.06],
+      suonaH = [0, 0.36, 0.96, 1.0, 0.91, 0.8, 0.69, 0.58, 0.49, 0.41, 0.35, 0.3, 0.26, 0.22, 0.19, 0.16, 0.14, 0.12];
     for (let l = 1; l <= s; l++)
-      t === "softsaw"
-        ? (a[l] = (l % 2 ? 1 : -1) / Math.pow(l, 1.45))
-        : t === "softsq"
-          ? (a[l] = l % 2 ? 1 / Math.pow(l, 1.35) : 0)
-          : t === "glass"
-            ? (a[l] = o[l] ?? 0)
-            : t === "reed"
-              ? (a[l] = r[l] ?? 0)
-              : t === "string"
-                ? (a[l] = Math.sin(l * Math.PI * 0.13) / Math.pow(l, 1.2))
-                : (a[l] = (Math.sin(l * Math.PI * 0.29) / Math.pow(l, 0.85)) * (l % 2 ? 1 : 0.5));
+      if (t === "suona" || t === "suona2") {
+        const base =
+          l < suonaH.length
+            ? suonaH[l]
+            : (0.12 * Math.pow(suonaH.length / l, 0.85)) * (1 + 0.16 * Math.sin(l * 0.72));
+        const boost = t === "suona2" ? (l >= 3 && l <= 14 ? 1.18 : l === 1 ? 0.55 : 0.92) : 1;
+        const amp = base * boost;
+        const ph = l * (t === "suona2" ? 0.48 : 0.34);
+        i[l] = amp * Math.cos(ph);
+        a[l] = amp * Math.sin(ph);
+      } else
+        t === "softsaw"
+          ? (a[l] = (l % 2 ? 1 : -1) / Math.pow(l, 1.45))
+          : t === "softsq"
+            ? (a[l] = l % 2 ? 1 / Math.pow(l, 1.35) : 0)
+            : t === "glass"
+              ? (a[l] = o[l] ?? 0)
+              : t === "reed"
+                ? (a[l] = r[l] ?? 0)
+                : t === "string"
+                  ? (a[l] = Math.sin(l * Math.PI * 0.13) / Math.pow(l, 1.2))
+                  : (a[l] = (Math.sin(l * Math.PI * 0.29) / Math.pow(l, 0.85)) * (l % 2 ? 1 : 0.5));
     return ((e = this.ctx.createPeriodicWave(i, a)), this.waves.set(t, e), e);
   }
   impulse(t, e) {
@@ -969,53 +996,67 @@ const i1 = [1, 2.31, 3.87, 5.2],
   CS = [1, 1.48, 2.36, 3.2],
   Tl = [1, 1.34, 1.87, 2.6],
   ga = [1, 1.5, 2.5, 3.76],
-  pl = [1, 2.01, 3.03, 4.2],
-  LS = 62;
+  pl = [1, 2.01, 3.03, 4.2];
+// 全新现代播报音效引擎（完全替换并移除旧铜管/号角模板）：
+// 融合清脆晶体 FM 钟琴、竹木马林巴拨奏、太鼓/低频冲压、竖琴琶音与深铜锣预警
+const LS = 64;
 
-function ky(n) {
-  const t = ((n % 12) + 12) % 12;
-  return t === 2 || t === 4 || t === 9 || t === 11 ? n - 1 : n;
+function annPluck(n, freq, t, dur, gain, bright = 1, to) {
+  const f = n.filt("lowpass", 1800 + 2400 * bright, 1.1, to);
+  n.ramp(f.frequency, [
+    [t, 2400 + 2800 * bright],
+    [t + Math.min(0.28, dur * 0.7), 650 + 500 * bright],
+  ]);
+  n.fm({ f: freq, ratio: 2, idx: 2.2 * bright, idx1: 0.08, idt: Math.min(0.18, dur * 0.5), t, a: 0.002, d: dur, g: gain * 0.42, to: f });
+  n.osc({ w: "triangle", f: freq, t, a: 0.002, d: dur * 0.82, g: gain * 0.34, to: f });
+  n.osc({ f: freq * 2, t, a: 0.001, d: Math.min(0.06, dur * 0.25), g: gain * 0.14 * bright, to: f });
 }
 
-function IS(n, t, e) {
-  const s = 60 / t.bpm,
-    i = LS + (e ? -5 : 0),
-    a = t.mel.length;
-  let o = 0;
-  for (let r = 0; r < a; r++) {
-    const l = t.mel[r],
-      c = e ? ky(t.mel[t.noFlip ? r : a - 1 - r][1]) : l[1],
-      f = It(i + c),
-      d = l[0] * s,
-      h = l[2] * s;
-    ((o = Math.max(o, d + h)),
-      t.inst === "horn" ? zl(n, f, d, h, l[3]) : Qi(n, f, d, h, l[3], e ? 0.85 : 1),
-      e
-        ? Qi(n, f / 2, d, h, l[3] * 0.35, 0.8)
-        : (t.oct && Qi(n, f * 2, d, h, l[3] * 0.45, 1.1),
-          t.bells && en(n, f * 2, d, Math.max(0.4, h), l[3] * 0.5)));
+function annCrystal(n, freq, t, dur, gain, to) {
+  n.fm({ f: freq, ratio: 3.01, idx: 1.6, idx1: 0.04, idt: dur * 0.45, t, a: 0.001, d: dur, g: gain * 0.36, to });
+  n.osc({ f: freq, t, a: 0.002, d: dur * 1.08, g: gain * 0.26, to });
+  n.osc({ f: freq * 1.5, t: t + 0.006, a: 0.002, d: dur * 0.65, g: gain * 0.11, to });
+}
+
+function annTaiko(n, t, pitch = 1, gain = 0.85, to) {
+  const d = n.drive(2.1, to);
+  n.osc({ f: 132 * pitch, f1: 42 * pitch, ft: 0.16, t, a: 0.002, d: 0.38, g: gain * 0.78, to: d });
+  n.osc({ w: "triangle", f: 210 * pitch, f1: 86 * pitch, ft: 0.06, t, a: 0.001, d: 0.12, g: gain * 0.38, to: d });
+  n.noise({ k: "pink", flt: "bandpass", fc: 1450 * pitch, fc1: 380, q: 1.1, t, a: 0.001, d: 0.09, g: gain * 0.55, to: d });
+}
+
+function annRim(n, t, pitch = 1, gain = 0.45, to) {
+  n.osc({ w: "triangle", f: 680 * pitch, f1: 420 * pitch, ft: 0.025, t, a: 0.001, d: 0.055, g: gain * 0.65, to });
+  n.noise({ flt: "bandpass", fc: 3100 * pitch, q: 2.8, t, a: 0.001, d: 0.022, g: gain * 0.55, to });
+}
+
+function annGong(n, freq, t, dur, gain, dark = !1, to) {
+  const ratios = dark ? [1, 1.37, 1.89, 2.53] : [1, 1.49, 2.02, 2.98];
+  const flt = n.filt("lowpass", dark ? 1400 : 3800, 0.9, to);
+  n.ring(freq, ratios, { t, a: 0.004, d: dur, g: gain * 0.32, to: flt });
+  n.osc({ f: freq * 0.5, f1: freq * (dark ? 0.44 : 0.5), ft: dur * 0.6, t, a: 0.006, d: dur * 0.95, g: gain * 0.46, to: flt });
+  n.noise({ k: "pink", flt: "bandpass", fc: dark ? 650 : 2200, fc1: dark ? 220 : 900, q: 1.2, t, a: 0.004, d: dur * 0.55, g: gain * 0.28, to: flt });
+}
+
+function annSubDrop(n, t, dur, gain, f0 = 96, f1 = 30) {
+  const d = n.drive(1.8);
+  n.osc({ f: f0, f1, ft: dur * 0.72, t, a: 0.004, d: dur, g: gain * 0.85, to: d });
+  n.noise({ k: "pink", flt: "lowpass", fc: 920, fc1: 140, t, a: 0.002, d: dur * 0.55, g: gain * 0.36, to: d });
+}
+
+function annShimmer(n, notes, t0, step, dur, gain) {
+  for (let i = 0; i < notes.length; i++) {
+    annCrystal(n, It(notes[i]), t0 + i * step, dur, gain * (0.85 + 0.05 * i));
   }
-  for (const r of t.timp ?? []) Lo(n, It(i - 24), r * s, e ? 0.55 : 0.6);
-  if (
-    (t.cym !== void 0 &&
-      (e
-        ? n.noise({ k: "pink", flt: "lowpass", fc: 1800, fc1: 300, t: t.cym * s, a: 0.004, d: 1, g: 0.35 })
-        : rm(n, t.cym * s, 0.6, 1.4)),
-    t.chord)
-  ) {
-    const [r, l, c] = t.chord,
-      f = l.map((d) => It(i + (e ? ky(d) : d)));
-    ($3(n, f, r * s, c * s, e ? 0.35 : 0.5), (o = Math.max(o, (r + c) * s)));
-  }
-  if (t.sparkle && !e) {
-    const r = t.mel[a - 1],
-      l = i + r[1] + 12;
-    [0, 7, 12, 16, 19].forEach((c, f) => en(n, It(l + c), r[0] * s + 0.05 + f * 0.05, 0.7, 0.3));
-  }
-  if (e) {
-    const r = n.filt("lowpass", 520, 1);
-    (n.osc({ w: "softsaw", f: It(i - 12), a: 0.05, h: o * 0.6, d: 0.6, g: 0.12, to: r }),
-      n.osc({ w: "softsaw", f: It(i - 6), a: 0.05, h: o * 0.6, d: 0.6, g: 0.09, to: r }));
+}
+
+function annDarkPulse(n, notes, t0, step, dur, gain) {
+  const flt = n.filt("lowpass", 1100, 1.2);
+  for (let i = 0; i < notes.length; i++) {
+    const f = It(notes[i]);
+    const ti = t0 + i * step;
+    n.fm({ f, ratio: 1.414, idx: 2.1, idx1: 0.25, idt: dur * 0.6, t: ti, a: 0.006, d: dur, g: gain * 0.42, to: flt });
+    n.osc({ w: "triangle", f: f * 0.5, t: ti, a: 0.008, d: dur * 1.05, g: gain * 0.45, to: flt });
   }
 }
 
@@ -1023,271 +1064,355 @@ const PS = [
     { label: "己方", v: 0 },
     { label: "敌方", v: 1 },
   ],
-  a1 = { bus: "ui", loud: -15, gap: 0.4, poly: 1, prio: 3, jitter: 0, rev: 0.26 },
-  DS = {
-    match_start: {
-      bpm: 120,
-      mel: [
-        [0, 0, 1, 0.8],
-        [1, 7, 1, 0.85],
-        [2, 12, 2.5, 1],
-      ],
-      oct: !0,
-      timp: [0, 1, 2],
-      cym: 2,
-      chord: [2, [-12, 0, 7, 14], 2.5],
-    },
-    minions_spawn: {
-      bpm: 140,
-      inst: "horn",
-      mel: [
-        [0, 7, 0.5, 0.75],
-        [0.5, 7, 0.5, 0.75],
-        [1, 12, 1.6, 0.95],
-      ],
-      timp: [1],
-    },
-    first_blood: {
-      bpm: 150,
-      mel: [
-        [0, 0, 0.5, 0.9],
-        [0.5, 7, 0.5, 0.95],
-        [1, 12, 2, 1],
-      ],
-      oct: !0,
-      timp: [0, 1],
-      cym: 1,
-      chord: [1, [0, 7, 12, 15], 2],
-    },
-    double_kill: {
-      bpm: 150,
-      mel: [
-        [0, 7, 0.5, 0.9],
-        [0.5, 12, 1.6, 1],
-      ],
-      bells: !0,
-      timp: [0.5],
-    },
-    triple_kill: {
-      bpm: 150,
-      mel: [
-        [0, 7, 0.5, 0.9],
-        [0.5, 12, 0.5, 0.95],
-        [1, 15, 1.6, 1],
-      ],
-      bells: !0,
-      timp: [1],
-      cym: 1,
-    },
-    quadra_kill: {
-      bpm: 150,
-      mel: [
-        [0, 7, 0.5, 0.9],
-        [0.5, 12, 0.5, 0.92],
-        [1, 15, 0.5, 0.96],
-        [1.5, 19, 2, 1],
-      ],
-      oct: !0,
-      bells: !0,
-      timp: [0, 1.5],
-      cym: 1.5,
-      chord: [1.5, [0, 7, 12, 15], 2],
-    },
-    penta_kill: {
-      bpm: 150,
-      mel: [
-        [0, 7, 0.5, 0.9],
-        [0.5, 12, 0.5, 0.92],
-        [1, 15, 0.5, 0.95],
-        [1.5, 19, 0.5, 0.98],
-        [2, 24, 3.2, 1],
-      ],
-      oct: !0,
-      bells: !0,
-      timp: [0, 1, 2],
-      cym: 2,
-      chord: [2, [0, 4, 7, 12, 16], 3.2],
-      sparkle: !0,
-    },
-    killing_spree: {
-      bpm: 160,
-      mel: [
-        [0, 12, 0.5, 0.8],
-        [0.5, 12, 0.5, 0.8],
-        [1, 15, 1.3, 0.95],
-      ],
-      timp: [1],
-    },
-    unstoppable: {
-      bpm: 160,
-      mel: [
-        [0, 12, 0.5, 0.85],
-        [0.5, 12, 0.5, 0.85],
-        [1, 12, 0.5, 0.9],
-        [1.5, 17, 1.8, 1],
-      ],
-      oct: !0,
-      timp: [0, 1.5],
-      cym: 1.5,
-    },
-    legendary: {
-      bpm: 160,
-      mel: [
-        [0, 12, 0.5, 0.85],
-        [0.5, 15, 0.5, 0.9],
-        [1, 19, 0.5, 0.93],
-        [1.5, 22, 0.5, 0.96],
-        [2, 24, 3, 1],
-      ],
-      oct: !0,
-      bells: !0,
-      timp: [0, 0.5, 1, 1.5, 2],
-      cym: 2,
-      chord: [2, [0, 7, 12, 16, 19], 3],
-      sparkle: !0,
-    },
-    shutdown: {
-      bpm: 150,
-      mel: [
-        [0, 19, 0.5, 1],
-        [0.5, 12, 1.6, 0.95],
-      ],
-      timp: [0.5],
-      noFlip: !0,
-    },
-    ace: {
-      bpm: 120,
-      mel: [
-        [0, 0, 0.75, 1],
-        [1, 0, 0.4, 0.9],
-        [1.5, 3, 0.4, 0.95],
-        [2, 7, 3, 1],
-      ],
-      oct: !0,
-      timp: [0, 1, 1.5, 2],
-      cym: 2,
-      chord: [2, [-12, 0, 7, 12, 15], 3],
-      sparkle: !0,
-    },
-    tower_destroyed: {
-      bpm: 120,
-      inst: "horn",
-      mel: [
-        [0, 0, 1, 0.85],
-        [1, 7, 2.2, 0.95],
-      ],
-      timp: [0, 1],
-    },
-    epic_slain: {
-      bpm: 150,
-      mel: [
-        [0, 0, 0.5, 0.9],
-        [0.5, 5, 0.5, 0.92],
-        [1, 7, 0.5, 0.95],
-        [1.5, 12, 2.2, 1],
-      ],
-      oct: !0,
-      timp: [0, 1.5],
-      cym: 1.5,
-      chord: [1.5, [0, 7, 12, 16], 2.2],
-      sparkle: !0,
-    },
-    super_minions: {
-      bpm: 132,
-      inst: "horn",
-      mel: [
-        [0, 0, 0.5, 0.8],
-        [0.5, 0, 0.5, 0.8],
-        [1, 3, 0.5, 0.85],
-        [1.5, 5, 1.6, 0.95],
-      ],
-      timp: [0, 1.5],
-    },
-  },
-  yi = (n, t, e, s, i, a) =>
-    At(
-      "播报",
-      t,
-      (o, r) => {
-        const l = i && r > 0.5;
-        (IS(o, DS[n], l), a?.(o, l));
-      },
-      { ...a1, len: e, loud: s, variants: i ? PS : void 0 },
-    ),
+  a1 = { bus: "ui", loud: -14, gap: 0.38, poly: 1, prio: 3, jitter: 0, rev: 0.28 },
   zS = {
-    ann_match_start: yi("match_start", "战斗开始", 2.8, -14, !1, (n) => {
-      (Sl(n, 0.5 - 0.11, 0.4), Sl(n, 0.5 - 0.055, 0.5));
-    }),
-    ann_minions_spawn: yi("minions_spawn", "小兵出击", 1.5, -19, !1),
-    ann_first_blood: yi("first_blood", "首杀", 1.9, -14, !0, (n, t) => {
-      (t || n.ring(2600, [1, 1.48, 2.36], { a: 0.001, d: 0.5, g: 0.07 }),
-        n.noise({ flt: "bandpass", fc: 3e3, fc1: 6e3, q: 2, a: 0.01, d: 0.1, g: 0.2 }));
-    }),
-    ann_double_kill: yi("double_kill", "双杀", 1.3, -16, !0),
-    ann_triple_kill: yi("triple_kill", "三杀", 1.5, -15, !0),
-    ann_quadra_kill: yi("quadra_kill", "四杀", 2, -14, !0),
-    ann_penta_kill: yi("penta_kill", "五杀", 3, -12, !0),
-    ann_killing_spree: yi("killing_spree", "连杀 3", 1.3, -17, !0),
-    ann_unstoppable: yi("unstoppable", "连杀 5", 1.6, -15, !0),
-    ann_legendary: yi("legendary", "连杀 7+", 2.6, -13, !0),
-    ann_shutdown: yi("shutdown", "终结", 1.4, -16, !0, (n) => {
-      n.noise({ flt: "bandpass", fc: 5e3, fc1: 1200, q: 1.5, a: 0.004, d: 0.14, g: 0.4 });
-    }),
-    ann_ace: yi("ace", "团灭", 3.2, -12, !0),
-    ann_tower_destroyed: yi("tower_destroyed", "摧毁防御塔", 2.2, -17, !0, (n) => {
-      n.noise({ k: "brown", flt: "lowpass", fc: 300, a: 0.05, d: 0.9, g: 0.2 });
-    }),
+    ann_match_start: At(
+      "播报",
+      "战斗开始",
+      (n) => {
+        // 现代竞技开局：两下紧促木梆引拍 -> 太鼓重击 + 琉璃竖琴五声音阶绽放
+        annRim(n, 0, 0.92, 0.42);
+        annRim(n, 0.14, 1.15, 0.52);
+        annTaiko(n, 0.28, 0.95, 0.92);
+        annSubDrop(n, 0.28, 0.95, 0.52, 88, 36);
+        [64, 67, 71, 74, 76, 79].forEach((m, i) => {
+          annPluck(n, It(m), 0.28 + i * 0.075, 0.95 - i * 0.05, 0.72, 1.15);
+        });
+        annShimmer(n, [83, 86, 88, 91], 0.72, 0.065, 1.05, 0.46);
+        annGong(n, It(52), 0.74, 1.75, 0.5, !1);
+        n.noise({ flt: "bandpass", fc: 900, fc1: 4800, fct: 0.3, q: 1.5, t: 0.02, a: 0.24, d: 0.18, g: 0.22 });
+      },
+      { ...a1, len: 2.5, loud: -13 },
+    ),
+    ann_minions_spawn: At(
+      "播报",
+      "小兵出击",
+      (n) => {
+        // 清脆行军节拍：双敲木鱼竹板 + 轻快跳跃马林巴三连音
+        annRim(n, 0, 1.05, 0.48);
+        annRim(n, 0.11, 1.22, 0.52);
+        annTaiko(n, 0.22, 1.25, 0.75);
+        annPluck(n, It(69), 0.0, 0.26, 0.66, 1.0);
+        annPluck(n, It(72), 0.11, 0.26, 0.72, 1.1);
+        annPluck(n, It(76), 0.22, 0.55, 0.85, 1.25);
+        annCrystal(n, It(81), 0.24, 0.65, 0.45);
+        annCrystal(n, It(88), 0.34, 0.55, 0.34);
+      },
+      { ...a1, len: 1.25, loud: -16 },
+    ),
+    ann_first_blood: At(
+      "播报",
+      "首杀",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          // 锐利电晶破空抽击 + 燃感上升和弦
+          n.noise({ flt: "bandpass", fc: 1400, fc1: 6800, fct: 0.12, q: 1.8, a: 0.004, d: 0.14, g: 0.42 });
+          annTaiko(n, 0.04, 1.05, 0.95);
+          annSubDrop(n, 0.04, 0.65, 0.55, 110, 38);
+          annPluck(n, It(71), 0.04, 0.32, 0.78, 1.3);
+          annPluck(n, It(76), 0.15, 0.38, 0.85, 1.35);
+          annPluck(n, It(83), 0.27, 0.9, 0.95, 1.4);
+          annShimmer(n, [83, 88, 91, 95], 0.27, 0.045, 0.95, 0.52);
+        } else {
+          annSubDrop(n, 0, 0.75, 0.7, 90, 28);
+          annGong(n, It(49), 0.02, 1.25, 0.72, !0);
+          annDarkPulse(n, [66, 63, 59], 0.04, 0.14, 0.62, 0.72);
+        }
+      },
+      { ...a1, len: 1.7, loud: -13, variants: PS },
+    ),
+    ann_double_kill: At(
+      "播报",
+      "双杀",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annRim(n, 0, 1.2, 0.44);
+          annTaiko(n, 0.12, 1.18, 0.82);
+          annPluck(n, It(74), 0, 0.28, 0.76, 1.2);
+          annPluck(n, It(79), 0.12, 0.68, 0.92, 1.35);
+          annShimmer(n, [86, 91], 0.13, 0.06, 0.75, 0.52);
+        } else {
+          annTaiko(n, 0, 0.82, 0.72);
+          annDarkPulse(n, [64, 59], 0, 0.16, 0.55, 0.68);
+        }
+      },
+      { ...a1, len: 1.2, loud: -14, variants: PS },
+    ),
+    ann_triple_kill: At(
+      "播报",
+      "三杀",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annRim(n, 0, 1.1, 0.42);
+          annRim(n, 0.11, 1.28, 0.48);
+          annTaiko(n, 0.22, 1.12, 0.9);
+          annPluck(n, It(74), 0, 0.24, 0.74, 1.2);
+          annPluck(n, It(78), 0.11, 0.24, 0.8, 1.3);
+          annPluck(n, It(81), 0.22, 0.75, 0.94, 1.4);
+          annShimmer(n, [86, 90, 93], 0.23, 0.055, 0.85, 0.56);
+        } else {
+          annTaiko(n, 0, 0.8, 0.78);
+          annDarkPulse(n, [66, 62, 57], 0, 0.13, 0.62, 0.72);
+          annGong(n, It(45), 0.26, 0.95, 0.52, !0);
+        }
+      },
+      { ...a1, len: 1.45, loud: -13, variants: PS },
+    ),
+    ann_quadra_kill: At(
+      "播报",
+      "四杀",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          [0, 0.1, 0.2].forEach((t, i) => annRim(n, t, 1.05 + i * 0.15, 0.45));
+          annTaiko(n, 0.3, 1.04, 0.96);
+          annSubDrop(n, 0.3, 0.8, 0.58, 105, 36);
+          [74, 78, 81, 86].forEach((m, i) =>
+            annPluck(n, It(m), i * 0.1, i === 3 ? 0.95 : 0.26, 0.76 + i * 0.06, 1.25 + i * 0.08),
+          );
+          annShimmer(n, [86, 90, 93, 98], 0.31, 0.05, 1.05, 0.58);
+          annGong(n, It(62), 0.31, 1.25, 0.44, !1);
+        } else {
+          annSubDrop(n, 0, 0.95, 0.72, 88, 28);
+          annDarkPulse(n, [67, 64, 60, 55], 0, 0.12, 0.72, 0.75);
+          annGong(n, It(43), 0.36, 1.25, 0.65, !0);
+        }
+      },
+      { ...a1, len: 1.85, loud: -12, variants: PS },
+    ),
+    ann_penta_kill: At(
+      "播报",
+      "五杀",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          // 史诗连击升阶：疾速五连晶琴冲顶 + 巨鼓轰鸣 + 星雨大琶音
+          [0, 0.09, 0.18, 0.27].forEach((t, i) => annRim(n, t, 1.0 + i * 0.16, 0.5));
+          annTaiko(n, 0.36, 0.96, 1.0);
+          annTaiko(n, 0.52, 1.15, 0.72);
+          annSubDrop(n, 0.36, 1.2, 0.68, 112, 32);
+          [74, 78, 81, 86, 90].forEach((m, i) =>
+            annPluck(n, It(m), i * 0.09, i === 4 ? 1.4 : 0.28, 0.78 + i * 0.06, 1.3 + i * 0.08),
+          );
+          annShimmer(n, [86, 90, 93, 98, 102, 105], 0.38, 0.055, 1.35, 0.62);
+          annGong(n, It(50), 0.36, 2.1, 0.62, !1);
+          n.noise({ flt: "highpass", fc: 5200, t: 0.36, a: 0.02, d: 1.1, g: 0.14 });
+        } else {
+          annSubDrop(n, 0, 1.4, 0.85, 84, 24);
+          annDarkPulse(n, [69, 66, 62, 57, 50], 0, 0.11, 0.95, 0.78);
+          annGong(n, It(38), 0.44, 1.9, 0.78, !0);
+        }
+      },
+      { ...a1, len: 2.6, loud: -11, variants: PS },
+    ),
+    ann_killing_spree: At(
+      "播报",
+      "连杀 3",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annRim(n, 0, 1.3, 0.4);
+          annPluck(n, It(76), 0, 0.2, 0.72, 1.25);
+          annPluck(n, It(79), 0.09, 0.2, 0.78, 1.3);
+          annPluck(n, It(83), 0.18, 0.58, 0.88, 1.35);
+          annCrystal(n, It(91), 0.2, 0.62, 0.46);
+        } else {
+          annDarkPulse(n, [63, 60, 56], 0, 0.11, 0.48, 0.65);
+        }
+      },
+      { ...a1, len: 1.15, loud: -15, variants: PS },
+    ),
+    ann_unstoppable: At(
+      "播报",
+      "连杀 5",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annTaiko(n, 0, 1.18, 0.75);
+          annTaiko(n, 0.26, 1.0, 0.9);
+          [76, 79, 83, 88].forEach((m, i) =>
+            annPluck(n, It(m), i * 0.085, i === 3 ? 0.85 : 0.24, 0.76 + i * 0.05, 1.35),
+          );
+          annShimmer(n, [88, 91, 95], 0.27, 0.05, 0.88, 0.52);
+        } else {
+          annSubDrop(n, 0, 0.75, 0.65, 86, 30);
+          annDarkPulse(n, [64, 61, 57, 52], 0, 0.1, 0.62, 0.7);
+        }
+      },
+      { ...a1, len: 1.5, loud: -14, variants: PS },
+    ),
+    ann_legendary: At(
+      "播报",
+      "连杀 7+",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annTaiko(n, 0, 1.15, 0.8);
+          annTaiko(n, 0.18, 1.08, 0.85);
+          annTaiko(n, 0.36, 0.92, 1.0);
+          annSubDrop(n, 0.36, 1.1, 0.62, 102, 34);
+          [76, 80, 83, 88, 92].forEach((m, i) =>
+            annPluck(n, It(m), i * 0.09, i === 4 ? 1.25 : 0.26, 0.76 + i * 0.05, 1.4),
+          );
+          annShimmer(n, [88, 92, 95, 100, 104], 0.38, 0.055, 1.2, 0.58);
+          annGong(n, It(52), 0.38, 1.7, 0.52, !1);
+        } else {
+          annSubDrop(n, 0, 1.15, 0.78, 82, 26);
+          annDarkPulse(n, [67, 64, 60, 55, 52], 0, 0.1, 0.82, 0.75);
+          annGong(n, It(40), 0.4, 1.6, 0.72, !0);
+        }
+      },
+      { ...a1, len: 2.3, loud: -12, variants: PS },
+    ),
+    ann_shutdown: At(
+      "播报",
+      "终结",
+      (n, v) => {
+        const enemy = v > 0.5;
+        // 刀锋断流感：高频速降切音 + 沉稳落地钟声
+        n.noise({ flt: "bandpass", fc: 5600, fc1: 720, fct: 0.16, q: 1.8, a: 0.002, d: 0.18, g: 0.48 });
+        annTaiko(n, 0.12, enemy ? 0.82 : 1.08, 0.9);
+        if (!enemy) {
+          annPluck(n, It(88), 0, 0.22, 0.8, 1.35);
+          annPluck(n, It(76), 0.12, 0.72, 0.92, 1.2);
+          annCrystal(n, It(83), 0.14, 0.75, 0.54);
+        } else {
+          annDarkPulse(n, [72, 60], 0, 0.14, 0.65, 0.76);
+          annGong(n, It(48), 0.14, 1.0, 0.55, !0);
+        }
+      },
+      { ...a1, len: 1.35, loud: -14, variants: PS },
+    ),
+    ann_ace: At(
+      "播报",
+      "团灭",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annSubDrop(n, 0, 1.1, 0.68, 96, 30);
+          annTaiko(n, 0, 0.9, 1.0);
+          annTaiko(n, 0.22, 1.06, 0.86);
+          annTaiko(n, 0.42, 0.96, 1.0);
+          [64, 71, 76, 79, 83, 88].forEach((m, i) =>
+            annPluck(n, It(m), 0.04 + i * 0.075, 1.1, 0.75 + i * 0.04, 1.35),
+          );
+          annShimmer(n, [83, 88, 91, 95, 100], 0.44, 0.06, 1.45, 0.6);
+          annGong(n, It(52), 0.44, 2.2, 0.62, !1);
+        } else {
+          annSubDrop(n, 0, 1.5, 0.85, 78, 24);
+          annGong(n, It(38), 0.02, 2.3, 0.82, !0);
+          annDarkPulse(n, [62, 58, 55, 50], 0.06, 0.18, 0.95, 0.76);
+        }
+      },
+      { ...a1, len: 2.7, loud: -12, variants: PS },
+    ),
+    ann_tower_destroyed: At(
+      "播报",
+      "摧毁防御塔",
+      (n, v) => {
+        const enemy = v > 0.5;
+        // 塔掉了：沉重石崩低频震落 + 己方明朗捷报钟 / 敌方低沉警世铜锣
+        annSubDrop(n, 0, 0.85, 0.72, 92, 28);
+        n.noise({ k: "pink", flt: "lowpass", fc: 1400, fc1: 200, a: 0.004, d: 0.62, g: 0.45 });
+        if (!enemy) {
+          annTaiko(n, 0.04, 1.05, 0.88);
+          annPluck(n, It(69), 0.06, 0.35, 0.78, 1.2);
+          annPluck(n, It(76), 0.2, 0.85, 0.92, 1.35);
+          annShimmer(n, [81, 85, 88], 0.22, 0.065, 1.0, 0.52);
+          annGong(n, It(57), 0.22, 1.35, 0.46, !1);
+        } else {
+          annGong(n, It(45), 0.04, 1.65, 0.78, !0);
+          annDarkPulse(n, [64, 60, 55], 0.08, 0.18, 0.75, 0.74);
+        }
+      },
+      { ...a1, len: 2.0, loud: -14, variants: PS },
+    ),
     ann_epic_spawn: At(
       "播报",
       "史诗野怪出现",
       (n) => {
-        const t = n.filt("lowpass", 300, 1);
-        (n.ramp(t.frequency, [
-          [0, 300],
-          [0.9, 2200],
-          [2, 500],
-        ]),
-          [38, 50, 57, 63].forEach((e, s) => {
-            n.osc({ w: "softsaw", f: It(e), det: s * 5 - 8, a: 0.8, h: 0.2, d: 0.9, g: 0.22, to: t });
-          }),
-          Lo(n, It(38), 0, 0.7),
-          Lo(n, It(38), 0.85, 0.85),
-          n.noise({ k: "brown", flt: "lowpass", fc: 200, a: 0.6, h: 0.3, d: 0.9, g: 0.25 }),
-          zl(n, It(62), 0.85, 0.9, 0.8),
-          zl(n, It(63), 0.85, 0.9, 0.5),
-          Qi(n, It(50), 0.85, 0.9, 0.9, 0.8),
-          Qi(n, It(56), 0.85, 0.9, 0.7, 0.8));
+        // 神秘低频地脉脉动 + 双重深铜锣回响 + 诡谲晶铃
+        n.noise({ k: "brown", flt: "lowpass", fc: 260, fc1: 680, fct: 0.7, a: 0.45, d: 0.85, g: 0.48 });
+        annSubDrop(n, 0.02, 0.9, 0.65, 76, 28);
+        annGong(n, It(43), 0.06, 1.85, 0.68, !0);
+        annTaiko(n, 0.58, 0.78, 0.95);
+        annGong(n, It(50), 0.6, 1.65, 0.58, !1);
+        annCrystal(n, It(79), 0.62, 0.95, 0.38);
+        annCrystal(n, It(85), 0.78, 1.05, 0.34);
       },
-      { ...a1, len: 2.4, loud: -15 },
+      { ...a1, len: 2.3, loud: -14 },
     ),
-    ann_epic_slain: yi("epic_slain", "史诗野怪被击杀", 2.2, -14, !0),
-    ann_super_minions: yi("super_minions", "超级兵出击", 1.7, -17, !0),
+    ann_epic_slain: At(
+      "播报",
+      "史诗野怪被击杀",
+      (n, v) => {
+        const enemy = v > 0.5;
+        if (!enemy) {
+          annTaiko(n, 0, 0.92, 0.95);
+          annSubDrop(n, 0, 0.85, 0.62, 100, 34);
+          [67, 72, 74, 79].forEach((m, i) =>
+            annPluck(n, It(m), i * 0.095, i === 3 ? 1.05 : 0.32, 0.78 + i * 0.05, 1.3),
+          );
+          annShimmer(n, [84, 86, 91, 96], 0.3, 0.06, 1.15, 0.55);
+          annGong(n, It(55), 0.3, 1.6, 0.52, !1);
+        } else {
+          annSubDrop(n, 0, 1.0, 0.75, 82, 26);
+          annGong(n, It(43), 0.04, 1.7, 0.76, !0);
+          annDarkPulse(n, [67, 62, 58, 53], 0.06, 0.14, 0.76, 0.72);
+        }
+      },
+      { ...a1, len: 2.1, loud: -13, variants: PS },
+    ),
+    ann_super_minions: At(
+      "播报",
+      "超级兵出击",
+      (n, v) => {
+        const enemy = v > 0.5;
+        // 沉稳重装战鼓三连 + 金属锁扣明响
+        annTaiko(n, 0, 0.9, 0.76);
+        annTaiko(n, 0.18, 0.96, 0.82);
+        annTaiko(n, 0.36, 0.84, 0.96);
+        if (!enemy) {
+          [69, 72, 76, 81].forEach((m, i) => annPluck(n, It(m), i * 0.12, 0.55, 0.76, 1.25));
+          annCrystal(n, It(88), 0.38, 0.85, 0.5);
+        } else {
+          annDarkPulse(n, [62, 60, 57, 53], 0, 0.12, 0.6, 0.72);
+          annGong(n, It(45), 0.36, 1.15, 0.58, !0);
+        }
+      },
+      { ...a1, len: 1.65, loud: -15, variants: PS },
+    ),
     ann_victory: At(
       "播报",
       "胜利(冲击音)",
       (n) => {
-        (Lo(n, It(38), 0, 0.9),
-          Lo(n, It(45), 0.12, 0.6),
-          rm(n, 0, 0.8, 2.2),
-          [50, 57, 62, 66, 69, 74].forEach((t, e) => Qi(n, It(t), e * 0.007, 1.2, 0.8 - e * 0.05, 1.1)),
-          $3(n, [It(62), It(66), It(69), It(74)], 0.01, 1.4, 0.5),
-          [74, 78, 81, 86, 90].forEach((t, e) => en(n, It(t), 0.08 + e * 0.06, 1, 0.45)));
+        // 盛大凯旋：深鼓定音 + 阳光大调竖琴波浪 + 琉璃星尘满天
+        annTaiko(n, 0, 0.88, 1.0);
+        annSubDrop(n, 0, 1.2, 0.7, 94, 34);
+        annGong(n, It(50), 0.02, 2.4, 0.65, !1);
+        [62, 66, 69, 74, 78, 81, 86].forEach((m, i) =>
+          annPluck(n, It(m), 0.04 + i * 0.065, 1.45, 0.76, 1.35),
+        );
+        annShimmer(n, [86, 90, 93, 98, 102], 0.48, 0.075, 1.55, 0.58);
+        n.noise({ flt: "highpass", fc: 5400, t: 0.1, a: 0.08, d: 1.5, g: 0.12 });
       },
-      { ...a1, len: 2.6, loud: -12 },
+      { ...a1, len: 2.7, loud: -11 },
     ),
     ann_defeat: At(
       "播报",
       "失败(冲击音)",
       (n) => {
-        (Lo(n, It(38), 0, 1),
-          Lo(n, It(33), 0.5, 0.7),
-          n.noise({ k: "pink", flt: "lowpass", fc: 2400, fc1: 200, a: 0.004, d: 1.8, g: 0.5 }),
-          [38, 45, 50, 53, 57].forEach((e, s) => Qi(n, It(e), s * 0.009, 1.5, 0.8 - s * 0.05, 0.75)));
-        const t = n.filt("lowpass", 900, 1);
-        (n.osc({ w: "softsaw", f: It(69), f1: It(62), ft: 1.4, a: 0.1, h: 0.6, d: 0.9, g: 0.18, to: t }),
-          n.osc({ w: "softsaw", f: It(65), f1: It(57), ft: 1.4, a: 0.1, h: 0.6, d: 0.9, g: 0.14, to: t }));
+        // 失落余韵：沉重真空低频下坠 + 幽暗大铜锣 + 缓缓下行的孤寂钟琴
+        annSubDrop(n, 0, 1.5, 0.88, 78, 22);
+        annGong(n, It(38), 0.02, 2.5, 0.82, !0);
+        n.noise({ k: "pink", flt: "lowpass", fc: 1400, fc1: 160, a: 0.01, d: 1.6, g: 0.42 });
+        annDarkPulse(n, [69, 65, 62, 57], 0.08, 0.24, 1.15, 0.72);
+        annCrystal(n, It(74), 0.95, 1.45, 0.22);
       },
-      { ...a1, len: 2.8, loud: -13 },
+      { ...a1, len: 2.8, loud: -12 },
     ),
   },
   Sy = [1, 1.52, 2.27, 3.05],
@@ -1497,4 +1622,288 @@ function Fc(n, t, e, s, i, a, o, r, l) {
       to: l,
     }));
 }
-export { Y6, v0, K6, yr, eo, Xm, yn, rn, va, Z6, wS, Qd, ui, Qi, zl, en, Q6, Nl, A0, J6, wy, $3, My, Ym, Sl, MS, kS, SS, TS, rm, tM, Lo, It, RS, L1, At, i1, CS, Tl, ga, pl, zS, Jd, Or, ja, Ty, Hc, Ti, Si, Zm, NS, W0, Od, c5, th, El, Fc };
+// 物理建模中国民间唢呐合成器（双簧芦苇哨非对称饱和 + 连续气柱滑音/打音/花舌/气颤音 + 木杆铜碗多共振峰滤波阵列）
+function suonaVoice(n, notes, opts = {}) {
+  if (!notes || !notes.length) return;
+  const ctx = n.ctx,
+    t0 = n.t0,
+    pm = n.pm,
+    masterGain = opts.g ?? 0.85,
+    bellBright = opts.bright ?? 1,
+    driveAmt = opts.drive ?? 3.1,
+    vibRate = opts.vr ?? 6.2;
+
+  let minT = Infinity,
+    maxT = 0;
+  for (const nt of notes) {
+    const st = nt.t ?? 0,
+      en = st + Math.max(0.025, nt.d ?? 0.15);
+    if (st < minT) minT = st;
+    if (en > maxT) maxT = en;
+  }
+  const tStart = t0 + Math.max(0, minT),
+    tStop = t0 + maxT + 0.09,
+    safeFreq = (hz) => Math.max(60, Ur(hz * pm)),
+    centsRatio = (c) => Math.pow(2, c / 1200);
+
+  // 1. 输出总控 & 高频柔化（压掉 >8.8kHz 数码毛刺，保留铜碗金属高频）
+  const outGain = ctx.createGain();
+  outGain.gain.setValueAtTime(0, tStart);
+  outGain.gain.linearRampToValueAtTime(masterGain, tStart + 0.008);
+  outGain.gain.setValueAtTime(masterGain, Math.max(tStart + 0.01, t0 + maxT + 0.03));
+  outGain.gain.linearRampToValueAtTime(0, tStop);
+  outGain.connect(opts.to ?? n.out);
+
+  const airTrim = ctx.createBiquadFilter();
+  airTrim.type = "lowpass";
+  airTrim.frequency.value = Math.min(11000, 8600 * (0.85 + 0.25 * bellBright));
+  airTrim.Q.value = 0.7;
+  airTrim.connect(outGain);
+
+  // 2. 木杆 + 铜碗并联四共振峰阵列（固定乐器体共振峰赋予唢呐极强的“人声哭嚎/呐喊”质感）
+  const hp = ctx.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 430;
+  hp.Q.value = 0.75;
+
+  const addFormant = (fc, q, g) => {
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = Ur(fc * (0.92 + 0.08 * bellBright));
+    f.Q.value = q;
+    const gn = ctx.createGain();
+    gn.gain.value = g;
+    hp.connect(f);
+    f.connect(gn);
+    gn.connect(airTrim);
+  };
+  addFormant(1120, 3.0, 1.02); // F1: 芦苇哨鼻腔挤压核心
+  addFormant(1760, 1.15, 0.36); // 过渡桥接，避免空心感
+  addFormant(2480, 4.1, 1.42 * bellBright); // F2: 铜碗高亢穿透主峰（唢呐标志性听感）
+  addFormant(4180, 3.0, 0.74 * bellBright); // F3: 强吹金属炸音毛刺
+  addFormant(6150, 2.1, 0.22 * bellBright); // F4: 户外空气亮泽
+
+  // 3. 双簧芦苇哨非对称饱和（气息强时自动爆出偶次+奇次炸音谐波）
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = n.kit.reedCurve(driveAmt, 0.23);
+  shaper.oversample = "2x";
+  shaper.connect(hp);
+
+  // 4. 连续气柱呼吸包络（置于 shaper 之前，实现真实的吹气力度 -> 音色明暗/炸音联动）
+  const breath = ctx.createGain();
+  breath.gain.setValueAtTime(0.0001, tStart);
+  breath.connect(shaper);
+
+  // 5. 双耦合连续振荡器（单一气柱连续振动，杜绝电子琴式断音）
+  const osc1 = ctx.createOscillator(),
+    osc2 = ctx.createOscillator(),
+    g1 = ctx.createGain(),
+    g2 = ctx.createGain();
+  n.setWave(osc1, "suona");
+  n.setWave(osc2, "suona2");
+  osc2.detune.setValueAtTime(5.5, tStart);
+  g1.gain.value = 0.76;
+  g2.gain.value = 0.32;
+  osc1.connect(g1);
+  osc2.connect(g2);
+  g1.connect(breath);
+  g2.connect(breath);
+
+  // 6. 气颤音 LFO（音高颤音 + 同步气息响度颤动）
+  const vibLfo = ctx.createOscillator(),
+    vibPitch = ctx.createGain(),
+    vibAmp = ctx.createGain();
+  vibLfo.frequency.setValueAtTime(vibRate, tStart);
+  vibPitch.gain.setValueAtTime(0, tStart);
+  vibAmp.gain.setValueAtTime(0, tStart);
+  vibLfo.connect(vibPitch);
+  vibLfo.connect(vibAmp);
+  vibPitch.connect(osc1.detune);
+  vibPitch.connect(osc2.detune);
+  vibAmp.connect(breath.gain);
+
+  // 7. 花舌 LFO（25.5Hz 舌尖高频滚奏，仅在标有 flutter 的高潮长音激活）
+  const flutLfo = ctx.createOscillator(),
+    flutAmp = ctx.createGain(),
+    flutPitch = ctx.createGain();
+  flutLfo.frequency.setValueAtTime(25.5, tStart);
+  flutAmp.gain.setValueAtTime(0, tStart);
+  flutPitch.gain.setValueAtTime(0, tStart);
+  flutLfo.connect(flutAmp);
+  flutLfo.connect(flutPitch);
+  flutAmp.connect(breath.gain);
+  flutPitch.connect(osc1.detune);
+
+  // 8. 持续哨片气流嘶声（随气息包络注入铜碗）
+  const airSrc = ctx.createBufferSource();
+  airSrc.buffer = n.kit.noise("white");
+  airSrc.loop = true;
+  const airFlt = ctx.createBiquadFilter();
+  airFlt.type = "bandpass";
+  airFlt.frequency.value = 3200;
+  airFlt.Q.value = 2.4;
+  const airGain = ctx.createGain();
+  airGain.gain.setValueAtTime(0, tStart);
+  airSrc.connect(airFlt);
+  airFlt.connect(airGain);
+  airGain.connect(hp);
+
+  // 9. 逐音编排连续气柱轨迹（上滑音、倚音/打音、吐音气口、延迟气颤、花舌、甩腔下滑）
+  const initF = safeFreq(notes[0].grace ?? notes[0].f * centsRatio(notes[0].scoop ?? 0));
+  osc1.frequency.setValueAtTime(initF, tStart);
+  osc2.frequency.setValueAtTime(initF, tStart);
+
+  for (let idx = 0; idx < notes.length; idx++) {
+    const nt = notes[idx],
+      st = t0 + (nt.t ?? 0),
+      dur = Math.max(0.028, nt.d ?? 0.16),
+      en = st + dur,
+      next = notes[idx + 1],
+      nextSt = next ? t0 + (next.t ?? 0) : en + 0.08,
+      tongue = nt.tongue !== false,
+      amp = Math.max(0.15, Math.min(1.45, nt.g ?? 0.95)),
+      targetF = safeFreq(nt.f);
+
+    // 音高曲线：倚音 -> 上滑音 -> 主音稳定 -> 音中打音 -> 尾音甩腔
+    let cursor = st;
+    if (nt.grace) {
+      const gf = safeFreq(nt.grace),
+        gd = Math.min(0.042, dur * 0.25);
+      osc1.frequency.setValueAtTime(gf, st);
+      osc2.frequency.setValueAtTime(gf, st);
+      osc1.frequency.exponentialRampToValueAtTime(targetF, st + gd);
+      osc2.frequency.exponentialRampToValueAtTime(targetF, st + gd);
+      cursor = st + gd;
+    } else if (nt.scoop) {
+      const sf = safeFreq(nt.f * centsRatio(nt.scoop)),
+        sd = Math.min(nt.scoopT ?? 0.052, dur * 0.45);
+      osc1.frequency.setValueAtTime(sf, st);
+      osc2.frequency.setValueAtTime(sf, st);
+      osc1.frequency.exponentialRampToValueAtTime(targetF, st + sd);
+      osc2.frequency.exponentialRampToValueAtTime(targetF, st + sd);
+      cursor = st + sd;
+    } else if (idx > 0 && !tongue) {
+      const gl = Math.min(nt.glide ?? 0.022, dur * 0.3);
+      osc1.frequency.exponentialRampToValueAtTime(targetF, st + gl);
+      osc2.frequency.exponentialRampToValueAtTime(targetF, st + gl);
+      cursor = st + gl;
+    } else {
+      osc1.frequency.setValueAtTime(targetF, st);
+      osc2.frequency.setValueAtTime(targetF, st);
+    }
+
+    // 音中快速手指打音（装饰音抖指）
+    if (nt.flick) {
+      const ft = st + Math.max(cursor - st + 0.01, nt.flick.at ?? dur * 0.42),
+        fd = Math.min(nt.flick.dur ?? 0.036, Math.max(0.018, en - ft - 0.025)),
+        ff = safeFreq(nt.flick.f);
+      if (ft + fd < en - 0.015) {
+        osc1.frequency.setValueAtTime(targetF, ft);
+        osc2.frequency.setValueAtTime(targetF, ft);
+        osc1.frequency.exponentialRampToValueAtTime(ff, ft + fd * 0.35);
+        osc2.frequency.exponentialRampToValueAtTime(ff, ft + fd * 0.35);
+        osc1.frequency.exponentialRampToValueAtTime(targetF, ft + fd);
+        osc2.frequency.exponentialRampToValueAtTime(targetF, ft + fd);
+        cursor = ft + fd;
+      }
+    }
+
+    // 尾音甩腔下滑 / 上挑
+    if (nt.slideTo) {
+      const slideDur = Math.min(nt.slideT ?? 0.12, Math.max(0.03, en - cursor - 0.01)),
+        sStart = Math.max(cursor, en - slideDur),
+        endF = safeFreq(nt.slideTo);
+      osc1.frequency.setValueAtTime(targetF, sStart);
+      osc2.frequency.setValueAtTime(targetF, sStart);
+      osc1.frequency.exponentialRampToValueAtTime(endF, en);
+      osc2.frequency.exponentialRampToValueAtTime(endF, en);
+    } else {
+      osc1.frequency.setValueAtTime(targetF, Math.max(cursor, en - 0.008));
+      osc2.frequency.setValueAtTime(targetF, Math.max(cursor, en - 0.008));
+    }
+
+    // 气息力度包络（含吐音顿挫、强吹起势与收尾）
+    const atk = tongue ? Math.min(0.016, dur * 0.18) : Math.min(0.024, dur * 0.2),
+      gap = next ? Math.max(0, nextSt - en) : 0.04,
+      rel = gap > 0.015 ? Math.min(0.038, dur * 0.24) : 0.012;
+    if (tongue && idx > 0) {
+      breath.gain.setValueAtTime(Math.max(0.06, amp * 0.22), Math.max(tStart, st - 0.004));
+    }
+    breath.gain.linearRampToValueAtTime(amp * (tongue ? 1.12 : 1.0), st + atk);
+    breath.gain.linearRampToValueAtTime(amp, st + Math.min(dur * 0.45, atk + 0.055));
+    const holdEnd = Math.max(st + atk + 0.01, en - rel);
+    if (nt.swell) {
+      breath.gain.linearRampToValueAtTime(amp * nt.swell, holdEnd);
+    } else {
+      breath.gain.setValueAtTime(amp * (nt.slideTo ? 0.88 : 0.96), holdEnd);
+    }
+    if (!next || gap > 0.012) {
+      const dropEnd = next ? Math.min(en + 0.04, nextSt - 0.006) : en + 0.045;
+      breath.gain.linearRampToValueAtTime(0.001, Math.max(holdEnd + 0.004, dropEnd));
+    }
+
+    // 气流嘶声跟随
+    airGain.gain.setValueAtTime(0.045 * amp, st + atk);
+    if (!next || gap > 0.012) {
+      airGain.gain.linearRampToValueAtTime(0.0005, en + 0.025);
+    }
+
+    // 吐音哨片喷气瞬态（真正穿过铜碗共振峰的“吐/嗒”起音）
+    if (tongue) {
+      n.noise({
+        k: "white",
+        flt: "bandpass",
+        fc: 3400 + (idx % 3) * 260,
+        q: 2.6,
+        t: Math.max(0, nt.t ?? 0),
+        a: 0.001,
+        d: 0.022,
+        g: 0.26 * amp,
+        to: hp,
+      });
+    }
+
+    // 气颤音调度（起音直吹 -> 延迟展开宽幅情感颤音）
+    const vibDepth = nt.vib ?? (dur >= 0.22 ? 44 : dur >= 0.14 ? 22 : 8),
+      vibDelay = Math.min(nt.vd ?? 0.075, dur * 0.42);
+    vibPitch.gain.setValueAtTime(0, st);
+    vibAmp.gain.setValueAtTime(0, st);
+    if (vibDepth > 2 && dur > vibDelay + 0.04) {
+      vibPitch.gain.setValueAtTime(0, st + vibDelay);
+      vibPitch.gain.linearRampToValueAtTime(vibDepth, st + Math.min(dur * 0.8, vibDelay + 0.12));
+      vibAmp.gain.setValueAtTime(0, st + vibDelay);
+      vibAmp.gain.linearRampToValueAtTime(amp * 0.14, st + Math.min(dur * 0.8, vibDelay + 0.12));
+    }
+    vibPitch.gain.setValueAtTime(0, Math.max(st + 0.005, en - 0.015));
+    vibAmp.gain.setValueAtTime(0, Math.max(st + 0.005, en - 0.015));
+
+    // 花舌滚奏调度
+    if (nt.flutter && dur >= 0.14) {
+      const fOn = st + Math.min(0.04, dur * 0.2);
+      flutAmp.gain.setValueAtTime(0, st);
+      flutAmp.gain.linearRampToValueAtTime(amp * 0.26, fOn + 0.03);
+      flutPitch.gain.setValueAtTime(0, st);
+      flutPitch.gain.linearRampToValueAtTime(16, fOn + 0.03);
+      flutAmp.gain.setValueAtTime(amp * 0.24, Math.max(fOn + 0.04, en - 0.03));
+      flutAmp.gain.linearRampToValueAtTime(0, en);
+      flutPitch.gain.linearRampToValueAtTime(0, en);
+    } else {
+      flutAmp.gain.setValueAtTime(0, st);
+      flutPitch.gain.setValueAtTime(0, st);
+    }
+  }
+
+  osc1.start(tStart);
+  osc2.start(tStart);
+  vibLfo.start(tStart);
+  flutLfo.start(tStart);
+  airSrc.start(tStart, n.kit.rnd() * (airSrc.buffer.duration - 0.3));
+  osc1.stop(tStop);
+  osc2.stop(tStop);
+  vibLfo.stop(tStop);
+  flutLfo.stop(tStop);
+  airSrc.stop(tStop);
+  if (tStop > n.end) n.end = tStop;
+}
+
+export { Y6, v0, K6, yr, eo, Xm, yn, rn, va, Z6, wS, Qd, ui, Qi, zl, en, Q6, Nl, A0, J6, wy, $3, My, Ym, Sl, MS, kS, SS, TS, rm, tM, Lo, It, RS, L1, At, i1, CS, Tl, ga, pl, zS, Jd, Or, ja, Ty, Hc, Ti, Si, Zm, NS, W0, Od, c5, th, El, Fc, suonaVoice };

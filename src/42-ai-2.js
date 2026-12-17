@@ -11,10 +11,12 @@
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { K6, Qd, Y6, Z6, eo, rn, ui, va } from './01-audio.js';
 import { Se, ea, f5, lm } from './02-data.js';
-import { p8, qz, yo } from './21-core-4.js';
+import { mapHasShopBay, mapOuterBoundDist, p8, qz, yo } from './21-core-4.js';
 import { kartSpec } from './47-kart.js';
-import { BG, S1, t6 } from './40-ui-8.js';
-import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, findBushNear, findItemSlot, getHeroAi, hV, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, sV, se, slimeHandlePuddle, t5, tdSegDist, tryOpportunisticJungle, tryPlaceWard, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
+import { BG, S1, getUnitAiState, isLethalBlocked, t6 } from './40-ui-8.js';
+import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, findBushNear, findItemSlot, getHeroAi, hV, isUnseenByEnemies, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, runJungleFfaAi, sV, se, slimeHandlePuddle, t5, tdSegDist, tryBushRatAmbush, tryDesperateMonsterSnipe, tryOpportunisticJungle, tryPlaceWard, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
+import { initHeroSkills } from './64-skill-quickbuy.js';
+import { FFA_TEAMS, getActiveTeamIds, getTeamBase, isJungleFfa, onMinigameMonsterSpawn, triggerAiEmote } from './65-minigames.js';
 
 class TV {
   interval;
@@ -119,8 +121,8 @@ class TV {
       (this.brain = vV(t)),
       (this.geo = this.brain.geo),
       (this.ranged = Se[this.heroId].attackType !== "melee" || this.heroId === "monkey"),
-      (this.home = t.map.bases[t.team].fountain),
-      (this.foeHome = t.map.bases[t.enemyTeam].fountain),
+      (this.home = getTeamBase(t.map, t.team)?.fountain || { x: 0, y: 0 }),
+      (this.foeHome = getTeamBase(t.map, t.enemyTeam)?.fountain || { x: 0, y: 0 }),
       (this.lastHp = t.hero.hp),
       (this.side = t.rng.range(-1, 1) * 1.8),
       (this.nextGankAt = 55 + t.rng.range(0, 25)));
@@ -128,7 +130,7 @@ class TV {
   think(t) {
     this.v = t;
     const e = t.hero;
-    if (((this.me = e), (this.time = t.time), this.act.begin(t), uV(t), !t.state.over)) {
+    if (((this.me = e), (this.time = t.time), (this._reserveExecuteSlot = null), this.act.begin(t), uV(t), !t.state.over)) {
       if (!e.alive) {
         this.onDead();
         return;
@@ -146,13 +148,15 @@ class TV {
         if (this.heroId === "magnet" && e5(e, "magnet_ult_sky") && magnetHandleSky(this)) return;
         const _ai = getHeroAi(this.heroId);
         this.dodge() ||
+          tryDesperateMonsterSnipe(this) ||
           this.survive() ||
           this.stompPeel() ||
+          this.holdEmote() ||
           (_ai?.preAct && _ai.preAct(this)) ||
           this.shootHostileBall() ||
           (this.finish(),
           this.tryFlashEggMissingChase(),
-          !this.sustain() && (this.combat() || this.chaseBush() || this.assist() || this.doTask()));
+          !this.sustain() && (tryBushRatAmbush(this) || this.combat() || this.chaseBush() || this.assist() || this.doTask()));
       }
     }
   }
@@ -172,9 +176,49 @@ class TV {
       (this._wardTarget = null),
       (this._passCampId = -1),
       (this._holdPos = null),
+      (this._bushRat = null),
+      (this._reserveExecuteSlot = null),
       (this.dmgRate = 0),
       (this.lastHp = 0),
+      this.me && (this.me._aiEmoteHoldUntil = 0),
       this.act.forget());
+  }
+  holdEmote() {
+    const e = this.me,
+      now = this.time;
+    if (!e || now >= (e._aiEmoteHoldUntil || 0)) return !1;
+    // 受到持续伤害、血量偏低、在敌塔下或有活着的敌方英雄贴近时，立即打断表情回归战斗
+    const tookNewDmg = this.dmgRate > 0 && now > (e._aiEmoteAt || 0) + 0.32;
+    if (
+      tookNewDmg ||
+      this.hpR < 0.25 ||
+      e.rt?.stunned ||
+      e.rt?.airborne ||
+      this.v.enemyStructureCovering(e.pos, 0.5) ||
+      (this.nearFoe && this.nearFoeD < 6.8)
+    ) {
+      e._aiEmoteHoldUntil = 0;
+      return !1;
+    }
+    this.act.halt();
+    this.label = "emote";
+    return !0;
+  }
+  tryLaneBmEmote() {
+    const e = this.me,
+      t = this.v,
+      now = this.time;
+    if (!e || !e.alive || this.hpR < 0.55 || this.dmgRate > 0 || t.busy() || this.foeMinions.length > 0 || now < (e._lastLaneBmAt ?? 25) + 32) return !1;
+    if (this.nearFoe && this.nearFoeD < 7.8) return !1;
+    if (t.enemyStructureCovering(e.pos, 0.5)) return !1;
+    // 仅在清完兵线空档、玩家可见且处于 8~14.5m 对峙距离时，偶尔原地按 Ctrl+1~4 贱一下
+    const human = this.foes.find((f) => !f.h?.controller && f.alive);
+    if (!human) return !1;
+    const dh = ye(e.pos, human.pos);
+    if (dh < 8.0 || dh > 14.5) return !1;
+    e._lastLaneBmAt = now;
+    if (!t.rng.chance(0.16)) return !1;
+    return triggerAiEmote(t.sim, e, "lane_bm", { holdSec: 0.95, safeDist: 7.5 });
   }
   travel(t, e, s = 5, i = !1) {
     const a = this.me,
@@ -205,12 +249,20 @@ class TV {
     this.act.moveTo(f.x, f.y, i);
   }
   doTask() {
+    if (isJungleFfa(this.v.state)) {
+      runJungleFfaAi(this);
+      return;
+    }
     if (this.heroId === "monkey" && monkeyAnnoyPeel(this)) return;
     if (this.heroId === "xuesong" && xuesongSinisterBait(this)) return;
     if (tryPlaceWard(this)) return;
+    if (this.tryLaneBmEmote()) return;
     if (tryOpportunisticJungle(this)) return;
     const t = this.brain.taskOf(this.heroId);
     switch (t.kind) {
+      case "jungle_ffa":
+        runJungleFfaAi(this);
+        break;
       case "jungle":
         dV(this);
         break;
@@ -347,11 +399,17 @@ class TV {
     const c = this.brain;
     for (const f of this.foes)
       ye(e.pos, f.pos) > this.threatReach(f) + 1.5 || (l += YG(f, e, (d) => c.enemyReady(f, d, s)));
+    const soloPbCalm =
+      this.foes.length === 1 &&
+      this.foes[0].heroId === "paperboy" &&
+      !e5(this.foes[0], "paperboy_ghost_return") &&
+      this.hpR >= 0.28;
     ((this.danger = l / Math.max(1, e.hp + e.shield)),
       this.foes.length > 0 &&
+        !soloPbCalm &&
         ((this.danger >= se.respectLethal && this.adv < 1.2) || this.adv < se.advOutgunned) &&
         (this.respectUntil = s + 1.6),
-      (this.respect = s < this.respectUntil && this.foes.length > 0));
+      (this.respect = !soloPbCalm && s < this.respectUntil && this.foes.length > 0));
   }
   threatReach(t) {
     let e = t.stats.attackRange + t.radius + this.me.radius + 0.8;
@@ -404,16 +462,50 @@ class TV {
       const g = x.skills;
       ((r += Kp(x) * p), (l += e6(x, (y) => g[y].cd <= 0.3 && x.mana >= g[y].cost) * p));
     }
-    for (const x of this.foesAll) {
-      const p = XG(Math.hypot(x.pos.x - t, x.pos.y - e));
-      p <= 0 || ((c += Kp(x) * p), (f += e6(x, (g) => o.enemyReady(x, g, a)) * p), (d += p));
-    }
-    const h = this.ghosts(t, e);
-    if (d <= 0 && h <= 0) return 9;
-    if (h > 0) {
-      const x = d > 0 ? c / d : Kp(i) / Math.max(0.3, this.hpR),
-        p = d > 0 ? f / d : T1(i) * se.fightHorizon * 1.6;
-      ((c += x * h), (f += p * h));
+    // 纸札人基础血量/护甲偏高但输出偏低，且吹 Q 护盾需要立刻集火打碎，不让高虚血吓跑对线英雄
+    const foeKp = (u) => {
+      if (u.heroId !== "paperboy") return Kp(u);
+      const sh = e5(u, "paperboy_suona") ? u.shield * 0.2 : u.shield * 0.55;
+      const hpScale = e5(u, "paperboy_effigy_ready") ? 0.74 : 0.66;
+      return (u.hp * hpScale + sh) * (1 + ((u.stats.armor + u.stats.mr) * 0.5) / 600);
+    };
+    const isFfa = isJungleFfa(s.state);
+    if (isFfa) {
+      let maxC = 0,
+        maxF = 0,
+        extraC = 0,
+        extraF = 0;
+      for (const x of this.foesAll) {
+        const p = XG(Math.hypot(x.pos.x - t, x.pos.y - e));
+        if (p <= 0) continue;
+        const xc = foeKp(x) * p,
+          xf = e6(x, (g) => o.enemyReady(x, g, a)) * p;
+        if (xc + xf > maxC + maxF) {
+          extraC += maxC * 0.25;
+          extraF += maxF * 0.25;
+          maxC = xc;
+          maxF = xf;
+        } else {
+          extraC += xc * 0.25;
+          extraF += xf * 0.25;
+        }
+        d += p;
+      }
+      c = maxC + extraC;
+      f = maxF + extraF;
+      if (d <= 0) return 9;
+    } else {
+      for (const x of this.foesAll) {
+        const p = XG(Math.hypot(x.pos.x - t, x.pos.y - e));
+        p <= 0 || ((c += foeKp(x) * p), (f += e6(x, (g) => o.enemyReady(x, g, a)) * p), (d += p));
+      }
+      const h = this.ghosts(t, e);
+      if (d <= 0 && h <= 0) return 9;
+      if (h > 0) {
+        const x = d > 0 ? c / d : Kp(i) / Math.max(0.3, this.hpR),
+          p = d > 0 ? f / d : T1(i) * se.fightHorizon * 1.6;
+        ((c += x * h), (f += p * h));
+      }
     }
     ((Ms.x = t), (Ms.y = e));
     const u = s.enemyStructureCovering(Ms, 0.5);
@@ -467,7 +559,22 @@ class TV {
     return i <= r;
   }
   nearFoeFountain(t, e) {
-    const s = this.v.map.bases[this.v.enemyTeam].fountainRadius + e,
+    if (isJungleFfa(this.v.state)) {
+      for (let idx = 0; idx < FFA_TEAMS.length; idx++) {
+        const tid = FFA_TEAMS[idx];
+        if (tid === this.team) continue;
+        const b = getTeamBase(this.v.map, tid);
+        if (!b) continue;
+        const s = b.fountainRadius + e,
+          dx = t.x - b.fountain.x,
+          dy = t.y - b.fountain.y;
+        if (dx * dx + dy * dy <= s * s) return !0;
+      }
+      return !1;
+    }
+    const b = getTeamBase(this.v.map, this.v.enemyTeam);
+    if (!b) return !1;
+    const s = b.fountainRadius + e,
       i = t.x - this.foeHome.x,
       a = t.y - this.foeHome.y;
     return i * i + a * a <= s * s;
@@ -499,8 +606,10 @@ class TV {
     return !0;
   }
   killable(t) {
-    const e = this.me;
-    return t6(e, t) + 2 * S1(e, t) >= t.hp + t.shield;
+    const e = this.me,
+      st = getUnitAiState(t, e, this);
+    if (st.ignoreLethal || st.invuln || st.reviveReady) return !1;
+    return t6(e, t) + 2 * S1(e, t) >= (t.hp + t.shield) * st.effHpMult;
   }
   idle() {
     const t = this.prof;
@@ -797,6 +906,21 @@ class TV {
       }
       ((i += rx * 2.5), (a += ry * 2.5), (o = !0), (peelOnly = !1), (tdEvadeLabel = "scatter-td"));
     }
+    // ── 通用死亡自爆/高危光环躲避（纸札人晦气人殉及未来所有自爆类英雄自动生效）──
+    for (const f of this.foes) {
+      const fSt = getUnitAiState(f, e, this),
+        hz = fSt.deathHazard;
+      if (!hz || hz.radius <= 0) continue;
+      const d = ye(e.pos, f.pos);
+      if (d >= hz.radius) continue;
+      let rx = e.pos.x - f.pos.x,
+        ry = e.pos.y - f.pos.y;
+      const rl = Math.hypot(rx, ry) || 1;
+      rx /= rl;
+      ry /= rl;
+      const w = hz.threat || 1.8;
+      ((i += rx * w), (a += ry * w), (o = !0), (peelOnly = !1), (tdEvadeLabel = tdEvadeLabel || "dodge-death-hazard"));
+    }
     // ── 对抗史太郎四阶金粪球（核武器级警惕：侧身躲避、及时交位移/解控/闪现，绝不傻站被卷） ──
     const gt = this.goldThreat;
     if (gt && gt.unit && gt.unit.alive && gt.phase !== "parked") {
@@ -968,30 +1092,53 @@ class TV {
         !this.diving &&
         (this.towerOnMe || this.tankers === 0 || this.tankHp < 450),
       i = this.nearFoe !== null && this.nearFoeD < 12,
-      pbEff = this.heroId === "paperboy" && e5(this.me, "paperboy_effigy_ready"),
+      selfSt = getUnitAiState(this.me, null, this),
+      braveTag = selfSt.selfFleeHp !== null,
+      isFfa = isJungleFfa(this.v.state),
       nmUlt = this.heroId === "niumo" && e5(this.me, "niumo_ult"),
       cowUlt = this.heroId === "cow" && (e5(this.me, "cow_giant") || e5(this.me, "cow_stomp_ready")),
-      a = pbEff ? 0.03 : nmUlt ? 0.08 : cowUlt ? 0.09 : tdBurrowRampage ? 0.19 : this.style.fleeHp,
-      fleeAdv = pbEff ? 0.34 : nmUlt ? 0.5 : cowUlt ? 0.48 : tdBurrowRampage ? 0.38 : se.advFlee;
-    let o = t < this.fleeUntil;
+      baseFleeHp = braveTag ? selfSt.selfFleeHp : nmUlt ? 0.08 : cowUlt ? 0.09 : tdBurrowRampage ? 0.19 : this.style.fleeHp,
+      a = isFfa ? Math.min(baseFleeHp, 0.15) : baseFleeHp,
+      baseFleeAdv =
+        selfSt.selfFleeAdv !== null
+          ? selfSt.selfFleeAdv
+          : nmUlt
+            ? 0.5
+            : cowUlt
+              ? 0.48
+              : tdBurrowRampage
+                ? 0.38
+                : se.advFlee,
+      fleeAdv = isFfa ? Math.min(baseFleeAdv, 0.52) : baseFleeAdv,
+      // 抢野大乱斗 1v1 血量健康时绝不因为“略劣势”在 12m 外反复来回晃，敢直接上去干！
+      ffaBrave = isFfa && this.hpR >= 0.22 && this.foes.length <= 1,
+      // 对线单挑纸札人时血量健康绝不怂得掉头就跑，正常对点/破 Q 盾/趁无被动往死里打
+      soloPaperboy =
+        this.foes.length === 1 &&
+        this.foes[0].heroId === "paperboy" &&
+        !e5(this.foes[0], "paperboy_ghost_return") &&
+        this.hpR >= 0.26 &&
+        !this.towerOnMe &&
+        !this.inFoeRange;
+    let o = t < this.fleeUntil && !soloPaperboy;
     if (
       (o
         ? i &&
-          (this.adv < fleeAdv * 1.2 || this.hpR < a) &&
-          (this.fleeUntil = Math.max(this.fleeUntil, t + 0.6))
+          (this.adv < fleeAdv * 1.15 || this.hpR < a) &&
+          (this.fleeUntil = Math.max(this.fleeUntil, t + 0.5))
         : (((this.hpR < a && (i || this.inFoeRange || this.dmgRate > 0)) ||
-            (i && this.adv < fleeAdv) ||
-            (!pbEff && !tdBurrowRampage && !this.diving && this.heroesOnMe > 0 && this.nearFoeD < 9 && this.adv < se.advPressed) ||
-            (!pbEff && !tdBurrowRampage && !this.diving && i && this.danger >= 1 && this.adv < 1.1 && this.prof.awareness > 0)) &&
+            (!soloPaperboy && i && this.adv < fleeAdv) ||
+            (!soloPaperboy && !ffaBrave && !braveTag && !tdBurrowRampage && !this.diving && this.heroesOnMe > 0 && this.nearFoeD < 9 && this.adv < se.advPressed) ||
+            (!soloPaperboy && !ffaBrave && !braveTag && !tdBurrowRampage && !this.diving && i && this.danger >= 1 && this.adv < 1.1 && this.prof.awareness > 0)) &&
             (o = !0),
-          o && (this.fleeUntil = t + se.fleeHold)),
+          o && (this.fleeUntil = t + (isFfa ? 0.85 : se.fleeHold))),
       o)
     ) {
       const r = this.nearFoe;
       return r &&
         this.nearFoeD <= this.engageDist(r) &&
-        this.killable(r) &&
-        this.adv >= 0.55 &&
+        (this.killable(r) || (isFfa && r.hp < this.me.hp * 1.05 && this.hpR >= 0.18)) &&
+        this.adv >= 0.52 &&
         !this.v.enemyStructureCovering(r.pos, 0)
         ? ((this.forceFightId = r.id), !1)
         : (this.flee(), !0);
@@ -1090,8 +1237,18 @@ class TV {
   sustain() {
     const t = this.v,
       e = this.me,
-      s = t.map.bases[this.team],
-      i = ye(e.pos, this.home),
+      s = getTeamBase(t.map, this.team);
+    if (!s) return !1;
+    // 抢野大乱斗：击杀野怪回复 10% 生命且野怪永不刷新，除极低血且附近无残血野可吸外绝不浪费时间回城
+    if (isJungleFfa(t.state)) {
+      if (this.hpR >= 0.24) return !1;
+      const mons = t.monsters();
+      for (let mi = 0; mi < mons.length; mi++) {
+        const m = mons[mi];
+        if (m.alive && m.hp < m.stats.maxHp * 0.5 && ye(e.pos, m.pos) < 12) return !1;
+      }
+    }
+    const i = ye(e.pos, this.home),
       a = i <= s.fountainRadius - 0.5;
     if (this.baseStay)
       if (this.hpR >= se.baseHpReady && this.manaR >= se.baseManaReady) this.baseStay = !1;
@@ -1163,6 +1320,7 @@ class TV {
   diveOk(t, e, s) {
     if (this.tdLateBurrowDive() && e.kind !== "core") return !0;
     if (e.kind === "core") return !1;
+    if (isLethalBlocked(t, this.me, this)) return !1;
     const i = this.me,
       a = t6(i, t) + 2 * S1(i, t),
       o = t.hp + t.shield,
@@ -1219,7 +1377,12 @@ class TV {
         ((f === "mage" || f === "marksman") && (c += this.style.diveBackline),
         this.heroId === "xuesong" && t.skills.ult.level > 0 && t.skills.ult.cd <= 0.5 && (c += f === "tank" ? -3.5 : 3.2),
         xsCaught && (c += 6.5),
-        o.id === this.brain.focusId && this.inMood(MV, this.prof.focus) && (c += 1.5),
+        // 蜂群整体集火指令：全队统一锁定同一集火目标，不再各打各的
+        o.id === this.brain.focusId && (c += 2.8),
+        // 对人类玩家超高仇恨：一露头就狠毒集火
+        e.isHuman(o) && (c += l < 0.65 || r < 10.5 ? 3.2 : 2.1),
+        // 一级/野区逮捕令目标最高仇恨
+        this.brain.arrest && this.time < this.brain.arrest.until && o.id === this.brain.arrest.targetId && (c += 4.5),
         o.id === this.fightTargetId && this.time < this.fightUntil + 1 && (c += 0.8),
         o.id === this.forceFightId && (c += 10),
         o.targetId === t.id && (c += 0.4),
@@ -1235,8 +1398,14 @@ class TV {
           (h === "mage" || h === "marksman") && ye(d.pos, o.pos) < 4.5 && (c += 1.2);
         }
       (e.enemyStructureCovering(o.heroId === "thunderdragon" && o.tdSegs ? { x: seg.x, y: seg.y } : o.pos, -0.5) && (c -= 1.5),
-        this.killable(o) && (c += 2),
-        c > a && ((a = c), (i = o)));
+        this.killable(o) && (c += 2));
+      // 通用战术语义仇恨修正（纸札人带替身复活最低仇恨、无敌/金身/复活甲/反伤及未来一切新机制自动生效）
+      const st = getUnitAiState(o, t, this);
+      c += st.targetPriority;
+      if (st.reviveReady || st.invuln) c -= (1 - l) * 1.6;
+      const myAi = getHeroAi(this.heroId);
+      if (myAi?.targetScore) c = myAi.targetScore(this, o, c, st);
+      c > a && ((a = c), (i = o));
     }
     return i;
   }
@@ -1259,7 +1428,9 @@ class TV {
       r = this.advantageAt(o.x, o.y);
     this.fightAdv = r;
     let l = (se.advAllIn * this.style.engage) / this.prof.aggression;
-    this.heroId === "paperboy" && (l *= e5(e, "paperboy_effigy_ready") ? 0.68 : 0.86);
+    const selfSt = getUnitAiState(e, null, this);
+    if (selfSt.selfAggroMult !== 1) l *= selfSt.selfAggroMult;
+    this.heroId === "paperboy" && !e5(e, "paperboy_effigy_ready") && (l *= 0.86);
     this.heroId === "niumo" && (l *= e5(e, "niumo_ult") ? 0.62 : 0.8);
     // 大脚牛：有大或变大期间非常凶，哪怕满血甚至刚深蹲力竭也敢直接进场开大开团
     if (this.heroId === "cow" && (s.skillReady("ult") || e5(e, "cow_giant") || e5(e, "cow_stomp_ready")) && this.hpR >= 0.42) {
@@ -1295,10 +1466,9 @@ class TV {
       if (i < 240 && (this.minionsOnMe > 0 || this.foeMinionsWithin(5.4) >= 2)) l *= 1.42;
       if (i >= 360 && this.foes.length >= 3) l *= 1.24;
     }
-    // 暴走骷髅：开着 5 秒无敌敢硬拼；有头分身保命更敢切入；只剩一颗头滚地时优先拉扯保命
-    if (this.heroId === "skeleton") {
-      if (e5(e, "skeleton_invuln")) l *= 0.55;
-      else if (e.skel && e.skel.state === 4) l *= 1.48;
+    // 暴走骷髅：开着 5 秒无敌（已由通用标签乘 0.55）敢硬拼；有头分身保命更敢切入；只剩一颗头滚地时优先拉扯保命
+    if (this.heroId === "skeleton" && !e5(e, "skeleton_invuln")) {
+      if (e.skel && e.skel.state === 4) l *= 1.48;
       else {
         let hasHead = !1;
         for (const u of s.allies()) {
@@ -1315,9 +1485,21 @@ class TV {
     // 队友配合雪松大招抓回来的目标：果断集火跟上输出
     const xsCaught = e5(t, "xuesong_lifted") || (t.id === this.brain.xsTargetId && i < this.brain.xsTargetUntil);
     xsCaught && (l *= 0.6);
-    t.id === this.brain.focusId
-      ? (l *= se.followUp)
-      : !this.style.initiator && this.friendsNear >= 2 && this.brain.focusId < 0 && (l *= se.waitForEngage);
+    // 蜂群整体集火 + 对人类玩家下手狠毒 + 抢野大乱斗直接敢拼
+    const isHumanTarget = s.isHuman(t),
+      isFfaMode = isJungleFfa(s.state);
+    if (isFfaMode) l *= 0.72;
+    if (t.id === this.brain.focusId) l *= Math.min(se.followUp, 0.78);
+    else if (!this.style.initiator && this.friendsNear >= 2 && this.brain.focusId < 0) l *= se.waitForEngage;
+    if (isHumanTarget) l *= this.friendsNear >= 1 ? 0.78 : 0.86;
+    if (this.brain.arrest && i < this.brain.arrest.until && t.id === this.brain.arrest.targetId) l *= 0.72;
+    // 针对纸札人：开 Q 立刻破盾、无被动往死里打、有被动也正常对线换血绝不逃跑
+    const pbSuona = t.heroId === "paperboy" && e5(t, "paperboy_suona"),
+      pbNoPassive = t.heroId === "paperboy" && !e5(t, "paperboy_effigy_ready") && !e5(t, "paperboy_ghost_return"),
+      pbInLane = t.heroId === "paperboy" && !e5(t, "paperboy_ghost_return");
+    if (pbSuona) l *= 0.52;
+    else if (pbNoPassive) l *= 0.5;
+    else if (pbInLane) l *= 0.82;
     const c = i < this.shakenUntil;
     c && (l *= se.shakenFactor);
     const f = i < this.fightUntil && this.fightTargetId === t.id,
@@ -1349,10 +1531,15 @@ class TV {
     let p = !1,
       g = !1;
     if (t.id === this.forceFightId) p = !0;
+    else if (pbSuona && a <= Math.max(u, e.stats.attackRange + tSeg.r + 3.4) && this.hpR >= 0.24 && !s.enemyStructureCovering(o, 0.3))
+      p = !0;
+    else if (pbNoPassive && a <= Math.max(u, e.stats.attackRange + tSeg.r + 4.2) && this.hpR >= 0.22 && r >= 0.72)
+      p = !0;
     else if (r >= l && x) p = !0;
     else if (f && !this.trading && r >= Math.max(1, l * 0.85) && x) p = !0;
     else if (m && r >= 0.75 && a <= u && x) p = !0;
     else if (tdFreeTail) ((p = !0), (g = !0));
+    else if (pbInLane && d && this.hpR >= 0.28) ((p = !0), (g = !0));
     else if (d && r >= se.advPress * (c ? se.shakenFactor : 1) && !this.respect) ((p = !0), (g = !0));
     else if (h && d) {
       const v = i - this.tradeEnd < 3 ? this.tradeStart : i;
@@ -1362,6 +1549,20 @@ class TV {
     const tHpR = t.hp / Math.max(1, t.stats.maxHp),
       hpGap = this.hpR - tHpR,
       midLateGapDive = (i >= 260 || e.level >= 7) && hpGap >= 0.4 && this.hpR >= 0.5 && r >= 0.95;
+    // 重视对线补刀发育：若身边压着大波敌方兵线(>=4只)且敌方并不残血/不可击杀、不在普攻射程内且未先打自己，先稳吃兵线不盲目脱线追击！
+    if (
+      !isFfaMode &&
+      !this.style.support &&
+      this.foeMinions.length >= 4 &&
+      !m &&
+      !h &&
+      !isHumanTarget &&
+      tHpR > 0.52 &&
+      a > e.stats.attackRange + tSeg.r + 1.4 &&
+      r < l * 1.28
+    ) {
+      return !1;
+    }
     if (
       ((this.trading = g),
       !p ||
@@ -1376,6 +1577,9 @@ class TV {
       if (this.diveOk(t, y, r)) this.diving = !0;
       else if (!(this.ranged && !s.enemyStructureCovering(e.pos, 0.3) && d)) return !1;
     }
+    if (this._bushRat && i - (this._bushRat.at || 0) < 1.8) {
+      this._bushRat = null;
+    }
     return (
       (this.fightUntil = i + se.fightHold),
       (this.fightTargetId = t.id),
@@ -1383,7 +1587,7 @@ class TV {
       (this.chaseUntil = i + (m || tHpR <= 0.45 ? 4.5 : 3.2)),
       (this.chaseHpR = tHpR),
       (this.chaseKillable = m || tHpR <= 0.45),
-      this.prof.focus > 0 && !g && this.brain.callFocus(t.id, i),
+      (this.prof.focus > 0 || isHumanTarget) && !g && this.brain.callFocus(t.id, i),
       this.fight(t, a, !g),
       !0
     );
@@ -1489,10 +1693,14 @@ class TV {
       this.label = "fight";
       return;
     }
-    ((this.label = s ? "fight" : "trade"), i.busy() || (s ? nV(this, t) : Uk(this, t)));
+    const tSt = getUnitAiState(t, a, this);
+    ((this.label = s ? "fight" : "trade"), tSt.invuln || i.busy() || (s ? nV(this, t) : Uk(this, t)));
     const o = a.stats.attackRange + t.radius;
     if (
       s &&
+      !tSt.ignoreLethal &&
+      !tSt.invuln &&
+      !tSt.reviveReady &&
       e > o + 0.8 &&
       e < o + 5 &&
       t.hp <= S1(a, t) * 1.6 &&
@@ -1628,7 +1836,30 @@ class TV {
       return;
     }
     const o = this.meleeThreat();
-    if (!o || a <= this.interval * 0.7) {
+    if (!o) {
+      // 通用前压走A（转转光标追点范式）：优势追击时在攻速冷却空档顺势贴近，拉满持续输出
+      const td = ye(s.pos, t.pos),
+        atkR = s.stats.attackRange + t.radius;
+      if (
+        a > this.interval * 0.65 &&
+        this.fightAdv >= 1.12 &&
+        !this.respect &&
+        td > atkR - 1.15 &&
+        td < atkR + 2.5 &&
+        !isLethalBlocked(t, s, this)
+      ) {
+        const fx = (t.pos.x - s.pos.x) / Math.max(0.001, td),
+          fy = (t.pos.y - s.pos.y) / Math.max(0.001, td);
+        ((Ms.x = s.pos.x + fx * 1.8), (Ms.y = s.pos.y + fy * 1.8));
+        if (e.walkable(Ms) && (this.diving || !e.enemyStructureCovering(Ms, 0.2))) {
+          i.moveDir(fx, fy);
+          return;
+        }
+      }
+      i.attack(t.id);
+      return;
+    }
+    if (a <= this.interval * 0.7) {
       i.attack(t.id);
       return;
     }
@@ -1649,6 +1880,17 @@ class TV {
     i.moveDir(r / d, l / d);
   }
   assist() {
+    if (isJungleFfa(this.v.state)) return !1;
+    // 规则 1：一级/前期敌方入侵自家野区 -> 中单与附近队友立刻包抄逮捕！
+    const arr = this.brain.arrest;
+    if (arr && this.time < arr.until && this.hpR >= 0.42) {
+      const ad = ye(this.me.pos, arr),
+        myTask = this.brain.taskOf(this.heroId),
+        isMid = this.me.lane === "mid" || myTask?.lane === "mid";
+      if (ad > 4.2 && ad <= (isMid ? 34 : 24) && !this.v.enemyStructureCovering(arr, 0.5)) {
+        return (this.travel(arr.x, arr.y, 2.2, !0), (this.label = "assist:arrest"), !0);
+      }
+    }
     if (
       this.heroId !== "xuesong" &&
       this.hpR >= 0.35 &&
@@ -1661,12 +1903,30 @@ class TV {
         return (this.travel(dp.x, dp.y, 2.5), (this.label = "assist:xuesong"), !0);
       }
     }
-    if (this.hpR < 0.5) return !1;
+    if (this.hpR < 0.46) return !1;
     const t = this.v,
       e = this.me,
       s = this.brain.taskOf(this.heroId),
       i = this.brain.phase === "lane" && s.kind === "lane",
-      a = i ? 16 : 30;
+      a = i ? 18 : 34;
+    // 蜂群协同包抄人类玩家：对线期不为了远距离包抄丢掉大波兵线；中后期或贴近战场时果断集火支援
+    if (this.brain.focusId >= 0) {
+      const ft = this.foesAll.find((u) => u.id === this.brain.focusId);
+      if (ft && t.isHuman(ft)) {
+        const fd = ye(e.pos, ft.pos),
+          lowHuman = ft.hp < ft.stats.maxHp * 0.45,
+          maxAssistD = i ? (lowHuman ? 20 : 14.5) : 34;
+        if (
+          fd > 7.5 &&
+          fd <= maxAssistD &&
+          !(i && this.foeMinions.length >= 3 && !lowHuman) &&
+          !t.enemyStructureCovering(ft.pos, 0.6) &&
+          this.advantageAt(ft.pos.x, ft.pos.y) >= 0.9
+        ) {
+          return (this.travel(ft.pos.x, ft.pos.y, 2.2), (this.label = "assist:hive-focus"), !0);
+        }
+      }
+    }
     let o = null,
       r = 1 / 0;
     for (const f of t.alliedHeroes()) {
@@ -1688,7 +1948,7 @@ class TV {
         return ((this.assistUntil = 0), (this.assistBanUntil = l + 3), !1);
     } else {
       if (l < this.assistBanUntil || (!i && !this.inMood(wV, this.prof.teamwork))) return !1;
-      if (this.advantageAt(o.pos.x, o.pos.y) < 1.05 || t.enemyStructureCovering(o.pos, 1))
+      if (this.advantageAt(o.pos.x, o.pos.y) < 1.0 || t.enemyStructureCovering(o.pos, 1))
         return ((this.assistBanUntil = l + 3), !1);
       ((this.assistId = o.id), (this.assistUntil = l + 2.5));
     }
@@ -1723,7 +1983,7 @@ const F3 = 8,
   LV = 0.7,
   Vi = 0.5,
   ha = 1 / Vi,
-  ss = 70,
+  ss = 78,
   IV = 0.06,
   PV = 1.12,
   u6 = 0.3,
@@ -1734,7 +1994,7 @@ const F3 = 8,
   m6 = new Map();
 
 function zV(n, t) {
-  const e = `${n.bound}|${JSON.stringify(n.walls)}`,
+  const e = `${n.bound}|${mapHasShopBay(n) ? 1 : 0}|${JSON.stringify(n.walls)}`,
     s = m6.get(e);
   if (s) return s;
   const i = new Float32Array(t * t),
@@ -1753,7 +2013,7 @@ function zV(n, t) {
     const c = -ss + l * Vi;
     for (let f = 0; f < t; f++) {
       const d = -ss + f * Vi;
-      let h = Math.min(n.bound - Math.abs(d), n.bound - Math.abs(c), Hk);
+      let h = Math.min(mapOuterBoundDist(n, d, c), Hk);
       ((r.x = d), (r.y = c));
       for (let u = 0; u < a.length; u++) {
         const m = o[u],
@@ -2291,7 +2551,13 @@ function getFowStatic(map, nav) {
 function createFogState(map, nav) {
   const st = getFowStatic(map, nav),
     total = FOW_N * FOW_N,
-    vis = [new Uint8Array(total), new Uint8Array(total)],
+    vis = [
+      new Uint8Array(total),
+      new Uint8Array(total),
+      new Uint8Array(total),
+      new Uint8Array(total),
+      new Uint8Array(total),
+    ],
     mkCamps = () =>
       map.camps.map((c) => ({
         campId: c.id,
@@ -2299,7 +2565,7 @@ function createFogState(map, nav) {
         respawnIn: c.firstSpawn,
         known: !0,
       })),
-    campKnown = [mkCamps(), mkCamps()];
+    campKnown = [mkCamps(), mkCamps(), mkCamps(), mkCamps(), mkCamps()];
   return {
     size: FOW_N,
     half: FOW_HALF,
@@ -2310,16 +2576,16 @@ function createFogState(map, nav) {
     version: 0,
     lastTime: 0,
     gridFor(team) {
-      return vis[team === 1 ? 1 : 0];
+      return vis[team] || vis[0];
     },
     sample(team, x, y) {
-      const g = vis[team === 1 ? 1 : 0],
+      const g = vis[team] || vis[0],
         gx = Math.min(FOW_N - 1, Math.max(0, (x + FOW_HALF) | 0)),
         gy = Math.min(FOW_N - 1, Math.max(0, (y + FOW_HALF) | 0));
       return g[gy * FOW_N + gx] / 255;
     },
     pointVisible(team, x, y) {
-      const g = vis[team === 1 ? 1 : 0],
+      const g = vis[team] || vis[0],
         gx = Math.min(FOW_N - 1, Math.max(0, (x + FOW_HALF) | 0)),
         gy = Math.min(FOW_N - 1, Math.max(0, (y + FOW_HALF) | 0));
       return g[gy * FOW_N + gx] >= 96;
@@ -2389,19 +2655,22 @@ function x6(n) {
     (o.kind === "hero" || o.kind === "minion" || o.kind === "monster") &&
       (o.bushId = o.alive ? qk(e, o.pos) : -1);
   }
-  for (const a of [0, 1]) {
+  const activeTeams = getActiveTeamIds(n);
+  for (const a of activeTeams) {
     Jp.length = 0;
     const out = fog.vis[a];
     out.fill(0);
     // 友方泉水固定提供稳定基地视野
-    const base = e.bases[a];
-    Jp.push({
-      x: base.fountain.x,
-      y: base.fountain.y,
-      sight: 16,
-      bushId: -1,
-      highSight: !0,
-    });
+    const base = getTeamBase(e, a);
+    if (base) {
+      Jp.push({
+        x: base.fountain.x,
+        y: base.fountain.y,
+        sight: 16,
+        bushId: -1,
+        highSight: !0,
+      });
+    }
     // 大视野单位优先写入，尽量早命中 out[idx] === 255 剪枝
     for (let o = 0; o < t.length; o++) {
       const r = t[o];
@@ -2496,8 +2765,8 @@ function x6(n) {
         }
       }
       if (((r.visible[a] = c), c && r.kind === "hero")) {
-        const h = n.lastSeen[a][r.h.index];
-        ((h.x = f), (h.y = d), (h.time = s));
+        const h = n.lastSeen[a]?.[r.h.index];
+        h && ((h.x = f), (h.y = d), (h.time = s));
       }
     }
     // 同步本方认知的野区营地状态（史诗野怪全局同步，普通野怪只在看到营地时更新）
@@ -2671,11 +2940,14 @@ class jV {
   }
   lastSeen(t) {
     const e = this.sim.byId.get(t);
-    return !e || e.kind !== "hero" || e.team === this.team ? null : this.sim.lastSeen[this.team][e.h.index];
+    return !e || e.kind !== "hero" || e.team === this.team ? null : (this.sim.lastSeen[this.team]?.[e.h.index] ?? null);
   }
   botControlled(t) {
     const e = this.sim.byId.get(t.id);
     return !!e && e.kind === "hero" && e.team === this.team && e.h.controller !== null;
+  }
+  isHuman(u) {
+    return !!u && u.kind === "hero" && !u.h?.controller;
   }
   walkable(t, e) {
     return this.sim.nav.withNoPoop(noPoopUnit(this.self), () => this.sim.nav.isFree(t.x, t.y, e ?? this.self.rt.navR));
@@ -2728,16 +3000,31 @@ class jV {
       );
       d > 0.6 && o.push({ x: f.pos.x, y: f.pos.y, r: d });
     }
-    const r = this.map.bases[this.enemyTeam],
-      l = Math.min(
-        r.fountainRadius + e,
-        Math.hypot(s.x - r.fountain.x, s.y - r.fountain.y) - 0.4,
-        Math.hypot(t.x - r.fountain.x, t.y - r.fountain.y) - 0.4,
-      );
-    if (
-      (l > 1 && o.push({ x: r.fountain.x, y: r.fountain.y, r: l }),
-      i.segmentFree(s.x, s.y, t.x, t.y, a) && !$k(o, s.x, s.y, t.x, t.y))
-    )
+    if (isJungleFfa(this.state)) {
+      for (let idx = 0; idx < FFA_TEAMS.length; idx++) {
+        const tid = FFA_TEAMS[idx];
+        if (tid === this.team) continue;
+        const r = getTeamBase(this.map, tid);
+        if (!r) continue;
+        const l = Math.min(
+          r.fountainRadius + e,
+          Math.hypot(s.x - r.fountain.x, s.y - r.fountain.y) - 0.4,
+          Math.hypot(t.x - r.fountain.x, t.y - r.fountain.y) - 0.4,
+        );
+        l > 1 && o.push({ x: r.fountain.x, y: r.fountain.y, r: l });
+      }
+    } else {
+      const r = getTeamBase(this.map, this.enemyTeam);
+      if (r) {
+        const l = Math.min(
+          r.fountainRadius + e,
+          Math.hypot(s.x - r.fountain.x, s.y - r.fountain.y) - 0.4,
+          Math.hypot(t.x - r.fountain.x, t.y - r.fountain.y) - 0.4,
+        );
+        l > 1 && o.push({ x: r.fountain.x, y: r.fountain.y, r: l });
+      }
+    }
+    if (i.segmentFree(s.x, s.y, t.x, t.y, a) && !$k(o, s.x, s.y, t.x, t.y))
       return [{ x: t.x, y: t.y }];
     const c = i.findPath(s.x, s.y, t.x, t.y, a, o, GV);
     return c && c.length > 0 ? c : null;
@@ -3041,7 +3328,7 @@ function nu(n, t, e, s, i) {
     hitHeroTime: -999,
     hitHeroId: -1,
     revealUntil: -999,
-    revealTo: [-999, -999],
+    revealTo: [-999, -999, -999, -999, -999],
     lastAttackerId: -1,
     thinkAt: 0,
     backdoor: !1,
@@ -3066,7 +3353,7 @@ function su(n, t, e, s, i, a) {
     animStart: n.state.time,
     animDur: 0,
     targetId: -1,
-    visible: [t !== 1, t !== 0],
+    visible: [t === 0 || t === 2, t === 1 || t === 2, !0, t === 3 || t === 2, t === 4 || t === 2],
     bushId: -1,
     invulnerable: !1,
     lastHitTime: -999,
@@ -3077,7 +3364,7 @@ const Om = (n) => (n === 1 ? Math.PI * 0.75 : -Math.PI * 0.25);
 
 function KV(n, t, e, s, i, laneIn, slotCfg = null) {
   const a = Se[s],
-    o = n.map.bases[e],
+    o = getTeamBase(n.map, e),
     r = o.spawns[t % o.spawns.length],
     l = f5(a, 1),
     c = lm(1),
@@ -3134,6 +3421,9 @@ function KV(n, t, e, s, i, laneIn, slotCfg = null) {
       assists: 0,
       cs: 0,
       streak: 0,
+      bounty: 0,
+      killGoldValue: 300,
+      mvpBadges: [],
       skills: h,
       items: [null, null, null, null, null, null, null],
       inFountain: !0,
@@ -3171,6 +3461,7 @@ function KV(n, t, e, s, i, laneIn, slotCfg = null) {
         multiKill: 0,
         lastKillTime: -999,
         deathStreak: 0,
+        bountyResetGold: startGold,
         damagers: new Map(),
         lastCombatTime: -999,
         hooks: [],
@@ -3180,6 +3471,7 @@ function KV(n, t, e, s, i, laneIn, slotCfg = null) {
         nextThink: 0,
       },
     };
+  initHeroSkills(m, n.state.config.skillLevelMode, n.state.config.skillPriority);
   return G0(m, "rt", "h");
 }
 
@@ -3341,7 +3633,13 @@ function tW(n, t, e) {
       monsterType: mType,
       campId: s.id,
       buffs: [],
-      ...(mType === "gold_clam" ? { goldBounty: 55, goldCoins: 1, monDive: 0 } : {}),
+      ...(mType === "gold_clam"
+        ? {
+            goldBounty: Math.round(55 * (0.67 + 0.33 * Math.min(1, Math.max(0, (n.state?.time || 0) / 600)))),
+            goldCoins: 1,
+            monDive: 0,
+          }
+        : {}),
       rt: nu(i.radius, i.epic ? 0 : 3, ui.monster, { ...o }, c),
       mon: {
         home: l,
@@ -3356,6 +3654,7 @@ function tW(n, t, e) {
         ...(mType === "star_colossus" ? { stunUntil: new Map(), attackers: new Map(), throwCdAt: -1 } : {}),
       },
     };
+  onMinigameMonsterSpawn(n, d);
   return G0(d, "rt", "mon");
 }
 

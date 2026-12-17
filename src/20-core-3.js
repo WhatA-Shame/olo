@@ -23,177 +23,243 @@ import { $0, ED, Ex, Nr, Pn, UP, YP, _x, bo, eD, ld, xD } from './19-core-2.js';
 import { EXTRA_FX_LIB, tickHeroRunFx } from './20-fx-lib.js';
 
 const AD = (n, t, e) => {
+    // 天冬宝·药性三叠引爆：凌厉寒霜冲击环 + 3D银针六向齐射 + 冰晶碎裂
     const s = t.pos.x,
       i = t.pos.y,
-      a = $0(n, t.targetId, 0.55, 1.1);
-    (bx(n, s, i, 2.3, 0.6, Pn.glow, 3, 1.8, !1, 0.2),
-      n.ribbons.trace($n.string, s, 5.2, i, s, 0.1, i, 0.06, W.stringGold, Pn.accent),
+      a = $0(n, t.targetId, 0.55, 1.1),
+      r = n.rnd;
+    bn(n, s, i, 2.35, 0.42, Pn.glow, 1.65, 0.15, 0.32);
+    n.glow
+      .spawn(qe.hoop, sn.hoop, 0.36)
+      .at(s, a, i)
+      .scale(0.35, 2.1)
+      .color(Pn.hot, 1.5, 0.92)
+      .fade(0.02, 0.32)
+      .opt(0.35, 1, 0.4);
+    for (let k = 0; k < 6; k++) {
+      const ang = (k * oe) / 6 + 0.25;
       n.glow
-        .spawn(qe.pillar, sn.pillar, 0.42)
-        .at(s, 0.05, i)
-        .scale3(0.09, 4.6, 0.09, 0.05, 5.2, 0.05)
-        .color(Pn.accent, 1.5, 0.9)
-        .fade(0.05, 0.4)
-        .opt(0.4, 0.5, 1),
-      n.particles.use(Mt.hitFlash).tint(W.white, Pn.glow).spawn(s, a, i, 0, 0, 0, le.flashSkill, 1.3, 2.1));
-    const o = n.particles.use(Mt.ringB).tint(Pn.hot, Pn.glow);
-    (o.spawn(s, a, i, 0, 0, 0, 0.3, 0.6, 2.4),
-      o.spawn(s, a, i, 0, 0, 0, 0.34, 0.4, 1.8, 0.08),
-      Ex(n, s, a, i, 10, 4.2),
-      n.light(s, i, a, Pn.glow, 6, 7, 0.3),
-      n.shake(bo(t, e) ? le.shakeSkill : 0.06, s, i));
+        .spawn(qe.needle, sn.solid, 0.32)
+        .at(s + Math.cos(ang) * 0.25, a, i + Math.sin(ang) * 0.25)
+        .vel(Math.cos(ang) * 9.5, r.range(0.8, 2.1), Math.sin(ang) * 9.5)
+        .rot(0, -ang, 0.12)
+        .scale3(1.15, 0.9, 0.9, 0.65, 0.45, 0.45)
+        .color(k % 2 === 0 ? Pn.hot : Pn.accent, 1.45, 0.96)
+        .fade(0.02, 0.32)
+        .opt(0.25, 1, 0.7);
+    }
+    n.particles.use(Mt.hitFlash).tint(Pn.hot, Pn.glow).spawn(s, a, i, 0, 0, 0, le.flashSkill, 1.15, 2.0);
+    const fr = n.particles.use(Mt.frost).tint(Pn.hot, Pn.glow),
+      sh = n.particles.use(Mt.shard).tint(Pn.hot, Pn.accent);
+    for (let k = 0; k < n.n(14); k++) {
+      const ang = r.next() * oe,
+        sp = r.range(2.4, 5.8);
+      (k % 2 === 0 ? sh : fr).spawn(
+        s,
+        a,
+        i,
+        Math.cos(ang) * sp,
+        r.range(0.6, 3.6),
+        Math.sin(ang) * sp,
+        r.range(0.32, 0.56),
+        0.24,
+        0.06,
+      );
+    }
+    n.light(s, i, a, Pn.glow, 6.2, 7.2, 0.32);
+    n.shake(bo(t, e) ? le.shakeSkill : 0.06, s, i);
   },
   RD = (n, t) => {
+    // 天冬宝·银针穿云出手：竖立3D寒环破风 + 凌厉寒霜喷薄
     const e = t.dir?.x ?? 1,
       s = t.dir?.y ?? 0,
       i = Math.atan2(s, e),
-      a = t.pos.x + e * 0.8,
-      o = t.pos.y + s * 0.8,
-      r = 1.45;
-    (n.particles.use(Mt.hitFlash).tint(W.white, Pn.glow).spawn(a, r, o, 0, 0, 0, le.flashBasic, 0.8, 1.3),
-      n.glow
-        .spawn(qe.hoop, sn.hoop, 0.26)
-        .at(a, r, o)
-        .vel(e * 8, 0, s * 8)
-        .rot(0, -i, -Math.PI / 2)
-        .scale(0.22, 1.05)
-        .color(Pn.glow, 1.8, 0.9)
-        .fade(0.1, 0.4));
-    const l = n.particles.use(Mt.wave).tint(Pn.hot, Pn.glow);
-    (l.spawn(a, r, o, e * 9, 0, s * 9, 0.24, 0.9, 1.7),
-      l.spawn(a, r, o, e * 6, 0, s * 6, 0.28, 0.7, 1.4, 0.05));
-    const c = n.particles.use(Mt.string);
-    for (let f = 0; f < 4; f++) {
-      const d = (f - 1.5) * 0.17;
-      c.spawn(
-        a - s * d - e * 0.3,
-        r + (f - 1.5) * 0.05,
-        o + e * d - s * 0.3,
-        e * 17,
-        0,
-        s * 17,
-        0.15,
-        0.07,
-        0.03,
-        f * 0.012,
+      a = t.pos.x + e * 0.85,
+      o = t.pos.y + s * 0.85,
+      r = 1.38,
+      l = n.rnd;
+    n.particles.use(Mt.hitFlash).tint(Pn.hot, Pn.glow).spawn(a, r, o, 0, 0, 0, le.flashBasic, 0.72, 1.2);
+    n.glow
+      .spawn(qe.hoop, sn.hoop, 0.26)
+      .at(a, r, o)
+      .vel(e * 2.4, 0, s * 2.4)
+      .rot(0, -i, Math.PI / 2)
+      .scale(0.22, 1.05)
+      .color(Pn.hot, 1.45, 0.92)
+      .fade(0.02, 0.24)
+      .opt(0.35, 1, 0.5);
+    const fr = n.particles.use(Mt.frost).tint(Pn.hot, Pn.glow),
+      dr = n.particles.use(Mt.drop).tint(Pn.hot, Pn.accent);
+    for (let f = 0; f < 8; f++) {
+      (f % 2 === 0 ? fr : dr).spawn(
+        a + l.signed() * 0.22,
+        r + l.signed() * 0.2,
+        o + l.signed() * 0.22,
+        e * l.range(7, 14) + l.signed() * 2.0,
+        l.range(-0.5, 1.6),
+        s * l.range(7, 14) + l.signed() * 2.0,
+        l.range(0.22, 0.38),
+        0.22,
+        0.06,
       );
     }
-    n.decals
-      .add(Xt.streak, a + e * 1.5, o + s * 1.5, 1.9, 0.26)
-      .rot(i, 0.14)
-      .params(0, 6)
-      .color(Pn.accent, 1.2, 0.8)
-      .under(W.black, 0);
   },
   CD = (n, t, e) => {
+    // 天冬宝·回环收脉爆发：6枚银针向心疾刺锁脉 -> 凌厉冰环震爆
     const s = t.pos.x,
       i = t.pos.y,
       a = t.radius ?? 3.4,
-      o = n.rnd;
-    n.decals.add(Xt.ring, s, i, a, 0.26).params(1, 0.08).color(Pn.glow, 1.9).under(Pn.dark, 0.35);
-    const r = n.particles.use(Mt.string),
+      o = n.rnd,
       l = o.next() * oe;
-    for (let c = 0; c < 8; c++) {
-      const f = l + (c * oe) / 8,
-        d = (a * 0.92) / 0.1;
-      r.spawn(
-        s + Math.cos(f) * a,
-        0.55,
-        i + Math.sin(f) * a,
-        -Math.cos(f) * d,
-        0,
-        -Math.sin(f) * d,
-        0.1,
-        0.07,
-        0.03,
-        c * 0.004,
-      );
+    for (let c = 0; c < 6; c++) {
+      const f = l + (c * oe) / 6,
+        spd = (a * 0.9) / 0.1;
+      n.glow
+        .spawn(qe.needle, sn.solid, 0.12)
+        .at(s + Math.cos(f) * a, 0.65, i + Math.sin(f) * a)
+        .vel(-Math.cos(f) * spd, 0, -Math.sin(f) * spd)
+        .rot(0, -f + Math.PI, 0)
+        .scale3(1.25, 0.95, 0.95)
+        .color(Pn.hot, 1.5, 0.98)
+        .fade(0.01, 0.08)
+        .opt(0.3, 1, 1);
     }
     n.after(0.1, () => {
-      (n.particles
+      bn(n, s, i, a * 1.02, 0.4, Pn.glow, 1.65, 0.18, 0.34);
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.38)
+        .at(s, 0.45, i)
+        .vel(0, 1.4, 0)
+        .scale(0.4, a * 0.92)
+        .color(Pn.hot, 1.5, 0.94)
+        .fade(0.02, 0.34)
+        .opt(0.35, 1, 0.4);
+      n.particles
         .use(Mt.hitFlash)
-        .tint(W.white, Pn.glow)
-        .spawn(s, 0.9, i, 0, 0, 0, le.flashSkill, a * 0.5, a * 0.85),
-        wm(n, s, 0.7, i, a * 0.2, a * 0.98, 0.6, 0.3, Pn.hot, 1.9, 0.9),
-        bn(n, s, i, a, 0.4, Pn.glow, 1.6, 0.12, 0.25),
-        bx(n, s, i, a * 0.72, 0.45, Pn.accent, 2, 1.3, !1, 0.2, 0.04),
-        Lr(n, s, i, 0.22, 5.5, 0.32, Pn.hot, 1.6, 0.6),
-        Mm(n, s, 1.1, i, 3, 2.4),
-        Ex(n, s, 1, i, 10, 5),
-        n.light(s, i, 1.8, Pn.glow, le.lightMax, a * 2.4, 0.35),
-        n.shake(bo(t, e) ? le.shakeSkill : 0.06, s, i));
+        .tint(Pn.hot, Pn.glow)
+        .spawn(s, 0.95, i, 0, 0, 0, le.flashSkill, a * 0.42, a * 0.78);
+      const fr = n.particles.use(Mt.frost).tint(Pn.hot, Pn.glow),
+        sh = n.particles.use(Mt.shard).tint(Pn.hot, Pn.accent);
+      for (let k = 0; k < n.n(18); k++) {
+        const ang = o.next() * oe,
+          sp = o.range(2.4, 6.2);
+        (k % 2 === 0 ? sh : fr).spawn(
+          s + Math.cos(ang) * 0.35,
+          o.range(0.3, 1.1),
+          i + Math.sin(ang) * 0.35,
+          Math.cos(ang) * sp,
+          o.range(1.2, 4.2),
+          Math.sin(ang) * sp,
+          o.range(0.34, 0.58),
+          0.26,
+          0.07,
+        );
+      }
+      n.light(s, i, 1.6, Pn.glow, le.lightMax, a * 2.3, 0.34);
+      n.shake(bo(t, e) ? le.shakeSkill : 0.06, s, i);
     });
   },
   LD = (n, t) => {
+    // 天冬宝·百草封疆起阵：干脆寒波扩散 + 6根寒玉银针破空齐升
     const e = t.unitId ?? -1,
       s = n.anchor(e),
       i = s ? n.a.x : t.pos.x,
       a = s ? n.a.z : t.pos.y,
-      o = s && n.a.unit ? n.a.unit.facing : 0,
-      r = Math.cos(o),
-      l = Math.sin(o),
-      c = n.decals.add(Xt.moon, i, a, 2.1, 1.1).params(0.7, 1).color(Pn.hot, 1.5).under(Pn.dark, 0.35);
-    s && c.follow(e);
-    const f = Lr(n, s ? 0 : i, s ? 0 : a, 0.18, 9, 0.6, Pn.hot, 1.5, 0.55);
-    s && f.follow(e);
-    for (let h = 0; h < 2; h++) {
-      const u = wm(n, s ? 0 : i, 0.3, s ? 0 : a, 1.2 - h * 0.3, 0.55, 5, 0.55, Pn.glow, 1.8, 0.85).delay(
-        h * 0.12,
+      r = n.rnd;
+    bn(n, i, a, 2.5, 0.45, Pn.glow, 1.55, 0.2, 0.28);
+    const hoop = n.glow
+      .spawn(qe.hoop, sn.hoop, 0.46)
+      .at(s ? 0 : i, 1.35, s ? 0 : a)
+      .vel(0, 1.2, 0)
+      .scale(0.35, 2.2)
+      .color(Pn.hot, 1.45, 0.94)
+      .fade(0.03, 0.4)
+      .opt(0.35, 1, 0.45);
+    s && hoop.follow(e);
+    for (let k = 0; k < 6; k++) {
+      const ang = (k * oe) / 6;
+      n.glow
+        .spawn(qe.needle, sn.solid, 0.52)
+        .at(i + Math.cos(ang) * 1.4, 0.55, a + Math.sin(ang) * 1.4)
+        .vel(Math.cos(ang) * 0.85, 5.4, Math.sin(ang) * 0.85)
+        .rot(0, -ang, Math.PI * 0.48)
+        .scale3(1.45, 1.1, 1.1, 0.85, 0.7, 0.7)
+        .color(k % 2 === 0 ? Pn.hot : Pn.accent, 1.45, 0.94)
+        .fade(0.04, 0.42)
+        .opt(0.28, 1, 0.6)
+        .delay(k * 0.03);
+    }
+    const fr = n.particles.use(Mt.frost).tint(Pn.hot, Pn.glow),
+      sh = n.particles.use(Mt.shard).tint(Pn.hot, Pn.accent);
+    for (let k = 0; k < 12; k++) {
+      const ang = r.next() * oe;
+      (k % 2 === 0 ? fr : sh).spawn(
+        i + Math.cos(ang) * r.range(0.3, 1.4),
+        r.range(0.4, 1.6),
+        a + Math.sin(ang) * r.range(0.3, 1.4),
+        Math.cos(ang) * 2.2,
+        r.range(1.6, 3.6),
+        Math.sin(ang) * 2.2,
+        0.55,
+        0.24,
+        0.07,
       );
-      s && u.follow(e);
     }
-    const d = n.lowQ ? 3 : 5;
-    for (let h = 0; h < d; h++) {
-      const u = Math.ceil(h / 2),
-        m = h === 0 ? 0 : h % 2 === 1 ? 1 : -1,
-        x = i - r * (1.6 + u * 0.9) - l * m * u * 0.8,
-        p = a - l * (1.6 + u * 0.9) + r * m * u * 0.8;
-      B1(n, x, 3.3 + u * 0.12, p, r * 12, -1.3, l * 12, 0.62, 1, 1.05, 0.05 + u * 0.03);
-    }
-    (Ex(n, i, 1.4, a, 8, 2.6, 0.7),
-      n.particles.use(Mt.hitFlash).tint(W.white, Pn.glow).spawn(i, 1.6, a, 0, 0, 0, le.flashSkill, 1, 1.7),
-      n.light(i, a, 2.2, Pn.glow, 6, 8, 0.35));
+    n.particles.use(Mt.hitFlash).tint(Pn.hot, Pn.glow).spawn(i, 1.6, a, 0, 0, 0, le.flashSkill, 0.95, 1.65);
+    n.light(i, a, 2.0, Pn.glow, 6.2, 8.2, 0.36);
   },
   ID = (n, t) => {
+    // 天冬宝·百草封疆每波落点：巨型寒玉银针垂直天降钉地 + 干脆冲击波环 + 碎冰飞溅
     const e = t.pos.x,
       s = t.pos.y,
       i = t.radius ?? 1.7,
       a = n.rnd,
-      o = ld.x + a.signed() * 0.5,
-      r = ld.z + a.signed() * 0.5,
-      l = ld.time,
-      c = -o / l,
-      f = -7.1 / l,
-      d = -r / l;
-    B1(n, e + o, ld.y, s + r, c, f, d, l, 2.05, 1.08);
-    const h = Math.hypot(o, r) || 1,
-      u = (-r / h) * 0.72,
-      m = (o / h) * 0.72;
-    for (const x of [1, -1])
-      n.ribbons.trace(
-        $n.thin,
-        e + o * 0.28 + u * x,
-        ld.y * 0.28 + 0.4,
-        s + r * 0.28 + m * x,
-        e + u * x,
-        0.55,
-        s + m * x,
-        l * 0.28,
-        Pn.hot,
-        Pn.glow,
-      );
+      l = 0.13,
+      h0 = 8.8;
+    n.glow
+      .spawn(qe.needle, sn.solid, l)
+      .at(e, h0, s)
+      .vel(0, -(h0 - 0.55) / l, 0)
+      .rot(0, a.next() * oe, -Math.PI * 0.5)
+      .scale3(2.25, 1.7, 1.7)
+      .color(Pn.hot, 1.55, 0.98)
+      .fade(0.01, 0.08)
+      .opt(0.3, 1, 1);
+    n.ribbons.trace($n.thin, e, h0 * 0.72, s, e, 0.35, s, l * 0.85, Pn.hot, Pn.glow);
     n.after(l, () => {
-      (n.particles
+      bn(n, e, s, i * 1.05, 0.34, Pn.glow, 1.55, 0.15, 0.28);
+      // 落针短暂竖插地面后化霜消散
+      n.glow
+        .spawn(qe.needle, sn.solid, 0.34)
+        .at(e, 0.62, s)
+        .rot(0, a.next() * oe, -Math.PI * 0.5)
+        .scale3(1.85, 1.3, 1.3, 1.25, 0.68, 0.68)
+        .color(Pn.hot, 1.4, 0.94)
+        .fade(0, 0.3)
+        .opt(0.25, 1, 1);
+      n.particles
         .use(Mt.hitFlash)
-        .tint(W.white, Pn.glow)
-        .spawn(e, 0.5, s, 0, 0, 0, le.flashSkill, i * 0.7, i * 1.2),
-        B1(n, e, 0.6, s, c * 0.012, f * 0.012, d * 0.012, 0.32, 2, 1.3),
-        bn(n, e, s, i, 0.36, Pn.glow, 1.8, 0.15, 0.3),
-        bx(n, e, s, i * 0.62, 0.42, Pn.accent, 1, 1.5, !1, 0.16, 0.03),
-        Ni(n, e, 0.15, s, 2, 0.4, 1, W.sand, W.sandDark, 0.5),
-        Mm(n, e, 0.9, s, 3, 1.6),
-        n.light(e, s, 1.2, Pn.glow, 4, 6, 0.25),
-        n.shake(0.08, e, s));
+        .tint(Pn.hot, Pn.glow)
+        .spawn(e, 0.55, s, 0, 0, 0, le.flashSkill, i * 0.58, i * 1.08);
+      const fr = n.particles.use(Mt.frost).tint(Pn.hot, Pn.glow),
+        sh = n.particles.use(Mt.shard).tint(Pn.hot, Pn.accent);
+      for (let k = 0; k < n.n(10); k++) {
+        const ang = a.next() * oe,
+          sp = a.range(2.2, 5.2);
+        (k % 2 === 0 ? sh : fr).spawn(
+          e,
+          0.42,
+          s,
+          Math.cos(ang) * sp,
+          a.range(1.4, 3.8),
+          Math.sin(ang) * sp,
+          a.range(0.28, 0.5),
+          0.22,
+          0.05,
+        );
+      }
+      n.light(e, s, 1.2, Pn.glow, 4.4, 6.2, 0.24);
+      n.shake(0.08, e, s);
     });
   },
   PD = {
@@ -1001,45 +1067,135 @@ const AD = (n, t, e) => {
       i = t.pos.y,
       r = t.radius ?? 8.5,
       o = n.rnd;
-    (n.decals.add(Xt.ring, s, i, r, 0.55).params(1, 0.1).color(PbC.accent, 2.2).under(PbC.dark, 0.35),
-      n.decals.add(Xt.ring, s, i, r * 0.55, 0.4).params(1, 0.14).color(PbC.hot, 2.1).under(PbC.deep, 0.25));
-    const a = n.particles.use(Mt.mote).tint(PbC.hot, PbC.accent);
-    for (let l = 0; l < 18; l++) {
-      const c = o.next() * Math.PI * 2;
-      a.spawn(s + Math.cos(c) * 0.9, o.range(0.8, 1.7), i + Math.sin(c) * 0.9, Math.cos(c) * o.range(5, 9.5), o.range(0.4, 1.6), Math.sin(c) * o.range(5, 9.5), 0.5, 0.28, 0.08);
+    bn(n, s, i, r, 0.46, PbC.accent, 1.85, 0.14, 0.32);
+    for (let k = 0; k < 2; k++) {
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.42 + k * 0.08)
+        .at(s, 0.85 + k * 0.52, i)
+        .scale3(0.65, 1, 0.65, r * (0.96 - k * 0.14), 1, r * (0.96 - k * 0.14))
+        .rot(k === 0 ? 0.08 : -0.1, o.next() * oe, 0)
+        .color(k === 0 ? PbC.accent : PbC.glow, 1.95, 0.88)
+        .fade(0.05, 0.36)
+        .opt(0.48, 2.4)
+        .delay(k * 0.06);
     }
-    (n.light(s, i, 1.4, PbC.accent, le.lightMax * 0.85, 9, 0.3), bo(t, e) && n.shake(0.14, s, i));
+    for (let l = 0; l < 8; l++) {
+      const c = (l / 8) * oe + o.signed() * 0.22,
+        spd = o.range(5.5, 9.2);
+      n.glow
+        .spawn(qe.talisman, sn.solid, o.range(0.38, 0.56))
+        .at(s + Math.cos(c) * 0.7, o.range(0.7, 1.45), i + Math.sin(c) * 0.7)
+        .vel(Math.cos(c) * spd, o.range(1.2, 2.8), Math.sin(c) * spd, 4.2)
+        .scale(0.86, 0.52)
+        .rot(o.next() * oe, -c, o.next() * oe)
+        .spin(o.signed() * 10, o.signed() * 12, o.signed() * 10)
+        .color(PbC.hot, 1.2, 0.96)
+        .fade(0.04, 0.4)
+        .opt(0.14, 1);
+    }
+    const a = n.particles.use(Mt.streak).tint(PbC.accent, PbC.glow);
+    for (let l = 0; l < 14; l++) {
+      const c = o.next() * oe;
+      a.spawn(s + Math.cos(c) * 0.8, o.range(0.75, 1.55), i + Math.sin(c) * 0.8, Math.cos(c) * o.range(8, 13.5), o.range(-0.3, 1.2), Math.sin(c) * o.range(8, 13.5), 0.24, 0.16, 0.04);
+    }
+    (n.light(s, i, 1.4, PbC.accent, le.lightMax * 0.9, 9.5, 0.28), bo(t, e) && n.shake(0.16, s, i));
   },
   pbCH = (n, t, e) => {
     const s = t.pos.x,
       i = t.pos.y,
       o = n.rnd;
-    (n.decals.add(Xt.ring, s, i, 2.2, 0.5).params(1, 0.16).color(PbC.hot, 2.5).under(PbC.glow, 0.45),
-      n.decals.add(Xt.swirl, s, i, 1.9, 0.55).params(3, 3.8).color(PbC.glow, 2.0, 0.8).under(PbC.deep, 0.25));
-    const a = n.particles.use(Mt.mote).tint(PbC.hot, PbC.glow);
-    for (let l = 0; l < 20; l++) {
-      const c = o.next() * Math.PI * 2;
-      a.spawn(s + Math.cos(c) * 0.5, o.range(0.4, 1.6), i + Math.sin(c) * 0.5, Math.cos(c) * o.range(2.2, 5.2), o.range(1.2, 3.2), Math.sin(c) * o.range(2.2, 5.2), 0.5, 0.3, 0.1);
+    (bn(n, s, i, 2.35, 0.42, PbC.accent, 1.7, 0.18, 0.3),
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.46)
+        .at(s, 0.45, i)
+        .vel(0, 2.8, 0, 0)
+        .scale3(0.55, 1, 0.55, 1.95, 1, 1.95)
+        .color(PbC.hot, 1.8, 0.88)
+        .fade(0.06, 0.4)
+        .opt(0.45, 2.2));
+    for (let l = 0; l < 3; l++) {
+      const c = (l / 3) * oe + o.signed() * 0.3;
+      n.glow
+        .spawn(qe.origamiCrane, sn.solid, 0.56)
+        .at(s + Math.cos(c) * 0.65, 0.65 + l * 0.25, i + Math.sin(c) * 0.65)
+        .vel(Math.cos(c) * 2.4, 2.4 + l * 0.45, Math.sin(c) * 2.4, -0.4)
+        .scale(0.82, 0.42)
+        .rot(-0.32, -c + Math.PI * 0.5, 0.24)
+        .spin(0, 5.2, 0)
+        .color(PbC.hot, 1.24, 0.96)
+        .fade(0.06, 0.44)
+        .opt(0.14, 1);
     }
-    n.light(s, i, 1.3, PbC.hot, le.lightMax, 8, 0.35);
+    const a = n.particles.use(Mt.shard).tint(PbC.hot, PbC.glow);
+    for (let l = 0; l < 14; l++) {
+      const c = o.next() * oe;
+      a.spawn(s + Math.cos(c) * 0.45, o.range(0.5, 1.4), i + Math.sin(c) * 0.45, Math.cos(c) * o.range(2.2, 5.0), o.range(1.4, 3.4), Math.sin(c) * o.range(2.2, 5.0), 0.44, 0.18, 0.06);
+    }
+    n.light(s, i, 1.3, PbC.hot, le.lightMax * 0.9, 8, 0.32);
   },
   pbBT = (n, t) => {
     const s = t.from ?? t.pos,
       i = t.to ?? t.pos,
-      d = Math.hypot(i.x - s.x, i.y - s.y);
+      d = Math.hypot(i.x - s.x, i.y - s.y),
+      o = n.rnd,
+      redA = 0xdc1e2a,
+      redB = 0xff5a52,
+      jossC = 0xefe0a8;
     if (d > 0.2) {
-      (n.ribbons.trace($n.thin, s.x, 1.05, s.y, i.x, 1.05, i.y, 0.28, PbC.accent, PbC.hot),
-        n.decals.add(Xt.ring, i.x, i.y, 1.15, 0.26).params(1, 0.14).color(PbC.accent, 1.65).under(PbC.dark, 0.2));
+      // 持续红线主体由 31-render-10.js 逐帧渲染，这里仅在红线中段轻撒飘落纸钱与微弱朱红流光
+      const u = o.range(0.3, 0.7),
+        mx = s.x + (i.x - s.x) * u,
+        mz = s.y + (i.y - s.y) * u;
+      (n.glow
+        .spawn(qe.talisman, sn.solid, 0.62)
+        .at(mx + o.signed() * 0.22, 1.15 + o.range(-0.12, 0.2), mz + o.signed() * 0.22)
+        .vel(o.signed() * 0.65, o.range(0.35, 0.9), o.signed() * 0.65, 1.4)
+        .scale(0.56, 0.34)
+        .rot(o.range(-0.6, 0.6), o.next() * oe, o.range(-0.5, 0.5))
+        .spin(o.signed() * 4.2, o.signed() * 5.6, o.signed() * 3.8)
+        .color(jossC, 1.08, 0.92)
+        .fade(0.08, 0.42)
+        .opt(0.14, 1),
+        n.particles.use(Mt.spark).tint(redA, redB).spawn(mx, 1.05, mz, o.signed() * 0.9, 0.75, o.signed() * 0.9, 0.32, 0.1, 0.03));
     } else {
-      (n.decals.add(Xt.ring, s.x, s.y, 1.45, 0.28).params(1, 0.16).color(PbC.accent, 1.9).under(PbC.dark, 0.25),
-        n.decals.add(Xt.swirl, s.x, s.y, 1.25, 0.28).params(2, -3.2).color(PbC.hot, 1.4, 0.7).under(PbC.dark, 0.18));
+      (n.glow
+        .spawn(qe.hoop, sn.hoop, 0.3)
+        .at(s.x, 1.05, s.y)
+        .scale3(1.45, 1, 1.45, 0.42, 1, 0.42)
+        .color(redA, 1.6, 0.88)
+        .fade(0.05, 0.35)
+        .opt(0.42, 2.0),
+        n.glow
+          .spawn(qe.talisman, sn.solid, 0.44)
+          .at(s.x, 1.38, s.y)
+          .vel(o.signed() * 1.1, 1.5, o.signed() * 1.1, 2.2)
+          .scale(0.68, 0.4)
+          .rot(0.35, o.next() * oe, Math.PI * 0.5)
+          .spin(6, 8, 6)
+          .color(jossC, 1.12, 0.94)
+          .fade(0.06, 0.4)
+          .opt(0.14, 1));
     }
   },
   pbCL = (n, t) => {
     const s = t.from ?? t.pos,
-      i = t.to ?? t.pos;
-    (n.ribbons.trace($n.thin, s.x, 1.1, s.y, i.x, 1.1, i.y, 0.24, PbC.hot, PbC.accent),
-      n.decals.add(Xt.ring, i.x, i.y, 1.1, 0.32).params(1, 0.16).color(PbC.hot, 2.0).under(PbC.dark, 0.35));
+      i = t.to ?? t.pos,
+      o = n.rnd,
+      redA = 0xe0202e,
+      redB = 0xff6258,
+      jossC = 0xf2e2aa;
+    (n.ribbons.trace($n.thin, s.x, 1.12, s.y, i.x, 1.12, i.y, 0.24, redA, redB),
+      n.glow
+        .spawn(qe.talisman, sn.solid, 0.46)
+        .at((s.x + i.x) * 0.5, 1.35, (s.y + i.y) * 0.5)
+        .vel(o.signed() * 0.9, 1.1, o.signed() * 0.9, 1.2)
+        .scale(0.74, 0.44)
+        .rot(0.25, o.next() * oe, Math.PI * 0.45)
+        .spin(4.5, 9.5, 5)
+        .color(jossC, 1.14, 0.95)
+        .fade(0.05, 0.4)
+        .opt(0.15, 1),
+      n.particles.use(Mt.spark).tint(redA, redB).spawn(i.x, 1.15, i.y, o.signed() * 2.8, 1.8, o.signed() * 2.8, 0.28, 0.14, 0.04));
   },
   pbES = (n, t, e) => {
     const s = t.pos.x,
@@ -1047,39 +1203,156 @@ const AD = (n, t, e) => {
       to = t.to ?? t.pos,
       r = t.radius ?? 8.5,
       o = n.rnd;
-    (n.ribbons.trace($n.energy, s, 1.1, i, to.x, 1.1, to.y, 0.55, PbC.hot, PbC.glow),
-      n.decals.add(Xt.ring, s, i, r, 0.78).params(1, 0.14).color(PbC.hot, 2.8).under(PbC.accent, 0.55),
-      n.decals.add(Xt.zone, s, i, r * 0.92, 0.7).params(14, 0.08).color(PbC.glow, 1.9, 0.8).under(PbC.dark, 0.45),
-      n.decals.add(Xt.ring, to.x, to.y, 2.6, 0.65).params(1, 0.18).color(PbC.hot, 2.6).under(PbC.glow, 0.45));
-    const a = n.particles.use(Mt.mote).tint(PbC.hot, PbC.accent);
-    for (let l = 0; l < 36; l++) {
-      const c = o.next() * Math.PI * 2,
-        d = o.range(0.5, r * 0.85);
-      a.spawn(s + Math.cos(c) * d, o.range(0.3, 1.8), i + Math.sin(c) * d, Math.cos(c) * o.range(2.5, 7.5), o.range(1.4, 4.4), Math.sin(c) * o.range(2.5, 7.5), 0.68, 0.36, 0.14);
+    (n.ribbons.trace($n.bolt, s, 1.15, i, to.x, 1.15, to.y, 0.58, PbC.glow, PbC.accent),
+      n.ribbons.trace($n.thin, s, 0.82, i, to.x, 0.82, to.y, 0.28, PbC.hot, PbC.glow),
+      bn(n, s, i, r, 0.62, PbC.glow, 2.2, 0.12, 0.42),
+      bn(n, to.x, to.y, 2.4, 0.48, PbC.accent, 1.9, 0.18, 0.32),
+      n.glow
+        .spawn(qe.paperDoll, sn.solid, 0.34)
+        .at(s, 0.25, i)
+        .vel(0, 1.6, 0, 0)
+        .scale(1.18, 2.15)
+        .rot(0, o.next() * oe, 0)
+        .spin(0, 9.5, 0)
+        .color(PbC.hot, 1.45, 0.95)
+        .fade(0.04, 0.28)
+        .opt(0.32, 1));
+    for (let k = 0; k < 2; k++) {
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.52 + k * 0.1)
+        .at(s, 0.78 + k * 0.56, i)
+        .scale3(0.8, 1, 0.8, r * (0.98 - k * 0.16), 1, r * (0.98 - k * 0.16))
+        .rot(k === 0 ? 0.14 : -0.14, k * 1.2, 0)
+        .color(k === 0 ? PbC.glow : PbC.accent, 2.1, 0.9)
+        .fade(0.05, 0.38)
+        .opt(0.48, 2.4)
+        .delay(k * 0.05);
     }
-    (n.light(s, i, 1.6, PbC.hot, le.lightMax * 1.2, r * 2.2, 0.55),
-      n.light(to.x, to.y, 1.4, PbC.glow, le.lightMax, 9, 0.42),
-      n.shake(bo(t, e) ? 0.62 : 0.34, s, i));
+    for (let l = 0; l < 14; l++) {
+      const c = (l / 14) * oe + o.signed() * 0.22,
+        spd = o.range(4.2, 9.6);
+      n.glow
+        .spawn(qe.talisman, sn.solid, o.range(0.5, 0.78))
+        .at(s + Math.cos(c) * o.range(0.3, 1.4), o.range(0.4, 1.6), i + Math.sin(c) * o.range(0.3, 1.4))
+        .vel(Math.cos(c) * spd, o.range(2.2, 5.4), Math.sin(c) * spd, 4.8)
+        .scale(0.96, 0.55)
+        .rot(o.next() * oe, c, o.next() * oe)
+        .spin(o.signed() * 11, o.signed() * 14, o.signed() * 11)
+        .color(PbC.hot, 1.22, 0.96)
+        .fade(0.04, 0.42)
+        .opt(0.16, 1);
+    }
+    const sm = n.particles.use(Mt.smoke).tint(PbC.deep, PbC.dark),
+      st = n.particles.use(Mt.streak).tint(PbC.glow, PbC.accent);
+    for (let l = 0; l < 16; l++) {
+      const c = o.next() * oe;
+      (sm.spawn(s + Math.cos(c) * o.range(0.4, 1.8), o.range(0.3, 1.2), i + Math.sin(c) * o.range(0.4, 1.8), Math.cos(c) * o.range(1.6, 4.2), o.range(0.6, 2.0), Math.sin(c) * o.range(1.6, 4.2), 0.72, 0.52, 1.15),
+        st.spawn(s + Math.cos(c) * 0.5, o.range(0.5, 1.6), i + Math.sin(c) * 0.5, Math.cos(c) * o.range(7, 12.5), o.range(0.8, 3.2), Math.sin(c) * o.range(7, 12.5), 0.26, 0.16, 0.04));
+    }
+    (n.light(s, i, 1.6, PbC.glow, le.lightMax * 1.2, r * 2.2, 0.52),
+      n.light(to.x, to.y, 1.4, PbC.accent, le.lightMax * 0.95, 9, 0.38),
+      n.shake(bo(t, e) ? 0.58 : 0.32, s, i));
   },
   pbGB = (n, t, e) => {
     const s = t.pos.x,
       i = t.pos.y,
       o = n.rnd;
-    (n.decals.add(Xt.ring, s, i, 2.4, 0.52).params(1, 0.18).color(PbC.hot, 2.8).under(PbC.accent, 0.55),
-      n.decals.add(Xt.scorch, s, i, 1.8, 1.1).params(0, 0).color(PbC.hot, 0.9, 0.72).under(PbC.dark, 0.55));
-    const a = n.particles.use(Mt.mote).tint(PbC.hot, PbC.accent);
-    for (let l = 0; l < 24; l++) {
-      const c = o.next() * Math.PI * 2;
-      a.spawn(s, o.range(0.4, 1.5), i, Math.cos(c) * o.range(2.4, 6.2), o.range(1.6, 4.4), Math.sin(c) * o.range(2.4, 6.2), 0.56, 0.34, 0.12);
+    (bn(n, s, i, 2.45, 0.44, PbC.glow, 2.15, 0.16, 0.38),
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.38)
+        .at(s, 1.05, i)
+        .scale3(0.42, 1, 0.42, 2.4, 1, 2.4)
+        .rot(0.55, o.next() * oe, 0.3)
+        .color(PbC.glow, 2.1, 0.92)
+        .fade(0.05, 0.34)
+        .opt(0.48, 2.4),
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.36)
+        .at(s, 1.05, i)
+        .scale3(0.4, 1, 0.4, 2.2, 1, 2.2)
+        .rot(-0.55, o.next() * oe, -0.3)
+        .color(PbC.accent, 1.95, 0.88)
+        .fade(0.05, 0.34)
+        .opt(0.45, 2.4));
+    for (let l = 0; l < 6; l++) {
+      const c = (l / 6) * oe + o.signed() * 0.25,
+        spd = o.range(3.2, 6.4);
+      n.glow
+        .spawn(qe.talisman, sn.solid, o.range(0.42, 0.62))
+        .at(s, o.range(0.7, 1.4), i)
+        .vel(Math.cos(c) * spd, o.range(1.8, 4.0), Math.sin(c) * spd, 4.6)
+        .scale(0.84, 0.48)
+        .rot(o.next() * oe, c, o.next() * oe)
+        .spin(o.signed() * 12, o.signed() * 14, o.signed() * 12)
+        .color(PbC.hot, 1.22, 0.96)
+        .fade(0.04, 0.4)
+        .opt(0.16, 1);
     }
-    (n.light(s, i, 1.4, PbC.hot, le.lightMax, 9, 0.38), n.shake(bo(t, e) ? 0.42 : 0.22, s, i));
+    const sm = n.particles.use(Mt.smoke).tint(PbC.deep, PbC.dark),
+      sh = n.particles.use(Mt.shard).tint(PbC.glow, PbC.accent);
+    for (let l = 0; l < 12; l++) {
+      const c = o.next() * oe;
+      (l % 2 === 0 && sm.spawn(s, o.range(0.4, 1.2), i, Math.cos(c) * o.range(1.2, 3.0), o.range(0.8, 2.2), Math.sin(c) * o.range(1.2, 3.0), 0.56, 0.42, 0.92),
+        sh.spawn(s, o.range(0.5, 1.4), i, Math.cos(c) * o.range(2.8, 6.2), o.range(1.6, 3.8), Math.sin(c) * o.range(2.8, 6.2), 0.44, 0.2, 0.06));
+    }
+    (n.light(s, i, 1.4, PbC.glow, le.lightMax, 9, 0.36), n.shake(bo(t, e) ? 0.4 : 0.2, s, i));
+  },
+  pbER = (n, t, e) => {
+    const s = t.pos.x,
+      i = t.pos.y,
+      o = n.rnd;
+    (n.decals.add(Xt.ring, s, i, 2.5, 0.52).params(0.22, 1).color(Lt(0x45e6c8), 1.22, 0.9).under(W.shadow, 0),
+      n.glow
+        .spawn(qe.paperDoll, sn.solid, 0.28)
+        .at(s, 0.28, i)
+        .vel(0, 1.4, 0, 0)
+        .scale(1.08, 1.85)
+        .rot(0, o.next() * oe, 0)
+        .spin(0, 8.5, 0)
+        .color(PbC.hot, 1.38, 0.94)
+        .fade(0.04, 0.24)
+        .opt(0.28, 1));
+    for (let l = 0; l < 10; l++) {
+      const c = (l / 10) * oe + o.signed() * 0.22,
+        spd = o.range(3.2, 7.2);
+      n.glow
+        .spawn(qe.talisman, sn.solid, o.range(0.45, 0.68))
+        .at(s + Math.cos(c) * 0.4, o.range(0.4, 1.3), i + Math.sin(c) * 0.4)
+        .vel(Math.cos(c) * spd, o.range(1.8, 4.2), Math.sin(c) * spd, 4.6)
+        .scale(0.86, 0.48)
+        .rot(o.next() * oe, c, o.next() * oe)
+        .spin(o.signed() * 10, o.signed() * 12, o.signed() * 10)
+        .color(PbC.hot, 1.2, 0.95)
+        .fade(0.04, 0.38)
+        .opt(0.16, 1);
+    }
+    const sp = n.particles.use(Mt.spark).tint(0x88f5e0, PbC.hot);
+    for (let l = 0; l < 12; l++) {
+      const c = o.next() * oe;
+      sp.spawn(s + Math.cos(c) * 0.4, o.range(0.4, 1.4), i + Math.sin(c) * 0.4, Math.cos(c) * o.range(2.2, 5.2), o.range(1.4, 3.4), Math.sin(c) * o.range(2.2, 5.2), 0.42, 0.18, 0.04);
+    }
+    (n.light(s, i, 1.5, 0x6bf5dc, le.lightMax * 0.9, 8.5, 0.4), bo(t, e) && n.shake(0.22, s, i));
+  },
+  pbSI = (n, t) => {
+    const s = t.pos.x,
+      i = t.pos.y,
+      o = n.rnd;
+    const sm = n.particles.use(Mt.smoke).tint(PbC.hot, PbC.accent),
+      sh = n.particles.use(Mt.shard).tint(PbC.accent, PbC.hot);
+    for (let l = 0; l < 7; l++) {
+      const c = o.next() * oe;
+      (l < 4 && sm.spawn(s + Math.cos(c) * 0.25, o.range(1.0, 1.6), i + Math.sin(c) * 0.25, Math.cos(c) * o.range(1.2, 2.8), o.range(1.2, 2.6), Math.sin(c) * o.range(1.2, 2.8), 0.42, 0.26, 0.52),
+        sh.spawn(s + Math.cos(c) * 0.2, o.range(1.0, 1.5), i + Math.sin(c) * 0.2, Math.cos(c) * o.range(2.4, 5.0), o.range(1.6, 3.4), Math.sin(c) * o.range(2.4, 5.0), 0.36, 0.16, 0.05));
+    }
   },
   pbMD = {
     paperboy_suona_pulse: pbSP,
+    paperboy_suona_interrupt: pbSI,
     paperboy_crane_hit: pbCH,
     paperboy_bind_tick: pbBT,
     paperboy_curse_link: pbCL,
     paperboy_effigy_shatter: pbES,
+    paperboy_effigy_revive: pbER,
     paperboy_gloom_burst: pbGB,
   },
   MgC = ws.maggot,
@@ -1439,7 +1712,7 @@ const AD = (n, t, e) => {
       i = t.pos.y,
       o = n.rnd;
     (n.decals.add(Xt.ring, s, i, 3.0, 0.46).params(1, 0.22).color(W.goldHot, 2.8).under(CwC.deep, 0.5),
-      n.decals.add(Xt.cracks, s, i, 2.5, 1.2).params(0, 0).color(CwC.hot, 1.8, 0.9).under(CwC.dark, 0.6));
+      n.decals.add(Xt.hoofStamp, s, i, 2.5, 1.2).rot(o.next() * Math.PI * 2).params(0, 0).color(CwC.hot, 1.8, 0.9).under(CwC.dark, 0.65));
     const st = n.particles.use(Mt.star).tint(W.goldHot, CwC.hot),
       du = n.particles.use(Mt.dust).tint(W.sand, W.rock);
     for (let l = 0; l < 24; l++) {
@@ -1455,7 +1728,7 @@ const AD = (n, t, e) => {
       r = t.radius ?? 4.8,
       o = n.rnd;
     (n.decals.add(Xt.ring, s, i, r, 0.58).params(1, 0.18).color(CwC.hot, 2.8).under(CwC.deep, 0.52),
-      n.decals.add(Xt.cracks, s, i, r * 0.78, 1.4).params(0, 0).color(CwC.accent, 1.6, 0.85).under(CwC.dark, 0.55));
+      n.decals.add(Xt.hoofStamp, s, i, r * 0.78, 1.4).rot(o.next() * Math.PI * 2).params(0, 0).color(CwC.accent, 1.6, 0.85).under(CwC.dark, 0.6));
     const em = n.particles.use(Mt.ember).tint(W.goldHot, CwC.hot);
     for (let l = 0; l < 30; l++) {
       const c = o.next() * Math.PI * 2;
@@ -1469,7 +1742,7 @@ const AD = (n, t, e) => {
       r = t.radius ?? 4.8,
       o = n.rnd;
     (n.decals.add(Xt.ring, s, i, r, 0.52).params(1, 0.22).color(W.goldHot, 3.0).under(CwC.deep, 0.58),
-      n.decals.add(Xt.cracks, s, i, r * 0.96, 1.9).params(0, 0).color(CwC.hot, 2.2, 0.95).under(CwC.dark, 0.72),
+      n.decals.add(Xt.hoofStamp, s, i, r * 0.96, 1.9).rot(o.next() * Math.PI * 2).params(0, 0).color(CwC.hot, 2.2, 0.95).under(CwC.dark, 0.75),
       n.decals.add(Xt.scorch, s, i, r * 0.72, 1.5).params(0, 0).color(CwC.dark, 1.3, 0.82).under(W.dustDark, 0.55));
     const du = n.particles.use(Mt.dust).tint(W.rock, W.dustDark),
       st = n.particles.use(Mt.star).tint(W.goldHot, CwC.accent);
@@ -1493,94 +1766,103 @@ const AD = (n, t, e) => {
   mkBE = (n, t) => {
     const s = t.pos.x,
       i = t.pos.y,
+      gy = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s, i) : 0),
       full = !!t.fullHp,
       o = n.rnd;
     n.decals.add(Xt.ring, s, i, full ? 2.4 : 2.0, 0.42).params(1, 0.16).color(full ? MkC.hot : W.heal, 2.2).under(MkC.dark, 0.35);
     const pt = n.particles.use(full ? Mt.spark : Mt.mote).tint(full ? MkC.hot : W.heal, MkC.accent);
     for (let l = 0; l < 16; l++) {
       const c = o.next() * Math.PI * 2;
-      pt.spawn(s + Math.cos(c) * 0.4, o.range(0.3, 1.3), i + Math.sin(c) * 0.4, Math.cos(c) * o.range(1.2, 3.6), o.range(1.4, 3.4), Math.sin(c) * o.range(1.2, 3.6), 0.48, 0.24, 0.08);
+      pt.spawn(s + Math.cos(c) * 0.4, gy + o.range(0.3, 1.3), i + Math.sin(c) * 0.4, Math.cos(c) * o.range(1.2, 3.6), o.range(1.4, 3.4), Math.sin(c) * o.range(1.2, 3.6), 0.48, 0.24, 0.08);
     }
-    n.light(s, i, 1.3, full ? MkC.hot : W.heal, le.lightMax * 0.65, 6, 0.28);
+    n.light(s, i, gy + 1.3, full ? MkC.hot : W.heal, le.lightMax * 0.65, 6, 0.28);
   },
   mkPT = (n, t) => {
     const s = t.from ?? t.pos,
       i = t.to ?? t.pos,
+      gy0 = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s.x, s.y) : 0),
+      gy1 = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(i.x, i.y) : 0),
       o = n.rnd;
-    n.ribbons.trace($n.thin, s.x, 1.1, s.y, i.x, 0.25, i.y, Math.max(0.24, t.dur || 0.3), MkC.hot, MkC.accent);
+    n.ribbons.trace($n.thin, s.x, gy0 + 1.1, s.y, i.x, gy1 + 0.25, i.y, Math.max(0.24, t.dur || 0.3), MkC.hot, MkC.accent);
     const sp = n.particles.use(Mt.mote).tint(MkC.hot, MkC.accent);
     for (let l = 0; l < 10; l++) {
       const u = o.next();
-      sp.spawn(s.x + (i.x - s.x) * u, 0.35 + Math.sin(u * Math.PI) * 1.4, s.y + (i.y - s.y) * u, o.signed() * 0.8, o.range(0.4, 1.2), o.signed() * 0.8, 0.35, 0.22, 0.1);
+      sp.spawn(s.x + (i.x - s.x) * u, gy0 + (gy1 - gy0) * u + 0.35 + Math.sin(u * Math.PI) * 1.4, s.y + (i.y - s.y) * u, o.signed() * 0.8, o.range(0.4, 1.2), o.signed() * 0.8, 0.35, 0.22, 0.1);
     }
   },
   mkPS = (n, t) => {
     const s = t.pos.x,
       i = t.pos.y,
+      gy = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s, i) : 0),
       o = n.rnd;
     n.decals.add(Xt.ring, s, i, 2.2, 0.42).params(1, 0.18).color(MkC.hot, 2.6).under(MkC.deep, 0.42);
     const st = n.particles.use(Mt.star).tint(MkC.hot, MkC.accent);
     for (let l = 0; l < 20; l++) {
       const c = o.next() * Math.PI * 2;
-      st.spawn(s, o.range(0.4, 1.5), i, Math.cos(c) * o.range(2.0, 5.4), o.range(2.0, 5.2), Math.sin(c) * o.range(2.0, 5.4), 0.52, 0.26, 0.08);
+      st.spawn(s, gy + o.range(0.4, 1.5), i, Math.cos(c) * o.range(2.0, 5.4), o.range(2.0, 5.2), Math.sin(c) * o.range(2.0, 5.4), 0.52, 0.26, 0.08);
     }
-    n.light(s, i, 1.3, MkC.hot, le.lightMax * 0.72, 6, 0.3);
+    n.light(s, i, gy + 1.3, MkC.hot, le.lightMax * 0.72, 6, 0.3);
   },
   mkPM = (n, t) => {
     const s = t.pos.x,
       i = t.pos.y,
+      gy = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s, i) : 0),
       o = n.rnd;
-    n.decals.add(Xt.ring, s, i, 1.35, 0.28).params(1, 0.12).color(MkC.dark, 1.1).under(W.dustDark, 0.4);
     const du = n.particles.use(Mt.dust).tint(MkC.accent, W.sand);
-    for (let l = 0; l < 10; l++) {
+    for (let l = 0; l < 12; l++) {
       const c = o.next() * Math.PI * 2;
-      du.spawn(s, 0.14, i, Math.cos(c) * o.range(1.0, 2.6), o.range(0.5, 1.5), Math.sin(c) * o.range(1.0, 2.6), 0.36, 0.22, 0.45);
+      du.spawn(s, gy + 0.14, i, Math.cos(c) * o.range(1.0, 2.8), o.range(0.6, 1.7), Math.sin(c) * o.range(1.0, 2.8), 0.38, 0.24, 0.48);
     }
   },
   mkST = (n, t) => {
     const s = t.from ?? t.pos,
       i = t.to ?? t.pos,
+      gy0 = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s.x, s.y) : 0),
+      gy1 = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(i.x, i.y) : 0),
       dx = i.x - s.x,
       dy = i.y - s.y,
       o = n.rnd;
-    n.ribbons.trace($n.energy, s.x, 1.15, s.y, i.x, 1.05, i.y, Math.max(0.32, (t.dur || 0.3) + 0.14), MkC.hot, MkC.deep);
+    n.ribbons.trace($n.energy, s.x, gy0 + 1.15, s.y, i.x, gy1 + 1.05, i.y, Math.max(0.32, (t.dur || 0.3) + 0.14), MkC.hot, MkC.deep);
     const sp = n.particles.use(Mt.spark).tint(W.goldHot, MkC.deep),
       du = n.particles.use(Mt.dust).tint(W.sand, MkC.accent);
     for (let l = 0; l < 18; l++) {
-      const u = o.next();
-      sp.spawn(s.x + dx * u + o.signed() * 0.35, o.range(0.5, 1.4), s.y + dy * u + o.signed() * 0.35, o.signed() * 2.2, o.range(0.8, 2.6), o.signed() * 2.2, 0.4, 0.22, 0.06);
-      du.spawn(s.x + dx * u, 0.16, s.y + dy * u, o.signed() * 1.6, o.range(0.6, 1.8), o.signed() * 1.6, 0.44, 0.28, 0.68);
+      const u = o.next(),
+        gy = gy0 + (gy1 - gy0) * u;
+      sp.spawn(s.x + dx * u + o.signed() * 0.35, gy + o.range(0.5, 1.4), s.y + dy * u + o.signed() * 0.35, o.signed() * 2.2, o.range(0.8, 2.6), o.signed() * 2.2, 0.4, 0.22, 0.06);
+      du.spawn(s.x + dx * u, gy + 0.16, s.y + dy * u, o.signed() * 1.6, o.range(0.6, 1.8), o.signed() * 1.6, 0.44, 0.28, 0.68);
     }
-    n.light(s.x + dx * 0.5, s.y + dy * 0.5, 1.4, MkC.hot, le.lightMax * 0.75, 7, 0.3);
+    n.light(s.x + dx * 0.5, s.y + dy * 0.5, Math.max(gy0, gy1) + 1.4, MkC.hot, le.lightMax * 0.75, 7, 0.3);
   },
   mkPL = (n, t, e) => {
     const s = t.pos.x,
       i = t.pos.y,
+      gy = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s, i) : 0),
       r = t.radius ?? 1.45,
       o = n.rnd;
     n.decals.add(Xt.ring, s, i, r * 2.1, 0.52).params(1, 0.22).color(W.goldHot, 2.9).under(MkC.deep, 0.55);
-    n.decals.add(Xt.cracks, s, i, r * 1.6, 1.6).params(0, 0).color(MkC.hot, 2.0, 0.92).under(MkC.dark, 0.65);
+    n.decals.add(Xt.cloudHalo, s, i, r * 1.6, 1.6).params(0, 0).color(MkC.hot, 2.0, 0.92).under(MkC.dark, 0.65);
     const du = n.particles.use(Mt.dust).tint(W.rock, W.sand),
       st = n.particles.use(Mt.star).tint(W.goldHot, MkC.hot);
     for (let l = 0; l < 28; l++) {
       const c = o.next() * Math.PI * 2;
-      du.spawn(s + Math.cos(c) * r * 0.5, 0.2, i + Math.sin(c) * r * 0.5, Math.cos(c) * o.range(2.2, 6.2), o.range(1.4, 4.2), Math.sin(c) * o.range(2.2, 6.2), 0.58, 0.38, 0.8);
-      st.spawn(s + Math.cos(c) * r * 0.4, o.range(0.4, 2.2), i + Math.sin(c) * r * 0.4, Math.cos(c) * o.range(2.4, 6.8), o.range(2.0, 5.2), Math.sin(c) * o.range(2.4, 6.8), 0.48, 0.26, 0.08);
+      du.spawn(s + Math.cos(c) * r * 0.5, gy + 0.2, i + Math.sin(c) * r * 0.5, Math.cos(c) * o.range(2.2, 6.2), o.range(1.4, 4.2), Math.sin(c) * o.range(2.2, 6.2), 0.58, 0.38, 0.8);
+      st.spawn(s + Math.cos(c) * r * 0.4, gy + o.range(0.4, 2.2), i + Math.sin(c) * r * 0.4, Math.cos(c) * o.range(2.4, 6.8), o.range(2.0, 5.2), Math.sin(c) * o.range(2.4, 6.8), 0.48, 0.26, 0.08);
     }
-    (n.light(s, i, 2.0, W.goldHot, le.lightMax, 9, 0.4), n.shake(bo(t, e) ? 0.46 : 0.24, s, i));
+    (n.light(s, i, gy + 2.0, W.goldHot, le.lightMax, 9, 0.4), n.shake(bo(t, e) ? 0.46 : 0.24, s, i));
   },
   mkUS = (n, t, e) => {
     const s = t.pos.x,
       i = t.pos.y,
+      gy = Math.max(0, n.ctx.terrain ? n.ctx.terrain.heightAt(s, i) : 0),
       r = t.radius ?? 4.2,
       o = n.rnd;
     n.decals.add(Xt.ring, s, i, r, 0.55).params(1, 0.16).color(W.goldHot, 2.8).under(MkC.deep, 0.5);
     const em = n.particles.use(Mt.ember).tint(W.goldHot, MkC.deep);
     for (let l = 0; l < 28; l++) {
       const c = o.next() * Math.PI * 2;
-      em.spawn(s + Math.cos(c) * o.range(0.3, 1.5), o.range(0.2, 1.5), i + Math.sin(c) * o.range(0.3, 1.5), Math.cos(c) * o.range(1.8, 5.0), o.range(2.4, 5.8), Math.sin(c) * o.range(1.8, 5.0), 0.6, 0.26, 0.06);
+      em.spawn(s + Math.cos(c) * o.range(0.3, 1.5), gy + o.range(0.2, 1.5), i + Math.sin(c) * o.range(0.3, 1.5), Math.cos(c) * o.range(1.8, 5.0), o.range(2.4, 5.8), Math.sin(c) * o.range(1.8, 5.0), 0.6, 0.26, 0.06);
     }
-    (n.light(s, i, 1.8, W.goldHot, le.lightMax * 0.95, 9, 0.4), n.shake(bo(t, e) ? 0.32 : 0.16, s, i));
+    (n.light(s, i, gy + 1.8, W.goldHot, le.lightMax * 0.95, 9, 0.4), n.shake(bo(t, e) ? 0.32 : 0.16, s, i));
   },
   mkSW = (n, t, e) => {
     const s = t.from ?? t.pos,
@@ -1779,7 +2061,7 @@ const AD = (n, t, e) => {
       i = t.pos.y,
       o = n.rnd;
     n.decals.add(Xt.ring, s, i, 3.2, 0.48).params(1, 0.24).color(MagC.hot, 3.1).under(MagC.deep, 0.55);
-    n.decals.add(Xt.cracks, s, i, 2.6, 1.4).params(0, 0).color(MagC.accent, 1.6, 0.85).under(W.ink, 0.7);
+    n.decals.add(Xt.magField, s, i, 2.6, 1.4).params(0, 0).color(MagC.accent, 1.6, 0.88).under(W.ink, 0.7);
     const st = n.particles.use(Mt.star).tint(W.goldHot, MagC.hot);
     for (let l = 0; l < 28; l++) {
       const a = o.next() * Math.PI * 2;
@@ -1845,7 +2127,7 @@ const AD = (n, t, e) => {
       r = t.radius ?? 4.4,
       o = n.rnd;
     n.decals.add(Xt.ring, s, i, r * 1.18, 0.62).params(1, 0.26).color(MagC.hot, 3.4).under(MagC.deep, 0.65);
-    n.decals.add(Xt.cracks, s, i, r * 0.96, 2.4).params(0, 0).color(MagC.accent, 1.9, 0.92).under(W.ink, 0.82);
+    n.decals.add(Xt.magField, s, i, r * 0.96, 2.4).params(0, 0).color(MagC.accent, 1.9, 0.92).under(W.ink, 0.82);
     const st = n.particles.use(Mt.star).tint(W.goldHot, MagC.hot);
     for (let l = 0; l < 42; l++) {
       const a = o.next() * Math.PI * 2;
@@ -2948,8 +3230,12 @@ class l8 {
       (this.lowQ = t.name === "low" || t.name === "eco" || t.name === "potato"));
   }
   lowQ = !1;
+  loadScale = 1;
+  setLoadScale(t) {
+    this.loadScale = Math.max(0.35, Math.min(1, Number(t) || 1));
+  }
   n(t) {
-    const e = t * this.density,
+    const e = t * this.density * this.loadScale,
       s = Math.floor(e);
     return Math.max(1, s + (this.rnd.next() < e - s ? 1 : 0));
   }
@@ -3023,7 +3309,8 @@ class l8 {
   }
   flush(t) {
     for (const e of this.hooks) e(t);
-    (this.particles.flush(),
+    ((this.decals.terrain = this.ctx.terrain || null),
+      this.particles.flush(),
       this.ribbons.flush(),
       this.decals.flush(this.dt),
       this.glow.flush(),
@@ -3091,9 +3378,9 @@ function To(n) {
   };
 }
 
-const Ub = { ...ws.xingli, tail: W.stringGold, tail2: ws.xingli.accent },
+const Ub = { ...ws.xingli, tail: ws.xingli.hot, tail2: ws.xingli.accent },
   ZD = { ...ws.yeque, tail: ws.yeque.hot, tail2: ws.yeque.deep },
-  Ob = { ...ws.fengling, tail: W.white, tail2: ws.fengling.hot };
+  Ob = { ...ws.fengling, tail: ws.fengling.hot, tail2: ws.fengling.glow };
 
 function Ju(n, t, e, s, i, a, o, r = 0) {
   n.particles
@@ -3104,71 +3391,97 @@ function Ju(n, t, e, s, i, a, o, r = 0) {
 
 const Bb = {
   xingli_basic: To({
-    shape: qe.slash,
-    mode: sn.slash,
-    scale: [0.62, 0.62, 0.62],
+    shape: qe.needle,
+    mode: sn.solid,
+    scale: [1.05, 0.82, 0.82],
     colors: () => Ub,
-    intensity: 2.3,
-    add: 0.45,
-    k: 0.62,
-    progress: -2,
-    ribbon: $n.string,
-    ribbonWidth: 0.9,
-    halo: 0.55,
+    intensity: 1.48,
+    add: 0.25,
+    roll: 10,
+    ribbon: $n.thin,
+    ribbonWidth: 0.72,
+    halo: 0.45,
     hit(n, t, e, s, i) {
-      (n.particles.use(Mt.hitFlash).tint(W.white, t.glow).spawn(e, s, i, 0, 0, 0, le.flashBasic, 0.5, 0.85),
-        Ju(n, t, e, s, i, 1.25, 0.24));
+      const r = n.rnd;
+      n.particles.use(Mt.hitFlash).tint(t.hot, t.glow).spawn(e, s, i, 0, 0, 0, le.flashBasic, 0.45, 0.85);
+      const fr = n.particles.use(Mt.frost).tint(t.hot, t.accent),
+        dr = n.particles.use(Mt.drop).tint(t.hot, t.glow);
+      for (let k = 0; k < 4; k++) {
+        const ang = r.next() * oe;
+        (k % 2 === 0 ? fr : dr).spawn(e, s, i, Math.cos(ang) * r.range(1.6, 3.4), r.range(0.5, 2.2), Math.sin(ang) * r.range(1.6, 3.4), 0.32, 0.22, 0.06);
+      }
+      n.particles.use(Mt.hex).tint(t.hot, t.glow).spawn(e, s, i, 0, 0.6, 0, 0.24, 0.36, 0.08);
     },
   }),
   xingli_s1: To({
-    shape: qe.slash,
-    mode: sn.slash,
-    scale: [1.12, 1.12, 1.12],
+    shape: qe.needle,
+    mode: sn.solid,
+    scale: [2.15, 1.55, 1.55],
     colors: () => Ub,
-    intensity: 2.4,
-    add: 0.35,
-    k: 0.66,
-    progress: -2,
-    echo: 2,
-    echoGap: 0.56,
-    ribbon: $n.string,
-    ribbonWidth: 1.5,
-    halo: 1.1,
-    rate: 30,
-    ground: 1.1,
+    intensity: 1.6,
+    add: 0.3,
+    roll: 12,
+    echo: 1,
+    echoGap: 0.48,
+    ribbon: $n.bolt,
+    ribbonWidth: 1.2,
+    halo: 0.9,
+    rate: 28,
+    ground: 0.95,
     emit(n, t, e, s, i, a, o) {
-      const r = n.rnd,
-        l = r.chance(0.5) ? 1 : -1,
-        c = r.range(4.5, 7.5);
+      const r = n.rnd;
       n.particles
-        .use(Mt.string)
+        .use(r.chance(0.6) ? Mt.frost : Mt.shard)
+        .tint(t.hot, t.glow)
         .spawn(
-          e - a * r.range(0.3, 1.4),
-          s + r.signed() * 0.08,
-          i - o * r.range(0.3, 1.4),
-          -o * l * c,
-          0,
-          a * l * c,
-          0.12,
+          e - a * r.range(0.2, 0.9) + r.signed() * 0.18,
+          s + r.signed() * 0.12,
+          i - o * r.range(0.2, 0.9) + r.signed() * 0.18,
+          -a * 2.2 + r.signed() * 1.3,
+          r.range(-0.3, 1.1),
+          -o * 2.2 + r.signed() * 1.3,
+          0.3,
+          0.2,
           0.05,
-          0.02,
         );
     },
-    hit(n, t, e, s, i, a) {
-      (n.particles.use(Mt.hitFlash).tint(W.white, t.glow).spawn(e, s, i, 0, 0, 0, le.flashSkill, 0.9, 1.5),
-        Ju(n, t, e, s, i, 2, 0.28),
-        Ju(n, t, e, s, i, 1.4, 0.3, 0.07),
-        n.decals.add(Xt.rings, e, i, 1.3, 0.38).params(2, 0.22).color(t.glow, 1.5).under(W.shadow, 0.25));
-      const o = n.particles.use(Mt.mote);
-      for (let r = 0; r < n.n(4); r++)
-        o.spawn(e, s, i, n.rnd.signed() * 3, n.rnd.range(0.5, 3), n.rnd.signed() * 3, 0.4, 0.2, 0.05);
+    hit(n, t, e, s, i, a, o, r) {
+      const rnd = n.rnd;
+      n.particles.use(Mt.hitFlash).tint(t.hot, t.glow).spawn(e, s, i, 0, 0, 0, le.flashSkill, 0.85, 1.45);
+      bn(n, e, i, 1.35, 0.28, t.glow, 1.45, 0.18, 0.24);
+      // 3枚迷你银针斜刺钉入碎冰消散
+      for (let k = 0; k < 3; k++) {
+        const ang = Math.atan2(r || 0, o || 1) + (k - 1) * 0.55;
+        n.glow
+          .spawn(qe.needle, sn.solid, 0.26)
+          .at(e, s, i)
+          .vel(Math.cos(ang) * 4.5, rnd.range(0.6, 2.2), Math.sin(ang) * 4.5)
+          .rot(0, -ang, 0.2)
+          .scale3(0.75, 0.65, 0.65, 0.3, 0.25, 0.25)
+          .color(t.hot, 1.45, 0.95)
+          .fade(0.01, 0.2)
+          .opt(0.25, 1, 1);
+      }
+      const sh = n.particles.use(Mt.shard).tint(t.hot, t.glow),
+        fr = n.particles.use(Mt.frost).tint(t.hot, t.accent);
+      for (let k = 0; k < n.n(8); k++) {
+        const ang = rnd.next() * oe,
+          sp = rnd.range(2.2, 5.4);
+        (k % 2 === 0 ? sh : fr).spawn(e, s, i, Math.cos(ang) * sp, rnd.range(0.8, 3.2), Math.sin(ang) * sp, 0.36, 0.22, 0.05);
+      }
       a && n.shake(0.08, e, i);
     },
     end(n, t, e, s, i) {
-      Ju(n, t, e, s, i, 1.8, 0.32);
-      const a = n.particles.use(Mt.mote);
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.24)
+        .at(e, s, i)
+        .scale(0.25, 0.95)
+        .color(t.hot, 1.35, 0.85)
+        .fade(0.02, 0.22)
+        .opt(0.3, 1, 0.5);
+      const a = n.particles.use(Mt.shard).tint(t.hot, t.glow);
       for (let o = 0; o < n.n(6); o++)
-        a.spawn(e, s, i, n.rnd.signed() * 2.5, n.rnd.range(-0.5, 2), n.rnd.signed() * 2.5, 0.5, 0.2, 0.05);
+        a.spawn(e, s, i, n.rnd.signed() * 2.8, n.rnd.range(-0.4, 2.2), n.rnd.signed() * 2.8, 0.36, 0.2, 0.05);
     },
   }),
   bighead_basic: To({
@@ -3356,20 +3669,31 @@ const Bb = {
     },
   }),
   fengling_basic: To({
-    shape: qe.arrow,
+    shape: qe.cursor,
     mode: sn.solid,
-    scale: [1.15, 1.15, 1.15],
+    scale: [0.96, 0.96, 0.96],
     colors: () => Ob,
-    intensity: 1.3,
-    add: 0.2,
+    intensity: 1.32,
+    add: 0.12,
     ribbon: $n.thin,
-    ribbonWidth: 0.9,
-    halo: 0.45,
-    hit(n, t, e, s, i, a, o, r) {
-      (vs(n, e, s, i, 0.75, W.white, t.glow, o, r, 3, le.flashBasic, 6),
-        n.particles
-          .use(Mt.plume)
-          .spawn(e, s, i, n.rnd.signed() * 2 - o, 2, n.rnd.signed() * 2 - r, 0.7, 0.34, 0.28));
+    ribbonWidth: 0.65,
+    halo: 0.38,
+    hit(n, t, e, s, i) {
+      const r = n.rnd;
+      n.decals.add(Xt.marqueeBox, e, i, 0.88, 0.22).params(1, 0).color(t.glow, 1.45, 0.88).under(t.dark, 0.35);
+      n.particles.use(Mt.hitFlash).tint(t.hot, t.glow).spawn(e, s, i, 0, 0, 0, le.flashBasic, 0.42, 0.82);
+      for (let k = 0; k < 3; k++) {
+        const ang = r.next() * oe;
+        n.glow
+          .spawn(qe.pixelCube, sn.solid, 0.22)
+          .at(e, s, i)
+          .vel(Math.cos(ang) * r.range(2.2, 4.4), r.range(1.4, 3.2), Math.sin(ang) * r.range(2.2, 4.4), 14)
+          .spin(r.signed() * 9, r.signed() * 9, r.signed() * 9)
+          .scale(0.11, 0.03)
+          .color(k === 0 ? t.hot : t.glow, 1.35, 0.95)
+          .fade(0.01, 0.18)
+          .opt(0.25, 1, 1);
+      }
     },
   }),
   scallion_basic: To({
@@ -3391,21 +3715,47 @@ const Bb = {
     },
   }),
   paperboy_basic: To({
-    shape: qe.arrow,
+    shape: qe.talisman,
     mode: sn.solid,
-    scale: [1.05, 1.05, 1.1],
-    colors: () => PbC,
-    intensity: 1.5,
-    add: 0.28,
+    scale: [1.18, 1.18, 1.18],
+    colors: () => ({ glow: PbC.hot, hot: PbC.hot, deep: PbC.deep, tail: PbC.accent, tail2: PbC.glow }),
+    intensity: 1.24,
+    add: 0.14,
+    roll: 12,
     ribbon: $n.thin,
-    ribbonWidth: 0.85,
-    halo: 0.52,
+    ribbonWidth: 0.44,
+    halo: 0.24,
+    rate: 16,
+    emit(n, t, e, s, i) {
+      const r = n.rnd;
+      r.chance(0.32)
+        ? n.particles.use(Mt.ringB).tint(PbC.accent, PbC.glow).spawn(e, s, i, 0, 0, 0, 0.18, 0.16, 0.62)
+        : n.particles
+            .use(Mt.spark)
+            .tint(PbC.accent, PbC.glow)
+            .spawn(e + r.signed() * 0.14, s + r.signed() * 0.12, i + r.signed() * 0.14, r.signed() * 1.1, r.range(0.2, 1.1), r.signed() * 1.1, 0.22, 0.12, 0.03);
+    },
     hit(n, t, e, s, i, a, o, r) {
-      (vs(n, e, s, i, 0.75, PbC.hot, PbC.glow, o, r, 3, le.flashBasic, 6),
-        n.particles
-          .use(Mt.mote)
-          .tint(PbC.hot, PbC.accent)
-          .spawn(e, s, i, n.rnd.signed() * 2.2 - o, 1.7, n.rnd.signed() * 2.2 - r, 0.38, 0.26, 0.12));
+      const rnd = n.rnd;
+      (n.particles.use(Mt.hitFlash).tint(PbC.hot, PbC.glow).spawn(e, s, i, 0, 0, 0, le.flashBasic, 0.5, 0.95),
+        n.particles.use(Mt.ringB).tint(PbC.accent, PbC.glow).spawn(e, s, i, 0, 0, 0, 0.26, 0.28, 1.25));
+      for (let k = 0; k < 2; k++) {
+        const ang = rnd.next() * oe;
+        n.glow
+          .spawn(qe.talisman, sn.solid, rnd.range(0.32, 0.48))
+          .at(e, s, i)
+          .vel(Math.cos(ang) * rnd.range(1.8, 3.8) - o * 0.5, rnd.range(1.2, 2.8), Math.sin(ang) * rnd.range(1.8, 3.8) - r * 0.5, 4.4)
+          .scale(0.76, 0.42)
+          .rot(rnd.next() * oe, ang, rnd.next() * oe)
+          .spin(rnd.signed() * 12, rnd.signed() * 14, rnd.signed() * 12)
+          .color(PbC.hot, 1.2, 0.95)
+          .fade(0.04, 0.4)
+          .opt(0.14, 1);
+      }
+      n.particles
+        .use(Mt.smoke)
+        .tint(PbC.deep, PbC.dark)
+        .spawn(e, s, i, rnd.signed() * 1.1, 0.9, rnd.signed() * 1.1, 0.36, 0.28, 0.62);
     },
   }),
   doll_basic: To({
@@ -3545,22 +3895,27 @@ const Bb = {
     },
   }),
   paperboy_crane: To({
-    shape: qe.arrow,
+    shape: qe.origamiCrane,
     mode: sn.solid,
-    scale: [1.65, 1.35, 1.85],
-    colors: () => PbC,
-    intensity: 1.9,
-    add: 0.38,
-    ribbon: $n.energy,
-    ribbonWidth: 1.25,
-    halo: 0.95,
-    rate: 18,
+    scale: [1.38, 1.38, 1.38],
+    colors: () => ({ glow: PbC.hot, hot: PbC.hot, deep: PbC.deep, tail: PbC.hot, tail2: PbC.glow }),
+    intensity: 1.28,
+    add: 0.12,
+    ribbon: $n.thin,
+    ribbonWidth: 0.72,
+    halo: 0.34,
+    rate: 20,
     emit(n, t, e, s, i) {
       const r = n.rnd;
-      n.particles
-        .use(Mt.mote)
-        .tint(PbC.hot, PbC.glow)
-        .spawn(e + r.signed() * 0.25, s + r.signed() * 0.2, i + r.signed() * 0.25, r.signed() * 0.8, r.range(0.4, 1.4), r.signed() * 0.8, 0.38, 0.22, 0.08);
+      r.chance(0.6)
+        ? n.particles
+            .use(Mt.shard)
+            .tint(PbC.hot, PbC.glow)
+            .spawn(e + r.signed() * 0.32, s + r.signed() * 0.18, i + r.signed() * 0.32, r.signed() * 1.2, r.range(0.3, 1.3), r.signed() * 1.2, 0.36, 0.16, 0.05)
+        : n.particles
+            .use(Mt.spark)
+            .tint(PbC.accent, PbC.hot)
+            .spawn(e + r.signed() * 0.25, s + r.signed() * 0.16, i + r.signed() * 0.25, r.signed() * 0.9, r.range(0.4, 1.4), r.signed() * 0.9, 0.28, 0.12, 0.03);
     },
     hit(n, t, e, s, i) {
       pbCH(n, { pos: { x: e, y: i } }, -1);
@@ -3603,95 +3958,66 @@ const Bb = {
     },
   }),
   fengling_s1: To({
-    shape: qe.arrow,
+    shape: qe.cursor,
     mode: sn.solid,
-    scale: [2, 2, 2],
+    scale: [1.85, 1.85, 1.85],
     colors: () => Ob,
-    intensity: 1.45,
-    add: 0.25,
-    roll: 4,
-    ribbon: $n.white,
-    ribbonWidth: 1.25,
-    halo: 1,
-    rate: 16,
+    intensity: 1.42,
+    add: 0.16,
+    echo: 2,
+    echoGap: 0.54,
+    ribbon: $n.bolt,
+    ribbonWidth: 1.05,
+    halo: 0.82,
+    rate: 22,
     emit(n, t, e, s, i, a, o) {
-      const r = n.rnd,
-        l = r.range(0.14, 0.26);
+      const r = n.rnd;
       n.particles
-        .use(Mt.grass)
+        .use(Mt.hex)
+        .tint(t.hot, t.glow)
         .spawn(
-          e + r.signed() * 0.3,
-          0.1,
-          i + r.signed() * 0.3,
-          a * r.range(2, 5) + r.signed() * 1.5,
-          r.range(1.2, 2.6),
-          o * r.range(2, 5) + r.signed() * 1.5,
-          r.range(0.35, 0.55),
-          l,
-          l * 0.8,
+          e - a * 0.45 + r.signed() * 0.22,
+          s + r.signed() * 0.16,
+          i - o * 0.45 + r.signed() * 0.22,
+          -a * 2.4 + r.signed() * 1.4,
+          r.range(0.2, 1.4),
+          -o * 2.4 + r.signed() * 1.4,
+          0.26,
+          0.16,
+          0.04,
         );
     },
     hit(n, t, e, s, i, a, o, r) {
-      (vs(n, e, s, i, 1.6, W.white, t.glow, o, r, 6, le.flashSkill, 9),
-        bn(n, e, i, 1.5, 0.3, t.glow, 1.4, 0.2, 0.25));
-      const l = n.particles.use(Mt.debris).tint(W.stone, W.stoneDark);
-      for (let d = 0; d < n.n(12); d++) {
-        const h = Math.atan2(r, o) + n.rnd.signed() * 1,
-          u = n.rnd.range(3, 8.5),
-          m = n.rnd.range(0.18, 0.4);
-        l.spawn(
-          e,
-          s,
-          i,
-          Math.cos(h) * u,
-          n.rnd.range(2, 6.5),
-          Math.sin(h) * u,
-          n.rnd.range(0.55, 0.9),
-          m,
-          m * 0.8,
-        );
+      const rnd = n.rnd;
+      n.decals.add(Xt.marqueeBox, e, i, 1.65, 0.34).params(1, 0).color(a ? t.accent : t.glow, 1.65, 0.94).under(t.dark, 0.45);
+      n.particles.use(Mt.hitFlash).tint(t.hot, t.glow).spawn(e, s, i, 0, 0, 0, le.flashSkill, 0.95, 1.65);
+      Ju(n, t, e, s, i, 1.9, 0.24);
+      for (let d = 0; d < n.n(7); d++) {
+        const h = Math.atan2(r || 0, o || 1) + rnd.signed() * 1.3,
+          u = rnd.range(3.2, 7.2);
+        n.glow
+          .spawn(qe.pixelCube, sn.solid, rnd.range(0.32, 0.48))
+          .at(e, s, i)
+          .vel(Math.cos(h) * u, rnd.range(2.2, 5.2), Math.sin(h) * u, 16)
+          .spin(rnd.signed() * 12, rnd.signed() * 12, rnd.signed() * 12)
+          .scale(0.18, 0.04)
+          .color(d % 3 === 0 ? t.accent : d % 2 === 0 ? t.hot : t.glow, 1.42, 0.96)
+          .fade(0.01, 0.28)
+          .opt(0.25, 1, 1);
       }
-      const c = n.particles.use(Mt.dust).tint(W.stone, W.stoneDark);
-      for (let d = 0; d < n.n(3); d++)
-        c.spawn(
-          e,
-          s,
-          i,
-          o * n.rnd.range(1, 3) + n.rnd.signed(),
-          n.rnd.range(0.3, 1.2),
-          r * n.rnd.range(1, 3) + n.rnd.signed(),
-          0.5,
-          0.6,
-          1.4,
-        );
-      const f = n.particles.use(Mt.plume);
-      for (let d = 0; d < n.n(3); d++)
-        f.spawn(
-          e,
-          s,
-          i,
-          n.rnd.signed() * 3 - o * 2,
-          n.rnd.range(1, 3.5),
-          n.rnd.signed() * 3 - r * 2,
-          0.9,
-          0.4,
-          0.32,
-        );
       a && n.shake(le.shakeSkill, e, i);
     },
     end(n, t, e, s, i, a, o, r) {
       if (!r) return;
-      (n.glow
-        .spawn(qe.arrow, sn.solid, 0.7)
-        .at(e + a * 0.2, 0.42, i + o * 0.2)
-        .scale(1.7)
-        .rot(0, -Math.atan2(o, a), -0.62)
-        .color(t.hot, 1.3, 1)
-        .fade(0, 0.7)
-        .opt(0.2, 1, 0),
-        n.particles.use(Mt.dust).spawn(e + a * 0.6, 0.12, i + o * 0.6, a, 0.8, o, 0.4, 0.4, 0.9));
-      const l = 0.2;
-      n.particles.use(Mt.grass).spawn(e + a * 0.6, 0.12, i + o * 0.6, a * 2, 2.2, o * 2, 0.5, l, l * 0.8);
+      n.decals.add(Xt.marqueeBox, e, i, 1.15, 0.26).params(1, 0).color(t.glow, 1.35, 0.8).under(t.dark, 0.32);
+      n.glow
+        .spawn(qe.cursor, sn.solid, 0.28)
+        .at(e, Math.max(0.55, s), i)
+        .rot(0, -Math.atan2(o, a), 0)
+        .scale(1.5, 0.2)
+        .color(t.hot, 1.35, 0.9)
+        .fade(0, 0.24)
+        .opt(0.2, 1, 1);
     },
   }),
   yeque_s2: To({
@@ -4503,56 +4829,41 @@ const d8 = {
     },
     recall: {
       create(n, t) {
-        const e = Ks(n, t, Xt.rune, 0.3);
-        n.decals.at(e).params(6, 1.6).color(tp, 1.7, 0.9).under(W.shadow, 0.3);
+        const c = Lt(0x36c2ff),
+          e = Ks(n, t, Xt.range, 0.25);
+        n.decals.at(e).params(2, 0).color(c, 1.18, 0.92).under(W.shadow, 0);
         const s = n.glow.hold(qe.pillar, sn.pillar);
-        (s.color(tp, 1.1, 0), (s.add = 0.3), (s.k = 1.2), t.meshes.push(s));
+        (s.color(c, 0.78, 0), (s.add = 0.24), (s.k = 1.2), t.meshes.push(s));
       },
       update(n, t, e, s, i) {
         const a = s.duration > 0 ? 1 - s.timeLeft / s.duration : 0,
-          o = 1.9 - 0.9 * a;
+          o = 1.85 - 0.85 * a,
+          c = Lt(0x36c2ff);
         n.decals
           .at(t.slots[0])
           .at(e.x, e.z)
-          .radius(o + 0.2);
+          .radius(o + 0.15);
         const r = t.meshes[0];
-        (r.at(e.x, 0.05, e.z).scale3(o * 0.62, 3 + 5 * a, o * 0.62), (r.a = 0.2 + 0.65 * a));
-        for (let l = oi(n, t, i, 2.4 + a * 2); l > 0; l--) {
-          n.glow
-            .spawn(qe.hoop, sn.hoop, 0.9)
-            .at(e.x, 0.15, e.z)
-            .vel(0, 2.6 + a * 2, 0)
-            .scale(o, o * 0.6)
-            .color(tp, 1.2, 0.9)
-            .fade(0.15, 0.5)
-            .opt(0.3, 2, 1);
-          for (let c = 0; c < 3; c++)
+        (r.at(e.x, 0.05, e.z).scale3(o * 0.45, 2.6 + 4.2 * a, o * 0.45), (r.a = 0.1 + 0.26 * a));
+        for (let l = oi(n, t, i, 2.2 + a * 1.8); l > 0; l--) {
+          for (let k = 0; k < 2; k++)
             n.particles
               .use(Mt.glint)
-              .tint(W.white, tp)
-              .orbit(e.x, 0.1, e.z, o, o * 0.4, n.rnd.next() * oe, 5, n.rnd.range(2, 4), 0.8, 0.3, 0.08);
+              .tint(W.white, c)
+              .orbit(e.x, 0.1, e.z, o, o * 0.4, n.rnd.next() * oe, 4.5, n.rnd.range(2, 3.6), 0.75, 0.22, 0.07);
         }
       },
     },
     restore: {
       create(n, t) {
-        const e = Ks(n, t, Xt.glow, 0.2);
-        n.decals.at(e).params(1.3).color(Qg, 1.1, 0.85).under(W.black, 0);
+        const e = Ks(n, t, Xt.range, 0.2);
+        n.decals.at(e).params(0, 0).color(Lt(0x36eb9c), 1.12, 0.74).under(W.shadow, 0);
       },
       update(n, t, e, s, i) {
-        (n.decals
+        n.decals
           .at(t.slots[0])
           .at(e.x, e.z)
-          .radius(e.radius + 0.9),
-          (Math.floor(t.age / 0.7) !== Math.floor((t.age - i) / 0.7) || t.age <= i) &&
-            n.glow
-              .spawn(qe.hoop, sn.hoop, 0.8)
-              .at(e.x, e.y + 0.2, e.z)
-              .vel(0, 2.2, 0)
-              .scale(e.radius + 0.5, e.radius + 0.25)
-              .color(Qg, 1, 0.9)
-              .fade(0.15, 0.5)
-              .opt(0.3, 2, 1));
+          .radius(e.radius + 0.8);
         for (let o = oi(n, t, i, 16); o > 0; o--) {
           const r = n.rnd,
             l = r.next() * oe,
@@ -4684,34 +4995,33 @@ const d8 = {
     },
     xingli_mark: {
       create(n, t) {
-        const e = Ks(n, t, Xt.rings, 0.15);
-        n.decals.at(e).y(0.07).params(1, 1).color(t2.hot, 1.6, 0.9).under(t2.dark, 0.3);
+        const e = Ks(n, t, Xt.zone, 0.12);
+        n.decals.at(e).y(0.07).params(0, 0).color(t2.glow, 1.35, 0.72).under(t2.dark, 0.18);
       },
       update(n, t, e, s) {
         const i = Math.max(1, Math.min(3, s.stacks));
         n.decals
           .at(t.slots[0])
           .at(e.x, e.z)
-          .radius(e.radius * Gb)
-          .params(i, 1)
-          .alpha(i >= 3 ? 1 : 0.8);
+          .radius(e.radius * (1.22 + i * 0.12))
+          .alpha(0.38 + i * 0.18);
         const a = Math.min(1, t.age * 8),
-          o = e.radius + 0.5;
+          o = e.radius + 0.52;
         for (let r = 0; r < i; r++) {
-          const l = t.phase + t.age * 2.6 + (r * oe) / 3,
-            c = 0.42 * (r === i - 1 ? 0.6 + 0.4 * a : 1),
-            f = e.y + e.height * 0.55 + Math.sin(t.age * 3.2 + r * 2.1) * 0.12;
+          const l = t.phase - t.age * 2.6 + (r * oe) / 3,
+            c = 0.42 * (r === i - 1 ? 0.65 + 0.35 * a : 1),
+            f = e.y + e.height * 0.52 + Math.sin(t.age * 3.8 + r * 2.1) * 0.12;
           n.sprites.icon(
-            Ft.glow,
+            Ft.diamond,
             e.x + Math.cos(l) * o,
             f,
             e.z + Math.sin(l) * o,
-            c * 1.5,
-            0,
-            t2.accent,
-            1.9,
-            1,
-            0.5,
+            c * 1.35,
+            t.age * 2.4 + r,
+            r === 2 ? t2.hot : t2.glow,
+            1.7,
+            0.96,
+            0.4,
             0.2,
           );
         }
@@ -4772,22 +5082,22 @@ const d8 = {
           l = e.y + e.height * 0.95,
           c = e.z + Math.cos(o) * 0.45;
         a && n.anchors.attach?.(a.id, "weapon", n.v) && ((r = n.v.x), (l = n.v.y), (c = n.v.z));
-        const f = 0.7 + 0.16 * Math.sin(t.age * 11);
-        (n.sprites.icon(Ft.glow, r, l, c, f * 1.2, 0, e2, 2, 0.95, 0.6, 0.4),
-          n.sprites.draw(Ft.spark, r, l, c, f, t.age * 2.2, e2, 1.7, 0.9, 0.7, 0.41));
-        for (let d = oi(n, t, i, 7); d > 0; d--) {
+        const f = 0.68 + 0.18 * Math.sin(t.age * 13);
+        (n.sprites.icon(Ft.glow, r, l, c, f * 1.15, 0, Jg.glow, 1.9, 0.9, 0.55, 0.4),
+          n.sprites.draw(Ft.spark, r, l, c, f * 1.08, t.age * 3.4, Jg.hot, 2.0, 0.95, 0.72, 0.41));
+        for (let d = oi(n, t, i, 8); d > 0; d--) {
           const h = n.rnd;
           n.particles
             .use(Mt.spark)
-            .tint(e2, Kg)
+            .tint(h.chance(0.55) ? Jg.hot : Jg.glow, Jg.deep)
             .spawn(
-              r + h.signed() * 0.15,
-              l + h.signed() * 0.15,
-              c + h.signed() * 0.15,
-              h.signed() * 1.6,
-              h.range(0.5, 2.5),
-              h.signed() * 1.6,
-              0.3,
+              r + h.signed() * 0.16,
+              l + h.signed() * 0.16,
+              c + h.signed() * 0.16,
+              h.signed() * 1.9,
+              h.range(0.6, 2.6),
+              h.signed() * 1.9,
+              0.26,
               0.1,
               0.03,
             );
@@ -4796,55 +5106,49 @@ const d8 = {
     },
     chijin_blaze: {
       create(n, t) {
-        const e = Ks(n, t, Xt.swirl, 0.15);
-        n.decals.at(e).y(0.07).params(3, -2.4).color(Jg.glow, 1.7, 0.9).under(Jg.dark, 0.5);
+        for (let k = 0; k < 2; k++) {
+          const sh = n.glow.hold(qe.axeShard, sn.solid);
+          (sh.color(Jg.hot, 1.28, 0.92), (sh.add = 0.24), t.meshes.push(sh));
+        }
       },
       update(n, t, e, s, i) {
-        n.decals
-          .at(t.slots[0])
-          .at(e.x, e.z)
-          .radius(e.radius + 0.8);
-        for (let a = oi(n, t, i, 18); a > 0; a--) {
+        const rad = e.radius + 0.62;
+        for (let k = 0; k < t.meshes.length; k++) {
+          const sh = t.meshes[k],
+            ang = t.phase - t.age * 7.8 + k * Math.PI;
+          (sh
+            .at(e.x + Math.cos(ang) * rad, e.y + 0.85 + Math.sin(t.age * 6 + k * 2) * 0.2, e.z + Math.sin(ang) * rad)
+            .scale(0.72)
+            .rot(0.24, -ang, 0.45),
+            (sh.a = 0.92));
+        }
+        for (let a = oi(n, t, i, 14); a > 0; a--) {
           const o = n.rnd,
             r = o.next() * oe,
-            l = e.radius + o.range(0.1, 0.4);
-          o.chance(0.4)
-            ? n.particles
-                .use(Mt.dust)
-                .spawn(
-                  e.x + Math.cos(r) * l,
-                  e.y + 0.15,
-                  e.z + Math.sin(r) * l,
-                  Math.sin(r) * 1.6,
-                  o.range(0.3, 0.9),
-                  -Math.cos(r) * 1.6,
-                  0.5,
-                  0.5,
-                  1.1,
-                )
-            : n.particles
-                .use(Mt.streak)
-                .tint(Zg, Jg.deep)
-                .orbit(
-                  e.x,
-                  e.y + o.range(0.15, 0.8),
-                  e.z,
-                  l,
-                  l + 0.35,
-                  r,
-                  -11,
-                  o.range(0.2, 0.8),
-                  o.range(0.26, 0.36),
-                  0.36,
-                  0.16,
-                );
+            l = e.radius + o.range(0.18, 0.55);
+          n.particles
+            .use(Mt.streak)
+            .tint(o.chance(0.5) ? Jg.hot : Jg.glow, Jg.deep)
+            .orbit(
+              e.x,
+              e.y + o.range(0.35, 1.25),
+              e.z,
+              l,
+              l + 0.35,
+              r,
+              -13,
+              o.range(0.15, 0.9),
+              o.range(0.2, 0.3),
+              0.28,
+              0.08,
+            );
         }
       },
     },
     fengling_gale: {
       create(n, t) {
-        const e = Ks(n, t, Xt.range, 0.2);
-        n.decals.at(e).y(0.07).params(0.035, 0).color(J0.accent, 1.6, 0).under(W.shadow, 0.25);
+        const e = Ks(n, t, Xt.marqueeBox, 0.18);
+        n.decals.at(e).y(0.07).params(0, 0).color(J0.glow, 1.45, 0).under(J0.dark, 0.35);
       },
       update(n, t, e, s) {
         const i = Math.max(1, Math.min(5, s.stacks)),
@@ -4852,22 +5156,22 @@ const d8 = {
         n.decals
           .at(t.slots[0])
           .at(e.x, e.z)
-          .radius(e.radius * Gb)
-          .alpha(a ? 0.9 : 0);
-        const o = e.radius + 0.5;
+          .radius(e.radius * 1.45)
+          .color(a ? J0.accent : J0.glow, 1.45, a ? 0.86 : 0);
+        const o = e.radius + 0.55;
         for (let r = 0; r < i; r++) {
-          const l = t.phase + t.age * (a ? 5.5 : 3.2) + (r * oe) / i;
+          const l = t.phase + t.age * (a ? 6.2 : 3.6) + (r * oe) / i;
           n.sprites.icon(
-            Ft.feather,
+            r % 2 === 0 ? Ft.chevron : Ft.diamond,
             e.x + Math.cos(l) * o,
-            e.y + e.height * 0.42 + Math.sin(l * 2 + r) * 0.1,
+            e.y + e.height * 0.44 + Math.sin(l * 2.5 + r) * 0.1,
             e.z + Math.sin(l) * o,
-            0.52,
+            a ? 0.48 : 0.4,
             -l - Math.PI / 2,
-            W.plume,
-            a ? 1.35 : 1.15,
-            0.95,
-            0.15,
+            a ? J0.accent : r % 2 === 0 ? J0.hot : J0.glow,
+            a ? 1.65 : 1.4,
+            0.96,
+            0.35,
             0.2,
           );
         }
@@ -4877,14 +5181,15 @@ const d8 = {
       update(n, t, e) {
         const s = e.unit,
           i = s ? s.facing : 0;
-        let a = e.x + Math.cos(i) * 0.7,
-          o = e.y + e.height * 0.6,
-          r = e.z + Math.sin(i) * 0.7;
+        let a = e.x + Math.cos(i) * 0.72,
+          o = e.y + e.height * 0.62,
+          r = e.z + Math.sin(i) * 0.72;
         s &&
           n.anchors.attach?.(s.id, "muzzle", n.v) &&
-          ((a = n.v.x + Math.cos(i) * 0.2), (o = n.v.y), (r = n.v.z + Math.sin(i) * 0.2));
-        const l = 0.6 + 0.15 * Math.sin(t.age * 10);
-        n.sprites.icon(Ft.spark, a, o, r, l * 1.3, t.age * 3, J0.accent, 1.6, 1, 0.5, 0.3);
+          ((a = n.v.x + Math.cos(i) * 0.22), (o = n.v.y), (r = n.v.z + Math.sin(i) * 0.22));
+        const l = 0.62 + 0.14 * Math.sin(t.age * 12);
+        n.sprites.icon(Ft.lock, a, o, r, l * 1.35, -t.age * 3.8, J0.accent, 1.85, 1, 0.48, 0.32);
+        n.sprites.draw(Ft.plus, a, o, r, l * 0.85, t.age * 4.5, J0.hot, 1.9, 0.96, 0.6, 0.34);
       },
     },
     yeque_shadow: {
@@ -4994,11 +5299,45 @@ const d8 = {
         n.decals.at(ring).y(0.08).params(0.028, 0).color(W.goldHot, 1.9, 0.92).under(MkC.deep, 0.38);
         const fill = Ks(n, t, Xt.zone, 0.16);
         n.decals.at(fill).y(0.06).params(0, 0).color(MkC.accent, 0.9, 0.2).under(MkC.dark, 0.08);
+        t._mkA = new dt();
+        t._mkB = new dt();
       },
-      update(n, t, e) {
+      update(n, t, e, s, i) {
         const rng = e.unit?.stats?.attackRange ?? 3.6;
         n.decals.at(t.slots[0]).at(e.x, e.z).radius(rng);
         n.decals.at(t.slots[1]).at(e.x, e.z).radius(rng);
+        // 大招期间仅在掏出金箍棒时，沿棒身持续迸射金星流光
+        const uid = e.unit ? e.unit.id : e.id,
+          att = n.anchors?.attach;
+        if (att && uid != null && t._mkA && t._mkB && att(uid, "handR", t._mkA) && att(uid, "muzzle", t._mkB)) {
+          const dx = t._mkB.x - t._mkA.x,
+            dy = t._mkB.y - t._mkA.y,
+            dz = t._mkB.z - t._mkA.z,
+            len = Math.hypot(dx, dy, dz);
+          if (len > 0.28) {
+            for (let k = oi(n, t, i, 26); k > 0; k--) {
+              const o = n.rnd,
+                u = o.range(0.05, 1.05),
+                px = t._mkA.x + dx * u + o.signed() * 0.1,
+                py = t._mkA.y + dy * u + o.signed() * 0.1,
+                pz = t._mkA.z + dz * u + o.signed() * 0.1;
+              n.particles
+                .use(o.next() < 0.6 ? Mt.spark : Mt.mote)
+                .tint(W.goldHot, MkC.glow)
+                .spawn(
+                  px,
+                  py,
+                  pz,
+                  o.signed() * 1.4,
+                  o.range(0.6, 2.2),
+                  o.signed() * 1.4,
+                  o.range(0.22, 0.38),
+                  o.range(0.14, 0.26),
+                  0.04,
+                );
+            }
+          }
+        }
       },
     },
     slime_regen: {
@@ -5758,8 +6097,8 @@ const d8 = {
     // 漂浮大脑袋 · 淡痰破甲专属特效：裂甲腐蚀纹 + 贴身滴落黄绿淡痰 + 酸雾滋滋冒气
     bighead_shred: {
       create(n, t) {
-        const s0 = Ks(n, t, Xt.cracks, 0.14);
-        n.decals.at(s0).params(0.95, 0.25).color(Lt(0xd9de54), 1.35, 0.85).under(Lt(0x4c5412), 0.55);
+        const s0 = Ks(n, t, Xt.acidBubble, 0.14);
+        n.decals.at(s0).params(0.95, 0.25).color(Lt(0xd9de54), 1.35, 0.88).under(Lt(0x4c5412), 0.58);
         const ring = n.glow.hold(qe.hoop, sn.hoop);
         (ring.color(Lt(0xffe14d), 1.65, 0.85), (ring.add = 0.45), t.meshes.push(ring));
         for (let k = 0; k < 2; k++) {

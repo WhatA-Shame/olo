@@ -17,6 +17,7 @@ import { createFullscreenActionButton, createInstallActionButton } from './49-mo
 import { renderItemArt } from './48-item-art.js';
 import { traitIcon } from './48-item-icons.js';
 import { openAudioStudio } from './54-hero-voice.js';
+import { getBuyMode, normalizeSkillMode, normalizeSkillPriority, setSkillPriorityRank } from './64-skill-quickbuy.js';
 
 // 装备图标的轮廓：本色压暗 45% 的软边，不是黑线。
 // 全局原语 Pe() 画的是 #070b16 黑描边，装备这边一律不用它——深色背景上一圈黑边最显廉价；
@@ -987,6 +988,7 @@ const M3 = `<path d="M21.2 2.8l-1 5.6-8.9 8.9-3.6-3.6 8.9-8.9z" ${Ye}/><path d="
     star_empty: `<path d="${Mr(12, 12.6, 5, 9.4, 4.1)}" ${Ne(1.7)}/>`,
     spark: `<path d="${hn(12, 12, 10.5, 0.18)}" ${Ye}/>`,
     codex: `<path d="M3.500 5.200C6.500 4.200 9.600 4.600 12 6.400c2.400-1.800 5.500-2.200 8.500-1.200V18.800c-3-1-6.100-.600-8.500 1.200-2.400-1.800-5.500-2.200-8.500-1.200V5.200z" ${Ne(2)}/><path d="M12 6.400V20" ${Ne(1.9)}/><path d="M6.400 9.400h2.800M6.400 12.800h2.800M14.800 9.400h2.800M14.800 12.800h2.800" ${Ne(1.6)}/>`,
+    surrender: `<path d="M5.500 3.200V21" ${Ne(2.2)}/><path d="M5.500 4.500h12.200l-2.600 4.300 2.600 4.300H5.500z" ${Ne(2)}/>`,
   },
   M4 = (n) => Zx[n],
   nH = Ye,
@@ -1099,6 +1101,7 @@ const S3 = { top: "上路", mid: "中路", bot: "下路", jungle: "打野" },
     scallion_beam: { name: "葱击波", kind: "buff" },
     paperboy_effigy_ready: { name: "纸替身在岗", kind: "buff" },
     paperboy_effigy_cd: { name: "重扎替身", kind: "buff" },
+    paperboy_ghost_return: { name: "魂归替身", kind: "buff" },
     paperboy_gloom: { name: "晦气", kind: "debuff" },
     paperboy_suona: { name: "唢呐齐响", kind: "buff" },
     paperboy_crane_guard: { name: "纸鹤护体", kind: "buff" },
@@ -1318,6 +1321,7 @@ const k4 =
     scallion_beam: () => Ia("scallion", "ult"),
     paperboy_effigy_ready: () => Ia("paperboy", "passive"),
     paperboy_effigy_cd: () => Ia("paperboy", "passive"),
+    paperboy_ghost_return: () => Ia("paperboy", "passive"),
     paperboy_gloom: () => Ia("paperboy", "passive"),
     paperboy_suona: () => Ia("paperboy", "s1"),
     paperboy_crane_guard: () => Ia("paperboy", "s2"),
@@ -1779,9 +1783,13 @@ const dk = {
     masterVolume: 0.8,
     sfxVolume: 0.9,
     musicVolume: 0.5,
+    uiSoundStyle: "kalimba",
     showFps: !1,
     cameraShake: !0,
-    autoBuy: !0,
+    autoBuy: !1,
+    quickBuy: !0,
+    skillLevelMode: "auto",
+    skillPriority: ["ult", "s1", "s2"],
     tutorial: !0,
     objectiveHints: !0,
     inputMode: "auto",
@@ -1793,7 +1801,8 @@ const dk = {
   L2 = (n, t) => (typeof n == "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : t),
   xH = (n) => n === "potato" || n === "eco" || n === "low" || n === "medium" || n === "high",
   xM = (n) => n === "auto" || n === "touch" || n === "kbm",
-  xS = (n) => n === "compact" || n === "normal" || n === "large";
+  xS = (n) => n === "compact" || n === "normal" || n === "large",
+  xU = (n) => n === "kalimba" || n === "trumpet" || n === "guitar";
 
 function yH(n) {
   const t = { ...dk, ...n },
@@ -1802,12 +1811,19 @@ function yH(n) {
     e &&
       typeof e == "object" &&
       (xH(e.quality) && (t.quality = e.quality),
+      typeof e.renderScale == "number" &&
+        Number.isFinite(e.renderScale) &&
+        (t.renderScale = Math.max(0.5, Math.min(1, e.renderScale))),
       (t.masterVolume = L2(e.masterVolume, t.masterVolume)),
       (t.sfxVolume = L2(e.sfxVolume, t.sfxVolume)),
       (t.musicVolume = L2(e.musicVolume, t.musicVolume)),
+      xU(e.uiSoundStyle) && (t.uiSoundStyle = e.uiSoundStyle),
       typeof e.showFps == "boolean" && (t.showFps = e.showFps),
       typeof e.cameraShake == "boolean" && (t.cameraShake = e.cameraShake),
       typeof e.autoBuy == "boolean" && (t.autoBuy = e.autoBuy),
+      typeof e.quickBuy == "boolean" && (t.quickBuy = e.quickBuy),
+      e.skillLevelMode !== void 0 && (t.skillLevelMode = normalizeSkillMode(e.skillLevelMode)),
+      e.skillPriority !== void 0 && (t.skillPriority = normalizeSkillPriority(e.skillPriority)),
       typeof e.tutorial == "boolean" && (t.tutorial = e.tutorial),
       typeof e.objectiveHints == "boolean" && (t.objectiveHints = e.objectiveHints),
       xM(e.inputMode) && (t.inputMode = e.inputMode),
@@ -1855,7 +1871,24 @@ const bH = 700,
 }
 @media (hover: hover) { .sf-settings__replay:hover { color: var(--sf-c-text); background: rgba(150, 178, 235, 0.24); } }
 .sf-settings__replay:active { transform: scale(0.95); }
-.sf-settings__foot { display: flex; align-items: center; gap: 12u; width: 100%; }
+.sf-settings__prio { display: none; flex-direction: column; gap: 6u; margin: 4u 0 8u; }
+.sf-settings__prio.is-on { display: flex; }
+.sf-settings__prow {
+  display: flex; align-items: center; gap: 8u; padding: 5u 8u; border-radius: 9u;
+  background: #f1f4fc; box-shadow: inset 0 0 0 1px rgba(30, 44, 96, 0.12);
+}
+.sf-settings__pname {
+  flex: 1; min-width: 0; font-size: var(--sf-fs-sm); font-weight: 800; color: #161d36;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sf-settings__pranks { display: flex; align-items: center; gap: 5u; flex: none; }
+.sf-settings__pbtn {
+  width: max(30px, 32u); height: max(28px, 30u); padding: 0; border: 0; border-radius: 7u; cursor: pointer;
+  font-size: var(--sf-fs-xs); font-weight: 900; color: #334155;
+  background: #e5eaf7; box-shadow: inset 0 0 0 1px rgba(30, 44, 96, 0.16);
+}
+.sf-settings__pbtn.is-on { color: #ffffff; background: #6d28d9; box-shadow: 0 2u 0 #4c1d95; }
+.sf-settings__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8u 10u; width: 100%; }
 .sf-settings__foot > .sf-link { margin-right: auto; }
 .sf-dialog--settings .sf-dialog__foot { padding-top: 12u; padding-bottom: 14u; }
 @media (orientation: portrait) {
@@ -1916,12 +1949,91 @@ function wH(n) {
     l = r("显示帧率", Vt("fps"), "showFps"),
     c = r("镜头震动", Vt("shake"), "cameraShake"),
     f = t === "match" ? z("button", "sf-link sf-settings__replay", "重看") : null,
-    d = "金币够了自动购买推荐出装的下一件，阵亡时也会买。",
-    h = r("自动出装", Vt("shop"), "autoBuy", d);
+    BUY_DESC = {
+      quick: "左侧实时推荐 1~3 件待选装备（优先鞋子与合成件），回城也会推荐，点一下即买。",
+      auto: "金币够了自动购买推荐出装的下一件，阵亡时也会买。",
+      manual: "关闭自动与快捷推荐，装备全部在商店内自行购买。",
+    },
+    buyHint = z("p", "sf-field__hint"),
+    buySeg = V8({
+      options: [
+        { value: "quick", label: "快捷推荐" },
+        { value: "auto", label: "全自动" },
+        { value: "manual", label: "全手动" },
+      ],
+      value: getBuyMode(n.get()),
+      label: "出装方式",
+      onChange: (w) => {
+        n.update({ autoBuy: w === "auto", quickBuy: w === "quick" });
+        u();
+      },
+    }),
+    SKILL_DESC = {
+      manual: "升级获得技能点，点技能上方「+」或按 Ctrl+Q/E/R 自行加点。",
+      semi: "给 1/2/3 技能分配第 1、2、3 顺位，升级时按顺位自动加点。",
+      auto: "按系统默认节奏自动分配技能点。",
+    },
+    SKILL_SLOT_ROWS = [
+      { slot: "s1", label: "一技能 (Q)" },
+      { slot: "s2", label: "二技能 (E)" },
+      { slot: "ult", label: "大招 (R)" },
+    ],
+    skillHint = z("p", "sf-field__hint"),
+    skillPrioBox = z("div", "sf-settings__prio"),
+    skillPrioBtns = {},
+    syncSkillPrio = () => {
+      const cfg = n.get(),
+        sm = normalizeSkillMode(cfg.skillLevelMode),
+        order = normalizeSkillPriority(cfg.skillPriority);
+      skillHint.textContent = SKILL_DESC[sm];
+      skillPrioBox.classList.toggle("is-on", sm === "semi");
+      for (const { slot } of SKILL_SLOT_ROWS) {
+        const curRank = order.indexOf(slot);
+        skillPrioBtns[slot].forEach((btn, rIdx) => {
+          btn.classList.toggle("is-on", rIdx === curRank);
+          btn.setAttribute("aria-pressed", rIdx === curRank ? "true" : "false");
+        });
+      }
+    };
+  for (const { slot, label } of SKILL_SLOT_ROWS) {
+    const ranksWrap = z("div", "sf-settings__pranks");
+    const btns = [];
+    for (let rIdx = 0; rIdx < 3; rIdx++) {
+      const pb = z("button", "sf-settings__pbtn", String(rIdx + 1));
+      pb.type = "button";
+      pb.dataset.sfSnd = "select";
+      pb.title = `将${label}设为第 ${rIdx + 1} 优先加点`;
+      pb.addEventListener("click", () => {
+        const nextOrder = setSkillPriorityRank(n.get().skillPriority, slot, rIdx);
+        n.update({ skillLevelMode: "semi", skillPriority: nextOrder });
+        skillSeg.set("semi");
+        syncSkillPrio();
+      });
+      btns.push(pb);
+      ranksWrap.appendChild(pb);
+    }
+    skillPrioBtns[slot] = btns;
+    skillPrioBox.appendChild(
+      z("div", "sf-settings__prow", z("span", "sf-settings__pname", label), ranksWrap),
+    );
+  }
+  const skillSeg = V8({
+    options: [
+      { value: "manual", label: "手动" },
+      { value: "semi", label: "半自动" },
+      { value: "auto", label: "自动" },
+    ],
+    value: normalizeSkillMode(n.get().skillLevelMode),
+    label: "技能加点",
+    onChange: (w) => {
+      n.update({ skillLevelMode: w });
+      syncSkillPrio();
+    },
+  });
   function u() {
-    if (!h.hint) return;
-    const w = n.autoBuyNote?.() ?? null;
-    ((h.hint.textContent = w ?? d), h.hint.classList.toggle("is-warn", w !== null));
+    const curMode = getBuyMode(n.get()),
+      w = curMode === "auto" ? (n.autoBuyNote?.() ?? null) : null;
+    ((buyHint.textContent = w ?? BUY_DESC[curMode]), buyHint.classList.toggle("is-warn", w !== null));
   }
   const m = r("当前目标提示", Vt("target"), "objectiveHints", "在屏幕上方提示现在该做什么。"),
     x = r("新手引导", Vt("info"), "tutorial", "开局一步步教操作；打完一局后自动关闭。", f);
@@ -1971,6 +2083,24 @@ function wH(n) {
     g = p("主音量", Vt("volume"), "masterVolume"),
     y = p("音效", Vt("sfx"), "sfxVolume"),
     v = p("音乐", Vt("music"), "musicVolume"),
+    UI_STYLE_DESC = {
+      kalimba: "温润清脆的木键与卡林巴琴音，轻柔不吵耳。",
+      trumpet: "爵士柔音弱音器小号与活塞轻响，俏皮有质感。",
+      guitar: "温暖的原声指弹木吉他拨弦与和弦扫音，柔和耐听。",
+    },
+    uiStyleHint = z("p", "sf-field__hint"),
+    uiStyleSeg = V8({
+      options: [
+        { value: "kalimba", label: "木琴" },
+        { value: "trumpet", label: "小号" },
+        { value: "guitar", label: "吉他" },
+      ],
+      value: n.get().uiSoundStyle ?? "kalimba",
+      label: "界面音效风格",
+      onChange: (w) => {
+        (n.update({ uiSoundStyle: w }), (uiStyleHint.textContent = UI_STYLE_DESC[w] ?? ""), n.audio?.ui("confirm"));
+      },
+    }),
     inModeSeg = V8({
       options: [
         { value: "auto", label: "自动" },
@@ -1999,6 +2129,46 @@ function wH(n) {
     studioVoiceBtn = z("button", "sf-settings__mobbtn", _e(Vt("sfx")), "英雄配音台"),
     studioLabBtn = z("button", "sf-settings__mobbtn", _e(Vt("music")), "BGM 音频试验台"),
     studioActions = z("div", "sf-settings__mobactions", studioVoiceBtn, studioLabBtn),
+    camLockToggle =
+      t === "match" && n.camera
+        ? j8({
+            value: n.camera.locked !== !1,
+            label: "镜头锁定",
+            onChange: (w) => {
+              n.onCameraLock?.(w);
+            },
+          })
+        : null,
+    camLockRow = camLockToggle
+      ? (() => {
+          const row = z(
+            "div",
+            "sf-field sf-settings__row has-hint",
+            z("span", "sf-field__label", _e(Vt("target")), "镜头锁定"),
+            z("span", "sf-field__ctl", camLockToggle.el),
+          );
+          row.dataset.sfSnd = "click";
+          row.addEventListener("click", () => camLockToggle.flip());
+          return row;
+        })()
+      : null,
+    camZoomVal = n.camera?.zoom ?? 1,
+    camZoomInit = camZoomVal >= 1.55 ? "1.7" : camZoomVal >= 1.18 ? "1.35" : "1",
+    camZoomSeg =
+      t === "match" && n.camera
+        ? V8({
+            options: [
+              { value: "1", label: "1.0×" },
+              { value: "1.35", label: "1.35×" },
+              { value: "1.7", label: "1.7×" },
+            ],
+            value: camZoomInit,
+            label: "视野缩放",
+            onChange: (w) => {
+              n.onCameraZoom?.(Number(w));
+            },
+          })
+        : null,
     _ = z(
       "div",
       "sf-settings",
@@ -2006,8 +2176,38 @@ function wH(n) {
         "section",
         "sf-settings__group sf-settings__group--assist",
         z("h3", "sf-heading", "对战辅助"),
-        h.row,
-        h.hint,
+        ...(camLockRow
+          ? [
+              camLockRow,
+              z("p", "sf-field__hint", "开启后镜头跟随英雄；关闭为自由视角，对局中按 Y 也可快速切换。"),
+            ]
+          : []),
+        ...(camZoomSeg
+          ? [
+              z(
+                "div",
+                "sf-field",
+                z("span", "sf-field__label", _e(Vt("quality")), "视野缩放"),
+                z("span", "sf-field__ctl sf-settings__quality", camZoomSeg.el),
+              ),
+              z("p", "sf-field__hint", "切换战场视距，对局中也可使用鼠标滚轮自由缩放。"),
+            ]
+          : []),
+        z(
+          "div",
+          "sf-field",
+          z("span", "sf-field__label", _e(Vt("shop")), "出装方式"),
+          z("span", "sf-field__ctl sf-settings__quality", buySeg.el),
+        ),
+        buyHint,
+        z(
+          "div",
+          "sf-field",
+          z("span", "sf-field__label", _e(Vt("kill")), "技能加点"),
+          z("span", "sf-field__ctl sf-settings__quality", skillSeg.el),
+        ),
+        skillHint,
+        skillPrioBox,
         m.row,
         m.hint,
         x.row,
@@ -2056,16 +2256,34 @@ function wH(n) {
         l.row,
         c.row,
       ),
-      z("section", "sf-settings__group", z("h3", "sf-heading", "声音"), g.row, y.row, v.row, studioActions),
+      z(
+        "section",
+        "sf-settings__group",
+        z("h3", "sf-heading", "声音"),
+        g.row,
+        y.row,
+        v.row,
+        z(
+          "div",
+          "sf-field",
+          z("span", "sf-field__label", _e(Vt("sfx")), "界面风格"),
+          z("span", "sf-field__ctl sf-settings__quality", uiStyleSeg.el),
+        ),
+        uiStyleHint,
+        studioActions,
+      ),
     ),
     k = () => {
       const w = n.get();
       (i.set(w.quality),
         (s.textContent = E4[w.quality]),
+        iScale.set(String(w.renderScale ?? 1)),
         l.toggle.set(w.showFps),
         c.toggle.set(w.cameraShake),
-        h.toggle.set(w.autoBuy),
+        buySeg.set(getBuyMode(w)),
         u(),
+        skillSeg.set(normalizeSkillMode(w.skillLevelMode)),
+        syncSkillPrio(),
         m.toggle.set(w.objectiveHints),
         x.toggle.set(w.tutorial || a !== 0),
         inModeSeg.set(w.inputMode ?? "auto"),
@@ -2077,9 +2295,14 @@ function wH(n) {
         y.slider.set(w.sfxVolume),
         (y.val.textContent = e(w.sfxVolume)),
         v.slider.set(w.musicVolume),
-        (v.val.textContent = e(w.musicVolume)));
+        (v.val.textContent = e(w.musicVolume)),
+        uiStyleSeg.set(w.uiSoundStyle ?? "kalimba"),
+        (uiStyleHint.textContent = UI_STYLE_DESC[w.uiSoundStyle ?? "kalimba"] ?? ""));
     };
-  ((studioVoiceBtn.type = "button"),
+  (uiStyleSeg.el.querySelectorAll("button").forEach((btn) => {
+    delete btn.dataset.sfSnd;
+  }),
+    (studioVoiceBtn.type = "button"),
     (studioVoiceBtn.dataset.sfSnd = "click"),
     studioVoiceBtn.addEventListener("click", () => openAudioStudio("voice", n.audio)),
     (studioLabBtn.type = "button"),
@@ -2094,8 +2317,56 @@ function wH(n) {
       (n.update(E), k());
     }));
   const S = z("div", "sf-settings__foot", M);
-  let b = 0;
+  let b = 0,
+    ffTimer = 0;
   if (t === "match") {
+    if (n.onOpenCodex) {
+      S.append(
+        po({
+          label: "图鉴",
+          icon: Vt("codex"),
+          variant: "ghost",
+          sound: "click",
+          onClick: () => n.onOpenCodex?.(),
+        }),
+      );
+    }
+    if (n.surrender) {
+      const sf = n.surrender,
+        ffLabel = sf.active
+          ? "投降投票中"
+          : sf.cooldownSec > 0
+            ? `投降 (${rk(sf.cooldownSec)})`
+            : "发起投降",
+        ffBtn = po({ label: ffLabel, icon: Vt("surrender"), variant: "ghost", sound: "click" }),
+        ffTxt = ffBtn.querySelector(".sf-btn__label");
+      let ffConfirm = !1;
+      if (sf.active || sf.cooldownSec > 0) {
+        ffBtn.disabled = !0;
+        ffBtn.title = sf.active
+          ? "当前投降投票正在进行中"
+          : `发起投降后 4 分钟内不能再次发起，还需等待 ${rk(sf.cooldownSec)}`;
+      } else {
+        ffBtn.title = `前 8 分钟需 4 票通过，8 分钟后 3 票即可（当前需 ${sf.requiredYes} 票）`;
+        ffBtn.addEventListener("click", () => {
+          if (ffConfirm) {
+            (window.clearTimeout(ffTimer), n.onSurrender?.());
+            return;
+          }
+          ((ffConfirm = !0),
+            ffBtn.classList.remove("sf-btn--ghost"),
+            ffBtn.classList.add("sf-btn--danger"),
+            (ffTxt.textContent = `确认投降 (需${sf.requiredYes}票)`),
+            (ffTimer = window.setTimeout(() => {
+              ((ffConfirm = !1),
+                ffBtn.classList.add("sf-btn--ghost"),
+                ffBtn.classList.remove("sf-btn--danger"),
+                (ffTxt.textContent = "发起投降"));
+            }, 3e3)));
+        });
+      }
+      S.append(ffBtn);
+    }
     const w = po({ label: "返回主菜单", icon: Vt("home"), variant: "ghost", sound: "back" }),
       T = w.querySelector(".sf-btn__label");
     let E = !1;
@@ -2131,7 +2402,7 @@ function wH(n) {
     footer: S,
     refresh: k,
     dispose: () => {
-      (window.clearTimeout(b), fsBtn.dispose(), pwaBtn.dispose());
+      (window.clearTimeout(b), window.clearTimeout(ffTimer), fsBtn.dispose(), pwaBtn.dispose());
     },
   };
 }
@@ -2146,6 +2417,14 @@ function ny(n, t) {
       onQuit: () => {
         (e.dialog?.close(), t.onQuit?.());
       },
+      onSurrender: () => {
+        (e.dialog?.close(), t.onSurrender?.());
+      },
+      onOpenCodex: t.onOpenCodex
+        ? () => {
+            (e.dialog?.close(), t.onOpenCodex?.());
+          }
+        : null,
     }),
     i = X8(n, {
       title: t.title ?? (t.mode === "match" ? "游戏暂停" : "设置"),

@@ -12,12 +12,17 @@
 import { K6, Qd, Xm, Y6, Z6, eo, rn, ui, v0, va, wS, yn, yr } from './01-audio.js';
 import { Nh, Se, ea, eh, f5, lm } from './02-data.js';
 import { xo } from './18-core.js';
+import { SHOP_BAY_R, baseShopBayCapsuleDist } from './21-core-4.js';
 import { Yh, ln } from './33-data-2.js';
-import { $f, Gf, Sk, Tk, zm, getHeroItemCost } from './39-ui-7.js';
+import { $f, Gf, Sk, Tk, zm, getHeroItemCost, findAutoTradeIn } from './39-ui-7.js';
 import { $a, Ck } from './40-ui-8.js';
 import { Fk, iy } from './41-ai.js';
 import { BV, Bm, CV, F3, G0, HV, Hl, Jh, Kk, LV, M6, N3, Oi, Ok, Qh, Ss, Ui, Wk, Xk, ZV, Zo, aW, cW, createSummonUnit, cy, dy, em, eu, fy, gW, h6, hy, iu, jk, ly, mW, oW, pW, pe, py, ry, tW, tu, uW, uy } from './42-ai-2.js';
 import { screenFx } from './54-screen-fx.js';
+import { castSurrenderVote, onSurrenderHeroKill, startSurrenderVote } from './60-surrender.js';
+import { computeHeroKillGold, recomputeAllBounties } from './63-bounty-mvp.js';
+import { onHeroLevelUpSkill, setHeroSkillMode, upgradeHeroSkill } from './64-skill-quickbuy.js';
+import { getTeamBase, isJungleFfa, onMinigameHeroKill, onMinigameMonsterDamage, onMinigameMonsterKill, triggerAiEmote } from './65-minigames.js';
 
 function Hm(n, t, e) {
   if (!t.alive) return !1;
@@ -305,15 +310,7 @@ function D0(n, t, e, s, i, a = !1) {
 }
 
 function vW(n) {
-  const t = lm(n.level),
-    e = Se[n.heroId];
-  for (const s of yW) {
-    const i = n.skills[s],
-      a = e.skills[s];
-    i.level = t[s];
-    const o = Math.max(0, i.level - 1);
-    ((i.cost = a.manaCost[o]), i.cd <= 0 && (i.cdMax = a.cooldown[o]));
-  }
+  onHeroLevelUpSkill(n);
 }
 
 function bW(n, t) {
@@ -354,9 +351,12 @@ function _W(n, t, e) {
 function wW(n, t, e, s) {
   const i = n.state,
     a = i.time,
-    o = va,
-    r = t.streak;
-  (t.deaths++, (t.streak = 0), (t.respawnIn = wS(t.level, a)), (t.h.atkOrder = !1), (t.h.pendingCast = null));
+    o = va;
+  let c = 0,
+    f = !1,
+    d = !1,
+    h = 0,
+    u = 0;
   const l = [];
   for (const [y, v] of t.h.damagers) {
     if (a - v > o.assistWindow) continue;
@@ -364,16 +364,12 @@ function wW(n, t, e, s) {
     _ && _.kind === "hero" && _ !== e && _.team !== t.team && l.push(_);
   }
   t.h.damagers.clear();
-  let c = 0,
-    f = !1,
-    d = !1,
-    h = 0,
-    u = 0;
   if (e) {
-    ((c = o.killGold + o.killGoldPerStreak * r - xW * t.h.deathStreak),
-      (c = Math.max(o.killGoldMin, Math.min(o.killGoldMax, c))),
-      n.firstBlood || ((n.firstBlood = !0), (f = !0), (c += o.firstBloodBonus)),
-      (d = r >= 3));
+    const isFb = !n.firstBlood;
+    const kg = computeHeroKillGold(n, t, e, isFb);
+    c = kg.total;
+    if (isFb) ((n.firstBlood = !0), (f = !0));
+    d = kg.shutdown;
     const y = e.h;
     if (
       (e.kills++,
@@ -383,15 +379,22 @@ function wW(n, t, e, s) {
       (y.lastKillTime = a),
       (y.deathStreak = 0),
       (h = y.multiKill),
-      i.teams[e.team].kills++,
+      i.teams[e.team] && i.teams[e.team].kills++,
       D0(n, e, c, "kill", t.pos),
       l.length > 0)
     ) {
-      const v = (c * o.assistRatio) / l.length;
-      for (const _ of l) (_.assists++, (_.h.deathStreak = 0), D0(n, _, v, "assist", t.pos));
+      const v = (kg.base * o.assistRatio) / l.length;
+      for (const _ of l) (_.assists++, (_.h.deathStreak = Math.max(0, (_.h.deathStreak || 0) - 1)), D0(n, _, v, "assist", t.pos));
     }
   }
+  (t.deaths++, (t.streak = 0), (t.bounty = 0), (t.h.bountyResetGold = t.goldEarned), (t.respawnIn = wS(t.level, a)), (t.h.atkOrder = !1), (t.h.pendingCast = null));
   t.h.deathStreak++;
+  recomputeAllBounties(n);
+  onMinigameHeroKill(n, t, e, xS);
+  // 敌方 AI 击杀人类玩家后，若附近安全则直接按 Ctrl+1~4 原生互动表情亮动作
+  if (e && e.h?.controller && !t.h?.controller) {
+    triggerAiEmote(n, e, "kill_player", { force: !0, holdSec: 1.35 });
+  }
   const m = o.shareRadius * o.shareRadius,
     x = [];
   e && x.push(e);
@@ -445,7 +448,8 @@ function wW(n, t, e, s) {
   }
   let g = !1;
   for (const y of n.heroes) y.team === t.team && y.alive && (g = !0);
-  g || n.emit({ type: "announce", key: "ace", team: p, unitId: e ? e.id : void 0 });
+  !isJungleFfa(n) && !g && n.emit({ type: "announce", key: "ace", team: p, unitId: e ? e.id : void 0 });
+  !isJungleFfa(n) && onSurrenderHeroKill(n, t, e, l);
 }
 
 function MW(n, t, e) {
@@ -494,11 +498,12 @@ const kW = 0.25,
   EW = 2.5;
 
 function AW(n) {
-  for (const t of n.map.camps) n.camps.push({ def: t, members: [], respawnAt: t.firstSpawn });
+  for (const t of n.map.camps) n.camps.push({ def: t, members: [], respawnAt: t.firstSpawn, spawnCount: 0 });
 }
 
 function RW(n, t) {
   const e = t.def;
+  t.spawnCount = (t.spawnCount || 0) + 1;
   for (let s = 0; s < e.spawns.length; s++) {
     const i = tW(n, t, s);
     (t.members.push(i), n.addUnit(i));
@@ -526,67 +531,333 @@ function CW(n) {
 const S6 = [],
   INV_SQRT2 = Math.SQRT1_2;
 
-function drakePoopList(sim) {
-  return sim._drakePoops ?? (sim._drakePoops = []);
+function earlyMatchScale(timeSec) {
+  return 0.67 + 0.33 * Math.min(1, Math.max(0, (timeSec || 0) / 600));
+}
+
+const MGP = Se.maggot.passive.values,
+  MG_TIER_R = [0, 1.05, 1.55, 2.15],
+  MG_TIER_OBSR = [0, 0.85, 1.32, 1.88],
+  MG_TIER_DUR = [0, MGP.smallDur, MGP.medDur, MGP.largeDur],
+  MG_TIER_VIS = ["", "maggot_poop_s", "maggot_poop_m", "maggot_poop_l"],
+  MG_TIER_W = [0, 1, 2, 4];
+
+function maggotPoopList(sim) {
+  return sim._maggotPoops ?? (sim._maggotPoops = []);
+}
+
+function maggotEase(u) {
+  const c = Math.max(0, Math.min(1, u));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+function maggotRemovePoop(sim, rec) {
+  if (!rec || rec.removed) return;
+  rec.removed = !0;
+  if (rec.hasObs) {
+    sim.nav.removeObstacle(rec.obsId);
+    rec.hasObs = !1;
+  }
+  const list = maggotPoopList(sim),
+    idx = list.indexOf(rec);
+  idx >= 0 && list.splice(idx, 1);
+  rec.zone && Xk(sim, rec.zone);
+}
+
+function maggotPushUnitsOut(sim, pos, obsR) {
+  for (const u of Pr(sim, pos, obsR + 1.35)) {
+    if (!u.alive || Ss(u) || u.heroId === "maggot" || u.monsterType === "abyss_drake") continue;
+    const ox = u.pos.x - pos.x,
+      oy = u.pos.y - pos.y,
+      dist = Math.hypot(ox, oy),
+      need = obsR + u.radius + 0.18;
+    if (dist < need) {
+      const nx = dist > 1e-4 ? ox / dist : 1,
+        ny = dist > 1e-4 ? oy / dist : 0;
+      Xj(sim, u, { x: pos.x + nx * need, y: pos.y + ny * need });
+    }
+  }
+}
+
+function maggotSetObs(sim, rec, active) {
+  if (rec.removed) return;
+  if (active && !rec.hasObs) {
+    sim.nav.addObstacle(rec.obsId, rec.pos.x, rec.pos.y, rec.obsR, "poop");
+    rec.hasObs = !0;
+    maggotPushUnitsOut(sim, rec.pos, rec.obsR);
+  } else if (!active && rec.hasObs) {
+    sim.nav.removeObstacle(rec.obsId);
+    rec.hasObs = !1;
+  }
+}
+
+function maggotTryStartMerges(sim, owner) {
+  const list = maggotPoopList(sim);
+  // 统一粪污自动合成（活蛆 / 粪海狂蛆 / 屎壳郎共用）：
+  // 1) 金色大粪污吸收靠近的小粪污刷新时长
+  // 2) 两坨小粪污 -> 滑向中点合成一坨中粪污
+  // 3) 两坨中粪污 -> 滑向中点合成一坨金色大粪污
+  for (let i = 0; i < list.length; i++) {
+    const p3 = list[i];
+    if (p3.removed || p3.state !== "idle" || p3.tier !== 3) continue;
+    for (let j = 0; j < list.length; j++) {
+      const p1 = list[j];
+      if (p1.removed || p1.state !== "idle" || p1.tier !== 1) continue;
+      if (Math.hypot(p3.pos.x - p1.pos.x, p3.pos.y - p1.pos.y) <= p3.radius + p1.radius + 1.85) {
+        maggotSetObs(sim, p1, !1);
+        p1.state = "merging";
+        p1.mergeRole = "absorb_into";
+        p1.mergeTarget = p3;
+        p1.animT = 0;
+        p1.animDur = 0.3;
+        p1.startX = p1.pos.x;
+        p1.startY = p1.pos.y;
+        p1.endX = p3.pos.x;
+        p1.endY = p3.pos.y;
+        p1.mergeOwner = owner;
+      }
+    }
+  }
+  const pairMerge = (tier, nextTier, extraDist, dur) => {
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a.removed || a.state !== "idle" || a.tier !== tier) continue;
+      let best = null,
+        bestD = 1e9;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (b.removed || b.state !== "idle" || b.tier !== tier) continue;
+        const d = Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
+        if (d <= a.radius + b.radius + extraDist && d < bestD) {
+          bestD = d;
+          best = b;
+        }
+      }
+      if (!best) continue;
+      const mid = { x: (a.pos.x + best.pos.x) * 0.5, y: (a.pos.y + best.pos.y) * 0.5 };
+      sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(mid.x, mid.y, 0.7, mid));
+      maggotSetObs(sim, a, !1);
+      maggotSetObs(sim, best, !1);
+      a.state = "merging";
+      a.mergeRole = "primary";
+      a.mergePartner = best;
+      a.mergeNextTier = nextTier;
+      a.mergeOwner = owner;
+      a.animT = 0;
+      a.animDur = dur;
+      a.startX = a.pos.x;
+      a.startY = a.pos.y;
+      a.endX = mid.x;
+      a.endY = mid.y;
+      best.state = "merging";
+      best.mergeRole = "secondary";
+      best.mergePartner = a;
+      best.animT = 0;
+      best.animDur = dur;
+      best.startX = best.pos.x;
+      best.startY = best.pos.y;
+      best.endX = mid.x;
+      best.endY = mid.y;
+    }
+  };
+  pairMerge(1, 2, 1.85, 0.34);
+  pairMerge(2, 3, 2.05, 0.38);
+}
+
+function maggotUpdatePoops(sim, dt) {
+  if (sim._mgPoopLastTick === sim.state.time) return;
+  sim._mgPoopLastTick = sim.state.time;
+  const list = maggotPoopList(sim);
+  let needCheckOwner = null;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i];
+    if (p.removed) continue;
+    if (p.state === "sucking") {
+      p.animT += dt / p.animDur;
+      const caster = sim.byId.get(p.suckOwnerId);
+      if (caster && caster.alive) {
+        p.endX = caster.pos.x + p.suckOffX;
+        p.endY = caster.pos.y + p.suckOffY;
+      }
+      const k = maggotEase(p.animT);
+      p.pos.x = p.startX + (p.endX - p.startX) * k;
+      p.pos.y = p.startY + (p.endY - p.startY) * k;
+      if (p.zone) {
+        p.zone.pos.x = p.pos.x;
+        p.zone.pos.y = p.pos.y;
+      }
+      if (p.animT >= 1) {
+        sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(p.pos.x, p.pos.y, 0.7, p.pos));
+        if (p.zone) {
+          p.zone.pos.x = p.pos.x;
+          p.zone.pos.y = p.pos.y;
+        }
+        p.state = "idle";
+        maggotSetObs(sim, p, !0);
+        if (caster) needCheckOwner = caster;
+      }
+    } else if (p.state === "merging") {
+      if (p.mergeRole === "absorb_into") {
+        const tgt = p.mergeTarget;
+        if (!tgt || tgt.removed) {
+          p.state = "idle";
+          maggotSetObs(sim, p, !0);
+          continue;
+        }
+        p.endX = tgt.pos.x;
+        p.endY = tgt.pos.y;
+        p.animT += dt / p.animDur;
+        const k = maggotEase(p.animT);
+        p.pos.x = p.startX + (p.endX - p.startX) * k;
+        p.pos.y = p.startY + (p.endY - p.startY) * k;
+        if (p.zone) {
+          p.zone.pos.x = p.pos.x;
+          p.zone.pos.y = p.pos.y;
+        }
+        if (p.animT >= 1) {
+          const own = p.mergeOwner ?? sim.byId.get(p.ownerId);
+          maggotRemovePoop(sim, p);
+          if (tgt.zone) {
+            tgt.zone.timeLeft = MGP.largeDur;
+            tgt.zone.duration = MGP.largeDur;
+          }
+          own && ds(sim, "maggot_poop_merge", tgt.pos, own.team, { unitId: own.id, tier: 3 });
+        }
+      } else {
+        p.animT += dt / p.animDur;
+        const k = maggotEase(p.animT);
+        p.pos.x = p.startX + (p.endX - p.startX) * k;
+        p.pos.y = p.startY + (p.endY - p.startY) * k;
+        if (p.zone) {
+          p.zone.pos.x = p.pos.x;
+          p.zone.pos.y = p.pos.y;
+        }
+        if (p.mergeRole === "primary" && p.animT >= 1) {
+          const partner = p.mergePartner,
+            mid = { x: p.endX, y: p.endY },
+            nextTier = p.mergeNextTier,
+            own = p.mergeOwner ?? sim.byId.get(p.ownerId);
+          maggotRemovePoop(sim, partner);
+          maggotRemovePoop(sim, p);
+          if (own) {
+            const mergedFromDrake = !!(p.fromDrake && partner?.fromDrake);
+            maggotSpawnPoop(sim, own, mid, nextTier, !0, mergedFromDrake ? { fromDrake: !0 } : null);
+            ds(sim, "maggot_poop_merge", mid, own.team, { unitId: own.id, tier: nextTier });
+            needCheckOwner = own;
+          }
+        }
+      }
+    } else if (p.state === "draining") {
+      p.animT = Math.min(1, p.animT + dt / Math.max(0.1, p.animDur || 2));
+      const k = p.animT,
+        caster = sim.byId.get(p.drainOwnerId);
+      if (caster && caster.alive) {
+        p.pos.x = p.startX + (caster.pos.x - p.startX) * k * 0.55;
+        p.pos.y = p.startY + (caster.pos.y - p.startY) * k * 0.55;
+      }
+      if (p.zone) {
+        p.zone.pos.x = p.pos.x;
+        p.zone.pos.y = p.pos.y;
+        p.zone.radius = Math.max(0.06, p.radius * (1 - k * 0.94));
+      }
+    }
+  }
+  needCheckOwner && maggotTryStartMerges(sim, needCheckOwner);
+}
+
+function maggotSpawnPoop(sim, owner, rawPos, tier, skipMerge = !1, opts = null) {
+  const t = Math.max(1, Math.min(3, tier | 0)),
+    pos = { x: rawPos.x, y: rawPos.y };
+  sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(pos.x, pos.y, 0.7, pos));
+  const seq = (sim._maggotPoopSeq = (sim._maggotPoopSeq ?? 0) + 1),
+    obsId = `mg_poop_${seq}`,
+    r = MG_TIER_R[t],
+    obsR = MG_TIER_OBSR[t],
+    dur = opts?.duration > 0 ? opts.duration : MG_TIER_DUR[t],
+    list = maggotPoopList(sim);
+  const rec = {
+      id: seq,
+      ownerId: owner.id,
+      team: owner.team,
+      fromDrake: !!(opts?.fromDrake || owner?.monsterType === "abyss_drake"),
+      tier: t,
+      pos: Cs(pos),
+      radius: r,
+      obsR,
+      obsId,
+      hasObs: !1,
+      state: "idle",
+      animT: 0,
+      animDur: 0.34,
+      startX: pos.x,
+      startY: pos.y,
+      endX: pos.x,
+      endY: pos.y,
+      zone: null,
+      removed: !1,
+    },
+    zone = Zo(sim, {
+      visual: MG_TIER_VIS[t],
+      owner,
+      pos,
+      radius: r,
+      duration: dur,
+      tickInterval: 0.05,
+      onTick(s) {
+        maggotUpdatePoops(s, 0.05);
+      },
+      onEnd() {
+        if (!rec.removed) {
+          rec.removed = !0;
+          if (rec.hasObs) {
+            sim.nav.removeObstacle(obsId);
+            rec.hasObs = !1;
+          }
+          const idx = list.indexOf(rec);
+          idx >= 0 && list.splice(idx, 1);
+        }
+      },
+    });
+  rec.zone = zone;
+  maggotSetObs(sim, rec, !0);
+  list.push(rec);
+  !skipMerge && maggotTryStartMerges(sim, owner);
+  return rec;
 }
 
 function clearDrakePoops(sim) {
-  const list = drakePoopList(sim);
+  const list = maggotPoopList(sim);
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
-    if (!p.removed) {
-      p.removed = !0;
-      p.zone && Xk(sim, p.zone);
-    }
+    if (p && !p.removed && p.fromDrake) maggotRemovePoop(sim, p);
   }
-  list.length = 0;
 }
 
 function spawnDrakePoop(sim, drake, rawPos) {
-  const pos = { x: rawPos.x, y: rawPos.y };
-  sim.nav.nearestFree(pos.x, pos.y, 0.7, pos);
-  const list = drakePoopList(sim);
-  while (list.length >= 12) {
-    const old = list.shift();
-    if (old && !old.removed) {
-      old.removed = !0;
-      old.zone && Xk(sim, old.zone);
-    }
+  const list = maggotPoopList(sim);
+  let drakeCount = 0;
+  for (let i = 0; i < list.length; i++) if (!list[i].removed && list[i].fromDrake) drakeCount++;
+  while (drakeCount >= 12) {
+    const idx = list.findIndex((p) => !p.removed && p.fromDrake && p.state === "idle");
+    if (idx < 0) break;
+    maggotRemovePoop(sim, list[idx]);
+    drakeCount--;
   }
-  const rec = { pos: { x: pos.x, y: pos.y }, radius: 1.15, zone: null, removed: !1 };
-  rec.zone = Zo(sim, {
-    visual: "maggot_poop_s",
-    owner: drake,
-    pos,
-    radius: 1.15,
-    duration: 28,
-    tickInterval: 0,
-    onEnd() {
-      if (!rec.removed) {
-        rec.removed = !0;
-        const idx = list.indexOf(rec);
-        idx >= 0 && list.splice(idx, 1);
-      }
-    },
-  });
-  list.push(rec);
-  sim.fx("maggot_onhit", pos, 2, { unitId: drake.id });
+  const rec = maggotSpawnPoop(sim, drake, rawPos, 1, !1, { duration: 24, fromDrake: !0 });
+  sim.fx("maggot_onhit", rec ? rec.pos : rawPos, 2, { unitId: drake.id });
   return rec;
 }
 
 function syncDrakePoopAura(sim, drake) {
   const rad = 13.5;
   let cnt = 0;
-  const dList = drakePoopList(sim);
-  for (let i = 0; i < dList.length; i++) {
-    const p = dList[i];
-    if (!p.removed && Math.hypot(p.pos.x - drake.pos.x, p.pos.y - drake.pos.y) <= rad) cnt++;
-  }
   const mList = sim._maggotPoops;
   if (mList) {
     for (let i = 0; i < mList.length; i++) {
       const p = mList[i];
-      if (!p.removed && Math.hypot(p.pos.x - drake.pos.x, p.pos.y - drake.pos.y) <= rad) cnt++;
+      if (!p.removed && Math.hypot(p.pos.x - drake.pos.x, p.pos.y - drake.pos.y) <= rad) {
+        cnt += p.tier === 3 ? 4 : p.tier === 2 ? 2 : 1;
+      }
     }
   }
   cnt = Math.min(12, cnt);
@@ -623,7 +894,7 @@ function pickVictimT2Spot(n, team) {
     if (tw.team === team && tw.tier === 2) t2s.push(tw);
   }
   const pick = t2s.length > 0 ? t2s[Math.floor(n.rng.next() * t2s.length)] : null,
-    base = n.map.bases[team],
+    base = getTeamBase(n.map, team),
     ft = base ? base.fountain : { x: team === 0 ? -64 : 64, y: team === 0 ? 64 : -64 };
   let tx = pick ? pick.pos.x : ft.x,
     ty = pick ? pick.pos.y : ft.y;
@@ -650,17 +921,35 @@ function startColossusThrow(n, colossus, victim) {
     dl = Math.hypot(dx, dy0) || 1,
     nx = dx / dl,
     ny = dy0 / dl,
-    grabX = colossus.pos.x + nx * 2.25,
-    grabY = colossus.pos.y + ny * 2.25,
-    grabDur = 0.45,
-    flyDur = 2.2,
+    // 面向 (nx, ny) 时，巨人右手方向（模型局部 -X）对应世界 (-ny, nx)
+    rx = -ny,
+    ry = nx,
+    // 抓握三段手部位置与 monster_star_colossus 骨架右手动画精准同步
+    grabDur = 0.68,
+    p1End = 0.24,
+    p2End = 0.56,
+    relX = colossus.pos.x + nx * 2.85 + rx * 0.25,
+    relY = colossus.pos.y + ny * 2.85 + ry * 0.25,
+    relZ = 6.35,
+    flyDist = Math.hypot(landPos.x - relX, landPos.y - relY),
+    flyDur = Math.max(1.85, Math.min(2.65, 1.45 + flyDist * 0.014)),
+    arcH = Math.max(18.5, Math.min(29.5, 13.5 + flyDist * 0.16)),
     totalDur = grabDur + flyDur,
     startX = victim.pos.x,
-    startY = victim.pos.y;
+    startY = victim.pos.y,
+    baseFace = Math.atan2(-ny, -nx),
+    pVel = (n.rng.next() < 0.5 ? 1 : -1) * (12.5 + n.rng.next() * 4.5),
+    rVel = (n.rng.next() < 0.5 ? 1 : -1) * (10.2 + n.rng.next() * 4.5),
+    yVel = (n.rng.next() < 0.5 ? 1 : -1) * (9.5 + n.rng.next() * 4.0);
   colossus.facing = Math.atan2(ny, nx);
+  colossus.throwGrabId = victim.id;
   colossus.mon.throwCdAt = n.state.time + 35.0;
-  eu(n, colossus, "cast_ult", 0.78, !0);
+  eu(n, colossus, "cast_ult", 1.05, !0);
   n.fx("hit_crit", victim.pos, 2, { unitId: colossus.id, targetId: victim.id });
+  const sm = (t) => {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  };
   const buf = {
     id: "colossus_thrown",
     key: "colossus_thrown",
@@ -670,50 +959,98 @@ function startColossusThrow(n, colossus, victim) {
     value: 0,
     stacks: 1,
     maxStacks: 1,
-    tickInterval: 0.03,
-    tickLeft: 0.03,
+    tickInterval: 0.02,
+    tickLeft: 0.02,
     _landed: !1,
+    _released: !1,
     onTick(sim, u, b) {
       if (!u.alive) return;
       const el = Math.max(0, totalDur - b.timeLeft);
       if (el < grabDur) {
-        const p = el / grabDur,
-          ep = p * p * (3 - 2 * p);
         u.prevPos.x = u.pos.x;
         u.prevPos.y = u.pos.y;
-        u.pos.x = startX + (grabX - startX) * ep;
-        u.pos.y = startY + (grabY - startY) * ep;
-        u.jumpZ = 4.2 * ep;
-        u.colossusThrowCam = ep;
-        u.facing = Math.atan2(-ny, -nx);
+        if (el < p1End) {
+          // 第一段：被巨人探出右手一把攥入掌心
+          const k = sm(el / p1End),
+            tx = colossus.pos.x + nx * 2.55 + rx * 0.45,
+            ty = colossus.pos.y + ny * 2.55 + ry * 0.45;
+          u.pos.x = startX + (tx - startX) * k;
+          u.pos.y = startY + (ty - startY) * k;
+          u.jumpZ = 1.9 * k;
+          u.colossusThrowCam = 0.35 * k;
+          u.facing = baseFace;
+          u.throwPitch = 0.25 * k + Math.sin(el * 26) * 0.1;
+          u.throwRoll = Math.sin(el * 21) * 0.22 * k;
+        } else if (el < p2End) {
+          // 第二段：随巨人拧腰单手高举甩到右肩后上方蓄力
+          const k = sm((el - p1End) / (p2End - p1End)),
+            arc = Math.sin(k * Math.PI),
+            fwd = 2.55 - 3.35 * k,
+            rgt = 0.45 + 2.0 * k + 0.45 * arc;
+          u.pos.x = colossus.pos.x + nx * fwd + rx * rgt;
+          u.pos.y = colossus.pos.y + ny * fwd + ry * rgt;
+          u.jumpZ = 1.9 + 3.85 * k + 0.45 * arc;
+          u.colossusThrowCam = 0.35 + 0.5 * k;
+          u.facing = baseFace - 0.85 * k;
+          u.throwPitch = 0.25 + 0.55 * k + Math.sin(el * 28) * 0.14;
+          u.throwRoll = 0.35 * k + Math.cos(el * 23) * 0.24;
+        } else {
+          // 第三段：暴起甩臂加速拉到前上方出手点
+          const k = sm((el - p2End) / (grabDur - p2End)),
+            fwd = -0.8 + 3.65 * k,
+            rgt = 2.45 - 2.2 * k;
+          u.pos.x = colossus.pos.x + nx * fwd + rx * rgt;
+          u.pos.y = colossus.pos.y + ny * fwd + ry * rgt;
+          u.jumpZ = 5.75 + (relZ - 5.75) * k;
+          u.colossusThrowCam = 0.85 + 0.15 * k;
+          u.facing = baseFace - 0.85 + 1.55 * k;
+          u.throwPitch = 0.8 + 0.9 * k;
+          u.throwRoll = 0.35 + 0.85 * k;
+        }
       } else {
-        const f = Math.min(1, (el - grabDur) / flyDur);
+        if (!b._released) {
+          b._released = !0;
+          colossus.throwGrabId = -1;
+          sim.fx("hit_crit", { x: relX, y: relY }, 2, { unitId: colossus.id, targetId: u.id });
+        }
+        const ft = el - grabDur,
+          f = Math.min(1, ft / flyDur);
         u.prevPos.x = u.pos.x;
         u.prevPos.y = u.pos.y;
-        u.pos.x = grabX + (landPos.x - grabX) * f;
-        u.pos.y = grabY + (landPos.y - grabY) * f;
-        u.jumpZ = 4.2 * (1 - f) + 22.5 * Math.sin(Math.PI * f);
+        // 严格匀速水平 + 恒定重力二次抛物线轨迹
+        u.pos.x = relX + (landPos.x - relX) * f;
+        u.pos.y = relY + (landPos.y - relY) * f;
+        u.jumpZ = Math.max(0, relZ * (1 - f) + 4 * arcH * f * (1 - f));
         u.colossusThrowCam = f < 0.86 ? 1 : Math.max(0, (1 - f) / 0.14);
-        u.facing += 0.28;
+        // 空中全程三轴混乱自转翻滚
+        u.facing = baseFace + 0.7 + yVel * ft + Math.sin(ft * 6.4) * 0.65;
+        u.throwPitch = 1.7 + pVel * ft + Math.sin(ft * 7.3) * 0.9;
+        u.throwRoll = 1.2 + rVel * ft + Math.cos(ft * 5.9) * 0.95;
       }
     },
     onExpire(sim, u, b) {
       if (b._landed) return;
       b._landed = !0;
+      colossus.throwGrabId = -1;
       u.jumpZ = 0;
+      u.throwPitch = 0;
+      u.throwRoll = 0;
       u.colossusThrowCam = 0;
       if (!u.alive) return;
       u.prevPos.x = landPos.x;
       u.prevPos.y = landPos.y;
       u.pos.x = landPos.x;
       u.pos.y = landPos.y;
-      sim.fx("spring_shoes_land", landPos, 2, { unitId: u.id, from: { x: grabX, y: grabY }, to: landPos });
+      sim.fx("spring_shoes_land", landPos, 2, { unitId: u.id, from: { x: relX, y: relY }, to: landPos });
       sim.fx("hit_crit", landPos, 2, { unitId: colossus.id, targetId: u.id });
       const trueDmg = u.stats.maxHp * 0.15;
       Bo(sim, colossus, u, trueDmg, "true", "skill");
     },
     onRemove(_sim, u) {
+      colossus.throwGrabId = -1;
       u.jumpZ = 0;
+      u.throwPitch = 0;
+      u.throwRoll = 0;
       u.colossusThrowCam = 0;
     },
   };
@@ -733,22 +1070,29 @@ function updateGoldClam(n, t, e) {
     lat = (t.pos.y - t.pos.x) * INV_SQRT2,
     absU = Math.abs(u);
   if (i.clamFleeLeft > 0) i.clamFleeLeft = Math.max(0, i.clamFleeLeft - e);
+  t.clamFlee = i.clamFleeLeft > 0 ? Math.min(1, i.clamFleeLeft / 2.6) : 0;
   // 经过河道中段后重新解锁折返加钱判定
   if (absU < 12) i.clamTurnArmed = !0;
 
-  // 来到下路/上路河道末端时判定是否提前折返(+110)或游到底再折返(+165)
-  const addBounty = (amt) => {
-    t.goldBounty = (t.goldBounty || 55) + amt;
-    t.goldCoins = Math.max(1, Math.round(t.goldBounty / 55));
+  // 折返加钱：前期数值减少 33%，随对局时间（10 分钟）平滑回升至全额 110 / 165
+  const addBounty = (baseAmt, coinInc) => {
+    const scale = earlyMatchScale(n.state.time),
+      amt = Math.max(1, Math.round(baseAmt * scale));
+    t.goldBounty = (t.goldBounty || Math.round(55 * scale)) + amt;
+    t.goldCoins = (t.goldCoins || 1) + coinInc;
     n.fx("gold_gain", t.pos, 2, { unitId: t.id, value: amt });
   };
+  // 终点规则：
+  //   下路有人 → 游到野区与下路分界线直角点 (55.8, 55.8) 即刻折返 (+110*scale)
+  //   下路无人 → 一直游到下路最右下角 / 地图最右下角 (65.4, 65.4) 再折返 (+165*scale)
+  //   上路同理：有人则在野区与上路直角点 (-55.8, -55.8) 折返，无人则游到最左上角 (-65.4, -65.4)
   if (i.clamDir > 0) {
-    if (i.clamTurnArmed && u >= 31 && u < 53) {
+    if (i.clamTurnArmed && u >= 55.2 && u < 64.5) {
       let botHero = !1;
       for (let hi = 0; hi < n.heroes.length; hi++) {
         const h = n.heroes[hi];
         if (!h.alive) continue;
-        if (h.pos.x + h.pos.y >= 56 && Math.abs(h.pos.x - h.pos.y) <= 26) {
+        if ((h.pos.x >= 24 && h.pos.y >= 52) || (h.pos.y >= 24 && h.pos.x >= 52)) {
           botHero = !0;
           break;
         }
@@ -756,22 +1100,22 @@ function updateGoldClam(n, t, e) {
       if (botHero) {
         i.clamDir = -1;
         i.clamTurnArmed = !1;
-        addBounty(110);
+        addBounty(110, 2);
       }
-    } else if (i.clamTurnArmed && u >= 54.5) {
+    } else if (i.clamTurnArmed && u >= 65.4) {
       i.clamDir = -1;
       i.clamTurnArmed = !1;
-      addBounty(165);
-    } else if (u >= 56.5) {
+      addBounty(165, 3);
+    } else if (u >= 66.2) {
       i.clamDir = -1;
     }
   } else {
-    if (i.clamTurnArmed && u <= -31 && u > -53) {
+    if (i.clamTurnArmed && u <= -55.2 && u > -64.5) {
       let topHero = !1;
       for (let hi = 0; hi < n.heroes.length; hi++) {
         const h = n.heroes[hi];
         if (!h.alive) continue;
-        if (h.pos.x + h.pos.y <= -56 && Math.abs(h.pos.x - h.pos.y) <= 26) {
+        if ((h.pos.x <= -24 && h.pos.y <= -52) || (h.pos.y <= -24 && h.pos.x <= -52)) {
           topHero = !0;
           break;
         }
@@ -779,13 +1123,13 @@ function updateGoldClam(n, t, e) {
       if (topHero) {
         i.clamDir = 1;
         i.clamTurnArmed = !1;
-        addBounty(110);
+        addBounty(110, 2);
       }
-    } else if (i.clamTurnArmed && u <= -54.5) {
+    } else if (i.clamTurnArmed && u <= -65.4) {
       i.clamDir = 1;
       i.clamTurnArmed = !1;
-      addBounty(165);
-    } else if (u <= -56.5) {
+      addBounty(165, 3);
+    } else if (u <= -66.2) {
       i.clamDir = 1;
     }
   }
@@ -827,10 +1171,12 @@ function updateGoldClam(n, t, e) {
       awaySign = lat >= flat ? 1 : -1;
     targetLat += awaySign * 2.2;
   }
-  targetLat = Math.max(-4.35, Math.min(4.35, targetLat));
+  // 临近地图角落时自动收拢回对角线中心，稳稳游到最右下/最左上角
+  const cornerTight = Math.max(0, Math.min(1, (absU - 55) / 10));
+  targetLat = Math.max(-4.35, Math.min(4.35, targetLat)) * (1 - 0.85 * cornerTight);
 
   const spd = t.stats.moveSpeed * (i.clamFleeLeft > 0 ? 1.68 : 1.0),
-    lookU = Math.max(-57.5, Math.min(57.5, u + i.clamDir * 4.2)),
+    lookU = Math.max(-66.6, Math.min(66.6, u + i.clamDir * 4.2)),
     goalX = lookU - targetLat * INV_SQRT2,
     goalY = lookU + targetLat * INV_SQRT2,
     dx = goalX - t.pos.x,
@@ -1032,6 +1378,7 @@ function DW(sim, n, t) {
     if (n.monsterType === "gold_clam") {
       n.mon.clamFleeLeft = 2.6;
       n.mon.clamFleeFrom = { x: t.pos.x, y: t.pos.y };
+      n.clamFlee = 1;
       const ahead = (t.pos.x + t.pos.y - (n.pos.x + n.pos.y)) * n.mon.clamDir;
       if (ahead > -1.0) n.mon.clamDir = -n.mon.clamDir;
       return;
@@ -1281,7 +1628,9 @@ function NW(n, t, e) {
     a = t.mon.camp,
     o = a.members.indexOf(t);
   (o >= 0 && a.members.splice(o, 1),
-    a.members.length === 0 && (a.respawnAt = s.time + a.def.respawn),
+    a.members.length === 0 &&
+      (a.respawnAt =
+        a.def.maxSpawns && (a.spawnCount || 1) >= a.def.maxSpawns ? 1e9 : s.time + a.def.respawn),
     Jk(n, t),
     t.monsterType === "abyss_drake" && clearDrakePoops(n),
     n.fx("monster_slain", t.pos, 2, { unitId: t.id }));
@@ -1292,7 +1641,10 @@ function NW(n, t, e) {
     h && h.kind === "hero" && (r = h);
   }
   if (!r) return;
-  const goldReward = t.monsterType === "gold_clam" ? Math.max(55, Math.round(t.goldBounty || i.gold)) : i.gold;
+  const goldReward =
+    t.monsterType === "gold_clam"
+      ? Math.max(1, Math.round(t.goldBounty || 55 * earlyMatchScale(s.time)))
+      : i.gold;
   (r.cs++,
     D0(n, r, goldReward, "monster", t.pos),
     t.monsterType === "gold_clam" && n.fx("gold_gain", t.pos, r.team, { unitId: r.id, value: goldReward }));
@@ -1339,11 +1691,17 @@ function NW(n, t, e) {
           lS(n, r);
           n.fx("buff_gain", r.pos, r.team, { unitId: r.id });
         } else {
-          // 装备栏全满 → 直接饮用回复生命
-          const act = rb.active;
-          if (act?.instantHealPct > 0) xS(n, r, r, r.stats.maxHp * act.instantHealPct, !0);
+          // 装备栏全满 → 直接饮用回复生命（前期 67%，随时间推移回升至 100%）
+          const act = rb.active,
+            hScale = earlyMatchScale(n.state.time);
+          if (act?.instantHealPct > 0) xS(n, r, r, r.stats.maxHp * act.instantHealPct * hScale, !0);
           for (const b of act?.buffs ?? [])
-            Wn(n, r, b.id, { duration: b.duration, value: b.value, sourceId: r.id, key: "item_redbean_milktea" });
+            Wn(n, r, b.id, {
+              duration: b.duration,
+              value: b.value * hScale,
+              sourceId: r.id,
+              key: "item_redbean_milktea",
+            });
           n.fx("buff_gain", r.pos, r.team, { unitId: r.id });
           for (let hi = 0; hi < r.h.hooks.length; hi++) {
             const hk = r.h.hooks[hi];
@@ -1376,7 +1734,7 @@ function NW(n, t, e) {
       break;
     case "star_colossus":
       for (const h of n.heroes) h.team === r.team && D0(n, h, d.colossusTeamGold, "monster", h.pos);
-      s.teams[r.team].blessingLeft = d.blessingDuration;
+      s.teams[r.team] && (s.teams[r.team].blessingLeft = d.blessingDuration);
       for (const h of n.units) h.kind === "minion" && h.team === r.team && h.alive && _o(n, h);
       (n.emit({
         type: "epicSlain",
@@ -1386,6 +1744,21 @@ function NW(n, t, e) {
       }),
         n.emit({ type: "announce", key: "epic_slain", team: r.team, unitId: r.id }));
       break;
+  }
+  onMinigameMonsterKill(n, t, r, xS);
+  // 5v5 中 AI 抢掉敌方刚打残的野怪/贝贝/史诗野怪时嘲讽拉血压
+  if (!isJungleFfa(n) && r.h?.controller && t._dmgByTeam) {
+    let stolenFromFoe = !1;
+    for (const [tm, tAt] of t._dmgByTeam) {
+      if (tm !== r.team && s.time - tAt <= 5.5) {
+        stolenFromFoe = !0;
+        break;
+      }
+    }
+    if (stolenFromFoe) {
+      const isClam = t.monsterType === "gold_clam";
+      triggerAiEmote(n, r, isClam ? "clam_steal" : "steal", { force: isClam || !!i.epic, holdSec: 0.9 });
+    }
   }
 }
 
@@ -1717,7 +2090,7 @@ function nS(n) {
         r || (e = !0));
     }
     const s = n.cores[t];
-    s.alive && (s.invulnerable = !e);
+    s?.alive && (s.invulnerable = !e);
   }
 }
 
@@ -1813,15 +2186,23 @@ function XW(n, t) {
   for (const i of n.heroes) if (i.alive && i.team === s) eu(n, i, "cheer", 0, !0);
 }
 
+function inBaseFountainOrShop(map, base, x, y, pad = 0) {
+  if (!base?.fountain) return !1;
+  const dx = x - base.fountain.x,
+    dy = y - base.fountain.y,
+    rad = base.fountainRadius + pad;
+  if (dx * dx + dy * dy <= rad * rad) return !0;
+  return baseShopBayCapsuleDist(map, base, x, y, SHOP_BAY_R + pad) >= 0;
+}
+
 function YW(n, t) {
   const e = n.state,
-    s = n.map.bases;
+    s = n.map.ffaBases?.length ? n.map.ffaBases : n.map.bases;
   for (const i of n.heroes) {
     if (!i.alive) continue;
-    const a = s[i.team],
-      o = i.pos.x - a.fountain.x,
-      r = i.pos.y - a.fountain.y;
-    if (o * o + r * r > a.fountainRadius * a.fountainRadius) continue;
+    const a = getTeamBase(n.map, i.team);
+    if (!a) continue;
+    if (!inBaseFountainOrShop(n.map, a, i.pos.x, i.pos.y, 0)) continue;
     const l = i.stats;
     if (i.heroId === "skeleton" && i.skel) {
       const sk = i.skel,
@@ -1864,13 +2245,15 @@ function YW(n, t) {
   }
   if (e.tick % Math.round(VW / t) === 0)
     for (const i of s) {
-      if (n.grid.query(i.fountain.x, i.fountain.y, i.fountainRadius, im) === 0) continue;
+      const hasBay = Math.abs(i.fountain.x) >= 40 && Math.abs(i.fountain.y) >= 40,
+        qx = hasBay ? (i.fountain.x + (i.fountain.x < 0 ? -n.map.bound - 1.5 : n.map.bound + 1.5)) * 0.5 : i.fountain.x,
+        qy = hasBay ? (i.fountain.y + (i.fountain.x < 0 ? n.map.bound + 1.5 : -n.map.bound - 1.5)) * 0.5 : i.fountain.y,
+        qRad = hasBay ? Math.max(i.fountainRadius, SHOP_BAY_R) + 5.2 : i.fountainRadius;
+      if (n.grid.query(qx, qy, qRad, im) === 0) continue;
       const o = im.slice();
       for (const r of o) {
         if (!r.alive || r.team === i.team || r.team === 2) continue;
-        const l = r.pos.x - i.fountain.x,
-          c = r.pos.y - i.fountain.y;
-        l * l + c * c > i.fountainRadius * i.fountainRadius ||
+        inBaseFountainOrShop(n.map, i, r.pos.x, r.pos.y, 0.2) &&
           Bo(n, null, r, r.stats.maxHp * Xm.enemyDamageRatio, "true", "env");
       }
     }
@@ -1952,7 +2335,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
     e.lastHitTime = now;
     if (t) {
       e.rt.lastAttackerId = t.id;
-      if (t.team !== e.team && (e.team === 0 || e.team === 1) && t.rt.revealTo) {
+      if (t.team !== e.team && e.team !== 2 && t.rt.revealTo && e.team < t.rt.revealTo.length) {
         t.rt.revealTo[e.team] = Math.max(t.rt.revealTo[e.team], now + ui.revealOnAttack);
       }
       if (t.kind === "hero" && dealt > 0) clearShopUndo(t);
@@ -2028,7 +2411,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
       const jf = Dh(t, "jungle_floral");
       jf && (f.amount *= 1 + (jf.value || 0.35));
     }
-    l.teams[t.team].blessingLeft > 0 && Ba(t, "star_blessing") && (f.amount *= 1 + yn.blessingDamage);
+    l.teams[t.team]?.blessingLeft > 0 && Ba(t, "star_blessing") && (f.amount *= 1 + yn.blessingDamage);
   }
   if (e.kind === "hero") {
     const g = e.h.hooks;
@@ -2101,14 +2484,22 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
     e.hp -= m;
   }
   const p = u - m + x;
-  let saved = !1;
+  let saved = !1,
+    savedBy = null;
   if (e.hp <= 0 && e.kind === "hero") {
     const g = e.h.hooks;
     for (let y = 0; y < g.length; y++) {
       const v = g[y];
       if (v.onLethal && v.onLethal(n, e, t)) {
         saved = !0;
+        savedBy = v;
         break;
+      }
+    }
+    if (saved) {
+      for (let y = 0; y < g.length; y++) {
+        const v = g[y];
+        v.onLethalSaved && v.onLethalSaved(n, e, t, savedBy);
       }
     }
   }
@@ -2122,13 +2513,16 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
   const dmgPos = tdHitIdx >= 0 && e.tdSegs && e.tdSegs[tdHitIdx] ? { x: e.tdSegs[tdHitIdx].x, y: e.tdSegs[tdHitIdx].y } : { x: e.pos.x, y: e.pos.y };
   if (
     ((e.lastHitTime = c),
+    (e.lastHitDir = t && t !== e ? Math.atan2(e.pos.y - t.pos.y, e.pos.x - t.pos.x) : (e.facing || 0) + Math.PI),
+    (e.lastHitPow = Math.min(1.45, Math.max(0.65, p / Math.max(60, (e.stats?.maxHp || 1000) * 0.045)))),
     t &&
       ((e.rt.lastAttackerId = t.id),
       t.team !== e.team &&
-        (e.team === 0 || e.team === 1) &&
+        e.team !== 2 &&
         a !== "env" &&
         a !== "dot" &&
         t.rt.revealTo &&
+        e.team < t.rt.revealTo.length &&
         (e.kind === "hero" || Math.hypot(t.pos.x - e.pos.x, t.pos.y - e.pos.y) <= 22) &&
         (t.rt.revealTo[e.team] = Math.max(t.rt.revealTo[e.team], c + ui.revealOnAttack)),
       t.kind === "hero" && p > 0 && clearShopUndo(t),
@@ -2143,7 +2537,7 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
             : Ss(t) && (e.h.lastCombatTime = c))
         : t.kind === "hero" && Ss(e)
           ? (t.dmgTower += p)
-          : e.kind === "monster" && DW(n, e, t)),
+          : e.kind === "monster" && (onMinigameMonsterDamage(n, e, t), DW(n, e, t))),
     n.emit({
       type: "damage",
       targetId: e.id,
@@ -2701,6 +3095,7 @@ function Vf(n) {
       // 金身：不能动不能打（当成眩晕），同时不可选中 + 免疫伤害。
       // Bo() 开头就会因为 invulnerable/untargetable 直接返回 0，所以不用另写免伤分支。
       case "stasis":
+      case "paperboy_ghost_return":
         e = !0;
         a = !0;
         r = !0;
@@ -3113,12 +3508,9 @@ const CONSUMABLE_SLOT = 6,
 
 function isHeroInFountain(n, t) {
   if (!t.alive) return !0;
-  const b = n.map.bases[t.team];
+  const b = getTeamBase(n.map, t.team);
   if (!b) return !1;
-  const dx = t.pos.x - b.fountain.x,
-    dy = t.pos.y - b.fountain.y,
-    rad = b.fountainRadius + 1.5;
-  return dx * dx + dy * dy <= rad * rad;
+  return inBaseFountainOrShop(n.map, b, t.pos.x, t.pos.y, 1.5);
 }
 
 function isHeroInJungle(n, t) {
@@ -3495,10 +3887,16 @@ function useItemActive(n, t, e) {
       break;
     }
     case "consume": {
+      const cScale = id === "redbean_milktea" ? earlyMatchScale(n.state.time) : 1;
       if (act.costHpPct > 0) t.hp = Math.max(1, t.hp - t.hp * act.costHpPct);
-      if (act.instantHealPct > 0) xS(n, t, t, t.stats.maxHp * act.instantHealPct, !0);
+      if (act.instantHealPct > 0) xS(n, t, t, t.stats.maxHp * act.instantHealPct * cScale, !0);
       for (const b of act.buffs ?? [])
-        Wn(n, t, b.id, { duration: b.duration, value: b.value, sourceId: t.id, key: `item_${id}` });
+        Wn(n, t, b.id, {
+          duration: b.duration,
+          value: b.value * cScale,
+          sourceId: t.id,
+          key: `item_${id}`,
+        });
       // 会糊自己眼睛的消耗品（迷幻菇）：15 秒内每秒施加 1 层迷幻滤镜（可连吃两朵叠满 30 层）
       if (act.screenFx) {
         if (act.screenFx.type === "warp_dose") {
@@ -3664,7 +4062,22 @@ function useItemActive(n, t, e) {
 
 function _j(n, t) {
   const e = $f(t);
-  return !e || !zm(t, e) || t.gold < Gf(t, e) ? !1 : cS(n, t, e, !0);
+  if (e && zm(t, e) && t.gold >= Gf(t, e)) return cS(n, t, e, !0);
+  const tr = findAutoTradeIn(t);
+  if (tr && tr.canAfford) {
+    const oldId = t.items[tr.slot];
+    if (oldId && ln[oldId]) {
+      t.gold += Math.floor(getHeroItemCost(t, ln[oldId]) * Yh);
+      t.items[tr.slot] = null;
+      t.rt.itemCd[tr.slot] = 0;
+      t.rt.itemN[tr.slot] = 0;
+      oldId === "begging_bowl" && !t.items.includes("begging_bowl") && (t.rt.bowlStacks = 0);
+      clearShopUndo(t);
+      if (cS(n, t, tr.buyId, !0)) return !0;
+      lS(n, t);
+    }
+  }
+  return !1;
 }
 
 function tryAutoBuyConsumable(n, t) {
@@ -4165,6 +4578,27 @@ function Aj(n, t, e) {
     }
     return;
   }
+  if (e.type === "levelSkill") {
+    if (upgradeHeroSkill(t, e.slot)) {
+      n.emit({ type: "skillUp", unitId: t.id, slot: e.slot, level: t.skills[e.slot].level });
+    }
+    return;
+  }
+  if (e.type === "skillMode") {
+    const ups = setHeroSkillMode(t, e.mode, e.priority);
+    for (const slot of ups) {
+      n.emit({ type: "skillUp", unitId: t.id, slot, level: t.skills[slot].level });
+    }
+    return;
+  }
+  if (e.type === "surrenderStart") {
+    startSurrenderVote(n, t, "manual");
+    return;
+  }
+  if (e.type === "surrenderVote") {
+    castSurrenderVote(n, t, e.agree === !0);
+    return;
+  }
   if (!t.alive) return;
   const s = t.rt;
   // 被魅惑（漂浮女脑袋大招）：玩家的一切指令都被吞掉，单位由魅惑逻辑带着走向施法者
@@ -4302,7 +4736,7 @@ function Rj(n, t) {
     (t.pos.y = e.spawn.y),
     (t.prevPos.x = e.spawn.x),
     (t.prevPos.y = e.spawn.y),
-    (t.facing = t.team === 1 ? Math.PI * 0.75 : -Math.PI * 0.25),
+    (t.facing = isJungleFfa(n) ? Math.atan2(-e.spawn.y, -e.spawn.x) : t.team === 1 ? Math.PI * 0.75 : -Math.PI * 0.25),
     (t.anim = "idle"),
     (t.animStart = n.state.time),
     (t.animDur = 0),
@@ -4314,7 +4748,7 @@ function Rj(n, t) {
     (s.disarmUntil = 0),
     (s.act = null),
     (s.revealUntil = -999),
-    s.revealTo && ((s.revealTo[0] = -999), (s.revealTo[1] = -999)),
+    s.revealTo && s.revealTo.fill(-999),
     (e.atkOrder = !1),
     (e.atkBufUntil = 0),
     (e.joyOn = !1),
@@ -5172,4 +5606,4 @@ function registerBuffStat(buffId, fn) {
   Vm.add(buffId);
   HERO_BUFF_STATS.set(buffId, fn);
 }
-export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack };
+export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack, MGP, MG_TIER_W, maggotPoopList, maggotRemovePoop, maggotSetObs, maggotTryStartMerges, maggotUpdatePoops, maggotSpawnPoop };

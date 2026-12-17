@@ -257,7 +257,7 @@ function zP(n, t, e, s) {
       break;
     }
     case "ember_golem": {
-      (n.decals.add(Xt.cracks, t, e, 3, 1.6).params(0, 0.6).color(W.ember, 1.5).under(W.shadow, 0.7),
+      (n.decals.add(Xt.scorch, t, e, 3, 1.6).params(0, 0).color(W.ember, 1.5).under(W.shadow, 0.7),
         F0(n, t, e, 12, 3, 7, 1.2, W.smokeDark, W.smoke, 0.32),
         gf(n, t, 0.3, e, 12, 1.4, 2.4, W.emberHot, W.ember, 1, 0.16),
         Ni(n, t, 0.3, e, 5, 1.2, 1.8, W.dust, W.smoke, 1));
@@ -449,18 +449,12 @@ function FP(n, t, e, s, i, a) {
       const c = n.a.x,
         f = n.a.z,
         d = n.a.radius;
-      (n.decals
-        .add(Xt.star, c, f, d * 2.1 + 0.6, 1.2)
-        .params(8, 2.2)
-        .color(W.gold, 1.5, 0.95)
-        .under(W.shadow, 0.25)
-        .follow(l),
-        n.decals
-          .add(Xt.sigil, c, f, d * 2.1 + 0.4, 1)
-          .params(2, 0.4)
-          .color(W.gold, 1.5, 1)
-          .under(W.shadow, 0.3)
-          .follow(l));
+      n.decals
+        .add(Xt.sigil, c, f, d * 2.1 + 0.4, 1)
+        .params(2, 0.4)
+        .color(Lt(0xffb84d), 1.0, 0.9)
+        .under(W.shadow, 0)
+        .follow(l);
       const h = n.particles.use(Mt.star8);
       for (let u = 0; u < n.n(10); u++)
         h.spawn(
@@ -605,18 +599,18 @@ function Nr(n, t) {
 const cs = ws.chijin,
   zb = Se.chijin.skills.s2,
   $P = Se.chijin.skills.ult,
-  ba = Lt(16760928),
-  e8 = 1.45,
-  n8 = 2.6;
+  ba = cs.hot,
+  e8 = 1.6,
+  n8 = 2.45;
 
 function wx(n, t, e, s, i, a, o, r, l, c, f) {
   return QM(n, t, e, s, i, a, o, cs.glow, ba, r, l, c, e8, f, n8);
 }
 
 function s8(n, t, e, s, i, a, o, r, l, c) {
-  const f = qo(n, t, e, s, i, a, o, cs.glow, e8, l, !1, 0.8);
+  const f = qo(n, t, e, s, i, a, o, cs.glow, e8, l, !1, 0.78);
   f.k = r / U1;
-  const d = qo(n, t, e + 0.04, s, i, a * 1.03, o * 0.7, ba, n8 * 0.8, l, !1, 0.7);
+  const d = qo(n, t, e + 0.05, s, i, a * 1.04, o * 0.72, ba, n8 * 0.85, l, !1, 0.72);
   ((d.k = r / U1), c.push(f, d));
 }
 
@@ -627,42 +621,61 @@ function GP(n, t, e, s, i, a, o, r) {
   for (let d = 0; d < c; d++) {
     const h = (d + l.next()) / c,
       u = i + (a - i) * h,
-      m = s * l.range(0.7, 0.98),
+      m = s * l.range(0.68, 0.99),
       x = t + Math.cos(u) * m,
       p = e + Math.sin(u) * m,
       g = -Math.sin(u) * f,
       y = Math.cos(u) * f,
       v = h * o;
     (n.particles
-      .use(Mt.dust)
+      .use(Mt.streak)
+      .tint(ba, cs.accent)
       .spawn(
         x,
-        0.2,
+        l.range(0.55, 1.45),
         p,
-        g * 2.2 + Math.cos(u) * 1.2,
-        l.range(0.6, 1.6),
-        y * 2.2 + Math.sin(u) * 1.2,
-        l.range(0.45, 0.7),
-        0.6,
-        1.3,
+        g * l.range(7.5, 12.5) + Math.cos(u) * 2.2,
+        l.range(-0.3, 1.2),
+        y * l.range(7.5, 12.5) + Math.sin(u) * 2.2,
+        0.18,
+        0.13,
+        0.03,
         v,
       ),
       d % 2 === 0 &&
         n.particles
           .use(Mt.spark)
-          .tint(ba, cs.deep)
+          .tint(cs.glow, cs.deep)
           .spawn(
             x,
-            l.range(0.3, 0.9),
+            l.range(0.4, 1.2),
             p,
-            g * l.range(5, 9),
-            l.range(1, 3.5),
-            y * l.range(5, 9),
-            0.26,
-            0.11,
-            0.04,
+            g * l.range(5, 9.5) + Math.cos(u) * 2.6,
+            l.range(1.2, 3.8),
+            y * l.range(5, 9.5) + Math.sin(u) * 2.6,
+            0.28,
+            0.12,
+            0.03,
             v,
           ));
+  }
+}
+
+function nwShards(n, x, y, z, count, dx, dz, spread = 1, spdMin = 4.5, spdMax = 9.5) {
+  const r = n.rnd;
+  for (let k = 0; k < count; k++) {
+    const ang = Math.atan2(dz, dx) + r.signed() * spread,
+      spd = r.range(spdMin, spdMax);
+    n.glow
+      .spawn(qe.axeShard, sn.solid, r.range(0.28, 0.46))
+      .at(x + r.signed() * 0.25, y + r.signed() * 0.2, z + r.signed() * 0.25)
+      .vel(Math.cos(ang) * spd, r.range(1.8, 4.8), Math.sin(ang) * spd, 12.5)
+      .scale(r.range(0.58, 0.92), 0.26)
+      .rot(r.signed() * 1.4, -ang + Math.PI * 0.5, r.signed() * 1.4)
+      .spin(r.signed() * 16, r.signed() * 14, r.signed() * 16)
+      .color(ba, 1.24, 0.96)
+      .fade(0.04, 0.36)
+      .opt(0.22, 1);
   }
 }
 
@@ -674,17 +687,20 @@ const VP = (n, t, e) => {
     n.anchor(t.unitId) && (o = Math.atan2(i - n.a.z, s - n.a.x));
     const r = Math.cos(o),
       l = Math.sin(o);
-    (wx(n, s - r * 1.75, a + 0.35, i - l * 1.75 + 0.55, o, 2, 0.26, 2.1, Math.PI / 2 - 0.45, !1),
-      vs(n, s, a, i, 1.7, ba, cs.deep, r, l, 9, le.flashSkill, 10),
-      O1(n, s, a - 0.2, i, 8, 8, ba, cs.deep, r, l, 0.5),
-      n.decals
-        .add(Xt.streak, s + r * 0.4, i + l * 0.4, 1.3, 0.5)
-        .rot(o, 0.16)
-        .params(0, 0)
-        .color(cs.glow, 1.6)
-        .under(cs.dark, 0.6),
-      bn(n, s, i, 1.3, 0.26, cs.glow, 1.3, 0.25, 0.25),
-      bo(t, e) && n.shake(0.1, s, i));
+    (wx(n, s - r * 1.65, a + 0.42, i - l * 1.65, o, 2.35, 0.28, 2.25, Math.PI / 2 - 0.18, !1),
+      vs(n, s, a, i, 1.85, ba, cs.glow, r, l, 10, le.flashSkill, 11),
+      nwShards(n, s, a, i, 6, r, l, 1.1, 4.8, 9.6),
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.34)
+        .at(s, a * 0.72, i)
+        .scale3(0.45, 1, 0.45, 2.2, 1, 2.2)
+        .rot(0.22, o, -0.18)
+        .color(cs.glow, 1.85, 0.92)
+        .fade(0.06, 0.35)
+        .opt(0.42, 2.4),
+      bn(n, s, i, 1.85, 0.3, cs.glow, 1.55, 0.2, 0.3),
+      n.light(s, i, 1.3, cs.glow, le.lightMax * 0.85, 8.5, 0.24),
+      bo(t, e) && n.shake(0.14, s, i));
   },
   WP = (n, t, e) => {
     const s = t.pos.x,
@@ -696,34 +712,35 @@ const VP = (n, t, e) => {
       c = t.angle ?? 1.92,
       f = c / 2,
       d = n.rnd;
-    (n.decals.add(Xt.cone, s, i, l, 0.6).rot(r).params(f, 0.35).color(cs.glow, 1.8).under(cs.dark, 0.4),
-      wx(n, s, 1, i, r, l, 0.34, c, 0.06, !0),
-      GP(n, s, i, l, r + f, r - f, 0.13, 14));
-    const h = n.particles.use(Mt.streak).tint(W.white, cs.hot),
-      u = n.n(6);
+    (wx(n, s, 1.02, i, r, l * 1.02, 0.32, c, 0.06, !0),
+      wx(n, s, 0.84, i, r, l * 0.88, 0.28, c * 0.92, -0.1, !0),
+      GP(n, s, i, l, r + f, r - f, 0.12, 14),
+      nwShards(n, s + a * (l * 0.42), 1.0, i + o * (l * 0.42), 6, a, o, f * 0.95, 6.2, 11.5));
+    const h = n.particles.use(Mt.streak).tint(ba, cs.glow),
+      u = n.n(8);
     for (let m = 0; m < u; m++) {
       const x = d.next(),
         p = r + f - c * x,
-        g = l * d.range(0.55, 0.9);
+        g = l * d.range(0.55, 0.96);
       h.spawn(
         s + Math.cos(p) * g,
-        d.range(0.6, 1.5),
+        d.range(0.65, 1.5),
         i + Math.sin(p) * g,
-        Math.sin(p) * 11,
+        Math.sin(p) * 13,
         d.signed() * 0.6,
-        -Math.cos(p) * 11,
-        0.14,
-        0.1,
+        -Math.cos(p) * 13,
+        0.16,
+        0.12,
         0.03,
-        x * 0.12,
+        x * 0.1,
       );
     }
     (n.particles
       .use(Mt.hitFlash)
-      .tint(W.white, ba)
-      .spawn(s + a * 1.1, 1.1, i + o * 1.1, 0, 0, 0, le.flashSkill, 1, 1.7),
-      n.light(s + a * l * 0.5, i + o * l * 0.5, 1.5, cs.glow, 7, l * 1.6, 0.3),
-      n.shake(bo(t, e) ? le.shakeSkill : 0.06, s, i));
+      .tint(ba, cs.accent)
+      .spawn(s + a * 1.15, 1.05, i + o * 1.15, 0, 0, 0, le.flashSkill, 1.1, 1.85),
+      n.light(s + a * l * 0.5, i + o * l * 0.5, 1.5, cs.glow, 7.5, l * 1.65, 0.28),
+      n.shake(bo(t, e) ? le.shakeSkill : 0.08, s, i));
   },
   jP = (n, t, e) => {
     const s = t.from ?? t.pos,
@@ -734,56 +751,33 @@ const VP = (n, t, e) => {
     ((a /= r), (o /= r));
     const l = Math.atan2(o, a),
       c = r / Nr(zb, "dashSpeed"),
-      f = t.unitId ?? -1,
-      d = n.rnd,
-      h = n.particles.use(Mt.dust);
-    for (let u = 0; u < n.n(5); u++)
-      h.spawn(
-        s.x + d.signed() * 0.4,
-        d.range(0.1, 0.5),
-        s.y + d.signed() * 0.4,
-        -a * d.range(2, 5) + d.signed(),
-        d.range(0.4, 1.6),
-        -o * d.range(2, 5) + d.signed(),
-        d.range(0.45, 0.75),
-        0.6,
-        1.4,
-      );
-    (n.decals
-      .add(Xt.streak, (s.x + i.x) / 2, (s.y + i.y) / 2, r / 2 + 0.4, 0.6)
-      .rot(l, (_x(zb) * 0.4) / (r / 2 + 0.4))
-      .params(0.6, 0.6 / c)
-      .color(cs.glow, 1.5, 0.85)
-      .under(cs.dark, 0.45),
-      n.anchor(f) &&
-        (n.trail(f, $n.dust, c + 0.05, 0.45), n.trail(f, $n.energy, c + 0.06, 1.2, ba, cs.deep)));
+      f = t.unitId ?? -1;
+    n.anchor(f) &&
+      (n.trail(f, $n.bolt, c + 0.08, 0.85, ba, cs.glow),
+      n.trail(f, $n.thin, c + 0.06, 0.55, cs.accent, cs.deep));
+    // 冲锋沿途穿破 3 道立体空爆音障环（寒钢银 + 血煞红）
     for (let u = 0; u < 3; u++) {
-      const m = 0.28 + u * 0.26,
+      const m = 0.16 + u * 0.32,
         x = s.x + a * r * m,
-        p = s.y + o * r * m,
-        g = [];
-      wx(n, x - a * 0.7, 1.05, p - o * 0.7, l, 1.35, 0.3, 1.9, (u % 2 === 0 ? 1 : -1) * 1.05, u % 2 === 1, g);
-      for (const y of g) y.delay(m * c);
-      O1(n, x, 0.9, p, 2, 6, ba, cs.deep, a, o, 0.6);
+        p = s.y + o * r * m;
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.34)
+        .at(x, 1.05, p)
+        .scale3(0.45, 1, 0.45, 1.65 + u * 0.22, 1, 1.65 + u * 0.22)
+        .rot(0, -l, -Math.PI * 0.5)
+        .color(u === 1 ? cs.glow : cs.accent, 1.85, 0.9)
+        .fade(0.05, 0.35)
+        .opt(0.48, 2.4)
+        .delay(m * c);
+      O1(n, x, 0.95, p, 4, 8, ba, cs.glow, -a, -o, 0.55);
     }
     (n.after(c, () => {
-      (n.particles.use(Mt.hitFlash).tint(W.white, ba).spawn(i.x, 1, i.y, 0, 0, 0, le.flashBasic, 0.9, 1.4),
-        O1(n, i.x, 0.8, i.y, 5, 7, ba, cs.deep, a, o, 0.5));
-      const u = n.particles.use(Mt.dust);
-      for (let m = 0; m < n.n(3); m++)
-        u.spawn(
-          i.x + d.signed() * 0.3,
-          0.2,
-          i.y + d.signed() * 0.3,
-          a * d.range(1, 3),
-          d.range(0.4, 1.2),
-          o * d.range(1, 3),
-          0.5,
-          0.6,
-          1.3,
-        );
+      (n.particles.use(Mt.hitFlash).tint(ba, cs.glow).spawn(i.x, 1.05, i.y, 0, 0, 0, le.flashBasic, 1.05, 1.65),
+        bn(n, i.x, i.y, 2.15, 0.32, cs.accent, 1.75, 0.16, 0.32),
+        nwShards(n, i.x, 0.95, i.y, 5, a, o, 1.05, 4.6, 8.8),
+        O1(n, i.x, 0.85, i.y, 6, 8, ba, cs.glow, a, o, 0.5));
     }),
-      t.unitId === e.playerId && n.shake(0.08, s.x, s.y));
+      t.unitId === e.playerId && n.shake(0.1, s.x, s.y));
   },
   qP = (n, t, e) => {
     const s = t.pos.x,
@@ -792,38 +786,46 @@ const VP = (n, t, e) => {
       o = t.unitId ?? -1,
       r = n.anchor(o),
       l = n.rnd;
-    (bn(n, s, i, a, 0.42, cs.glow, 1.9, 0.12, 0.4), Ha(n, s, i, 12, 0.8, 6.5, W.dust, W.dustDark, 1.3, 0.7));
-    const c = n.particles.use(Mt.streak).tint(W.white, cs.hot),
-      f = n.n(12);
+    (bn(n, s, i, a, 0.42, cs.glow, 1.9, 0.12, 0.4),
+      n.glow
+        .spawn(qe.hoop, sn.hoop, 0.38)
+        .at(s, 0.98, i)
+        .scale3(a * 0.22, 1, a * 0.22, a * 1.04, 1, a * 1.04)
+        .color(ba, 2.0, 0.9)
+        .fade(0.05, 0.36)
+        .opt(0.5, 2.6),
+      nwShards(n, s, 1.05, i, 8, 1, 0, Math.PI, 6.5, 11.5));
+    const c = n.particles.use(Mt.streak).tint(ba, cs.glow),
+      f = n.n(14);
     for (let h = 0; h < f; h++)
       c.orbit(
         s,
-        l.range(0.3, 1.6),
+        l.range(0.4, 1.6),
         i,
-        a * l.range(0.15, 0.3),
-        a * l.range(0.8, 1.05),
+        a * l.range(0.2, 0.38),
+        a * l.range(0.88, 1.08),
         l.next() * oe,
-        -8,
-        l.range(0, 1),
-        l.range(0.26, 0.36),
-        0.14,
+        -13,
+        l.range(-0.2, 1.0),
+        l.range(0.24, 0.34),
+        0.15,
         0.04,
       );
     const d = r && n.a.unit ? n.a.unit.facing : 0;
     for (let h = 0; h < 2; h++) {
       const u = [];
-      s8(n, r ? 0 : s, 1 + h * 0.3, r ? 0 : i, d + h * Math.PI, a * 0.75, 0.4, 1.9, h === 0 ? 0.1 : -0.1, u);
+      s8(n, r ? 0 : s, 0.95 + h * 0.34, r ? 0 : i, d + h * Math.PI, a * 0.8, 0.38, 2.05, h === 0 ? 0.14 : -0.14, u);
       for (const m of u)
         (m
-          .spin(0, 13, 0)
-          .scale(a * 0.35, a * 0.95)
-          .fade(0.1, 0.5),
+          .spin(0, -16, 0)
+          .scale(a * 0.38, a * 0.98)
+          .fade(0.08, 0.48),
           r && m.follow(o));
     }
-    (n.particles.use(Mt.hitFlash).tint(W.white, ba).spawn(s, 1.2, i, 0, 0, 0, le.flashBig, 1.6, 2.6),
-      O1(n, s, 1, i, 10, 9, ba, cs.deep),
-      n.light(s, i, 1.8, cs.glow, le.lightMax, 10, 0.35),
-      n.shake(bo(t, e) ? 0.3 : 0.15, s, i));
+    (n.particles.use(Mt.hitFlash).tint(ba, cs.accent).spawn(s, 1.15, i, 0, 0, 0, le.flashBig, 1.7, 2.6),
+      O1(n, s, 1.0, i, 10, 9.5, ba, cs.glow),
+      n.light(s, i, 1.8, cs.glow, le.lightMax, 10.5, 0.34),
+      n.shake(bo(t, e) ? 0.32 : 0.16, s, i));
   },
   XP = (n, t) => {
     const e = t.pos.x,
@@ -832,7 +834,7 @@ const VP = (n, t, e) => {
       a = n.rnd,
       o = t.unitId ?? -1,
       r = n.anchor(o),
-      l = n.decals.add(Xt.ring, e, s, i, 0.3).params(0.55, 1).color(cs.glow, 1.2, 0.7).under(cs.dark, 0.2);
+      l = n.decals.add(Xt.ring, e, s, i, 0.26).params(0.65, 1).color(cs.accent, 1.35, 0.65).under(cs.dark, 0.18);
     r && l.follow(o);
     const c = a.next() * oe;
     for (let h = 0; h < 2; h++) {
@@ -840,32 +842,48 @@ const VP = (n, t, e) => {
       s8(
         n,
         r ? 0 : e,
-        0.95 + h * 0.4,
+        0.92 + h * 0.38,
         r ? 0 : s,
         c + h * Math.PI,
-        i * 0.97,
-        0.32,
-        2,
-        h === 0 ? 0.1 : -0.1,
+        i * 0.98,
+        0.28,
+        2.05,
+        h === 0 ? 0.13 : -0.13,
         u,
       );
-      for (const m of u) (m.spin(0, 15, 0).fade(0.12, 0.45), r && m.follow(o));
+      for (const m of u) (m.spin(0, -18, 0).fade(0.1, 0.42), r && m.follow(o));
     }
-    const f = n.particles.use(Mt.spark).tint(ba, cs.deep),
+    for (let h = 0; h < 3; h++) {
+      const u = c + (h * oe) / 3 + a.signed() * 0.25,
+        m = i * a.range(0.75, 0.95),
+        tx = Math.sin(u),
+        tz = -Math.cos(u);
+      n.glow
+        .spawn(qe.axeShard, sn.solid, a.range(0.22, 0.34))
+        .at(e + Math.cos(u) * m, a.range(0.65, 1.35), s + Math.sin(u) * m)
+        .vel(tx * a.range(6.5, 10.5), a.range(0.8, 2.8), tz * a.range(6.5, 10.5), 10)
+        .scale(a.range(0.52, 0.78), 0.22)
+        .rot(a.signed() * 1.2, -u, a.signed() * 1.2)
+        .spin(a.signed() * 18, a.signed() * 18, a.signed() * 18)
+        .color(ba, 1.22, 0.94)
+        .fade(0.05, 0.38)
+        .opt(0.22, 1);
+    }
+    const f = n.particles.use(Mt.streak).tint(ba, cs.glow),
       d = n.n(8);
     for (let h = 0; h < d; h++) {
       const u = a.next() * oe,
-        m = i * a.range(0.8, 1);
+        m = i * a.range(0.8, 1.0);
       f.spawn(
         e + Math.cos(u) * m,
-        a.range(0.5, 1.5),
+        a.range(0.55, 1.45),
         s + Math.sin(u) * m,
-        Math.sin(u) * a.range(6, 10),
-        a.range(0.5, 3),
-        -Math.cos(u) * a.range(6, 10),
-        a.range(0.2, 0.3),
+        Math.sin(u) * a.range(8, 12.5),
+        a.range(0.2, 2.2),
+        -Math.cos(u) * a.range(8, 12.5),
+        a.range(0.16, 0.24),
         0.12,
-        0.04,
+        0.03,
       );
     }
   },
@@ -1200,67 +1218,61 @@ function NU(n, t, e) {
 
 
 function i8(n, t, e, s, i, a, o = 0) {
-  const r = qo(
-    n,
-    t - Math.cos(i) * a * 0.8,
-    e,
-    s - Math.sin(i) * a * 0.8 + 0.3,
-    i,
-    a,
-    0.16,
-    di.hot,
-    2.2,
-    Math.PI / 2,
-    !1,
-    0.95,
-  );
-  (r
-    .rot(Math.PI / 2 - 0.35, -i, o)
-    .scale(a * 0.92, a * 1.06)
-    .fade(0.02, 0.35),
-    (r.k = 0.5));
+  // 转转光标专属 · 3D 像素方块离散爆点辅助
+  const r = n.rnd;
+  for (let l = 0; l < 4; l++) {
+    const c = i + (l - 1.5) * 0.65 + o,
+      sp = r.range(2.8, 5.6);
+    n.glow
+      .spawn(qe.pixelCube, sn.solid, r.range(0.24, 0.38))
+      .at(t, e, s)
+      .vel(Math.cos(c) * sp, r.range(1.6, 3.8), Math.sin(c) * sp, 14)
+      .spin(r.signed() * 9, r.signed() * 9, r.signed() * 9)
+      .scale(a * 0.16, a * 0.04)
+      .color(l % 2 === 0 ? di.hot : di.glow, 1.35, 0.95)
+      .fade(0.02, 0.3)
+      .opt(0.25, 1, 1);
+  }
 }
 
 const ZP = (n, t) => {
     const e = t.dir?.x ?? 1,
       s = t.dir?.y ?? 0,
       i = Math.atan2(s, e),
-      a = t.pos.x + e * 0.8,
-      o = t.pos.y + s * 0.8,
-      r = 1.4,
+      a = t.pos.x + e * 0.85,
+      o = t.pos.y + s * 0.85,
+      r = 1.35,
       l = n.rnd;
-    (n.particles.use(Mt.hitFlash).tint(W.white, di.hot).spawn(a, r, o, 0, 0, 0, le.flashBasic, 0.7, 1.2),
-      i8(n, a, r, o, i, 1),
-      n.glow
-        .spawn(qe.hoop, sn.hoop, 0.22)
-        .at(a + e * 0.3, r, o + s * 0.3)
-        .vel(e * 12, 0, s * 12)
-        .rot(0, -i, -Math.PI / 2)
-        .scale(0.15, 0.75)
-        .color(W.white, 1.5, 0.85)
-        .fade(0.1, 0.35));
-    const c = n.particles.use(Mt.streak).tint(W.white, di.hot);
-    for (let f = 0; f < 3; f++)
-      c.spawn(
-        a + l.signed() * 0.12,
-        r + l.signed() * 0.15,
-        o + l.signed() * 0.12,
-        e * l.range(20, 28),
-        0,
-        s * l.range(20, 28),
-        l.range(0.12, 0.18),
-        0.1,
-        0.03,
-        f * 0.015,
-      );
-    for (const f of [1, -1])
-      km(n, t.pos.x + e * 0.6, t.pos.y + s * 0.6, 4, 0.3, e * 1.5 - s * f * 3.2, s * 1.5 + e * f * 3.2);
+    // 单击穿透出手：桌面点击双环涟漪 + 蚂蚁虚线瞄准轨 + 3D像素方块爆散
     n.decals
-      .add(Xt.streak, a + e * 2.2, o + s * 2.2, 2.6, 0.3)
-      .rot(i, 0.1)
-      .params(0, 6)
-      .color(W.white, 1.1, 0.7)
-      .under(W.black, 0);
+      .add(Xt.marqueeBox, a, o, 1.45, 0.28)
+      .params(1, 0)
+      .color(di.glow, 1.55, 0.92)
+      .under(di.dark, 0.45);
+    n.decals
+      .add(Xt.marqueeBox, a + e * 2.1, o + s * 2.1, 2.2, 0.24)
+      .rot(i, 0.16)
+      .params(2, 0)
+      .color(di.hot, 1.35, 0.85)
+      .under(di.dark, 0.4);
+    n.particles.use(Mt.hitFlash).tint(di.hot, di.glow).spawn(a, r, o, 0, 0, 0, le.flashBasic, 0.6, 1.15);
+    const rb = n.particles.use(Mt.ringB).tint(di.hot, di.glow);
+    rb.spawn(a, r, o, e * 3, 0, s * 3, 0.2, 0.25, 1.45);
+    rb.spawn(a + e * 0.25, r, o + s * 0.25, e * 6, 0, s * 6, 0.22, 0.18, 1.05, 0.04);
+    i8(n, a, r, o, i, 1.15);
+    const sp = n.particles.use(Mt.hex).tint(di.hot, di.glow);
+    for (let f = 0; f < 5; f++)
+      sp.spawn(
+        a + l.signed() * 0.18,
+        r + l.signed() * 0.18,
+        o + l.signed() * 0.18,
+        e * l.range(9, 16) + l.signed() * 2.5,
+        l.range(-0.6, 1.8),
+        s * l.range(9, 16) + l.signed() * 2.5,
+        0.24,
+        0.16,
+        0.04,
+      );
   },
   QP = (n, t) => {
     const e = t.from ?? t.pos,
@@ -1272,97 +1284,139 @@ const ZP = (n, t) => {
     const r = Math.atan2(a, i),
       l = o / Nr(KP, "dashSpeed"),
       c = t.unitId ?? -1;
-    (Ni(n, e.x, 0.2, e.y, 4, 0.35, 0.95, W.dust, W.dustDark, 0.5),
-      km(n, e.x, e.y, 5, 0.35, -i * 2, -a * 2, 2.6),
+    // 拖拽腾身：起点点击锚点 + 蚂蚁虚线拖拽牵引线 + 3枚立体白色光标残影 + 落地金色双击暴击就绪涟漪
+    n.decals
+      .add(Xt.marqueeBox, e.x, e.y, 1.25, 0.32)
+      .params(1, 0)
+      .color(di.glow, 1.45, 0.88)
+      .under(di.dark, 0.42);
+    n.decals
+      .add(Xt.marqueeBox, (e.x + s.x) / 2, (e.y + s.y) / 2, o * 0.5 + 0.35, Math.max(0.36, l + 0.24))
+      .rot(r, Math.min(0.45, 0.55 / (o * 0.5 + 0.35)))
+      .params(2, 0)
+      .color(di.glow, 1.4, 0.92)
+      .under(di.dark, 0.45);
+    for (let k = 0; k < 3; k++) {
+      const f = (k + 0.5) / 3.2;
+      n.glow
+        .spawn(qe.cursor, sn.solid, 0.32)
+        .at(e.x + (s.x - e.x) * f, 1.12, e.y + (s.y - e.y) * f)
+        .rot(0, -r, 0)
+        .scale(1.15 - k * 0.1, 0.65)
+        .color(k === 2 ? di.accent : di.hot, 1.35, 0.78 - k * 0.12)
+        .fade(0.02, 0.24)
+        .opt(0.28, 1, 1)
+        .delay(l * f * 0.75);
+    }
+    i8(n, e.x, 0.65, e.y, r + Math.PI, 0.95);
+    n.anchor(c) &&
+      (n.trail(c, $n.bolt, l + 0.06, 0.85, di.hot, di.glow),
+      n.trail(c, $n.thin, l + 0.08, 0.42, di.accent, di.glow));
+    n.after(l, () => {
       n.decals
-        .add(Xt.streak, (e.x + s.x) / 2, (e.y + s.y) / 2, o / 2 + 0.3, 0.4)
-        .rot(r, 0.32 / (o / 2 + 0.3))
-        .params(0.2, 0.4 / l)
-        .color(di.glow, 1.2, 0.75)
-        .under(W.black, 0),
-      n.anchor(c) &&
-        (n.trail(c, $n.white, l + 0.05, 0.55, W.white, di.glow),
-        n.trail(c, $n.thin, l + 0.05, 1.25, di.hot, di.glow)),
-      n.after(l, () => {
-        (Ni(n, s.x, 0.15, s.y, 2, 0.3, 0.8, W.dust, W.dustDark, 0.4),
-          Mm(n, s.x, 1.2, s.y, 2, 1.4, -i * 1.5, -a * 1.5));
-      }));
+        .add(Xt.marqueeBox, s.x, s.y, 1.55, 0.38)
+        .params(1, 0)
+        .color(di.accent, 1.65, 0.95)
+        .under(di.dark, 0.45);
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * oe) / 4 + 0.78;
+        n.glow
+          .spawn(qe.pixelCube, sn.solid, 0.34)
+          .at(s.x + Math.cos(ang) * 0.35, 0.8, s.y + Math.sin(ang) * 0.35)
+          .vel(Math.cos(ang) * 3.4, 2.8, Math.sin(ang) * 3.4, 12)
+          .spin(6, 8, 5)
+          .scale(0.18, 0.04)
+          .color(k % 2 === 0 ? di.accent : di.hot, 1.45, 0.96)
+          .fade(0.02, 0.25)
+          .opt(0.3, 1, 1);
+      }
+    });
   },
   JP = (n, t) => {
     const e = t.pos.x,
       s = t.pos.y,
-      i = n.rnd,
-      a = n.anchor(t.unitId) && n.a.unit ? n.a.unit.facing : 0,
-      o = n.particles.use(Mt.arrow).tint(W.plume, di.hot),
-      r = n.n(12);
-    for (let l = 0; l < r; l++)
-      o.spawn(
-        e + i.signed() * 0.4,
-        1.8 + i.next() * 0.5,
-        s + i.signed() * 0.4,
-        i.signed() * 2.2,
-        i.range(26, 36),
-        i.signed() * 2.2,
-        i.range(0.28, 0.36),
-        0.5,
-        0.4,
-        i.next() * 0.16,
-      );
-    (Lr(n, e, s, 0.24, 9, 0.4, di.glow, 1.5, 0.5),
-      i8(n, e + Math.cos(a) * 0.5, 1.7, s + Math.sin(a) * 0.5, a, 1.05, 0.9),
-      bn(n, e, s, 1.8, 0.34, di.glow, 1.2, 0.2, 0.2),
-      Mm(n, e, 1.5, s, 5, 2.6),
-      km(n, e, s, 5, 0.6, 0, 0, 3),
-      n.particles.use(Mt.hitFlash).tint(W.white, di.hot).spawn(e, 2.1, s, 0, 0, 0, le.flashSkill, 0.9, 1.5),
-      n.light(e, s, 2, di.glow, 5, 7, 0.3));
+      i = n.rnd;
+    // 框选起势：脚下瞬间拉出桌面蚂蚁框选区 + 8枚3D白色光标垂直阵列升空
+    n.decals
+      .add(Xt.marqueeBox, e, s, 2.35, 0.58)
+      .params(0, 0)
+      .color(di.glow, 1.55, 0.92)
+      .under(di.dark, 0.48);
+    n.decals
+      .add(Xt.marqueeBox, e, s, 2.1, 0.36)
+      .params(1, 0)
+      .color(di.accent, 1.5, 0.9)
+      .under(di.dark, 0.35);
+    const cnt = n.lowQ ? 5 : 8;
+    for (let l = 0; l < cnt; l++) {
+      const ang = (l * oe) / cnt,
+        rad = 0.55 + (l % 2) * 0.38,
+        px = e + Math.cos(ang) * rad,
+        pz = s + Math.sin(ang) * rad;
+      n.glow
+        .spawn(qe.cursor, sn.solid, 0.34)
+        .at(px, 1.25, pz)
+        .vel(Math.cos(ang) * 1.4, i.range(24, 31), Math.sin(ang) * 1.4)
+        .rot(0, -ang, Math.PI * 0.48)
+        .scale(0.88, 1.05)
+        .color(di.hot, 1.35, 0.98)
+        .fade(0.02, 0.24)
+        .opt(0.2, 1, 1)
+        .delay(l * 0.018);
+    }
+    i8(n, e, 1.4, s, 0, 1.4);
+    n.particles.use(Mt.hitFlash).tint(di.hot, di.glow).spawn(e, 1.75, s, 0, 0, 0, le.flashSkill, 0.85, 1.65);
+    n.light(e, s, 2.1, di.glow, 6.5, 8, 0.32);
   },
   tD = (n, t) => {
     const e = t.pos.x,
       s = t.pos.y,
       i = t.radius ?? 5,
-      a = n.rnd;
-    let o = -1.6,
-      r = -1.1;
-    if (n.anchor(t.unitId)) {
-      const d = e - n.a.x,
-        h = s - n.a.z,
-        u = Math.hypot(d, h);
-      u > 0.5 && ((o = (d / u) * 2.6), (r = (h / u) * 2.6));
-    }
-    const l = 10,
-      c = n.particles,
-      f = n.n(16);
+      a = n.rnd,
+      f = n.n(10),
+      lim = i * 0.84;
+    // 框选点雨每段轰击：10枚立体白色鼠标指针垂直扎落 + 桌面点击涟漪 + 蓝色/白色像素块弹飞
     for (let d = 0; d < f; d++) {
-      const h = a.next() * oe,
-        u = Math.sqrt(a.next()) * i * 0.96,
-        m = e + Math.cos(h) * u,
-        x = s + Math.sin(h) * u,
-        p = a.range(0.15, 0.2),
-        g = a.next() * 0.3;
-      (c
-        .use(Mt.arrow)
-        .tint(W.plume, di.hot)
-        .spawn(m - o, l, x - r, o / p, -l / p, r / p, p, 0.56, 0.5, g),
-        c.use(Mt.dust).spawn(m, 0.12, x, o * 0.25, a.range(0.5, 1.1), r * 0.25, 0.35, 0.3, 0.7, g + p),
-        d % 3 === 0
-          ? km(n, m, x, 1, 0.1, o * 0.6, r * 0.6, 2.4, g + p)
-          : c
-              .use(Mt.chip)
-              .tint(W.white, di.glow)
-              .spawn(
-                m,
-                0.15,
-                x,
-                a.signed() * 2.5,
-                a.range(2, 4.5),
-                a.signed() * 2.5,
-                0.18,
-                0.1,
-                0.03,
-                g + p,
-              ));
+      const m = e + a.signed() * lim,
+        x = s + a.signed() * lim,
+        p = a.range(0.14, 0.19),
+        g = a.next() * 0.26,
+        h0 = a.range(7.8, 9.6);
+      n.glow
+        .spawn(qe.cursor, sn.solid, p)
+        .at(m + 0.55, h0, x + 0.35)
+        .vel(-0.55 / p, -(h0 - 0.16) / p, -0.35 / p)
+        .rot(0, a.range(-0.4, 0.4), -Math.PI * 0.47)
+        .scale(0.86)
+        .color(di.hot, 1.32, 0.98)
+        .fade(0.02, 0.14)
+        .opt(0.15, 1, 1)
+        .delay(g);
+      n.after(g + p, () => {
+        if (d % 3 === 0) {
+          n.decals
+            .add(Xt.marqueeBox, m, x, 1.15, 0.26)
+            .params(1, 0)
+            .color(d % 6 === 0 ? di.accent : di.glow, 1.45, 0.88)
+            .under(di.dark, 0.35);
+        } else {
+          n.particles.use(Mt.ringB).tint(di.hot, di.glow).spawn(m, 0.18, x, 0, 0, 0, 0.22, 0.2, 1.15);
+        }
+        for (let k = 0; k < 2; k++) {
+          const ang = a.next() * oe;
+          n.glow
+            .spawn(qe.pixelCube, sn.solid, 0.24)
+            .at(m, 0.22, x)
+            .vel(Math.cos(ang) * a.range(2.2, 4.4), a.range(2.4, 4.8), Math.sin(ang) * a.range(2.2, 4.4), 16)
+            .spin(a.signed() * 10, a.signed() * 10, a.signed() * 10)
+            .scale(0.14, 0.03)
+            .color(k === 0 ? di.hot : di.glow, 1.35, 0.95)
+            .fade(0.01, 0.2)
+            .opt(0.25, 1, 1);
+        }
+      });
     }
-    n.decals.add(Xt.ring, e, s, i, 0.4).params(0.82, 1).color(di.glow, 1.1, 0.8).under(di.dark, 0.2);
+    n.decals.add(Xt.marqueeBox, e, s, i, 0.34).params(0, 0).color(di.hot, 1.35, 0.58).under(di.dark, 0.15);
   },
   eD = { fengling_s1_cast: ZP, fengling_s2_dash: QP, fengling_ult_cast: JP, fengling_ult_tick: tD };
 
@@ -1533,50 +1587,57 @@ const lD = (n, t, e) => {
       i = n.anchor(s),
       a = i ? n.a.x : t.pos.x,
       o = i ? n.a.z : t.pos.y,
-      r = i ? s : -1,
-      l = n.decals.add(Xt.rune, a, o, 1.6, 0.9).params(5, 1.4).color(W.gold, 1.5, 0.95).under(W.shadow, 0.25);
-    (i && l.follow(s), Sx(n, a, o, r, W.gold, W.goldHot, 6.5));
-    for (let h = 0; h < 2; h++) {
-      const u = wm(n, i ? 0 : a, 0.2, i ? 0 : o, 0.95 - h * 0.12, 0.6, 3.6, 0.55, W.goldHot, 1.5, 0.85).delay(
-        h * 0.12,
-      );
-      i && u.follow(s);
-    }
-    const c = n.particles.use(Mt.star).tint(W.goldHot, W.gold),
+      gCol = Lt(0xffcf48),
+      l = n.decals.add(Xt.ring, a, o, 2.0, 0.65).params(0.28, 1).color(gCol, 1.24, 0.92).under(W.shadow, 0),
+      l2 = n.decals.add(Xt.ring, a, o, 1.45, 0.52).params(0.18, 1).color(Lt(0xffe88a), 1.18, 0.72).under(W.shadow, 0).delay(0.08),
+      b = n.glow
+        .spawn(qe.pillar, sn.pillar, 0.48)
+        .at(i ? 0 : a, 0.05, i ? 0 : o)
+        .scale3(0.55, 4.2, 0.55, 0.1, 5.8, 0.1)
+        .color(Lt(0xffdf7a), 0.95, 0.34)
+        .fade(0.06, 0.45)
+        .opt(0.3, 0.9, 1);
+    i && (l.follow(s), l2.follow(s), b.follow(s));
+    const c = n.particles.use(Mt.star).tint(W.goldHot, gCol),
       f = n.rnd,
-      d = n.n(9);
+      d = n.n(8);
     for (let h = 0; h < d; h++)
       c.orbit(
         a,
-        f.range(0.1, 0.6),
+        f.range(0.1, 0.55),
         o,
-        f.range(0.6, 1),
-        f.range(0.25, 0.6),
+        f.range(0.55, 0.95),
+        f.range(0.25, 0.55),
         f.next() * oe,
-        f.range(2, 5),
-        f.range(2.2, 3.8),
-        f.range(0.6, 0.9),
-        0.26,
-        0.1,
-        f.range(0, 0.25),
+        f.range(2, 4.5),
+        f.range(2.2, 3.6),
+        f.range(0.55, 0.85),
+        0.24,
+        0.09,
+        f.range(0, 0.2),
       );
-    n.light(a, o, 2, W.gold, s === e.playerId ? 6 : 3.5, 6, le.lightDur);
+    n.light(a, o, 2, gCol, s === e.playerId ? 4.5 : 2.8, 5.5, le.lightDur);
   },
   cD = (n, t, e) => {
     const s = t.pos.x,
       i = t.pos.y,
       a = t.unitId === e.playerId,
       o = Fa(t.team),
-      r = a ? W.green : o.glow;
-    (Sx(n, s, i, -1, r, o.hot, 9),
-      n.decals.add(Xt.rune, s, i, 1.6, 1.1).params(6, -0.9).color(r, 1.5, 0.95).under(W.shadow, 0.25),
-      bn(n, s, i, 2.2, 0.45, r, 1.4, 0.15, 0.25));
-    const l = n.particles.use(Mt.streak).tint(o.hot, r),
+      r = a ? Lt(0x68dcff) : o.glow;
+    (n.decals.add(Xt.ring, s, i, 2.05, 0.6).params(0.26, 1).color(r, 1.18, 0.9).under(W.shadow, 0),
+      n.glow
+        .spawn(qe.pillar, sn.pillar, 0.5)
+        .at(s, 0.05, i)
+        .scale3(0.65, 5.5, 0.65, 0.1, 7.2, 0.1)
+        .color(a ? Lt(0xb8f0ff) : o.hot, 0.95, 0.36)
+        .fade(0.06, 0.45)
+        .opt(0.3, 0.9, 1));
+    const l = n.particles.use(Mt.streak).tint(W.white, r),
       c = n.rnd,
-      f = n.n(10);
+      f = n.n(9);
     for (let d = 0; d < f; d++) {
       const h = c.next() * oe,
-        u = c.range(0.2, 0.9);
+        u = c.range(0.2, 0.85);
       l.spawn(
         s + Math.cos(h) * u,
         c.range(5, 8),
@@ -1585,46 +1646,53 @@ const lD = (n, t, e) => {
         -c.range(10, 14),
         0,
         c.range(0.35, 0.5),
-        0.12,
-        0.06,
-        c.range(0, 0.3),
+        0.11,
+        0.05,
+        c.range(0, 0.25),
       );
     }
-    (jo(n, s, 1.2, i, 7, 2.6, W.white, r, 0.7, 0.3),
-      n.light(s, i, 2.5, r, a ? 6 : 4, 7, le.lightDur),
-      a && n.shake(0.1, s, i));
+    (jo(n, s, 1.2, i, 6, 2.4, W.white, r, 0.65, 0.26),
+      n.light(s, i, 2.5, r, a ? 4.8 : 3.2, 6.5, le.lightDur),
+      a && n.shake(0.08, s, i));
   },
   fD = (n, t) => {
     const e = t.pos.x,
-      s = t.pos.y;
-    bn(n, e, s, 1.5, 0.35, W.blue, 1.4, 1, 0.2);
-    const i = n.particles.use(Mt.glint).tint(W.white, W.blue),
+      s = t.pos.y,
+      c = Lt(0x36c2ff);
+    n.decals.add(Xt.ring, e, s, 1.65, 0.42).params(1, 0.35).color(c, 1.18, 0.88).under(W.shadow, 0);
+    const i = n.particles.use(Mt.glint).tint(W.white, c),
       a = n.rnd,
-      o = n.n(8);
+      o = n.n(7);
     for (let r = 0; r < o; r++)
       i.orbit(
         e,
         a.range(0.1, 0.4),
         s,
-        a.range(1.2, 1.6),
+        a.range(1.1, 1.5),
         0.45,
         a.next() * oe,
-        a.range(4, 7),
-        a.range(1, 2.2),
+        a.range(3.5, 6),
+        a.range(1, 2),
         a.range(0.45, 0.7),
-        0.26,
-        0.1,
+        0.22,
+        0.08,
         a.range(0, 0.15),
       );
   },
   dD = (n, t) => {
     const e = t.pos.x,
-      s = t.pos.y;
-    (Sx(n, e, s, -1, W.blue, W.frost, 8),
-      n.decals.add(Xt.star, e, s, 1.5, 0.55).params(6, 2.6).color(W.frost, 1.5, 0.95).under(W.shadow, 0.2),
-      bn(n, e, s, 2, 0.4, W.blue, 1.4, 0.15, 0.2),
-      jo(n, e, 1.2, s, 9, 3.6, W.white, W.blue, 0.6, 0.3),
-      n.light(e, s, 2, W.blue, 5, 6, le.lightDur));
+      s = t.pos.y,
+      c = Lt(0x36c2ff);
+    (n.decals.add(Xt.ring, e, s, 1.95, 0.48).params(0.24, 1).color(c, 1.22, 0.9).under(W.shadow, 0),
+      n.glow
+        .spawn(qe.pillar, sn.pillar, 0.42)
+        .at(e, 0.05, s)
+        .scale3(0.55, 5.2, 0.55, 0.08, 6.8, 0.08)
+        .color(W.frost, 0.95, 0.35)
+        .fade(0.05, 0.45)
+        .opt(0.3, 0.9, 1),
+      jo(n, e, 1.2, s, 7, 3.2, W.white, c, 0.55, 0.25),
+      n.light(e, s, 2, c, 4, 5.5, le.lightDur));
   },
   hD = (n, t, e) => {
     const s = t.from ?? t.pos,
@@ -1736,7 +1804,7 @@ const pD = (n, t) => {
       o8(n, e, s, 26, 12, 7.5, i.hot, i.glow),
       Ha(n, e, s, 14, 1.4, 6, W.dust, W.dustDark, 2.2, 1.5),
       Ni(n, e, 0.8, s, 8, 1.8, 2.4, W.dust, W.smoke, 1.6),
-      n.decals.add(Xt.cracks, e, s, 4.6, 4).params(0, 0.1).color(i.glow, 1.3).under(W.shadow, 0.9),
+      n.decals.add(Xt.scorch, e, s, 4.6, 4).params(0, 0).color(i.glow, 1.3).under(W.shadow, 0.9),
       xx(n, e, s, 4.3, 5, i.glow));
     for (let l = 0; l < 3; l++) {
       const c = a.next() * oe,
@@ -1799,7 +1867,7 @@ const pD = (n, t) => {
           o8(n, e, s, 40, 15, 10, i.hot, i.glow),
           Ha(n, e, s, 22, 2.4, 9, W.dust, W.dustDark, 3, 1.9),
           n.decals.add(Xt.rune, e, s, 7.5, 3).params(8, 0.5).color(i.glow, 1.5).under(W.shadow, 0.35),
-          n.decals.add(Xt.cracks, e, s, 9, 4).params(0, 0.2).color(i.glow, 1.5).under(W.shadow, 0.9),
+          n.decals.add(Xt.rings, e, s, 9.2, 2.2).params(4, 0.14).color(i.glow, 1.5).under(W.shadow, 0.7),
           xx(n, e, s, 7.5, 4, i.glow),
           n.light(e, s, 5, i.glow, le.lightMax, 22, le.lightDur),
           n.shake(0.5, e, s));
@@ -1872,8 +1940,8 @@ const pD = (n, t) => {
             .add(Xt.sigil, m, x, o * (r === 0 ? 1.6 : r === 1 ? 1.85 : 2.1) + 0.35, 0.9)
             .params(r === 2 ? 2 : r, 0.35)
             .rot(0)
-            .color(c, 1.6, 1)
-            .under(W.shadow, 0.3),
+            .color(r === 0 ? Lt(0x4cd4ff) : r === 1 ? Lt(0xff6229) : Lt(0xffcf48), 1.18, 0.92)
+            .under(W.shadow, 0),
           y = n.glow
             .spawn(qe.pillar, sn.pillar, 0.5)
             .at(u ? 0 : m, 0.05, u ? 0 : x)
@@ -2058,7 +2126,7 @@ const _D = (n, t, e) => {
       ((a = (s - n.a.x) / c), (o = (i - n.a.z) / c));
     }
     const r = Math.atan2(o, a);
-    (n.decals.add(Xt.cracks, s, i, 1.5, 1.1).params(0, 0.2).color(He.glow, 1.5).under(W.shadow, 0.8),
+    (n.decals.add(Xt.spadeCrater, s, i, 1.5, 1.1).rot(r).params(0, 0.2).color(He.glow, 1.5).under(W.shadow, 0.8),
       n.decals
         .add(Xt.shieldMark, s - a * 0.25, i - o * 0.25, 1.15, 0.7)
         .rot(r, 0.72)
@@ -2185,7 +2253,8 @@ const _D = (n, t, e) => {
       .fade(0.04, 0.35).k = 0.7),
       bn(n, s, i, a, 0.4, He.glow, 1.9, 0.15, 0.4),
       n.decals
-        .add(Xt.cracks, s, i, a * 0.95, 1.4)
+        .add(Xt.spadeCrater, s, i, a * 0.95, 1.4)
+        .rot(r)
         .params(0, 0.25)
         .color(He.glow, 1.7)
         .under(W.shadow, 0.85),
@@ -2258,7 +2327,7 @@ const _D = (n, t, e) => {
       r = Nr(r8, "leapTime");
     (n.particles.use(Mt.hitFlash).tint(W.white, He.hot).spawn(i, 0.5, a, 0, 0, 0, le.flashSkill, 1.2, 1.9),
       bn(n, i, a, 2.5, 0.36, He.glow, 1.5, 0.15, 0.35),
-      n.decals.add(Xt.cracks, i, a, 2, 1.1).params(0, 0.15).color(He.glow, 1.5).under(W.shadow, 0.85),
+      n.decals.add(Xt.spadeCrater, i, a, 2, 1.1).params(0, 0.15).color(He.glow, 1.5).under(W.shadow, 0.85),
       Ha(n, i, a, 11, 0.5, 5.2, W.dust, W.dustDark, 1.4, 0.85),
       Of(n, i, a, 6, 4.5, 8, 0.5),
       yx(n, i, a, 2, 3.5, 6.5, 0.28),
@@ -2291,9 +2360,10 @@ const _D = (n, t, e) => {
       l3(n, s, i, 6, a * 0.55, 1.7, 0.34, o.next() * oe, 7),
       l3(n, s, i, 6, a * 0.9, 1.5, 0.3, o.next() * oe, 5, 0.1),
       n.decals
-        .add(Xt.cracks, s, i, a * 1.04, Nr(r8, "zoneDur") + 0.4)
-        .params(0, 0.1)
-        .color(He.glow, 1.25)
+        .add(Xt.spadeCrater, s, i, a * 1.04, Nr(r8, "zoneDur") + 0.4)
+        .rot(r)
+        .params(0, 0.12)
+        .color(He.glow, 1.35)
         .under(W.shadow, 0.9),
       yx(n, s, i, 4, 7, 9.5, 0.42),
       Of(n, s, i, 22, 8.5, 11, a * 0.5, 0.34),

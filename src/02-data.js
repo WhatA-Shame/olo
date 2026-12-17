@@ -6,11 +6,24 @@
 //   ea                    回城
 //
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
-import { At, CS, El, Fc, Hc, It, Od, Si, Ti, Tl, c5, ga, i1, th } from './01-audio.js';
+import { At, CS, El, Fc, Hc, It, Od, Si, Ti, Tl, c5, ga, i1, suonaVoice, th } from './01-audio.js';
 
 const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
   Qm = It(88),
   Ay = It(95),
+  // 天冬宝专属：寒霜冰晶银针声学原语（清脆冰棱泛音 + 冷雾高频嘶响，彻底脱离古筝弦音）
+  xlCryo = (n, f, t = 0, d = 0.22, g = 0.65) => {
+    n.ring(f, [1, 2.31, 3.87], { t, a: 0.001, d, g: g * 0.65 });
+    n.osc({ f: f * 1.5, f1: f * 1.48, t, a: 0.001, d: d * 0.55, g: g * 0.28 });
+    n.noise({ flt: "highpass", fc: 5400, t, a: 0.001, d: Math.min(0.035, d * 0.28), g: g * 0.34 });
+  },
+  // 转转光标专属：实体机械鼠标微动开关声学原语（下压脆响 + 8ms 弹片回弹 + 鼠标空腔轻叩）
+  flClick = (n, t = 0, g = 0.9, s = 1) => {
+    n.noise({ flt: "bandpass", fc: 3800 * s, q: 2.8, t, a: 0.0005, d: 0.0055, g: g * 0.95 });
+    n.osc({ w: "square", f: 1650 * s, f1: 720 * s, ft: 0.005, t, a: 0.0005, d: 0.006, g: g * 0.35, to: n.filt("bandpass", 2400 * s, 1.8) });
+    n.osc({ f: 760 * s, f1: 310 * s, ft: 0.009, t, a: 0.0005, d: 0.014, g: g * 0.42 });
+    n.noise({ flt: "highpass", fc: 5200 * s, t: t + 0.0075, a: 0.0005, d: 0.004, g: g * 0.55 });
+  },
   FS = {
     atk_panyue_swing: At(
       "英雄普攻",
@@ -38,94 +51,98 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
     ),
     atk_chijin_swing: At(
       "英雄普攻",
-      "牛伟·抡斧",
+      "牛伟·寒钢抡斧",
       (n) => {
-        (Ti(n, 0, 0.24, 0.5, 300, 1500, 480, 1.2), n.osc({ f: 92, f1: 70, a: 0.06, d: 0.14, g: 0.2 }));
+        // 锋利寒钢宽刃高速破空：双频哨风 + 轻微冷钢共振
+        n.noise({ k: "white", flt: "bandpass", fc: 1850, fc1: 620, fct: 0.16, q: 2.3, a: 0.012, d: 0.18, g: 0.52 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 540, fc1: 240, fct: 0.14, q: 1.4, a: 0.018, d: 0.16, g: 0.42 });
+        n.fm({ f: 420, ratio: 2.38, idx: 1.1, idx1: 0.15, idt: 0.12, t: 0.02, a: 0.012, d: 0.13, g: 0.14 });
       },
-      { loud: -27, len: 0.35, gap: 0.1, rev: 0.06 },
+      { loud: -24, len: 0.3, gap: 0.09, rev: 0.07 },
     ),
     atk_chijin_hit: At(
       "英雄普攻",
-      "牛伟·斧劈命中",
+      "牛伟·寒钢劈斩命中",
       (n) => {
-        const t = n.drive(2);
-        (n.osc({ w: "triangle", f: 170, f1: 60, a: 0.002, d: 0.14, g: 0.4, to: t }),
-          n.noise({ flt: "bandpass", fc: 1800, q: 0.9, a: 0.001, d: 0.05, g: 0.6, to: t }),
-          Hc(n, 430, 0, 0.9, 0.22),
-          n.noise({ flt: "highpass", fc: 4500, a: 0.001, d: 0.01, g: 0.3 }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 1e3, fc1: 450, q: 0.8, a: 0.01, d: 0.14, g: 0.25 }));
+        // 冷锻重斧切入护甲的金属咬合：低频重沉 + 锻钢短鸣 + 刃锋刮擦
+        const t = n.drive(2.4);
+        n.osc({ w: "triangle", f: 138, f1: 44, ft: 0.09, a: 0.001, d: 0.13, g: 0.62, to: t });
+        n.fm({ f: 740, ratio: 2.41, idx: 2.9, idx1: 0.25, idt: 0.16, a: 0.001, d: 0.22, g: 0.34, to: t });
+        n.noise({ k: "white", flt: "bandpass", fc: 2600, fc1: 1100, fct: 0.06, q: 1.5, a: 0.001, d: 0.07, g: 0.56, to: t });
+        n.noise({ k: "white", flt: "highpass", fc: 4800, a: 0.001, d: 0.028, g: 0.34 });
       },
-      { loud: -17, len: 0.45, gap: 0.07 },
+      { loud: -16, len: 0.36, gap: 0.06, rev: 0.1 },
     ),
     atk_xingli_charge: At(
       "英雄普攻",
-      "天冬宝·凝药",
+      "天冬宝·凝霜聚露",
       (n) => {
-        (n.noise({ flt: "bandpass", fc: 2600, fc1: 3800, q: 3, a: 0.04, d: 0.08, g: 0.3 }),
-          n.osc({ w: "string", f: Qm, a: 0.03, d: 0.1, g: 0.2 }));
+        n.noise({ flt: "highpass", fc: 4200, fc1: 7200, fct: 0.09, a: 0.02, d: 0.075, g: 0.24 });
+        n.osc({ f: 1380, f1: 2040, ft: 0.08, a: 0.015, d: 0.08, g: 0.16 });
       },
-      { loud: -30, len: 0.3, gap: 0.12, jitter: 0 },
+      { loud: -30, len: 0.24, gap: 0.1, jitter: 0.04 },
     ),
     atk_xingli_launch: At(
       "英雄普攻",
-      "天冬宝·飞针出手",
+      "天冬宝·寒针飞射",
       (n, t) => {
-        const e = Ey[Math.max(0, Math.round(t)) % Ey.length];
-        (Si(n, e, 0, 0.28, 1),
-          n.noise({ flt: "bandpass", fc: 2200, fc1: 4200, q: 2, a: 0.01, d: 0.1, g: 0.18 }),
-          n.osc({ f: 300, f1: 170, a: 0.002, d: 0.06, g: 0.2 }));
+        const pitches = [1560, 1740, 1920];
+        const f0 = pitches[Math.max(0, Math.round(t || 0)) % pitches.length];
+        n.osc({ f: f0 * 0.72, f1: f0 * 1.42, ft: 0.028, a: 0.001, d: 0.045, g: 0.36 });
+        xlCryo(n, f0, 0.004, 0.16, 0.58);
+        n.noise({ flt: "bandpass", fc: 4600, fc1: 6800, fct: 0.06, q: 3.2, a: 0.002, d: 0.065, g: 0.32 });
       },
       {
         loud: -21,
-        len: 0.4,
+        len: 0.32,
         gap: 0.07,
         rev: 0.18,
-        jitter: 0,
+        jitter: 0.03,
         variants: [
-          { label: "乐句第 1 音", v: 0 },
-          { label: "乐句第 5 音", v: 4 },
+          { label: "寒露 A", v: 0 },
+          { label: "寒露 B", v: 2 },
         ],
       },
     ),
     atk_xingli_hit: At(
       "英雄普攻",
-      "天冬宝·银针命中",
+      "天冬宝·霜晶碎击",
       (n) => {
-        (n.osc({ w: "string", f: Qm, a: 0.001, d: 0.3, g: 0.8 }),
-          n.osc({ f: Ay, t: 0.01, a: 0.001, d: 0.22, g: 0.14 }),
-          n.noise({ flt: "bandpass", fc: 4200, q: 1, a: 0.001, d: 0.05, g: 0.4 }),
-          n.osc({ f: 240, f1: 130, a: 0.002, d: 0.08, g: 0.3 }));
+        xlCryo(n, 1820, 0, 0.24, 0.78);
+        n.osc({ f: 640, f1: 1180, ft: 0.035, a: 0.001, d: 0.06, g: 0.34 });
+        n.noise({ flt: "bandpass", fc: 5600, q: 1.6, a: 0.001, d: 0.032, g: 0.52 });
+        n.osc({ f: 220, f1: 95, ft: 0.05, a: 0.001, d: 0.07, g: 0.32 });
       },
-      { loud: -18, len: 0.5, gap: 0.07, rev: 0.22, jitter: 0 },
+      { loud: -18, len: 0.38, gap: 0.07, rev: 0.2, jitter: 0.04 },
     ),
     atk_fengling_draw: At(
       "英雄普攻",
-      "转转光标·蓄点",
+      "转转光标·滚轮轻拨",
       (n) => {
-        c5(n, 0, 0.14, 0.6);
+        n.noise({ flt: "bandpass", fc: 2600, q: 3.5, a: 0.0005, d: 0.007, g: 0.45 });
+        n.osc({ f: 980, f1: 620, ft: 0.008, a: 0.0005, d: 0.012, g: 0.28 });
       },
-      { loud: -31, len: 0.3, gap: 0.12, rev: 0.05 },
+      { loud: -30, len: 0.14, gap: 0.08, rev: 0.02 },
     ),
     atk_fengling_launch: At(
       "英雄普攻",
-      "转转光标·点射",
+      "转转光标·机械单击",
       (n) => {
-        (Od(n, 196, 0, 0.2, 1),
-          El(n, 0.008, 0.16, 0.5, 3600, 2e3),
-          n.noise({ flt: "highpass", fc: 2500, a: 0.001, d: 0.008, g: 0.3 }));
+        flClick(n, 0, 1.05, 1.04);
+        n.osc({ f: 1320, f1: 2140, ft: 0.022, t: 0.003, a: 0.001, d: 0.032, g: 0.24 });
       },
-      { loud: -20, len: 0.4, gap: 0.07, rev: 0.1 },
+      { loud: -19, len: 0.18, gap: 0.06, rev: 0.04, jitter: 0.03 },
     ),
     atk_fengling_hit: At(
       "英雄普攻",
-      "转转光标·光标命中",
+      "转转光标·点击确认",
       (n) => {
-        const t = n.drive(2);
-        (th(n, 0, 1.1, 1, t),
-          n.noise({ k: "pink", flt: "lowpass", fc: 700, a: 0.003, d: 0.07, g: 0.3, to: t }),
-          n.osc({ w: "triangle", f: 188, a: 0.004, d: 0.14, g: 0.16, vib: 90, vr: 38, vd: 0 }));
+        flClick(n, 0, 0.85, 0.88);
+        n.osc({ f: 1580, f1: 1080, ft: 0.03, a: 0.001, d: 0.045, g: 0.42 });
+        n.osc({ f: 310, f1: 135, ft: 0.04, a: 0.001, d: 0.055, g: 0.46 });
+        n.noise({ flt: "highpass", fc: 4200, a: 0.001, d: 0.014, g: 0.36 });
       },
-      { loud: -18, len: 0.3, gap: 0.07 },
+      { loud: -18, len: 0.22, gap: 0.06, rev: 0.05, jitter: 0.04 },
     ),
     atk_yeque_swing: At(
       "英雄普攻",
@@ -164,111 +181,109 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       "小兵与野怪",
       "小兵·挥击",
       (n) => {
-        n.noise({ flt: "bandpass", fc: 900, fc1: 2200, q: 2, a: 0.03, d: 0.06, g: 0.5 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 1450, fc1: 3100, q: 2.6, a: 0.014, d: 0.055, g: 0.44 });
+        n.osc({ w: "triangle", f: 340, f1: 580, ft: 0.045, a: 0.008, d: 0.048, g: 0.16 });
       },
-      { loud: -34, len: 0.2, gap: 0.16, poly: 2, prio: 0, rev: 0.04, jitter: 0.08 },
+      { loud: -33, len: 0.18, gap: 0.15, poly: 2, prio: 0, rev: 0.04, jitter: 0.09 },
     ),
     minion_melee_hit: At(
       "小兵与野怪",
       "近战兵·命中",
       (n) => {
-        (n.ring(880, [1, 2.4, 3.9], { a: 0.001, d: 0.07, g: 0.14 }),
-          n.noise({ flt: "bandpass", fc: 2200, q: 1.2, a: 0.001, d: 0.03, g: 0.4 }),
-          n.osc({ f: 180, f1: 105, a: 0.001, d: 0.055, g: 0.4 }));
+        n.osc({ w: "triangle", f: 290, f1: 125, ft: 0.036, a: 0.001, d: 0.048, g: 0.46 });
+        n.noise({ k: "white", flt: "bandpass", fc: 3100, q: 1.8, a: 0.001, d: 0.022, g: 0.42 });
+        n.ring(1320, [1, 1.62], { a: 0.001, d: 0.042, g: 0.12 });
       },
-      { loud: -26, len: 0.2, gap: 0.11, poly: 3, prio: 0, jitter: 0.1, rev: 0.06 },
+      { loud: -26, len: 0.18, gap: 0.11, poly: 3, prio: 0, jitter: 0.1, rev: 0.05 },
     ),
     minion_ranged_launch: At(
       "小兵与野怪",
       "远程兵·能量弹出手",
       (n) => {
-        (n.osc({ f: 1150, f1: 500, a: 0.002, d: 0.09, g: 0.4 }),
-          n.osc({ w: "triangle", f: 2300, f1: 1e3, a: 0.002, d: 0.06, g: 0.12 }),
-          n.noise({ flt: "highpass", fc: 5e3, a: 0.001, d: 0.02, g: 0.1 }));
+        n.fm({ f: 780, f1: 1380, ft: 0.055, ratio: 2.0, idx: 1.8, idx1: 0.2, a: 0.002, d: 0.075, g: 0.34 });
+        n.noise({ k: "white", flt: "bandpass", fc: 4200, fc1: 2200, q: 2.2, a: 0.001, d: 0.032, g: 0.2 });
       },
-      { loud: -29, len: 0.2, gap: 0.12, poly: 2, prio: 0, jitter: 0.08, rev: 0.08 },
+      { loud: -29, len: 0.18, gap: 0.12, poly: 2, prio: 0, jitter: 0.09, rev: 0.07 },
     ),
     minion_ranged_hit: At(
       "小兵与野怪",
       "远程兵·能量弹命中",
       (n) => {
-        (n.noise({ flt: "bandpass", fc: 3e3, q: 2, a: 0.001, d: 0.04, g: 0.5 }),
-          n.osc({ f: 520, f1: 300, a: 0.001, d: 0.05, g: 0.3 }));
+        n.osc({ w: "sine", f: 840, f1: 390, ft: 0.04, a: 0.001, d: 0.052, g: 0.34 });
+        n.ring(1960, [1, 1.48], { a: 0.001, d: 0.045, g: 0.12 });
+        n.noise({ k: "white", flt: "highpass", fc: 4400, a: 0.001, d: 0.024, g: 0.26 });
       },
-      { loud: -28, len: 0.2, gap: 0.11, poly: 2, prio: 0, jitter: 0.1, rev: 0.08 },
+      { loud: -28, len: 0.18, gap: 0.11, poly: 2, prio: 0, jitter: 0.1, rev: 0.07 },
     ),
     minion_siege_launch: At(
       "小兵与野怪",
       "攻城兵·开炮",
       (n) => {
-        (n.osc({ f: 165, f1: 50, a: 0.002, d: 0.22, g: 0.7 }),
-          n.osc({ w: "triangle", f: 330, f1: 110, a: 0.001, d: 0.1, g: 0.4 }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 600, q: 0.7, a: 0.002, d: 0.13, g: 0.5 }),
-          n.noise({ flt: "highpass", fc: 2e3, a: 0.001, d: 0.03, g: 0.25 }));
+        const t = n.drive(2.1);
+        n.osc({ w: "sine", f: 215, f1: 58, ft: 0.14, a: 0.001, d: 0.2, g: 0.72, to: t });
+        n.osc({ w: "square", f: 112, f1: 46, ft: 0.08, a: 0.001, d: 0.09, g: 0.26, to: n.filt("lowpass", 420, 1.2, t) });
+        n.noise({ k: "white", flt: "bandpass", fc: 1450, fc1: 420, q: 1.1, a: 0.001, d: 0.11, g: 0.52 });
+        n.ring(540, [1, 1.72], { a: 0.001, d: 0.075, g: 0.16 });
       },
-      { loud: -22, len: 0.4, gap: 0.15, poly: 2, rev: 0.12 },
+      { loud: -22, len: 0.36, gap: 0.15, poly: 2, rev: 0.12 },
     ),
     minion_siege_hit: At(
       "小兵与野怪",
       "攻城兵·炮弹爆炸",
       (n) => {
-        (n.noise({ k: "pink", flt: "lowpass", fc: 2200, fc1: 300, a: 0.002, d: 0.32, g: 0.8 }),
-          n.osc({ f: 92, f1: 40, a: 0.002, d: 0.26, g: 0.6 }),
-          n.noise({ flt: "bandpass", fc: 1800, q: 0.7, a: 0.001, d: 0.05, g: 0.6 }));
+        const t = n.drive(2.2);
+        n.osc({ w: "sine", f: 138, f1: 38, ft: 0.2, a: 0.001, d: 0.28, g: 0.78, to: t });
+        n.noise({ k: "brown", flt: "lowpass", fc: 1900, fc1: 240, a: 0.001, d: 0.28, g: 0.72, to: t });
+        n.scatter(3, 0.015, 0.16, (s) =>
+          n.noise({ k: "white", flt: "bandpass", fc: n.rr(1600, 3400), q: 2.2, t: s, a: 0.001, d: 0.025, g: 0.24 }),
+        );
       },
-      { loud: -20, len: 0.5, gap: 0.15, poly: 2, rev: 0.16 },
+      { loud: -20, len: 0.44, gap: 0.15, poly: 2, rev: 0.15 },
     ),
     super_hit: At(
       "小兵与野怪",
       "超级兵·重击",
       (n) => {
-        (n.ring(520, i1, { a: 0.001, d: 0.16, g: 0.14 }),
-          n.noise({ flt: "bandpass", fc: 1600, q: 1, a: 0.001, d: 0.05, g: 0.5 }),
-          n.osc({ f: 140, f1: 60, a: 0.001, d: 0.14, g: 0.8 }));
+        const t = n.drive(2.0);
+        n.osc({ w: "triangle", f: 195, f1: 68, ft: 0.11, a: 0.001, d: 0.15, g: 0.74, to: t });
+        n.ring(680, [1, 1.52, 2.34], { a: 0.001, d: 0.14, g: 0.2 });
+        n.noise({ k: "white", flt: "bandpass", fc: 2300, q: 1.3, a: 0.001, d: 0.038, g: 0.48 });
       },
-      { loud: -21, len: 0.35, gap: 0.12, poly: 2, jitter: 0.06 },
+      { loud: -21, len: 0.32, gap: 0.12, poly: 2, jitter: 0.06, rev: 0.1 },
     ),
     monster_swing: At(
       "小兵与野怪",
       "野怪·出手",
       (n, t) => {
         t < 0.5
-          ? n.sub(0.41, (e) => {
-              (Fc(e, 0, 0.16, 0.6, 150, 105, 500, 1300),
-                e.noise({ flt: "bandpass", fc: 900, fc1: 2400, q: 2, t: 0.03, a: 0.03, d: 0.07, g: 0.5 }));
+          ? n.sub(0.65, (e) => {
+              e.osc({ w: "triangle", f: 240, f1: 110, ft: 0.1, a: 0.008, d: 0.12, g: 0.46 });
+              e.noise({ k: "pink", flt: "bandpass", fc: 1350, fc1: 2900, q: 2.4, a: 0.012, d: 0.08, g: 0.48 });
             })
           : t < 1.5
-            ? n.sub(1, (e) => {
-                (Ti(e, 0, 0.2, 0.4, 500, 2200, 900, 1.2),
-                  e.noise({ k: "pink", flt: "bandpass", fc: 420, q: 1.5, a: 0.02, d: 0.09, g: 0.5 }),
-                  e.ring(3300, ga, { t: 0.05, a: 0.001, d: 0.12, g: 0.06 }));
+            ? n.sub(0.85, (e) => {
+                e.noise({ k: "white", flt: "bandpass", fc: 2400, fc1: 5200, q: 2.8, a: 0.012, d: 0.12, g: 0.36 });
+                e.ring(2900, [1, 1.34, 1.92], { t: 0.02, a: 0.002, d: 0.11, g: 0.12 });
               })
             : t < 2.5
-              ? n.sub(0.52, (e) => {
-                  (Fc(e, 0, 0.24, 0.7, 92, 66, 380, 1e3), Ti(e, 0.02, 0.2, 0.3, 200, 900, 400, 1, "pink"));
+              ? n.sub(0.75, (e) => {
+                  e.osc({ w: "sawtooth", f: 125, f1: 72, ft: 0.16, a: 0.01, d: 0.18, g: 0.38, to: e.filt("lowpass", 520, 1.5) });
+                  e.noise({ k: "brown", flt: "bandpass", fc: 420, fc1: 1100, q: 1.4, a: 0.015, d: 0.14, g: 0.52 });
                 })
               : t < 3.5
-                ? n.sub(0.36, (e) => {
-                    (e.noise({ flt: "bandpass", fc: 1200, fc1: 3200, q: 2.5, a: 0.1, d: 0.1, g: 0.7 }),
-                      Fc(e, 0, 0.26, 0.6, 70, 52, 300, 800));
+                ? n.sub(0.7, (e) => {
+                    e.osc({ w: "sine", f: 310, f1: 680, ft: 0.09, a: 0.01, d: 0.12, g: 0.32 });
+                    e.noise({ k: "pink", flt: "bandpass", fc: 980, fc1: 2300, q: 2.6, a: 0.018, d: 0.12, g: 0.56 });
                   })
-                : n.sub(0.77, (e) => {
-                    (Ti(e, 0, 0.3, 0.5, 110, 520, 200, 0.9, "brown"),
-                      e.osc({
-                        w: "softsaw",
-                        f: 55,
-                        f1: 82,
-                        a: 0.12,
-                        d: 0.16,
-                        g: 0.3,
-                        to: e.filt("lowpass", 300, 1),
-                      }),
-                      e.ring(310, i1, { t: 0.02, a: 0.02, d: 0.2, g: 0.06 }));
+                : n.sub(0.85, (e) => {
+                    e.osc({ w: "triangle", f: 96, f1: 48, ft: 0.22, a: 0.02, d: 0.24, g: 0.62 });
+                    e.noise({ k: "brown", flt: "lowpass", fc: 620, fc1: 180, a: 0.02, d: 0.22, g: 0.58 });
+                    e.ring(240, [1, 1.46], { t: 0.015, a: 0.005, d: 0.16, g: 0.14 });
                   });
       },
       {
-        loud: -27,
-        len: 0.4,
+        loud: -26,
+        len: 0.36,
         gap: 0.14,
         poly: 2,
         jitter: 0.08,
@@ -286,41 +301,27 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       "野怪·命中",
       (n, t) => {
         t < 0.5
-          ? n.sub(0.7, (e) => {
-              (e.noise({ flt: "bandpass", fc: 1600, q: 1, a: 0.001, d: 0.06, g: 0.6 }),
-                e.noise({ flt: "bandpass", fc: 2600, q: 2, t: 0.02, a: 0.001, d: 0.04, g: 0.4 }),
-                e.osc({ f: 145, f1: 60, a: 0.002, d: 0.12, g: 0.5 }));
+          ? n.sub(0.8, (e) => {
+              e.osc({ w: "triangle", f: 220, f1: 78, ft: 0.08, a: 0.001, d: 0.1, g: 0.62 });
+              e.noise({ k: "white", flt: "bandpass", fc: 2100, q: 1.5, a: 0.001, d: 0.045, g: 0.52 });
+              e.ring(980, [1, 1.74], { a: 0.001, d: 0.06, g: 0.14 });
             })
           : t < 1.5
-            ? n.sub(1, (e) => {
-                (e.osc({ f: 150, f1: 60, a: 0.002, d: 0.14, g: 0.45 }),
-                  e.noise({ flt: "bandpass", fc: 2400, q: 1.2, a: 0.001, d: 0.04, g: 0.6 }),
-                  e.scatter(4, 0.01, 0.14, (s) =>
-                    e.ring(e.rr(2600, 5200), ga, { t: s, a: 0.001, d: e.rr(0.05, 0.12), g: 0.07 }),
-                  ));
+            ? n.sub(0.9, (e) => {
+                e.osc({ w: "sine", f: 185, f1: 72, ft: 0.09, a: 0.001, d: 0.12, g: 0.5 });
+                e.ring(3100, [1, 1.28, 1.86], { a: 0.001, d: 0.11, g: 0.18 });
+                e.noise({ k: "white", flt: "highpass", fc: 3800, a: 0.001, d: 0.05, g: 0.38 });
               })
-            : n.sub(0.44, (e) => {
-                const s = e.drive(2);
-                (e.osc({ f: 120, f1: 44, a: 0.002, d: 0.2, g: 0.55, to: s }),
-                  e.noise({
-                    k: "pink",
-                    flt: "lowpass",
-                    fc: 1500,
-                    fc1: 300,
-                    a: 0.002,
-                    d: 0.14,
-                    g: 0.6,
-                    to: s,
-                  }),
-                  e.noise({ flt: "bandpass", fc: 1400, q: 0.8, a: 0.001, d: 0.06, g: 0.7 }),
-                  e.scatter(4, 0.02, 0.16, (i) =>
-                    e.noise({ flt: "highpass", fc: e.rr(3e3, 6e3), t: i, a: 0.001, d: 0.012, g: 0.2 }),
-                  ));
+            : n.sub(0.8, (e) => {
+                const s = e.drive(2.2);
+                e.osc({ w: "sine", f: 155, f1: 48, ft: 0.14, a: 0.001, d: 0.18, g: 0.68, to: s });
+                e.noise({ k: "pink", flt: "lowpass", fc: 1900, fc1: 320, a: 0.001, d: 0.16, g: 0.56, to: s });
+                e.ring(440, [1, 1.66], { a: 0.001, d: 0.12, g: 0.16 });
               });
       },
       {
         loud: -21,
-        len: 0.35,
+        len: 0.32,
         gap: 0.1,
         poly: 2,
         jitter: 0.08,
@@ -335,66 +336,54 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       "小兵与野怪",
       "苍蝇队长·吐液",
       (n) => {
-        const t = n.gain(0.6);
-        (n.lfo(t.gain, 28, 0.4, 0, 0.2),
-          n.noise({ flt: "bandpass", fc: 700, fc1: 1500, q: 1.5, a: 0.02, d: 0.12, g: 0.8, to: t }),
-          n.noise({ flt: "bandpass", fc: 2600, fc1: 4200, q: 2, t: 0.03, a: 0.01, d: 0.06, g: 0.35 }),
-          n.osc({ f: 1700, f1: 2300, t: 0.03, a: 0.005, d: 0.07, g: 0.06 }));
+        n.osc({ w: "sine", f: 280, f1: 790, ft: 0.08, a: 0.003, d: 0.09, g: 0.36 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 1100, fc1: 2600, q: 2.8, a: 0.006, d: 0.09, g: 0.56 });
+        n.osc({ w: "triangle", f: 1420, f1: 920, t: 0.03, a: 0.002, d: 0.055, g: 0.14 });
       },
-      { loud: -26, len: 0.25, gap: 0.12, poly: 2, jitter: 0.08 },
+      { loud: -25, len: 0.22, gap: 0.12, poly: 2, jitter: 0.08 },
     ),
     monster_spit_hit: At(
       "小兵与野怪",
       "苍蝇队长·吐液命中",
       (n) => {
-        (n.noise({ k: "pink", flt: "lowpass", fc: 2600, fc1: 500, a: 0.001, d: 0.11, g: 0.7 }),
-          n.osc({ f: 300, f1: 130, a: 0.001, d: 0.07, g: 0.35 }),
-          n.osc({ f: 2400, t: 0.01, a: 0.001, d: 0.05, g: 0.06 }),
-          n.osc({ f: 3200, t: 0.04, a: 0.001, d: 0.05, g: 0.05 }));
+        n.osc({ w: "sine", f: 420, f1: 145, ft: 0.075, a: 0.001, d: 0.085, g: 0.44 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 1650, fc1: 680, q: 2.0, a: 0.001, d: 0.09, g: 0.56 });
+        n.scatter(3, 0.012, 0.08, (s) =>
+          n.osc({ w: "sine", f: n.rr(1100, 2200), f1: n.rr(600, 1200), t: s, a: 0.001, d: 0.028, g: 0.12 }),
+        );
       },
-      { loud: -24, len: 0.25, gap: 0.1, poly: 2, jitter: 0.08 },
+      { loud: -24, len: 0.22, gap: 0.1, poly: 2, jitter: 0.08 },
     ),
     epic_hit: At(
       "小兵与野怪",
       "史诗野怪·重击",
       (n, t) => {
         t < 0.5
-          ? n.sub(1, (e) => {
-              const s = e.drive(2.5, e.gain(0.55));
-              (e.osc({ f: 80, f1: 30, a: 0.003, d: 0.5, g: 0.8, to: s }),
-                e.osc({ w: "triangle", f: 230, f1: 70, a: 0.002, d: 0.18, g: 0.5, to: s }),
-                e.noise({ flt: "bandpass", fc: 2200, q: 1.2, a: 0.001, d: 0.03, g: 0.9 }),
-                e.noise({ k: "pink", flt: "bandpass", fc: 900, q: 0.8, a: 0.002, d: 0.14, g: 1 }),
-                e.noise({ k: "pink", flt: "lowpass", fc: 1500, fc1: 220, a: 0.003, d: 0.36, g: 0.6, to: s }),
-                e.noise({ flt: "bandpass", fc: 3e3, fc1: 1500, q: 0.9, t: 0.03, a: 0.02, d: 0.3, g: 0.35 }));
+          ? n.sub(0.95, (e) => {
+              const s = e.drive(2.4, e.gain(0.68));
+              e.osc({ w: "sine", f: 108, f1: 34, ft: 0.28, a: 0.002, d: 0.42, g: 0.85, to: s });
+              e.noise({ k: "pink", flt: "bandpass", fc: 1150, fc1: 380, q: 1.5, a: 0.002, d: 0.26, g: 0.72, to: s });
+              e.scatter(4, 0.02, 0.22, (i) =>
+                e.osc({ w: "sine", f: e.rr(520, 1180), f1: e.rr(240, 480), t: i, a: 0.002, d: 0.05, g: 0.18 }),
+              );
             })
-          : n.sub(0.85, (e) => {
-              const s = e.drive(2.5, e.gain(0.55));
-              (e.osc({ f: 66, f1: 26, a: 0.003, d: 0.6, g: 0.8, to: s }),
-                e.osc({ w: "triangle", f: 200, f1: 60, a: 0.002, d: 0.22, g: 0.5, to: s }),
-                e.noise({ k: "pink", flt: "lowpass", fc: 1300, fc1: 180, a: 0.003, d: 0.45, g: 0.7, to: s }),
-                e.noise({ flt: "bandpass", fc: 1200, q: 0.7, a: 0.001, d: 0.07, g: 0.8 }),
-                e.noise({ k: "pink", flt: "bandpass", fc: 700, q: 0.8, a: 0.002, d: 0.16, g: 1 }),
-                e.ring(330, i1, { a: 0.002, d: 0.4, g: 0.25 }),
-                e.scatter(4, 0.06, 0.3, (i) =>
-                  e.noise({
-                    flt: "bandpass",
-                    fc: e.rr(350, 1100),
-                    q: 2,
-                    t: i,
-                    a: 0.001,
-                    d: e.rr(0.04, 0.09),
-                    g: e.rr(0.2, 0.35),
-                  }),
-                ));
+          : n.sub(0.95, (e) => {
+              const s = e.drive(2.6, e.gain(0.68));
+              e.osc({ w: "sine", f: 92, f1: 28, ft: 0.34, a: 0.002, d: 0.52, g: 0.9, to: s });
+              e.osc({ w: "triangle", f: 245, f1: 66, ft: 0.16, a: 0.001, d: 0.2, g: 0.52, to: s });
+              e.noise({ k: "brown", flt: "lowpass", fc: 1500, fc1: 200, a: 0.002, d: 0.38, g: 0.74, to: s });
+              e.ring(280, [1, 1.48, 2.24], { a: 0.002, d: 0.3, g: 0.22 });
+              e.scatter(5, 0.03, 0.26, (i) =>
+                e.noise({ k: "white", flt: "bandpass", fc: e.rr(900, 2800), q: 2.0, t: i, a: 0.001, d: 0.04, g: 0.24 }),
+              );
             });
       },
       {
         loud: -15,
-        len: 0.8,
+        len: 0.72,
         gap: 0.15,
         poly: 2,
-        rev: 0.22,
+        rev: 0.2,
         variants: [
           { label: "粪海狂蛆", v: 0 },
           { label: "肥石巨人", v: 1 },
@@ -406,92 +395,40 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       "野怪·刷新",
       (n, t) => {
         t < 0.5
-          ? n.sub(0.89, (e) => {
-              (e.scatter(5, 0, 0.4, (s) =>
-                e.noise({
-                  k: "pink",
-                  flt: "bandpass",
-                  fc: e.rr(500, 1300),
-                  q: 1.5,
-                  t: s,
-                  a: 0.004,
-                  d: e.rr(0.04, 0.08),
-                  g: e.rr(0.3, 0.6),
-                }),
-              ),
-                [0.5, 0.66].forEach((s) =>
-                  e.noise({ flt: "bandpass", fc: 1700, q: 3, t: s, a: 0.02, d: 0.05, g: 0.3 }),
-                ),
-                Fc(e, 0.78, 0.18, 0.4, 170, 120, 500, 1200));
+          ? n.sub(0.85, (e) => {
+              e.scatter(4, 0, 0.28, (s) =>
+                e.noise({ k: "pink", flt: "bandpass", fc: e.rr(700, 1800), q: 2.0, t: s, a: 0.002, d: 0.045, g: 0.38 }),
+              );
+              e.osc({ w: "triangle", f: 160, f1: 260, ft: 0.18, t: 0.28, a: 0.015, d: 0.22, g: 0.36 });
             })
           : t < 1.5
-            ? n.sub(1, (e) => {
-                (e.scatter(8, 0, 0.5, (i) =>
-                  e.ring(e.rr(2400, 5600), ga, { t: i, a: 0.001, d: e.rr(0.05, 0.14), g: 0.06 }),
-                ),
-                  e.noise({ flt: "highpass", fc: 5e3, a: 0.3, d: 0.4, g: 0.05 }));
-                const s = e.filt("bandpass", 900, 2.5);
-                (e.osc({
-                  w: "reed",
-                  f: 233,
-                  f1: 349,
-                  ft: 0.35,
-                  t: 0.5,
-                  a: 0.1,
-                  h: 0.3,
-                  d: 0.35,
-                  g: 0.5,
-                  vib: 25,
-                  vr: 6,
-                  vd: 0.2,
-                  to: s,
-                }),
-                  e.osc({
-                    w: "softsaw",
-                    f: 233,
-                    f1: 349,
-                    ft: 0.35,
-                    t: 0.5,
-                    a: 0.12,
-                    h: 0.28,
-                    d: 0.3,
-                    g: 0.2,
-                    to: s,
-                  }));
+            ? n.sub(0.9, (e) => {
+                [0, 0.08, 0.17, 0.27].forEach((s, i) =>
+                  e.ring(1760 + i * 380, [1, 1.5], { t: s, a: 0.002, d: 0.16, g: 0.14 }),
+                );
+                e.noise({ k: "white", flt: "bandpass", fc: 4200, fc1: 6800, q: 2.4, a: 0.04, d: 0.28, g: 0.14 });
               })
             : t < 2.5
-              ? n.sub(0.55, (e) => {
-                  (e.scatter(6, 0, 0.45, (s) =>
-                    e.noise({
-                      flt: "bandpass",
-                      fc: e.rr(300, 1e3),
-                      q: 2,
-                      t: s,
-                      a: 0.001,
-                      d: e.rr(0.05, 0.1),
-                      g: e.rr(0.3, 0.5),
-                    }),
-                  ),
-                    e.noise({ k: "brown", flt: "lowpass", fc: 260, a: 0.2, d: 0.4, g: 0.6 }),
-                    Fc(e, 0.5, 0.6, 0.9, 105, 70, 350, 1300));
+              ? n.sub(0.8, (e) => {
+                  e.osc({ w: "sine", f: 118, f1: 74, ft: 0.3, a: 0.03, d: 0.36, g: 0.52 });
+                  e.noise({ k: "brown", flt: "lowpass", fc: 540, fc1: 190, a: 0.04, d: 0.38, g: 0.54 });
+                  e.ring(390, [1, 1.38], { t: 0.12, a: 0.01, d: 0.24, g: 0.14 });
                 })
-              : n.sub(0.64, (e) => {
-                  const s = e.gain(0.6);
-                  (e.lfo(s.gain, 9, 0.4, 0, 0.9, 14),
-                    e.noise({ flt: "bandpass", fc: 900, fc1: 1600, q: 1.5, a: 0.5, d: 0.3, g: 0.7, to: s }),
-                    [0.3, 0.5, 0.66].forEach((i, a) =>
-                      e.osc({ f: 2100 + a * 350, t: i, a: 0.004, d: 0.1, g: 0.05 }),
-                    ));
+              : n.sub(0.8, (e) => {
+                  const s = e.gain(0.55);
+                  e.lfo(s.gain, 16, 0.32, 0, 0.55, 24);
+                  e.osc({ w: "triangle", f: 420, f1: 620, ft: 0.35, a: 0.05, d: 0.42, g: 0.32, to: s });
+                  e.noise({ k: "pink", flt: "bandpass", fc: 1400, fc1: 2600, q: 2.4, a: 0.04, d: 0.4, g: 0.34, to: s });
                 });
       },
       {
         loud: -25,
-        len: 1.2,
+        len: 0.9,
         gap: 0.3,
         poly: 2,
         prio: 0,
-        jitter: 0.04,
-        rev: 0.2,
+        jitter: 0.05,
+        rev: 0.18,
         range: 22,
         variants: [
           { label: "穿山甲", v: 0 },
@@ -503,160 +440,166 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
     ),
     tower_charge: At(
       "防御塔",
-      "防御塔·核心蓄光",
+      "防御塔·磁轨蓄能",
       (n) => {
-        const t = n.filt("lowpass", 900, 1);
-        (n.osc({ w: "softsaw", f: 110, f1: 220, a: 0.24, d: 0.08, g: 0.5, to: t }),
-          n.osc({ f: 660, f1: 990, a: 0.24, d: 0.06, g: 0.15 }),
-          n.noise({ flt: "bandpass", fc: 1500, fc1: 4e3, q: 3, a: 0.24, d: 0.05, g: 0.1 }));
+        const f = n.filt("bandpass", 1250, 2.2);
+        [0, 0.075, 0.15].forEach((t, i) => {
+          n.osc({ w: "triangle", f: 520 + i * 210, f1: 680 + i * 260, ft: 0.05, t, a: 0.002, d: 0.065, g: 0.24 });
+        });
+        n.fm({ f: 220, f1: 580, ft: 0.26, ratio: 2.0, idx: 0.8, idx1: 2.6, a: 0.04, d: 0.24, g: 0.28, to: f });
+        n.noise({ k: "white", flt: "highpass", fc: 4200, a: 0.06, d: 0.2, g: 0.08 });
       },
-      { loud: -29, len: 0.4, gap: 0.2, poly: 2, rev: 0.1 },
+      { loud: -26, len: 0.36, gap: 0.2, poly: 2, rev: 0.12 },
     ),
     tower_launch: At(
       "防御塔",
-      "防御塔·光弹出膛",
+      "防御塔·磁轨炮击",
       (n) => {
-        (n.fm({ f: 520, f1: 180, ft: 0.25, ratio: 1.5, idx: 4, idx1: 0.5, a: 0.002, d: 0.3, g: 0.6 }),
-          n.noise({ flt: "bandpass", fc: 1200, fc1: 400, q: 1.2, a: 0.002, d: 0.2, g: 0.4 }),
-          n.osc({ f: 82, a: 0.002, d: 0.16, g: 0.5 }),
-          n.ring(1760, ga, { a: 0.002, d: 0.26, g: 0.06 }));
+        const d = n.drive(2.1);
+        n.osc({ w: "sine", f: 168, f1: 52, ft: 0.12, a: 0.001, d: 0.18, g: 0.72, to: d });
+        n.osc({ w: "triangle", f: 960, f1: 240, ft: 0.11, a: 0.001, d: 0.15, g: 0.44, to: d });
+        n.fm({ f: 1480, f1: 420, ft: 0.14, ratio: 1.414, idx: 2.8, idx1: 0.2, a: 0.001, d: 0.19, g: 0.32 });
+        n.noise({ k: "white", flt: "bandpass", fc: 2800, fc1: 760, q: 1.6, a: 0.001, d: 0.11, g: 0.46 });
+        n.ring(2093, [1, 1.5], { t: 0.003, a: 0.001, d: 0.13, g: 0.14 });
       },
-      { loud: -20, len: 0.5, gap: 0.12, poly: 3, rev: 0.18 },
+      { loud: -19, len: 0.42, gap: 0.12, poly: 3, rev: 0.16 },
     ),
     tower_hit: At(
       "防御塔",
-      "防御塔·光弹命中",
+      "防御塔·炮弹爆裂",
       (n) => {
-        (n.noise({ k: "pink", flt: "lowpass", fc: 3e3, fc1: 300, a: 0.001, d: 0.2, g: 0.8 }),
-          n.osc({ f: 150, f1: 50, a: 0.002, d: 0.2, g: 0.5 }),
-          n.fm({ f: 660, f1: 220, ratio: 1.5, idx: 3, idx1: 0.3, a: 0.002, d: 0.14, g: 0.3 }),
-          n.ring(880, ga, { a: 0.001, d: 0.2, g: 0.16 }),
-          n.noise({ flt: "highpass", fc: 3500, a: 0.001, d: 0.012, g: 0.4 }));
+        const d = n.drive(2.3);
+        n.osc({ w: "sine", f: 190, f1: 46, ft: 0.13, a: 0.001, d: 0.21, g: 0.76, to: d });
+        n.osc({ w: "triangle", f: 620, f1: 165, ft: 0.08, a: 0.001, d: 0.12, g: 0.42, to: d });
+        n.noise({ k: "white", flt: "bandpass", fc: 2600, fc1: 640, q: 1.3, a: 0.001, d: 0.14, g: 0.64 });
+        n.ring(1174, [1, 1.36, 1.94], { a: 0.001, d: 0.16, g: 0.2 });
+        n.scatter(3, 0.012, 0.11, (s) =>
+          n.noise({ k: "white", flt: "highpass", fc: n.rr(3200, 5600), t: s, a: 0.001, d: 0.018, g: 0.24 }),
+        );
       },
-      { loud: -19, len: 0.45, gap: 0.1, poly: 3, group: "towerhit", rev: 0.18 },
+      { loud: -18, len: 0.4, gap: 0.1, poly: 3, group: "towerhit", rev: 0.16 },
     ),
     tower_hit_player: At(
       "防御塔",
-      "防御塔·命中玩家(加重)",
+      "防御塔·重创玩家警报",
       (n) => {
-        const t = n.drive(3);
-        (n.osc({ f: 64, f1: 30, a: 0.003, d: 0.42, g: 0.8, to: t }),
-          n.noise({ k: "pink", flt: "lowpass", fc: 3200, fc1: 250, a: 0.001, d: 0.26, g: 0.9, to: t }),
-          n.osc({ w: "triangle", f: 200, f1: 60, a: 0.002, d: 0.2, g: 0.5 }),
-          n.fm({ f: 660, f1: 180, ratio: 1.5, idx: 4, idx1: 0.3, a: 0.002, d: 0.2, g: 0.4 }),
-          n.ring(880, ga, { a: 0.001, d: 0.3, g: 0.16 }));
-        const e = n.filt("lowpass", 1800, 1);
-        (n.osc({ w: "softsq", f: 740, a: 0.003, d: 0.14, g: 0.22, to: e }),
-          n.osc({ w: "softsq", f: 698, a: 0.003, d: 0.16, g: 0.22, to: e }));
+        const d = n.drive(2.8);
+        n.osc({ w: "sine", f: 112, f1: 34, ft: 0.24, a: 0.001, d: 0.36, g: 0.88, to: d });
+        n.osc({ w: "triangle", f: 340, f1: 86, ft: 0.12, a: 0.001, d: 0.18, g: 0.56, to: d });
+        n.noise({ k: "pink", flt: "lowpass", fc: 3400, fc1: 360, a: 0.001, d: 0.22, g: 0.78, to: d });
+        n.ring(1396, [1, 1.414], { a: 0.001, d: 0.22, g: 0.24 });
+        // Crisp twin danger sonar chime (replaces old muffled square buzz)
+        n.osc({ w: "triangle", f: 1174, f1: 1120, ft: 0.06, t: 0.006, a: 0.002, d: 0.075, g: 0.32 });
+        n.osc({ w: "triangle", f: 880, f1: 840, ft: 0.08, t: 0.095, a: 0.002, d: 0.12, g: 0.3 });
       },
-      { loud: -14, len: 0.7, gap: 0.12, poly: 2, prio: 3, group: "towerhit", rev: 0.2 },
+      { loud: -13, len: 0.58, gap: 0.12, poly: 2, prio: 3, group: "towerhit", rev: 0.18 },
     ),
     fx_hit_physical: At(
       "通用命中",
-      "物理命中火花",
+      "物理命中轻击",
       (n) => {
-        (n.noise({ flt: "highpass", fc: 3500, a: 0.001, d: 0.03, g: 0.5 }),
-          n.ring(2600, [1, 1.5], { a: 0.001, d: 0.05, g: 0.07 }),
-          n.osc({ f: 220, f1: 120, a: 0.001, d: 0.04, g: 0.35 }));
+        n.osc({ w: "triangle", f: 310, f1: 118, ft: 0.032, a: 0.001, d: 0.044, g: 0.5 });
+        n.noise({ k: "white", flt: "bandpass", fc: 2900, q: 1.9, a: 0.001, d: 0.02, g: 0.48 });
+        n.osc({ w: "sine", f: 1480, f1: 720, ft: 0.018, a: 0.001, d: 0.022, g: 0.14 });
       },
-      { loud: -27, len: 0.2, gap: 0.09, poly: 3, prio: 0, jitter: 0.1, rev: 0.06 },
+      { loud: -26, len: 0.16, gap: 0.08, poly: 3, prio: 0, jitter: 0.11, rev: 0.05 },
     ),
     fx_hit_magic: At(
       "通用命中",
-      "法术命中星屑",
+      "法术命中晶芒",
       (n) => {
-        (n.fm({ f: 1900, ratio: 2.7, idx: 1.5, idx1: 0.1, a: 0.001, d: 0.14, g: 0.3 }),
-          n.noise({ flt: "bandpass", fc: 6e3, q: 1.5, a: 0.001, d: 0.06, g: 0.3 }),
-          n.osc({ f: 400, f1: 250, a: 0.001, d: 0.05, g: 0.25 }));
+        n.ring(1760, [1, 1.5, 2.25], { a: 0.001, d: 0.11, g: 0.24 });
+        n.osc({ w: "sine", f: 660, f1: 1180, ft: 0.055, a: 0.001, d: 0.07, g: 0.24 });
+        n.noise({ k: "white", flt: "bandpass", fc: 5200, fc1: 7600, q: 2.2, a: 0.001, d: 0.045, g: 0.22 });
       },
-      { loud: -27, len: 0.25, gap: 0.09, poly: 3, prio: 0, jitter: 0.1, rev: 0.14 },
+      { loud: -26, len: 0.22, gap: 0.08, poly: 3, prio: 0, jitter: 0.1, rev: 0.12 },
     ),
     fx_hit_crit: At(
       "通用命中",
-      "暴击重击",
+      "暴击裂闪",
       (n) => {
-        const t = n.drive(3);
-        (n.osc({ w: "triangle", f: 200, f1: 60, a: 0.002, d: 0.2, g: 0.6, to: t }),
-          n.noise({ flt: "bandpass", fc: 2e3, q: 0.7, a: 0.001, d: 0.07, g: 0.8, to: t }),
-          n.noise({ flt: "bandpass", fc: 5200, q: 2, a: 0.002, d: 0.1, g: 0.3 }),
-          n.ring(1800, CS, { a: 0.001, d: 0.32, g: 0.22 }),
-          n.osc({ f: 1200, f1: 3200, a: 0.004, d: 0.09, g: 0.16 }));
+        const d = n.drive(2.6);
+        // Instant whip-snap transient
+        n.noise({ k: "white", flt: "bandpass", fc: 3600, q: 1.4, a: 0.001, d: 0.035, g: 0.72 });
+        // Punchy sub-body delayed 10ms for crisp crack-then-thud punch
+        n.osc({ w: "sine", f: 240, f1: 58, ft: 0.11, t: 0.008, a: 0.001, d: 0.17, g: 0.78, to: d });
+        n.osc({ w: "triangle", f: 560, f1: 185, ft: 0.06, a: 0.001, d: 0.09, g: 0.44, to: d });
+        // Bright katana-glass gleam chord
+        n.ring(2349, [1, 1.25, 1.5], { t: 0.005, a: 0.001, d: 0.24, g: 0.26 });
+        n.osc({ w: "sine", f: 1568, f1: 3136, ft: 0.075, t: 0.004, a: 0.002, d: 0.09, g: 0.18 });
       },
-      { loud: -16, len: 0.5, gap: 0.09, poly: 2, prio: 2, rev: 0.2 },
+      { loud: -15, len: 0.42, gap: 0.09, poly: 2, prio: 2, rev: 0.18 },
     ),
     fx_hit_tower: At(
       "通用命中",
-      "塔弹命中碎光",
+      "攻塔碎石震击",
       (n) => {
-        (n.noise({ flt: "bandpass", fc: 2500, q: 1, a: 0.001, d: 0.05, g: 0.6 }),
-          n.ring(1320, ga, { a: 0.001, d: 0.16, g: 0.1 }),
-          n.osc({ f: 170, f1: 70, a: 0.002, d: 0.12, g: 0.6 }));
+        n.osc({ w: "triangle", f: 235, f1: 82, ft: 0.07, a: 0.001, d: 0.11, g: 0.62 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 1850, q: 1.4, a: 0.001, d: 0.055, g: 0.56 });
+        n.ring(1568, [1, 1.44], { a: 0.001, d: 0.11, g: 0.16 });
       },
-      { loud: -23, len: 0.35, gap: 0.1, poly: 2, group: "towerhit", rev: 0.16 },
+      { loud: -22, len: 0.28, gap: 0.1, poly: 2, group: "towerhit", rev: 0.14 },
     ),
     xingli_s1_fly: At(
       "技能弹道",
-      "一弦穿云·飞行",
+      "银针穿云·寒锋破雾",
       (n) => {
-        const t = n.filt("lowpass", 4200, 1);
-        (n.osc({ w: "string", f: It(76), a: 0.03, d: 0.42, g: 0.7, vib: 35, vr: 13, vd: 0, to: t }),
-          n.osc({ w: "string", f: It(83), a: 0.04, d: 0.36, g: 0.35, vib: 35, vr: 13, vd: 0, to: t }),
-          n.noise({ flt: "bandpass", fc: 1400, fc1: 3600, q: 2, a: 0.04, d: 0.42, g: 0.4 }));
+        n.noise({ flt: "bandpass", fc: 3800, fc1: 2400, fct: 0.38, q: 4.8, a: 0.02, d: 0.36, g: 0.55 });
+        n.osc({ f: 2240, f1: 1860, ft: 0.34, a: 0.02, d: 0.32, g: 0.24 });
+        n.osc({ f: 2252, f1: 1870, ft: 0.34, a: 0.025, d: 0.3, g: 0.2 });
       },
-      { loud: -26, len: 0.6, gap: 0.1, poly: 2, rev: 0.2, jitter: 0 },
+      { loud: -24, len: 0.45, gap: 0.09, poly: 2, rev: 0.22, jitter: 0.03 },
     ),
     xingli_s1_hit: At(
       "技能弹道",
-      "一弦穿云·贯穿命中",
+      "银针穿云·寒针贯冰",
       (n) => {
-        (Si(n, Qm, 0, 0.36, 0.9),
-          Si(n, Ay, 0.02, 0.3, 0.5),
-          n.noise({ flt: "bandpass", fc: 4e3, q: 0.8, a: 0.001, d: 0.08, g: 0.5 }),
-          n.osc({ f: 210, f1: 80, a: 0.002, d: 0.14, g: 0.45 }));
+        xlCryo(n, 2380, 0, 0.28, 0.92);
+        xlCryo(n, 3120, 0.015, 0.2, 0.55);
+        n.noise({ flt: "bandpass", fc: 6200, fc1: 2400, fct: 0.09, q: 1.4, a: 0.001, d: 0.1, g: 0.62 });
+        n.osc({ f: 195, f1: 66, ft: 0.09, a: 0.001, d: 0.14, g: 0.52 });
       },
-      { loud: -17, len: 0.6, gap: 0.07, rev: 0.24, jitter: 0 },
+      { loud: -16, len: 0.46, gap: 0.07, rev: 0.24, jitter: 0.03 },
     ),
     fengling_s1_fly: At(
       "技能弹道",
-      "单击穿透·破空",
+      "单击穿透·高速滑动",
       (n) => {
-        (El(n, 0, 0.42, 0.9, 3e3, 1900),
-          n.noise({ k: "pink", flt: "bandpass", fc: 700, q: 0.8, a: 0.03, d: 0.3, g: 0.3 }));
+        const f = n.filt("bandpass", 1900, 2.2);
+        n.ramp(f.frequency, [
+          [0, 1400],
+          [0.14, 2800],
+          [0.34, 1500],
+        ]);
+        n.osc({ w: "triangle", f: 1120, f1: 1840, ft: 0.28, a: 0.015, d: 0.32, g: 0.32, to: f });
+        n.noise({ flt: "highpass", fc: 3200, a: 0.02, d: 0.3, g: 0.28 });
       },
-      { loud: -26, len: 0.55, gap: 0.1, poly: 2, rev: 0.12 },
+      { loud: -25, len: 0.42, gap: 0.09, poly: 2, rev: 0.06 },
     ),
     fengling_s1_hit: At(
       "技能弹道",
-      "单击穿透·命中",
+      "单击穿透·双击确认",
       (n, t) => {
-        const e = n.drive(2, n.gain(0.7));
-        (th(n, 0, 1.1, 0.85, e),
-          n.osc({ f: 230, f1: 110, a: 0.001, d: 0.1, g: 0.3, to: e }),
-          n.osc({ w: "triangle", f: 430, f1: 300, a: 0.001, d: 0.12, g: 0.5 }),
-          n.osc({ w: "triangle", f: 172, a: 0.004, d: 0.18, g: 0.2, vib: 90, vr: 38, vd: 0 }),
-          t > 0.5 &&
-            (n.noise({ flt: "highpass", fc: 1800, t: 0.004, a: 0.001, d: 0.02, g: 0.6 }),
-            n.noise({ flt: "bandpass", fc: 950, q: 1.2, t: 0.008, a: 0.001, d: 0.05, g: 0.55 }),
-            n.scatter(5, 0.03, 0.22, (s) =>
-              n.noise({
-                flt: "bandpass",
-                fc: n.rr(1400, 3600),
-                q: 3,
-                t: s,
-                a: 0.001,
-                d: n.rr(0.012, 0.03),
-                g: n.rr(0.2, 0.4),
-              }),
-            )));
+        flClick(n, 0, 1.15, 0.92);
+        n.osc({ f: 280, f1: 98, ft: 0.06, a: 0.001, d: 0.09, g: 0.58 });
+        n.osc({ f: 1480, f1: 1120, ft: 0.04, a: 0.001, d: 0.065, g: 0.42 });
+        if (t > 0.5) {
+          flClick(n, 0.042, 0.95, 1.18);
+          n.osc({ f: 1568, t: 0.01, a: 0.001, d: 0.09, g: 0.44 });
+          n.osc({ f: 2093, t: 0.052, a: 0.001, d: 0.15, g: 0.5 });
+          n.scatter(4, 0.03, 0.16, (s) =>
+            n.osc({ f: n.rr(1800, 3400), t: s, a: 0.001, d: 0.018, g: 0.22 }),
+          );
+        }
       },
       {
-        loud: -17,
-        len: 0.45,
-        gap: 0.07,
-        rev: 0.16,
+        loud: -16,
+        len: 0.36,
+        gap: 0.06,
+        rev: 0.08,
         variants: [
-          { label: "钉入", v: 0 },
-          { label: "命中英雄(石裂)", v: 1 },
+          { label: "普通点击", v: 0 },
+          { label: "命中英雄(确认音)", v: 1 },
         ],
       },
     ),
@@ -1185,93 +1128,216 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
     ),
     atk_paperboy_launch: At(
       "技能施放",
-      "纸札人·纸符飞出",
+      "纸扎弟·唢呐吐符",
       (n) => {
-        (n.osc({ f: 680, f1: 390, ft: 0.08, a: 0.002, d: 0.11, g: 0.28 }),
-          n.noise({ k: "white", flt: "bandpass", fc: 2600, q: 2.0, a: 0.001, d: 0.08, g: 0.36 }));
+        // 真实唢呐短促上滑吐音（双簧芦苇哨 + 铜碗共振）+ 黄表纸符脆弹出
+        suonaVoice(
+          n,
+          [{ t: 0, d: 0.11, f: It(86), scoop: -240, scoopT: 0.048, g: 0.88, vib: 14, vd: 0.04 }],
+          { g: 0.68, bright: 1.02, drive: 2.9 },
+        );
+        n.noise({ k: "white", flt: "bandpass", fc: 3600, q: 2.6, a: 0.001, d: 0.022, g: 0.42 });
+        n.noise({ k: "white", flt: "bandpass", fc: 4700, q: 2.2, t: 0.018, a: 0.001, d: 0.016, g: 0.28 });
       },
-      { loud: -20, len: 0.15, gap: 0.05, prio: 1, rev: 0.1 },
+      { loud: -18, len: 0.2, gap: 0.05, prio: 1, rev: 0.12 },
     ),
     atk_paperboy_hit: At(
       "技能命中",
-      "纸札人·纸符贴中",
+      "纸扎弟·朱砂符贴煞",
       (n) => {
-        (n.osc({ f: 310, f1: 140, ft: 0.07, a: 0.002, d: 0.11, g: 0.38 }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 1800, q: 1.5, a: 0.001, d: 0.08, g: 0.42 }));
+        // 符纸脆拍贴面 + 干脆木印封煞短叩 + 细小铜响
+        n.noise({ k: "white", flt: "bandpass", fc: 3800, q: 2.4, a: 0.001, d: 0.018, g: 0.52 });
+        n.noise({ k: "white", flt: "bandpass", fc: 2600, q: 2.2, t: 0.02, a: 0.001, d: 0.024, g: 0.42 });
+        n.osc({ w: "triangle", f: 420, f1: 175, ft: 0.04, a: 0.001, d: 0.06, g: 0.46 });
+        n.fm({ f: 1180, ratio: 2.71, idx: 1.6, idx1: 0.2, idt: 0.06, a: 0.001, d: 0.08, g: 0.18 });
       },
-      { loud: -18, len: 0.15, gap: 0.05, prio: 1, rev: 0.1 },
+      { loud: -18, len: 0.16, gap: 0.05, prio: 1, rev: 0.09 },
     ),
     cast_paperboy_s1: At(
       "技能施放",
-      "纸札人·唢呐起调",
+      "纸扎弟·开声小镲堂鼓",
       (n) => {
-        const t = n.drive(2.6);
-        (n.osc({ type: "sawtooth", f: 587, f1: 880, ft: 0.14, a: 0.008, d: 0.42, g: 0.48, to: t }),
-          n.osc({ type: "sawtooth", f: 880, f1: 932, ft: 0.22, a: 0.06, d: 0.38, g: 0.36, to: t }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 2200, q: 3.0, a: 0.01, d: 0.34, g: 0.22 }));
+        // 民间吹打乐起拍：清脆小铜钹（小镲）合击 + 堂鼓闷锤一记 + 梆子脆叩
+        // 为紧随其后 5 秒持续真唢呐独奏（area_paperboy_suona）起势让道，绝不抢音撞调
+        n.osc({ f: 148, f1: 68, ft: 0.12, a: 0.002, d: 0.22, g: 0.52 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 920, q: 1.6, a: 0.001, d: 0.045, g: 0.34 });
+        // 梆子脆击
+        n.fm({ f: 1240, ratio: 1.62, idx: 2.1, idx1: 0.15, idt: 0.035, a: 0.001, d: 0.055, g: 0.36 });
+        // 小铜钹清脆开声
+        n.fm({ f: 1020, ratio: 2.73, idx: 3.6, idx1: 0.55, idt: 0.28, t: 0.005, a: 0.002, d: 0.36, g: 0.28 });
+        n.ring(1480, [1, 1.41, 1.97, 2.78], { t: 0.005, a: 0.002, d: 0.28, g: 0.16 });
+        n.noise({ k: "white", flt: "highpass", fc: 5400, t: 0.005, a: 0.002, d: 0.24, g: 0.24 });
       },
-      { loud: -14, len: 0.56, gap: 0.1, prio: 2, rev: 0.24 },
+      { loud: -15, len: 0.42, gap: 0.1, prio: 2, rev: 0.2 },
     ),
     cast_paperboy_s2: At(
       "技能施放",
-      "纸札人·纸鹤飞出",
+      "纸扎弟·千纸鹤振翅",
       (n) => {
-        (n.osc({ f: 640, f1: 1180, ft: 0.18, a: 0.004, d: 0.26, g: 0.42 }),
-          n.ring(1120, [1, 1.25, 1.5], { a: 0.004, d: 0.26, g: 0.22 }),
-          n.noise({ k: "white", flt: "highpass", fc: 2400, a: 0.003, d: 0.18, g: 0.3 }));
+        // 纸翼三连振翅脆响 + 民族五声丝弦清拨（A5-D6-E6）
+        [0, 0.055, 0.115].forEach((t, k) => {
+          n.noise({ k: "white", flt: "bandpass", fc: 3100 + k * 650, q: 2.8, t, a: 0.002, d: 0.032, g: 0.44 - k * 0.07 });
+          n.noise({ k: "pink", flt: "bandpass", fc: 1400 + k * 300, q: 1.8, t, a: 0.003, d: 0.04, g: 0.28 });
+        });
+        [880, 1175, 1318].forEach((f, k) => {
+          n.osc({ w: "string", f, t: 0.02 + k * 0.045, a: 0.002, d: 0.24, g: 0.34 - k * 0.04 });
+        });
       },
-      { loud: -16, len: 0.36, gap: 0.08, prio: 2, rev: 0.18 },
+      { loud: -16, len: 0.38, gap: 0.08, prio: 2, rev: 0.2 },
     ),
     cast_paperboy_ult: At(
       "技能施放",
-      "纸札人·扎筋点睛",
+      "纸扎弟·立纸招魂锣",
       (n) => {
-        const t = n.drive(2.0);
-        (n.osc({ f: 240, f1: 620, ft: 0.22, a: 0.005, d: 0.46, g: 0.52, to: t }),
-          n.ring(520, [1, 1.41, 2], { a: 0.006, d: 0.44, g: 0.28 }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 1450, q: 1.8, a: 0.005, d: 0.32, g: 0.36 }));
+        // 幽异招魂铜锣一声 + 苦音唢呐悲切哭腔滑鸣 + 折纸咔嚓声
+        n.fm({ f: 294, ratio: 1.414, idx: 3.2, idx1: 0.45, idt: 0.42, a: 0.003, d: 0.56, g: 0.46 });
+        n.osc({ w: "triangle", f: 147, f1: 128, ft: 0.28, a: 0.004, d: 0.48, g: 0.42 });
+        suonaVoice(
+          n,
+          [
+            { t: 0.05, d: 0.15, f: It(79), scoop: -140, g: 0.92 },
+            { t: 0.2, d: 0.38, f: It(81), tongue: false, g: 1.04, vib: 52, vd: 0.08, slideTo: It(76), slideT: 0.15 },
+          ],
+          { g: 0.78, bright: 0.95, drive: 3.0, vr: 5.8 },
+        );
+        [0.01, 0.045, 0.09].forEach((t, k) =>
+          n.noise({ k: "white", flt: "bandpass", fc: 3200 + k * 700, q: 2.5, t, a: 0.001, d: 0.022, g: 0.34 }),
+        );
       },
-      { loud: -14, len: 0.58, gap: 0.1, prio: 2, rev: 0.24 },
+      { loud: -14, len: 0.68, gap: 0.1, prio: 2, rev: 0.26 },
     ),
     fx_paperboy_suona_pulse: At(
       "技能施放",
-      "纸札人·唢呐声波",
+      "纸扎弟·吹打锣鼓震波",
       (n) => {
-        const t = n.drive(2.2);
-        (n.osc({ type: "sawtooth", f: 784, f1: 880, ft: 0.12, a: 0.006, d: 0.28, g: 0.38, to: t }),
-          n.osc({ type: "triangle", f: 392, f1: 440, ft: 0.12, a: 0.006, d: 0.26, g: 0.28 }));
+        // 每秒脉冲化作民间吹打乐锣鼓节拍（小铜钹轻擦 + 梆子脆点 + 堂鼓震脉 + 符纸旋风），托底陪衬真唢呐独奏
+        n.osc({ f: 136, f1: 64, ft: 0.09, a: 0.002, d: 0.16, g: 0.42 });
+        n.fm({ f: 1320, ratio: 1.62, idx: 1.9, idx1: 0.15, idt: 0.032, a: 0.001, d: 0.048, g: 0.34 });
+        n.fm({ f: 1140, ratio: 2.68, idx: 2.7, idx1: 0.4, idt: 0.16, t: 0.008, a: 0.002, d: 0.2, g: 0.22 });
+        n.noise({ k: "white", flt: "highpass", fc: 5600, t: 0.008, a: 0.002, d: 0.14, g: 0.18 });
+        n.noise({ k: "white", flt: "bandpass", fc: 3700, q: 2.4, t: 0.02, a: 0.001, d: 0.03, g: 0.3 });
       },
-      { loud: -18, len: 0.36, gap: 0.15, prio: 1, rev: 0.2 },
+      { loud: -17, len: 0.28, gap: 0.14, prio: 1, rev: 0.18 },
     ),
     fx_paperboy_crane_hit: At(
       "技能命中",
-      "纸札人·纸鹤解控提速",
+      "纸扎弟·纸鹤清煞解厄",
       (n) => {
-        (n.ring(980, [1, 1.5, 2], { a: 0.002, d: 0.32, g: 0.3 }),
-          n.osc({ f: 520, f1: 1040, ft: 0.16, a: 0.002, d: 0.26, g: 0.38 }));
+        // 清越玉磬五声和弦 + 纸翼掠空轻响
+        [1046, 1318, 1568].forEach((f, k) => {
+          n.osc({ w: "string", f, t: k * 0.035, a: 0.002, d: 0.28, g: 0.34 - k * 0.04 });
+          n.osc({ w: "glass", f: f * 2, t: k * 0.035 + 0.01, a: 0.003, d: 0.22, g: 0.15 });
+        });
+        n.noise({ k: "white", flt: "bandpass", fc: 4200, q: 2.4, a: 0.002, d: 0.04, g: 0.32 });
       },
-      { loud: -15, len: 0.38, gap: 0.08, prio: 2, rev: 0.2 },
+      { loud: -15, len: 0.38, gap: 0.08, prio: 2, rev: 0.22 },
     ),
     fx_paperboy_effigy_shatter: At(
       "技能施放",
-      "纸札人·替身碎裂人殉",
+      "纸扎弟·丧钟大钹哀鸣唢呐",
       (n) => {
-        const t = n.drive(3.0);
-        (n.osc({ f: 140, f1: 42, ft: 0.32, a: 0.002, d: 0.72, g: 0.8, to: t }),
-          n.noise({ k: "white", flt: "bandpass", fc: 2800, q: 1.2, a: 0.001, d: 0.38, g: 0.65, to: t }),
-          n.ring(740, [1, 1.18, 1.62, 2.3], { a: 0.002, d: 0.62, g: 0.34 }));
+        // 死亡/替身引爆专属：沉重丧礼大铜钹 + 低沉招魂锣 + 凄厉下行哭腔花舌长啸（与复活喜调彻底区分）
+        const t = n.drive(2.6);
+        n.osc({ w: "triangle", f: 156, f1: 42, ft: 0.28, a: 0.002, d: 0.64, g: 0.72, to: t });
+        n.fm({ f: 840, ratio: 2.71, idx: 4.2, idx1: 0.6, idt: 0.54, a: 0.001, d: 0.68, g: 0.38 });
+        n.ring(720, [1, 1.37, 1.89, 2.53], { a: 0.002, d: 0.56, g: 0.26 });
+        suonaVoice(
+          n,
+          [
+            { t: 0.02, d: 0.14, f: It(84), scoop: -120, scoopT: 0.036, g: 1.04 },
+            { t: 0.16, d: 0.52, f: It(81), tongue: false, g: 1.12, flutter: true, vib: 58, vd: 0.07, slideTo: It(72), slideT: 0.28 },
+          ],
+          { g: 0.84, bright: 0.96, drive: 3.3, vr: 5.8 },
+        );
+        [0, 0.035, 0.08, 0.14].forEach((at, k) =>
+          n.noise({ k: "white", flt: "bandpass", fc: 2800 + k * 750, q: 1.8, t: at, a: 0.001, d: 0.055, g: 0.5 - k * 0.08, to: t }),
+        );
+        n.noise({ k: "white", flt: "highpass", fc: 5400, a: 0.002, d: 0.42, g: 0.3 });
       },
-      { loud: -11, len: 0.88, gap: 0.1, prio: 2, rev: 0.32 },
+      { loud: -11, len: 0.88, gap: 0.12, prio: 2, rev: 0.34 },
+    ),
+    fx_paperboy_effigy_revive: At(
+      "技能施放",
+      "纸扎弟·魂归替身上扬喜调",
+      (n) => {
+        // 替身复活专属：清脆梆子开拍 + 亮铜小磬 + 俏皮欢快上扬“还魂起调”唢呐短乐句（绝不与死亡哀调重复）
+        n.fm({ f: 1340, ratio: 1.62, idx: 2.0, idx1: 0.15, idt: 0.036, a: 0.001, d: 0.055, g: 0.4 });
+        n.osc({ w: "glass", f: 1568, t: 0.015, a: 0.002, d: 0.32, g: 0.22 });
+        n.osc({ w: "glass", f: 2093, t: 0.06, a: 0.002, d: 0.28, g: 0.16 });
+        suonaVoice(
+          n,
+          [
+            { t: 0.015, d: 0.1, f: It(83), scoop: -130, scoopT: 0.032, g: 0.96 },
+            { t: 0.12, d: 0.1, f: It(86), grace: It(88), g: 1.04 },
+            { t: 0.225, d: 0.26, f: It(90), scoop: -110, scoopT: 0.035, g: 1.1, vib: 34, vd: 0.05, slideTo: It(93), slideT: 0.09 },
+          ],
+          { g: 0.78, bright: 1.14, drive: 2.95, vr: 7.2 },
+        );
+        [0.01, 0.06].forEach((at, k) =>
+          n.noise({ k: "white", flt: "bandpass", fc: 3600 + k * 700, q: 2.5, t: at, a: 0.001, d: 0.03, g: 0.32 }),
+        );
+      },
+      { loud: -13, len: 0.62, gap: 0.12, prio: 2, rev: 0.24 },
+    ),
+    fx_paperboy_suona_interrupt: At(
+      "技能施放",
+      "纸扎弟·唢呐被打断跑调破音",
+      (n) => {
+        // Q技能吹奏中途被打断：三种随机搞笑破音走调尾音（猛然飙尖破音 -> 慌乱大颤跑调 -> 漏气泄气大滑坡“呜呃噗”）
+        const pick = Math.floor(n.rnd() * 3);
+        if (pick === 0) {
+          // 样式0：突然咬哨飙出怪异尖破音 -> 跑调打哆嗦 -> 漏气滑坠泄气
+          suonaVoice(
+            n,
+            [
+              { t: 0, d: 0.085, f: 1510, scoop: -95, scoopT: 0.022, g: 1.24, slideTo: 1745, slideT: 0.048 },
+              { t: 0.088, d: 0.145, f: 1035, tongue: false, g: 1.08, vib: 145, vd: 0.01, slideTo: 940, slideT: 0.07 },
+              { t: 0.235, d: 0.34, f: 910, tongue: false, g: 0.94, flutter: true, vib: 120, vd: 0.02, slideTo: 255, slideT: 0.29 },
+            ],
+            { g: 0.96, bright: 1.18, drive: 3.7, vr: 16.5 },
+          );
+        } else if (pick === 1) {
+          // 样式1：被揍噎住“嘎！嘎！”两声荒腔走板破鸭音 -> 委屈泄气下垮尾音
+          suonaVoice(
+            n,
+            [
+              { t: 0, d: 0.075, f: 1380, scoop: 140, scoopT: 0.024, g: 1.22, slideTo: 1610, slideT: 0.04 },
+              { t: 0.095, d: 0.08, f: 1230, g: 1.15, vib: 130, vd: 0.01, slideTo: 890, slideT: 0.055 },
+              { t: 0.19, d: 0.35, f: 775, tongue: false, g: 0.92, flutter: true, vib: 115, vd: 0.02, slideTo: 235, slideT: 0.3 },
+            ],
+            { g: 0.96, bright: 1.16, drive: 3.8, vr: 18.0 },
+          );
+        } else {
+          // 样式2：高音突然跑偏大晃 -> 像撒气气球一样呼噜噜往下掉到底
+          suonaVoice(
+            n,
+            [
+              { t: 0, d: 0.12, f: 1315, scoop: -180, scoopT: 0.025, g: 1.18, vib: 165, vd: 0.01, slideTo: 1560, slideT: 0.06 },
+              { t: 0.125, d: 0.42, f: 1110, tongue: false, g: 1.0, flutter: true, vib: 140, vd: 0.02, slideTo: 245, slideT: 0.37 },
+            ],
+            { g: 0.96, bright: 1.14, drive: 3.65, vr: 15.2 },
+          );
+        }
+        // 尾端补一缕哨片漏气“噗嗤”气流声，更有喜感
+        n.noise({ k: "white", flt: "bandpass", fc: 2450, q: 3.0, t: 0.24, a: 0.01, d: 0.26, g: 0.34 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 1150, q: 2.0, t: 0.32, a: 0.01, d: 0.22, g: 0.28 });
+      },
+      { loud: -11, len: 0.68, gap: 0.06, prio: 3, jitter: 0.04, rev: 0.18 },
     ),
     fx_paperboy_gloom_burst: At(
       "技能命中",
-      "纸札人·晦气爆发",
+      "纸扎弟·梆子铜钹爆煞",
       (n) => {
-        const t = n.drive(2.5);
-        (n.osc({ f: 460, f1: 95, ft: 0.22, a: 0.002, d: 0.44, g: 0.68, to: t }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 1900, q: 1.4, a: 0.001, d: 0.3, g: 0.58, to: t }));
+        // 脆裂惊堂梆子声 + 小铜钹激鸣 + 符纸爆燃（不再叠吹唢呐，避免与死亡/复活唢呐撞音重复）
+        const t = n.drive(2.3);
+        n.fm({ f: 1120, ratio: 1.62, idx: 2.8, idx1: 0.2, idt: 0.05, a: 0.001, d: 0.08, g: 0.54, to: t });
+        n.fm({ f: 920, ratio: 2.71, idx: 3.6, idx1: 0.45, idt: 0.28, t: 0.015, a: 0.001, d: 0.34, g: 0.32 });
+        n.osc({ w: "triangle", f: 220, f1: 72, ft: 0.14, a: 0.002, d: 0.24, g: 0.52, to: t });
+        [0, 0.03, 0.07].forEach((at, k) =>
+          n.noise({ k: "white", flt: "bandpass", fc: 3400 + k * 600, q: 2.2, t: at, a: 0.001, d: 0.04, g: 0.44 }),
+        );
       },
-      { loud: -13, len: 0.52, gap: 0.08, prio: 2, rev: 0.24 },
+      { loud: -13, len: 0.42, gap: 0.08, prio: 2, rev: 0.22 },
     ),
     atk_maggot_launch: At(
       "普攻",
@@ -1877,43 +1943,47 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
     ),
     fx_ward_enoki_plant: At(
       "道具",
-      "涅槃金针菇·拉屎插眼",
+      "涅槃金针菇·插眼落芽",
       (n) => {
-        const t = n.drive(2.6);
-        (n.osc({ type: "sawtooth", f: 128, f1: 58, ft: 0.24, a: 0.003, d: 0.28, g: 0.62, to: t }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 480, q: 2.0, a: 0.004, d: 0.24, g: 0.48, to: t }),
-          n.ring(680, [1, 1.25, 1.5], { t: 0.14, a: 0.004, d: 0.26, g: 0.34 }));
+        n.osc({ w: "sine", f: 220, f1: 620, ft: 0.08, a: 0.002, d: 0.11, g: 0.56 });
+        n.osc({ w: "triangle", f: 150, f1: 88, ft: 0.09, t: 0.04, a: 0.002, d: 0.12, g: 0.44 });
+        n.noise({ k: "pink", flt: "bandpass", fc: 840, fc1: 1900, q: 2.4, a: 0.003, d: 0.11, g: 0.4 });
+        n.ring(1174, [1, 1.5], { t: 0.11, a: 0.002, d: 0.22, g: 0.24 });
       },
-      { loud: -14, len: 0.44, gap: 0.08, prio: 1, rev: 0.14 },
+      { loud: -14, len: 0.4, gap: 0.08, prio: 1, rev: 0.14 },
     ),
     fx_ward_enoki_die: At(
       "道具",
-      "涅槃金针菇·消失",
+      "涅槃金针菇·枯萎消散",
       (n) => {
-        (n.osc({ f: 520, f1: 180, ft: 0.16, a: 0.002, d: 0.18, g: 0.42 }),
-          n.noise({ k: "pink", flt: "bandpass", fc: 980, q: 1.5, a: 0.002, d: 0.14, g: 0.34 }));
+        n.osc({ w: "triangle", f: 680, f1: 210, ft: 0.11, a: 0.002, d: 0.13, g: 0.36 });
+        n.noise({ k: "white", flt: "bandpass", fc: 2400, fc1: 900, q: 2.0, a: 0.002, d: 0.12, g: 0.3 });
       },
-      { loud: -18, len: 0.24, gap: 0.06, prio: 0, rev: 0.1 },
+      { loud: -18, len: 0.22, gap: 0.06, prio: 0, rev: 0.1 },
     ),
     fx_flash_egg_throw: At(
       "道具",
-      "闪光蛋·投掷",
+      "闪光蛋·旋抛掷出",
       (n) => {
-        (n.noise({ k: "white", flt: "bandpass", fc: 1800, q: 1.4, a: 0.004, d: 0.15, g: 0.48 }),
-          n.osc({ f: 420, f1: 760, ft: 0.13, a: 0.003, d: 0.14, g: 0.36 }));
+        n.noise({ k: "pink", flt: "bandpass", fc: 1400, fc1: 3800, q: 2.2, a: 0.004, d: 0.13, g: 0.46 });
+        n.osc({ w: "triangle", f: 520, f1: 1120, ft: 0.1, a: 0.003, d: 0.11, g: 0.34 });
+        n.ring(1680, [1, 1.32], { t: 0.02, a: 0.001, d: 0.055, g: 0.14 });
       },
-      { loud: -16, len: 0.2, gap: 0.05, prio: 1, rev: 0.1 },
+      { loud: -16, len: 0.19, gap: 0.05, prio: 1, rev: 0.1 },
     ),
     fx_flash_egg_burst: At(
       "道具",
-      "闪光蛋·强光爆闪",
+      "闪光蛋·脆壳强闪爆裂",
       (n) => {
-        const t = n.drive(2.4);
-        (n.noise({ k: "white", flt: "highpass", fc: 1400, a: 0.001, d: 0.32, g: 0.78, to: t }),
-          n.osc({ f: 1650, f1: 280, ft: 0.12, a: 0.001, d: 0.18, g: 0.62, to: t }),
-          n.ring(2850, [1, 1.18, 1.41], { t: 0.015, a: 0.004, d: 0.58, g: 0.32 }));
+        const d = n.drive(2.2);
+        // Eggshell snap + pressure bang
+        n.noise({ k: "white", flt: "bandpass", fc: 4200, q: 1.5, a: 0.001, d: 0.04, g: 0.72 });
+        n.osc({ w: "sine", f: 260, f1: 68, ft: 0.09, t: 0.01, a: 0.001, d: 0.16, g: 0.66, to: d });
+        n.noise({ k: "white", flt: "highpass", fc: 2200, t: 0.008, a: 0.001, d: 0.24, g: 0.68, to: d });
+        // Crisp high strobe shimmer
+        n.ring(3520, [1, 1.12, 1.5], { t: 0.014, a: 0.003, d: 0.46, g: 0.28 });
       },
-      { loud: -10, len: 0.64, gap: 0.08, prio: 2, rev: 0.28 },
+      { loud: -10, len: 0.56, gap: 0.08, prio: 2, rev: 0.24 },
     ),
     proj_fizzle: At(
       "技能弹道",
@@ -1921,20 +1991,22 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       (n, t) => {
         t > 0.5
           ? n.sub(0.85, (e) => {
-              (th(e, 0, 0.8, 1.2), e.ring(2900, Tl, { t: 0.004, a: 0.001, d: 0.12, g: 0.07 }));
+              e.osc({ w: "triangle", f: 420, f1: 165, ft: 0.04, a: 0.001, d: 0.06, g: 0.42 });
+              e.noise({ k: "white", flt: "bandpass", fc: 2600, q: 1.8, a: 0.001, d: 0.03, g: 0.34 });
+              e.ring(2200, [1, 1.58], { t: 0.004, a: 0.001, d: 0.09, g: 0.1 });
             })
-          : n.sub(1, (e) => {
-              (e.noise({ flt: "highpass", fc: 3e3, a: 0.01, d: 0.12, g: 0.4 }),
-                e.osc({ f: 900, f1: 500, a: 0.005, d: 0.1, g: 0.2 }));
+          : n.sub(0.9, (e) => {
+              e.noise({ k: "white", flt: "bandpass", fc: 3800, fc1: 1600, q: 2.2, a: 0.006, d: 0.09, g: 0.32 });
+              e.osc({ w: "sine", f: 1180, f1: 640, ft: 0.07, a: 0.004, d: 0.08, g: 0.18 });
             });
       },
       {
-        loud: -33,
-        len: 0.25,
+        loud: -32,
+        len: 0.22,
         gap: 0.1,
         poly: 2,
         prio: 0,
-        rev: 0.14,
+        rev: 0.12,
         variants: [
           { label: "消散", v: 0 },
           { label: "匕首钉地", v: 1 },
@@ -3075,9 +3147,9 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       },
       passive: {
         name: "纸替身/人殉",
-        brief: "每 22 到 14 秒在最近去过的己方塔下生一个替身；致命伤替身碎裂回血 30%-70% 并换位，引爆防御塔射程内所有敌人晦气",
+        brief: "仅非战斗时推进 22-14 秒替身冷却；致命伤原地立刻引爆晦气、2 秒后魂飞回替身复活；本体真死或复活装备触发也会引爆一次",
         tags: ["defense", "burst"],
-        desc: "每 22 到 14 秒（随等级缩短）生成一个替身灵体，在自己最近去过的己方存活防御塔下游荡。受到致命伤害时替身碎裂，回复 30% 到 70% 最大生命值（随等级提高）并将自己替换到替身位置，同时引爆大范围（防御塔攻击半径）内所有敌人的晦气层数。晦气永久存在，仅在爆发后清零或回到泉水慢慢消解，每层爆发造成目标 1% 最大生命值真实伤害，能扣除的血量以白色血条显示。",
+        desc: "每隔 22 到 14 秒（随等级缩短，仅在非战斗状态继续倒计时）在最近去过的己方存活防御塔下生成游荡的纸替身。受致命伤时立刻引爆周围防御塔射程内所有敌人的晦气，同时魂魄在原地缓缓升起 2 秒，随后飞回替身处震碎替身并回复 30% 到 70% 最大生命值。即使没有替身被动导致本体阵亡，或未来触发复活甲类装备时，同样会立刻引爆一次晦气。晦气永久存在，仅爆发后清零或回泉水消解，每层造成目标 1% 最大生命值真实伤害。",
         values: {
           effigyCd: 22,
           effigyCdMin: 14,
@@ -3097,12 +3169,12 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
           desc: "原地吹响唢呐，获得持续 {duration} 秒的 {shield}(+{hpRatio%}最大生命) 点护盾；护盾存在期间，大范围（防御塔攻击半径）内的敌人每秒叠加 {stacksPerSec} 层晦气（英雄每升 4 级额外多叠 1 层）。护盾被打破则吹唢呐立刻中断。",
           maxLevel: 6,
           cooldown: [10.5, 9.9, 9.3, 8.7, 8.1, 7.5],
-          manaCost: [55, 60, 65, 70, 75, 80],
+          manaCost: [77, 84, 91, 98, 105, 112],
           cast: { type: "self", radius: 8.5 },
           values: {
             duration: 5,
-            shield: [280, 360, 440, 520, 600, 680],
-            hpRatio: 0.1,
+            shield: [210, 295, 385, 480, 580, 680],
+            hpRatio: 0.075,
             radius: 8.5,
             stacksPerSec: [2, 3, 5, 7, 9, 11],
           },
@@ -3116,7 +3188,7 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
           desc: "放出一只纸鹤飞向范围内一名友军：立刻解除其身上的控制效果，并在 {immuneDur} 秒内免疫控制；同时纸札人与该队友都获得 {haste%} 爆发移速，持续 {hasteDur} 秒。",
           maxLevel: 6,
           cooldown: [13, 12.2, 11.4, 10.6, 9.8, 9],
-          manaCost: [50, 55, 60, 65, 70, 75],
+          manaCost: [70, 77, 84, 91, 98, 105],
           cast: { type: "target", range: 11, ally: !0, selfFallback: !0 },
           values: {
             immuneDur: 1,
@@ -3134,7 +3206,7 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
           desc: "用红线绑定范围内一名友军或自己，持续 {duration} 秒：绑定友军时替其承受 {share%} 伤害并按伤害给攻击者叠晦气；对自己施放时无法减伤，但所有攻击自己的敌人都会按伤害量自动叠加晦气层数。",
           maxLevel: 3,
           cooldown: [42, 36, 30],
-          manaCost: [80, 90, 100],
+          manaCost: [112, 126, 140],
           cast: { type: "target", range: 11.5, ally: !0, selfFallback: !0 },
           values: {
             duration: [8, 10, 12],
@@ -3549,7 +3621,7 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       attackType: "melee",
       radius: 0.62,
       base: {
-        hp: 3350,
+        hp: 2848,
         mana: 440,
         ad: 174,
         armor: 108,
@@ -3923,7 +3995,6 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       lane: "mid",
       laneText: "中路/打野",
       laneSub: "上路",
-      laneAlt: "jungle",
       difficulty: 3,
       lore: "拆了拼，拼了拧，拧爆了接着拼。",
       tips: "无位移脆皮法师，自身安全永远排第一。对线期不要顶着敌方兵线跟人对点，靠一技能短冷却在安全距离维持三到四只木娃娃压制，场上有三只以上木娃娃时多给现有木娃娃拧发条回血超频并打头槌。有人贴脸时把二技能点在自己脚下召回木娃娃撞开敌人并套盾。后期正面团战较弱、独自带线容易被抓死，尽量跟着队友提前铺好阵线再用大招合体砸场。",
@@ -4074,7 +4145,6 @@ const Ey = [76, 79, 81, 83, 86, 83, 81, 79].map(It),
       lane: "jungle",
       laneText: "打野/中路",
       laneSub: "发育",
-      laneAlt: "mid",
       difficulty: 3,
       lore: "全身上下全是活页拼的，打断胳膊抡胳膊，打断大腿滚着跑，只要场上还留着一颗脑袋就能借壳重活。",
       tips: "操作极难的多流派散架骷髅，物理暴击、纯法术、纯肉都能玩。挨打时手脚替身子和脑袋扛大头，满手进场先开一技能拆手横扫，趁手臂血厚打满爆发再二段砸出去留断臂；残躯落地至少等一点五秒才能捡起；二技能飞扑残躯带残影突进；被打到只剩一颗脑袋时普攻会变成远程火球、一技能变成连吐火球且都吃法术强度加成；团战前提前把大招头残躯丢在侧翼或草丛，死了直接借头复活。",
@@ -4394,7 +4464,7 @@ const HERO_BUILDS = {
   panyue: [
     { name: "纯肉开团", items: ["begging_bowl", "roller_shoes", "cleat_shoes", "riot_armor", "fire_blanket", "big_quilt", "concrete_block"] },
     { name: "吹哨冲锋", items: ["begging_bowl", "roller_shoes", "skate_shoes", "big_whistle", "riot_armor", "fire_hydrant", "defibrillator"] },
-    { name: "粘人反伤", items: ["padded_coat", "slippers", "liberation_shoes", "barbed_fence", "air_cooler", "fire_blanket", "concrete_block"] },
+    { name: "粘人反伤", items: ["padded_coat", "slippers", "liberation_shoes", "barbed_fence", "air_cooler", "fire_blanket", "big_quilt", "concrete_block"] },
   ],
   chijin: [
     { name: "电棒三板斧", items: ["spicy_strips", "baton", "roller_shoes", "spring_shoes", "stun_baton", "airbag", "red_bull_case", "pry_bar", "defibrillator"] },

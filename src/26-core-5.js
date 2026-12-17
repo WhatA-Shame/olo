@@ -15,7 +15,7 @@ import { heroMesh as nwMesh, heroMap as nwMap, heroRig as nwRig, heroAnim as nwA
 import { heroMesh as nmMesh, heroMap as nmMap, heroRig as nmRig, heroAnim as nmAnim } from './45-niumo-mesh.js';
 import { heroMesh as nm2Mesh, heroMap as nm2Map, heroRig as nm2Rig, heroAnim as nm2Anim } from './45-niumo2-mesh.js';
 import { nx } from './08-three-4.js';
-import { chopPose, spinPose, chantPose, niumoIdlePose, niumoAttackPose, niumoExecPose, niumoSlashPose, niumoMarchPose, niumoUltPose } from './26-pose.js';
+import { chopPose, spinPose, chantPose, niumoIdlePose, niumoAttackPose, niumoExecPose, niumoSlashPose, niumoMarchPose, niumoUltPose, niuweiIdlePose, niuweiAttackPose, niuweiHeavyChopPose, niuweiS1Pose, niuweiDashPose, niuweiSpinPose } from './26-pose.js';
 import { Am, Em, En, Fi, Gh, K, Lh, Mf, P0, Qn, S0, Tm, Un, Vh, Wh, Xi, Yo, bt, cw, ge, he, ho, jh, jl, lw, nf, pt, sf, ta, vp, wU, zs } from './25-render-9.js';
 
 class Ls {
@@ -2114,6 +2114,151 @@ const MgU = {
     elbow: 16,
   };
 
+function buildTripoLoop(a, N) {
+  const F = a.frames | 0,
+    dur = a.dur || 1,
+    d = a.data;
+  if (F < 6 || !d || N <= 0) return { start0: 0, span: Math.max(1, F - 1), blend: 0, loopDur: dur };
+  const dist = (fA, fB) => {
+    let err = 0;
+    const bA = fA * N,
+      bB = fB * N;
+    for (let j = 0; j < N; j++) {
+      const oA = (bA + j) * 7,
+        oB = (bB + j) * 7;
+      const dx = d[oB] - d[oA],
+        dy = d[oB + 1] - d[oA + 1],
+        dz = d[oB + 2] - d[oA + 2];
+      err += (dx * dx + dy * dy + dz * dz) * 4;
+      let dot = d[oA + 3] * d[oB + 3] + d[oA + 4] * d[oB + 4] + d[oA + 5] * d[oB + 5] + d[oA + 6] * d[oB + 6];
+      if (dot < 0) dot = -dot;
+      err += (1 - (dot > 1 ? 1 : dot)) * 6;
+    }
+    return err;
+  };
+  const origRaw = Math.sqrt(dist(0, F - 1) + 0.5 * dist(1, F - 1) + 0.35 * dist(0, F - 2));
+  let bestS = 0,
+    bestE = F - 1,
+    bestScore = origRaw,
+    bestRaw = origRaw;
+  if (origRaw > 0.08) {
+    const minSpan = Math.max(10, Math.round(F * 0.38));
+    for (let s = 0; s <= F - minSpan - 2; s++) {
+      for (let e = s + minSpan; e <= F - 2; e++) {
+        const e0 = dist(s, e),
+          e1 = dist(s + 1, e + 1),
+          em = s > 0 ? dist(s - 1, e - 1) : e1;
+        const raw = Math.sqrt(e0 + 0.5 * e1 + 0.35 * em);
+        const score = raw * (1 - 0.06 * ((e - s) / (F - 1)));
+        if (score < bestScore) ((bestScore = score), (bestRaw = raw), (bestS = s), (bestE = e));
+      }
+    }
+    if (bestRaw >= origRaw * 0.85) ((bestS = 0), (bestE = F - 1));
+  }
+  const L = bestE - bestS,
+    seamErr = Math.sqrt(dist(bestS, bestE));
+  const B = seamErr < 0.03 ? Math.min(2, Math.floor(L * 0.1)) : Math.min(5, Math.max(2, Math.floor(L * 0.2)));
+  let start0 = bestS,
+    span = L;
+  if (start0 < B) {
+    const need = B - start0;
+    if (start0 + span + need <= F - 1) start0 += need;
+    else ((start0 = Math.min(B, Math.floor((F - 1) * 0.25))), (span = Math.max(start0 + 2, F - 1 - start0)));
+  }
+  const blend = Math.max(0, Math.min(B, start0, Math.floor(span * 0.45)));
+  return { start0, span, blend, loopDur: (span / Math.max(1, F - 1)) * dur };
+}
+
+function sampleTripoFrame(R, d, N, fpos, maxF) {
+  const f0 = Math.max(0, Math.min(maxF, Math.floor(fpos))),
+    f1 = Math.min(maxF, f0 + 1),
+    w = fpos - f0;
+  for (let j = 0; j < N; j++) {
+    const o0 = (f0 * N + j) * 7,
+      o1 = (f1 * N + j) * 7,
+      p3 = j * 3,
+      p4 = j * 4;
+    ((R.t[p3] = d[o0] + (d[o1] - d[o0]) * w),
+      (R.t[p3 + 1] = d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w),
+      (R.t[p3 + 2] = d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w));
+    const q0x = d[o0 + 3],
+      q0y = d[o0 + 4],
+      q0z = d[o0 + 5],
+      q0w = d[o0 + 6];
+    let q1x = d[o1 + 3],
+      q1y = d[o1 + 4],
+      q1z = d[o1 + 5],
+      q1w = d[o1 + 6];
+    if (q0x * q1x + q0y * q1y + q0z * q1z + q0w * q1w < 0) ((q1x = -q1x), (q1y = -q1y), (q1z = -q1z), (q1w = -q1w));
+    const x = q0x + (q1x - q0x) * w,
+      y = q0y + (q1y - q0y) * w,
+      z = q0z + (q1z - q0z) * w,
+      ww = q0w + (q1w - q0w) * w,
+      l = Math.hypot(x, y, z, ww) || 1;
+    ((R.q[p4] = x / l), (R.q[p4 + 1] = y / l), (R.q[p4 + 2] = z / l), (R.q[p4 + 3] = ww / l));
+  }
+}
+
+function playTripoClip(R, a, time, loop, N) {
+  if (!a) return;
+  const maxF = a.frames - 1,
+    d = a.data;
+  if (!loop) {
+    const fpos = Math.max(0, Math.min(maxF, (time / (a.dur || 1)) * maxF));
+    sampleTripoFrame(R, d, N, fpos, maxF);
+    return;
+  }
+  const info = a._loop && a._loopN === N ? a._loop : ((a._loopN = N), (a._loop = buildTripoLoop(a, N)));
+  const loopDur = info.loopDur || 1,
+    tWrap = ((time % loopDur) + loopDur) % loopDur,
+    u = (tWrap / loopDur) * info.span;
+  sampleTripoFrame(R, d, N, info.start0 + u, maxF);
+  const blend = info.blend;
+  if (blend > 0 && u > info.span - blend) {
+    const k = (u - (info.span - blend)) / blend,
+      al = k * k * (3 - 2 * k),
+      fB = info.start0 + u - info.span,
+      f0 = Math.max(0, Math.min(maxF, Math.floor(fB))),
+      f1 = Math.min(maxF, f0 + 1),
+      w = fB - f0;
+    for (let j = 0; j < N; j++) {
+      const o0 = (f0 * N + j) * 7,
+        o1 = (f1 * N + j) * 7,
+        p3 = j * 3,
+        p4 = j * 4;
+      R.t[p3] += (d[o0] + (d[o1] - d[o0]) * w - R.t[p3]) * al;
+      R.t[p3 + 1] += (d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w - R.t[p3 + 1]) * al;
+      R.t[p3 + 2] += (d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w - R.t[p3 + 2]) * al;
+      const q0x = d[o0 + 3],
+        q0y = d[o0 + 4],
+        q0z = d[o0 + 5],
+        q0w = d[o0 + 6];
+      let q1x = d[o1 + 3],
+        q1y = d[o1 + 4],
+        q1z = d[o1 + 5],
+        q1w = d[o1 + 6];
+      if (q0x * q1x + q0y * q1y + q0z * q1z + q0w * q1w < 0) ((q1x = -q1x), (q1y = -q1y), (q1z = -q1z), (q1w = -q1w));
+      let bx = q0x + (q1x - q0x) * w,
+        by = q0y + (q1y - q0y) * w,
+        bz = q0z + (q1z - q0z) * w,
+        bw = q0w + (q1w - q0w) * w;
+      const bl = Math.hypot(bx, by, bz, bw) || 1;
+      ((bx /= bl), (by /= bl), (bz /= bl), (bw /= bl));
+      const ax = R.q[p4],
+        ay = R.q[p4 + 1],
+        az = R.q[p4 + 2],
+        aw = R.q[p4 + 3];
+      if (ax * bx + ay * by + az * bz + aw * bw < 0) ((bx = -bx), (by = -by), (bz = -bz), (bw = -bw));
+      const rx = ax + (bx - ax) * al,
+        ry = ay + (by - ay) * al,
+        rz = az + (bz - az) * al,
+        rw = aw + (bw - aw) * al,
+        rl = Math.hypot(rx, ry, rz, rw) || 1;
+      ((R.q[p4] = rx / rl), (R.q[p4 + 1] = ry / rl), (R.q[p4 + 2] = rz / rl), (R.q[p4 + 3] = rw / rl));
+    }
+  }
+}
+
 // 杯杯菇：粗胖菌柄 + 紫红大伞盖 + 短粗四肢，沿用通用骨架与姿势组
 function bBg() {
   const HR = heroRig(),
@@ -2145,33 +2290,7 @@ function bBg() {
   (t.bone(rootJ), t.rawMesh(mesh, { mat: K.skin, gloss: 0.34, line: 1, ao: 1 }));
 
   // 把重采样好的关键帧写进 pose（值已经是"相对绑定姿态的偏移"）
-  const play = (R, name, time, loop) => {
-    const a = heroAnim(name);
-    if (!a) return;
-    const span = a.dur,
-      fpos = loop
-        ? ((time % span) / span) * (a.frames - 1)
-        : Math.min(a.frames - 1, (time / span) * (a.frames - 1)),
-      f0 = Math.floor(fpos),
-      f1 = Math.min(a.frames - 1, f0 + 1),
-      w = fpos - f0,
-      d = a.data;
-    for (let j = 0; j < N; j++) {
-      const o0 = (f0 * N + j) * 7,
-        o1 = (f1 * N + j) * 7,
-        p3 = j * 3,
-        p4 = j * 4;
-      ((R.t[p3] = d[o0] + (d[o1] - d[o0]) * w),
-        (R.t[p3 + 1] = d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w),
-        (R.t[p3 + 2] = d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w));
-      const x = d[o0 + 3] + (d[o1 + 3] - d[o0 + 3]) * w,
-        y = d[o0 + 4] + (d[o1 + 4] - d[o0 + 4]) * w,
-        z = d[o0 + 5] + (d[o1 + 5] - d[o0 + 5]) * w,
-        ww = d[o0 + 6] + (d[o1 + 6] - d[o0 + 6]) * w,
-        l = Math.hypot(x, y, z, ww) || 1;
-      ((R.q[p4] = x / l), (R.q[p4 + 1] = y / l), (R.q[p4 + 2] = z / l), (R.q[p4 + 3] = ww / l));
-    }
-  };
+  const play = (R, name, time, loop) => playTripoClip(R, heroAnim(name), time, loop, N);
   // pose.q 存的是"绝对局部四元数"，所以静息态要填绑定值，不是单位四元数
   const rest = (R) => {
     R.t.fill(0);
@@ -2380,8 +2499,17 @@ function bNw() {
     upperLJ = jid("L_Upperarm");
   const JN = {
     root: rootJ,
+    pelvis: jid("Pelvis"),
+    waist: jid("Waist"),
+    spine1: jid("Spine01"),
     chest: chestJ,
     head: headJ,
+    clavR: jid("R_Clavicle"),
+    clavL: jid("L_Clavicle"),
+    thighL: jid("L_Thigh"),
+    calfL: jid("L_Calf"),
+    thighR: jid("R_Thigh"),
+    calfR: jid("R_Calf"),
     upperR: upperRJ,
     foreR: jid("R_Forearm"),
     handR: handRJ,
@@ -2391,19 +2519,12 @@ function bNw() {
   };
   (t.bone(rootJ), t.rawMesh(mesh, { mat: K.skin, gloss: 0.34, line: 1, ao: 1 }));
 
-  // ── 补一把八卦宣花斧 ────────────────────────────────────────
-  // 顶点写在**手骨局部坐标系**里（M_AXE 整块变换到绑定世界），skin 全给右手骨骼
-  // （weight=1 → 完全刚性跟随）。这样柄轴天然跟着手走，任何姿势下都"攥在手里"。
-  // 注意：外部网格的 basecolor 是整片乘上去的，没法只给斧头关贴图，
-  // 所以把斧头的 uv 钉死在一个接近纯白的贴图点上（实测 192/196/197），
-  // 颜色再按 ~1.3 倍预补偿，乘完正好落回想要的金属/木柄色。
-  // 握点（手骨局部空间，见 handFrame 上的说明）：
-  // gx 0.02 / gy 0.16 = 拳头质心（实测 (0.02,0.17,-0.03)），柄从握孔正中穿过去
-  // gz 0 = 握在柄的下三分之一（柄底 -0.46、柄顶 +0.92 都是相对握孔算的）
+  // ── 补一把八卦宣花斧（修正握斧朝向：柄沿手骨 +Z 拇指方向，主锋刃 -X 沿手骨 +Y 指节挥砍平面，det=+1） ──
   const M_AXE = handMatrix(HR, handRJ, 0.02, 0.16, 0).multiply(
-    // 作者坐标系 → 手骨局部：柄沿 +Y、刃往 -X、宽面 ±Z（沿用改造前的写法，只换原点）
-    //   X→-X（刃往局部 +X = 世界里朝身体外侧）、Y→+Z（柄沿握孔）、Z→+Y（宽面法线沿手指方向）
-    new Ke().set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1),
+    // Col1 (axe X) = (0, -1, 0) → 斧主锋刃(-X)指向手骨 +Y（指节劈砍平面！）
+    // Col2 (axe Y) = (0,  0, 1) → 斧柄(+Y)沿握孔 +Z（拇指侧为斧头）
+    // Col3 (axe Z) = (-1, 0, 0) → 斧面法线沿手骨 ±X（侧面反光，绝不再拿斧面拍人），det = +1
+    new Ke().set(0, 0, -1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1),
   );
   const HX = 0,
     HY = 0,
@@ -2493,33 +2614,7 @@ function bNw() {
   });
 
   // 把关键帧写进 pose（值已经是"相对绑定姿态的偏移"）
-  const play = (R, name, time, loop) => {
-    const a = nwAnim(name);
-    if (!a) return;
-    const span = a.dur,
-      fpos = loop
-        ? ((time % span) / span) * (a.frames - 1)
-        : Math.min(a.frames - 1, (time / span) * (a.frames - 1)),
-      f0 = Math.floor(fpos),
-      f1 = Math.min(a.frames - 1, f0 + 1),
-      w = fpos - f0,
-      d = a.data;
-    for (let j = 0; j < N; j++) {
-      const o0 = (f0 * N + j) * 7,
-        o1 = (f1 * N + j) * 7,
-        p3 = j * 3,
-        p4 = j * 4;
-      ((R.t[p3] = d[o0] + (d[o1] - d[o0]) * w),
-        (R.t[p3 + 1] = d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w),
-        (R.t[p3 + 2] = d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w));
-      const x = d[o0 + 3] + (d[o1 + 3] - d[o0 + 3]) * w,
-        y = d[o0 + 4] + (d[o1 + 4] - d[o0 + 4]) * w,
-        z = d[o0 + 5] + (d[o1 + 5] - d[o0 + 5]) * w,
-        ww = d[o0 + 6] + (d[o1 + 6] - d[o0 + 6]) * w,
-        l = Math.hypot(x, y, z, ww) || 1;
-      ((R.q[p4] = x / l), (R.q[p4 + 1] = y / l), (R.q[p4 + 2] = z / l), (R.q[p4 + 3] = ww / l));
-    }
-  };
+  const play = (R, name, time, loop) => playTripoClip(R, nwAnim(name), time, loop, N);
   // pose.q 存绝对局部四元数，静息态要填绑定值
   const rest = (R) => {
     R.t.fill(0);
@@ -2531,23 +2626,7 @@ function bNw() {
     }
   };
 
-  // 绑定姿态是双臂外张的 A 姿（上臂几乎横着出去），没有 idle 片段可放的时候直接 rest()
-  // 出来就是"T 姿势"。这里手动把两条上臂放下来 26°，左手腕再回正 12°。
-  // 右手要额外绕**手骨 X 轴（掌背→掌心）翻 90°**：把拳头的"握孔"从朝正前方转成朝上，
-  // 斧柄才会竖起来。不翻的话柄虽然已经垂直于手指了，但会横着指向正前方（像端着长矛）。
-  const ARM_DOWN = 26,
-    ARM_WRIST = 12,
-    HAND_ROLL = 90,
-    armsDown = (R) => (
-      R.add(upperRJ, 0, 0, ARM_DOWN),
-      R.add(upperLJ, 0, 0, -ARM_DOWN),
-      R.add(handRJ, HAND_ROLL, 0, 0),
-      R.add(handRJ, 0, 0, -ARM_WRIST),
-      R.add(handLJ, 0, 0, ARM_WRIST),
-      R
-    );
-
-  // 片段映射：run→移动、box_03→普攻、chop→技能挥砍、dance_05→大招转圈、defeat_03→阵亡
+  // 牛伟动作映射：全套 41 骨重斧程序化战斗动作，彻底淘汰直垂断腕站姿、拳击普攻与僵尸 T-Pose 旋转
   const h = (R, I, P) => {
     const st = I.anim;
     if (st === "dead") {
@@ -2556,64 +2635,54 @@ function bNw() {
       return;
     }
     if (st === "cast_s1") {
-      (play(R, "chop", I.t * 2.4, false), (P.glow = 1 + 2.2 * ho(I.p, 0.42, 0.3)));
+      (rest(R), niuweiS1Pose(R, JN, I.p), (P.glow = 1 + 2.2 * ho(I.p, 0.42, 0.28)));
       return;
     }
     if (st === "cast_s2" || st === "dash" || st === "roll") {
-      // 半路杀出：直接用挥砍片段的后半段，看起来像提斧冲上去劈一刀
-      (play(R, "chop", 1.5 + I.t * 1.8, false), (P.glow = 2.2));
+      (rest(R), niuweiDashPose(R, JN, I.p), (P.glow = 2.1));
       return;
     }
     if (st === "attack" || st === "attack2") {
-      // 被动「血怒」触发的那一斧是重斧（额外伤害 + 回血），换成真正的举斧劈砍；
-      // 普通普攻还是拳击片段。状态由引擎按 buff chijin_ember 传进 I.passive。
       if (I.passive) {
-        (rest(R),
-          armsDown(R),
-          chopPose(R, JN, I.p, { lift: 158, tiltDown: 96, lean: 22, twist: 14 }),
-          (P.glow = 1 + 2.4 * ho(I.p, 0.42, 0.3)));
+        (rest(R), niuweiHeavyChopPose(R, JN, I.p), (P.glow = 1 + 2.4 * ho(I.p, 0.44, 0.28)));
         return;
       }
-      (play(R, "box_03", I.t * 2.2, false), (P.glow = 1 + 1.4 * ho(I.p, 0.36, 0.2)));
+      const v = st === "attack2" ? 1 : (I.variant ?? 0);
+      (rest(R), niuweiAttackPose(R, JN, I.p, v), (P.glow = 1 + 1.5 * ho(I.p, 0.4, 0.22)));
       return;
     }
     if (st === "channel") {
       const s = Math.sin(I.time * 13.5),
         c = Math.sin(I.time * 7.3);
-      (play(R, "box_03", I.t * 1.6, false),
-        R.add(chestJ, -3.5 + s * 1.8, 0, c * 1.4),
-        R.add(headJ, 2.5 + s * 2.6, c * 1.2, 0),
-        R.move(rootJ, 0, s * 0.012, 0),
-        (P.glow = 1 + 2 * ho(I.p, 0.45, 0.3)));
+      (rest(R),
+        niuweiIdlePose(R, JN, I.time),
+        R.add(chestJ, -5 + s * 2, c * 2, 0),
+        R.add(headJ, 4 + s * 2.4, 0, 0),
+        (P.glow = 1 + 1.8 * ho(I.p, 0.45, 0.3)));
       return;
     }
     if (st === "cast_ult" || st === "spin") {
-      // 「狂牛旋风」：自己摆一个旋身 —— 整个人绕竖直轴转，斧头甩成一条横线。
-      // （原来是借 dance_05 舞蹈片段：转是转了，但那是跳舞，不是抡斧。）
-      (rest(R), spinPose(R, JN, I.time, { p: I.p }), (P.glow = 1 + 2.2 * I.p));
+      (rest(R), niuweiSpinPose(R, JN, I.time, { p: I.p }), (P.glow = 1 + 2.2 * I.p));
       return;
     }
     if (st === "hit" || st === "hurt") {
       const k = Math.max(0, 1 - I.t * 3.5);
       (rest(R),
-        armsDown(R),
-        R.add(chestJ, -9 * k, 0, 6 * k),
-        R.add(headJ, -7 * k, 0, 0),
+        niuweiIdlePose(R, JN, I.time),
+        R.add(chestJ, 9 * k, -6 * k, 5 * k),
+        R.add(headJ, 7 * k, 0, 0),
         (P.glow = 1));
       return;
     }
     if (st === "move" || st === "run") {
-      (play(R, "run", I.time * 2.2, true), (P.glow = 1));
+      play(R, "run", I.time * 2.2, true);
+      // 奔跑时微调右手握斧手腕，使斧头自然斜扛/前指，不乱甩穿模
+      R.add(JN.foreR, 14, 0, 0);
+      R.add(JN.handR, -16, -10, 0);
+      P.glow = 1;
       return;
     }
-    // 待机：这套片段里没有 idle，回绑定姿态 + 把手臂放下来 + 轻微呼吸
-    const b = Math.sin(I.time * 2.2);
-    (rest(R),
-      armsDown(R),
-      R.add(chestJ, b * 1.6, 0, 0),
-      R.add(headJ, -b * 1.2, 0, 0),
-      R.move(rootJ, 0, b * 0.012, 0),
-      (P.glow = 1 + 0.12 * Math.sin(I.time * 3)));
+    (rest(R), niuweiIdlePose(R, JN, I.time), (P.glow = 1 + 0.12 * Math.sin(I.time * 3)));
   };
 
   return {
@@ -3011,29 +3080,7 @@ function buildNiumo(MOD) {
     const a = MOD.anim(name);
     if (!a) return;
     R.s.fill(1);
-    const span = a.dur,
-      fpos = loop
-        ? ((time % span) / span) * (a.frames - 1)
-        : Math.min(a.frames - 1, (time / span) * (a.frames - 1)),
-      f0 = Math.floor(fpos),
-      f1 = Math.min(a.frames - 1, f0 + 1),
-      w = fpos - f0,
-      d = a.data;
-    for (let j = 0; j < N; j++) {
-      const o0 = (f0 * N + j) * 7,
-        o1 = (f1 * N + j) * 7,
-        p3 = j * 3,
-        p4 = j * 4;
-      ((R.t[p3] = d[o0] + (d[o1] - d[o0]) * w),
-        (R.t[p3 + 1] = d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w),
-        (R.t[p3 + 2] = d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w));
-      const x = d[o0 + 3] + (d[o1 + 3] - d[o0 + 3]) * w,
-        y = d[o0 + 4] + (d[o1 + 4] - d[o0 + 4]) * w,
-        z = d[o0 + 5] + (d[o1 + 5] - d[o0 + 5]) * w,
-        ww = d[o0 + 6] + (d[o1 + 6] - d[o0 + 6]) * w,
-        l = Math.hypot(x, y, z, ww) || 1;
-      ((R.q[p4] = x / l), (R.q[p4 + 1] = y / l), (R.q[p4 + 2] = z / l), (R.q[p4 + 3] = ww / l));
-    }
+    playTripoClip(R, a, time, loop, N);
   };
   const rest = (R) => {
     R.t.fill(0);

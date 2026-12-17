@@ -13,7 +13,8 @@ import { rn, yr } from './01-audio.js';
 import { Nh, Se, lm } from './02-data.js';
 import { xo } from './18-core.js';
 import { $f, Gf, xG } from './39-ui-7.js';
-import { $G, GG, HG, Nm, Oa, Pk, S1 } from './40-ui-8.js';
+import { $G, GG, HG, Nm, Oa, Pk, S1, getHeroDpsMod, getUnitAiState, isLethalBlocked } from './40-ui-8.js';
+import { getJungleFfaMonsterPoints, isJungleFfa } from './65-minigames.js';
 
 class VG {
   v;
@@ -139,8 +140,8 @@ const zk = {
     aimError: 0.2,
     aimLead: 0,
     dodge: 0.15,
-    lastHitError: 0.22,
-    lastHitSkip: 0.3,
+    lastHitError: 0.14,
+    lastHitSkip: 0.12,
     aggression: 0.8,
     harass: 0.2,
     dive: !1,
@@ -162,8 +163,8 @@ const zk = {
     aimError: 0.09,
     aimLead: 0.8,
     dodge: 0.6,
-    lastHitError: 0.1,
-    lastHitSkip: 0.1,
+    lastHitError: 0.05,
+    lastHitSkip: 0.02,
     aggression: 1,
     harass: 0.55,
     dive: !0,
@@ -185,7 +186,7 @@ const zk = {
     aimError: 0.03,
     aimLead: 1,
     dodge: 0.85,
-    lastHitError: 0.04,
+    lastHitError: 0.02,
     lastHitSkip: 0,
     aggression: 1.06,
     harass: 0.75,
@@ -298,15 +299,8 @@ function nmStacks(n) {
 
 function T1(n) {
   const t = n.stats;
-  let e = t.ad * t.attackSpeed * (1 + t.critChance * (t.critDamage - 1));
-  if (n.heroId === "niumo") {
-    const p = Se.niumo.passive.values;
-    e *= p.dmgMin + Math.min(1, Math.max(0, (t.maxHp - p.hpBase) / p.hpSpan)) * (p.dmgMax - p.dmgMin);
-    const s2Lv = n.skills.s2.level;
-    if (s2Lv > 0) e += Nh(Se.niumo.skills.s2, "flameDps", s2Lv) * 2.2;
-    if (e5(n, "niumo_ult")) e *= 1.25;
-  }
-  return e;
+  const e = t.ad * t.attackSpeed * (1 + t.critChance * (t.critDamage - 1));
+  return n.kind === "hero" ? getHeroDpsMod(n, e) : e;
 }
 
 function e6(n, t) {
@@ -714,6 +708,95 @@ function Ii(n, t, e) {
   return Nh(Se[n.heroId].skills[t], e, Math.max(1, n.me.skills[t].level));
 }
 
+// ── 通用微操原语（沉淀转转光标走A追拉 + 心狠手辣喵精准斩杀范式）──────────
+// 1. 被近战贴脸时反方向安全位移拉开（光标 S2 同款）
+function tryPeelDash(n, slot, dashDist = 5, triggerDist = 3.5) {
+  const e = n.me;
+  if (
+    wn(n, slot, !0) &&
+    n.nearFoe &&
+    n.nearFoeD < triggerDist &&
+    n.nearFoe.stats.attackRange < 4 &&
+    Kd(n, slot, e.pos.x - n.nearFoe.pos.x, e.pos.y - n.nearFoe.pos.y, dashDist)
+  ) {
+    return !0;
+  }
+  return !1;
+}
+
+// 2. 优势追击残血时前交位移拉进射程（光标优势追点同款，自动跳过有复活/无敌的目标）
+function tryChaseDash(n, t, slot, dashDist = 5, opts = {}) {
+  const e = n.me;
+  if (!wn(n, slot) || !t || !t.alive || isLethalBlocked(t, e, n)) return !1;
+  const s = ye(e.pos, t.pos),
+    atkR = e.stats.attackRange + t.radius,
+    hpR = t.hp / Math.max(1, t.stats.maxHp),
+    hpMax = opts.hpMax ?? 0.34,
+    minAdv = opts.minAdv ?? 1.2,
+    extraRange = opts.extraRange ?? 0.5;
+  if (s > atkR + extraRange && s < atkR + dashDist && hpR < hpMax && n.fightAdv >= minAdv) {
+    const ox = t.pos.x - e.pos.x,
+      oy = t.pos.y - e.pos.y,
+      l = Math.hypot(ox, oy) || 1;
+    if (Cl(n, ox / l, oy / l, Math.min(dashDist, s))) {
+      n.act.castDir(slot, ox / l, oy / l);
+      return !0;
+    }
+  }
+  return !1;
+}
+
+// 3. 精确税后伤害斩杀施法（心狠手辣喵同款，自动排除无敌/复活替身）
+function tryLethalSkill(n, t, slot, opts = {}) {
+  const e = n.me;
+  if (!t || !t.alive || !wn(n, slot, !!opts.urgent) || isLethalBlocked(t, e, n)) return !1;
+  const s = ye(e.pos, t.pos),
+    maxR = opts.range ?? 9;
+  if (s > maxR) return !1;
+  const dmg = Nm(e, slot, t, opts.hits),
+    effNeed = (t.hp + t.shield) * (opts.threshold ?? 0.92);
+  if (dmg < effNeed) return !1;
+  if (opts.safeTower && !n.diving && n.v.enemyStructureCovering(t.pos, 0.5) !== null) return !1;
+  if (opts.minAdv !== undefined && n.advantageAt(t.pos.x, t.pos.y) < opts.minAdv) return !1;
+  const mode = opts.mode || "dir";
+  if (mode === "target") return (n.act.castTarget(slot, t.id), !0);
+  if (mode === "self") return (n.act.castSelf(slot), !0);
+  _s(n, t, opts.delay ?? 0.08, opts.speed ?? 0, Bt);
+  if (opts.checkMinionBlock && ay(n, Bt, opts.blockRadius ?? 0.5)) return !1;
+  if (mode === "at") return (Bc(n, slot, Bt), !0);
+  return ($s(n, slot, Bt), !0);
+}
+
+// 4. 标准预判施法（遵循普攻前摇保护）
+function tryLeadSkill(n, t, slot, opts = {}) {
+  if (!t || !t.alive || !wn(n, slot, !!opts.urgent)) return !1;
+  const s = ye(n.me.pos, t.pos),
+    maxR = opts.range ?? 10;
+  if (s > maxR) return !1;
+  if (opts.manaFloor !== undefined && x0(n, slot) < opts.manaFloor) return !1;
+  const mode = opts.mode || "dir";
+  if (opts.aoeRadius > 0 && mode === "at") {
+    const cnt = Zp(n, t, opts.aoeRadius, maxR, opts.delay ?? 0.2, Bt);
+    if (cnt < (opts.minHits ?? 1)) return !1;
+    return (Bc(n, slot, Bt), !0);
+  }
+  _s(n, t, opts.delay ?? 0.1, opts.speed ?? 0, Bt);
+  if (opts.checkMinionBlock && ay(n, Bt, opts.blockRadius ?? 0.5)) return !1;
+  if (mode === "at") return (Bc(n, slot, Bt), !0);
+  return ($s(n, slot, Bt), !0);
+}
+
+function holdKeyUltOnRevive(n, t, minOtherNonRevive = 2) {
+  if (!t || !t.alive) return !1;
+  if (!getUnitAiState(t, n.me, n).reviveReady) return !1;
+  let nonReviveNear = 0;
+  for (let i = 0; i < n.foes.length; i++) {
+    const f = n.foes[i];
+    if (f.alive && ye(f.pos, t.pos) <= 5.8 && !getUnitAiState(f, n.me, n).reviveReady) nonReviveNear++;
+  }
+  return nonReviveNear < minOtherNonRevive;
+}
+
 function nV(n, t) {
   const e = n.me,
     s = ye(e.pos, t.pos),
@@ -722,7 +805,7 @@ function nV(n, t) {
   if (_ai?.fight) return !!_ai.fight(n, t, { me: e, dist: s, hpRatio: i });
   switch (n.heroId) {
     case "panyue": {
-      if (wn(n, "ult") && s <= 13 && s > 3) {
+      if (wn(n, "ult") && s <= 13 && s > 3 && !holdKeyUltOnRevive(n, t, 2)) {
         const a = Oa.panyue.ult,
           o = Zp(n, t, a.aoeRadius, 9.5, a.delay, Bt);
         if (
@@ -749,7 +832,7 @@ function nV(n, t) {
         if (Cl(n, l / f, c / f, Math.min(5.5, f))) return ($s(n, "s2", Bt), !0);
       }
       if (r) return !1;
-      if (wn(n, "ult") && s <= 4.4) {
+      if (wn(n, "ult") && s <= 4.4 && !holdKeyUltOnRevive(n, t, 2)) {
         let l = 0;
         for (const c of n.foes) {
           if (c.heroId === "thunderdragon" && c.tdSegs && c.tdSegs.length > 0) {
@@ -787,7 +870,7 @@ function nV(n, t) {
         )
           return (Bc(n, "s2", Bt), !0);
       }
-      if (wn(n, "ult") && s <= 15) {
+      if (wn(n, "ult") && s <= 15 && !holdKeyUltOnRevive(n, t, 2)) {
         const o = Oa.xingli.ult,
           r = Zp(n, t, o.aoeRadius, 11, o.delay + 0.3, Bt);
         if (r >= 2 || (r >= 1 && (a > 0.2 || D3(t) || i < 0.6 || n.fightAdv >= 1.4)))
@@ -805,23 +888,17 @@ function nV(n, t) {
       )
         return !0;
       if (wn(n, "s1") && s <= 13.2) return (_s(n, t, 0.12, Ii(n, "s1", "speed"), Bt), $s(n, "s1", Bt), !0);
-      if (wn(n, "ult") && s <= 15) {
+      if (wn(n, "ult") && s <= 15 && !holdKeyUltOnRevive(n, t, 2)) {
         const o = Oa.fengling.ult,
           r = Zp(n, t, o.aoeRadius, 11.5, o.delay + 0.3, Bt);
         if (r >= 2 || (r >= 1 && (D3(t) || uh(t) > 0.2 || i < 0.55 || n.fightAdv >= 1.4)))
           return (Bc(n, "ult", Bt), !0);
       }
-      const a = e.stats.attackRange + t.radius;
-      if (wn(n, "s2") && s > a + 0.5 && s < a + 5 && i < 0.3 && n.fightAdv >= 1.2) {
-        const o = t.pos.x - e.pos.x,
-          r = t.pos.y - e.pos.y,
-          l = Math.hypot(o, r) || 1;
-        if (Cl(n, o / l, r / l, 5)) return (n.act.castDir("s2", o / l, r / l), !0);
-      }
+      if (tryChaseDash(n, t, "s2", 5, { hpMax: 0.3, minAdv: 1.2 })) return !0;
       return !1;
     }
     case "mushroom": {
-      if (wn(n, "ult") && s <= 15.5 && s > 4.5) {
+      if (wn(n, "ult") && s <= 15.5 && s > 4.5 && !holdKeyUltOnRevive(n, t, 2)) {
         const a = Oa.mushroom.ult,
           o = Zp(n, t, a.aoeRadius, 16, a.delay, Bt);
         if (
@@ -846,7 +923,7 @@ function nV(n, t) {
       return !1;
     }
     case "yeque": {
-      if (wn(n, "ult") && s <= 8.4 && t.alive) {
+      if (wn(n, "ult") && s <= 8.4 && t.alive && !isLethalBlocked(t, e, n)) {
         const a = Nm(e, "ult", t),
           o = t.hp + t.shield;
         if (a >= o * 0.9 || (i < 0.45 && a >= o * 0.6 && e.skills.s1.cd > 0.5))
@@ -893,7 +970,7 @@ function nV(n, t) {
       const training = e5(e, "stone_train"),
         hasCorpse = e5(e, "stone_corpse");
       if (hasCorpse && wn(n, "s2") && s <= 7.5) return (Bc(n, "s2", t.pos), !0);
-      if (wn(n, "ult") && s <= 11.5) {
+      if (wn(n, "ult") && s <= 11.5 && !holdKeyUltOnRevive(n, t, 2)) {
         const a = Oa.stone.ult,
           o = Zp(n, t, a.aoeRadius, 11.5, a.delay, Bt);
         if (
@@ -917,7 +994,7 @@ function nV(n, t) {
       }
       if (wn(n, "s2") && s <= e.stats.attackRange + 2.2) return (n.act.castSelf("s2"), !0);
       if (wn(n, "s1") && s <= 8.5) return (_s(n, t, 0.12, 0, Bt), $s(n, "s1", Bt), !0);
-      if (wn(n, "ult") && s <= 14 && (i < 0.72 || n.foesNear >= 2 || n.fightAdv >= 1.15)) {
+      if (wn(n, "ult") && s <= 14 && !holdKeyUltOnRevive(n, t, 2) && (i < 0.72 || n.foesNear >= 2 || n.fightAdv >= 1.15)) {
         const ang = Math.atan2(e.pos.y - t.pos.y, e.pos.x - t.pos.x),
           idealD = Math.min(7.5, Math.max(3.2, s > 8 ? 5 : 4.2));
         ((Bt.x = t.pos.x + Math.cos(ang) * Math.min(8.5, Math.max(5.5, idealD))),
@@ -990,7 +1067,8 @@ function nV(n, t) {
         if (wn(n, "s1") && (held >= 0.92 || (s <= curRange - 0.3 && (held >= 0.55 || i < 0.3)))) return ($s(n, "s1", t.pos), !0);
         return !0;
       }
-      if (wn(n, "ult") && (hasPassive || s > 3.8 || n.foesNear >= 2) && s <= 11.5) return (n.act.castSelf("ult"), !0);
+      if (wn(n, "ult") && !holdKeyUltOnRevive(n, t, 2) && (hasPassive || s > 3.8 || n.foesNear >= 2) && s <= 11.5)
+        return (n.act.castSelf("ult"), !0);
       if (wn(n, "s2") && (s <= 5.2 || D3(e) || uh(e) > 0.15) && s <= 6.2) return (n.act.castSelf("s2"), !0);
       if (wn(n, "s1") && (!hasPassive || (e.skills?.ult?.level || 0) > 0) && s <= 6.2) return ($s(n, "s1", t.pos), !0);
       return !1;
@@ -1002,10 +1080,11 @@ function nV(n, t) {
       if (e5(e, "cow_squat") && wn(n, "s1")) return (n.act.castSelf("s1"), !0);
       if (stompReady && wn(n, "ult") && s <= 4.8) return (n.act.castSelf("ult"), !0);
       // 力竭了也不怂：团战/接战直接开大解力竭+拉满移速，立刻接飞踢冲进人群连环跺脚
-      if (!stompReady && wn(n, "ult") && exhausted && s <= 12.0) return (n.act.castSelf("ult"), !0);
+      if (!stompReady && wn(n, "ult") && exhausted && s <= 12.0 && !holdKeyUltOnRevive(n, t, 2))
+        return (n.act.castSelf("ult"), !0);
       // 满血也能主动飞踢进来直接开大开团
       if (wn(n, "s2") && s <= kickR + t.radius) return (n.act.castTarget("s2", t.id), !0);
-      if (!stompReady && wn(n, "ult") && (s <= 6.2 || (n.foesNear >= 2 && s <= 9.5) || (n.friendsNear >= 1 && s <= 8.5)))
+      if (!stompReady && wn(n, "ult") && !holdKeyUltOnRevive(n, t, 2) && (s <= 6.2 || (n.foesNear >= 2 && s <= 9.5) || (n.friendsNear >= 1 && s <= 8.5)))
         return (n.act.castSelf("ult"), !0);
       if (!e5(e, "cow_squat") && !exhausted && wn(n, "s1") && s <= 2.8 && n.hpR > 0.72 && n.foesNear <= 1 && !wn(n, "ult"))
         return (n.act.castSelf("s1"), !0);
@@ -1015,7 +1094,7 @@ function nV(n, t) {
       if (e5(e, "niumo_march")) return !0;
       const st = nmStacks(t),
         ulting = e5(e, "niumo_ult");
-      if (!ulting && wn(n, "ult") && s <= 5.8 && (st >= 3 || n.foesNear >= 2 || n.hpR < 0.68 || i < 0.55 || D3(e) || uh(e) > 0.2))
+      if (!ulting && wn(n, "ult") && s <= 5.8 && !holdKeyUltOnRevive(n, t, 2) && (st >= 3 || n.foesNear >= 2 || n.hpR < 0.68 || i < 0.55 || D3(e) || uh(e) > 0.2))
         return (n.act.castSelf("ult"), !0);
       if (wn(n, "s1") && s <= 6.7) return (_s(n, t, 0.3, 0, Bt), $s(n, "s1", Bt), !0);
       if (wn(n, "s2") && s <= 5.6 && s >= 1.1) {
@@ -1031,7 +1110,7 @@ function nV(n, t) {
     }
     case "monkey": {
       const ulting = e5(e, "monkey_ult");
-      if (!ulting && wn(n, "ult") && s <= e.stats.attackRange * 1.35 + 1.5 && (i < 0.72 || n.foesNear >= 2 || n.fightAdv >= 1.05 || uh(t) > 0.2))
+      if (!ulting && wn(n, "ult") && !holdKeyUltOnRevive(n, t, 2) && s <= e.stats.attackRange * 1.35 + 1.5 && (i < 0.72 || n.foesNear >= 2 || n.fightAdv >= 1.05 || uh(t) > 0.2))
         return (n.act.castSelf("ult"), !0);
       if (wn(n, "s2") && s <= 9.0) {
         _s(n, t, 0.2, 21, Bt);
@@ -1101,8 +1180,13 @@ function nV(n, t) {
           if (v && !stuckFoe) stuckFoe = v;
         } else if (st.state === "ground") groundCount++;
       }
-      // 只要有敌方英雄被磁力棒黏住，优先大招强行吸上天暴击开团！
-      if (stuckFoe && wn(n, "ult") && (n.friendsNear >= 1 || n.foesNear >= 2 || stuckFoe.hp / Math.max(1, stuckFoe.stats.maxHp) < 0.72 || n.adv >= 0.95)) {
+      // 只要有敌方英雄被磁力棒黏住，优先大招强行吸上天暴击开团（但目标自带纸替身/复活甲且周围没其他无复活脆皮时省下大招，用 1/2 技能和平 A 照打）
+      if (
+        stuckFoe &&
+        wn(n, "ult") &&
+        !holdKeyUltOnRevive(n, stuckFoe, 2) &&
+        (n.friendsNear >= 1 || n.foesNear >= 2 || stuckFoe.hp / Math.max(1, stuckFoe.stats.maxHp) < 0.72 || n.adv >= 0.95)
+      ) {
         n.v.command({ type: "magnetPull", active: !1 });
         return (n.act.castSelf("ult"), !0);
       }
@@ -1126,8 +1210,8 @@ function nV(n, t) {
           startAng = toAng - 3.66;
         return (n.act.castDir("s1", Math.cos(startAng), Math.sin(startAng)), !0);
       }
-      // 团战人堆即使没黏住也可以开大砸场
-      if (wn(n, "ult") && n.foesNear >= 2 && s <= 4.4 && n.hpR < 0.7) {
+      // 团战人堆即使没黏住也可以开大砸场（至少有一名非复活目标在附近）
+      if (wn(n, "ult") && n.foesNear >= 2 && s <= 4.4 && n.hpR < 0.7 && !holdKeyUltOnRevive(n, t, 1)) {
         n.v.command({ type: "magnetPull", active: !1 });
         return (n.act.castSelf("ult"), !0);
       }
@@ -1513,8 +1597,9 @@ function dollManageWorkshop(n) {
 }
 
 function sV(n, t) {
-  const e = n.me,
-    s = ye(e.pos, t.pos),
+  const e = n.me;
+  if (isLethalBlocked(t, e, n)) return !1;
+  const s = ye(e.pos, t.pos),
     i = (t.hp + t.shield) * 1.08,
     a = (o, r) => wn(n, o) && Nm(e, o, t, r) >= i;
   const _ai = HERO_AI_HOOKS.get(n.heroId);
@@ -1765,6 +1850,11 @@ function Uk(n, t) {
       } else if (e.h?._mgPullHeld) {
         n.v.command({ type: "magnetPull", active: !1 });
       }
+      if (e5(t, "paperboy_suona") && wn(n, "s1") && !e5(e, "magnet_s1_spin") && s <= 5.5 + t.radius) {
+        const toAng = Math.atan2(t.pos.y - e.pos.y, t.pos.x - e.pos.x),
+          startAng = toAng - 3.66;
+        return (n.act.castDir("s1", Math.cos(startAng), Math.sin(startAng)), !0);
+      }
       if (wn(n, "s2") && sticks.length === 0 && x0(n, "s2") >= se.pokeMana && s <= 10.4) {
         _s(n, t, 0.14, 20.5, Bt);
         return ($s(n, "s2", Bt), !0);
@@ -1826,7 +1916,8 @@ function oy(n, t, e) {
   const s = n.me,
     i = e ? se.jungleMana : se.waveclearMana,
     a = e ? 1 : 3,
-    o = (l) => wn(n, l) && x0(n, l) >= i,
+    holdSlot = n._reserveExecuteSlot && n.time < (n._reserveExecuteUntil ?? 0) ? n._reserveExecuteSlot : null,
+    o = (l) => l !== holdSlot && wn(n, l) && x0(n, l) >= i,
     r = t[0];
   const _ai = HERO_AI_HOOKS.get(n.heroId);
   if (_ai?.clear) return !!_ai.clear(n, t, e, { me: s, manaFloor: i, minCnt: a, canCast: o, first: r });
@@ -1935,7 +2026,8 @@ function oy(n, t, e) {
       const kickR = Math.max(4.0, Math.min(13.0, 5.5 + ((s.stats.moveSpeed || 5.5) - 4.5) * 0.95));
       if (o("s2") && ye(s.pos, r.pos) <= kickR + r.radius && t.length >= (e ? 1 : 2))
         return (n.act.castTarget("s2", r.id), !0);
-      if (!e5(s, "cow_squat") && !e5(s, "cow_exhaust") && o("s1") && n.hpR > 0.7 && n.foesNear === 0 && ye(s.pos, r.pos) <= 3.0)
+      // 打野位避免刷野时频开深蹲吃 8 秒 40% 力竭减速拖慢转野效率；线上则照常安全深蹲叠层
+      if (!e && !e5(s, "cow_squat") && !e5(s, "cow_exhaust") && o("s1") && n.hpR > 0.7 && n.foesNear === 0 && ye(s.pos, r.pos) <= 3.0)
         return (n.act.castSelf("s1"), !0);
       return !1;
     }
@@ -1994,10 +2086,13 @@ function oy(n, t, e) {
       if (e5(s, "dungbeetle_dig") || e5(s, "dungbeetle_ult")) return !1;
       const pushing = e5(s, "dungbeetle_pushing"),
         tier = dbAiTier(s);
-      if (!pushing && o("s1") && s.mana / Math.max(1, s.stats.maxMana) >= 0.4 && (e || n.foesNear === 0)) {
+      if (!pushing && o("s1") && s.mana / Math.max(1, s.stats.maxMana) >= 0.42 && (e || n.foesNear === 0)) {
+        n._dbMode = "small";
+        n._dbSmallBornAt = n.time + 1.4;
         return (n.act.castSelf("s1"), !0);
       }
-      if (pushing && (tier <= 2 || s.mana < 65) && o("s1") && Dd(t, 2.8, Bt) >= a && ye(s.pos, Bt) <= 10 && dbAiFacingToward(s, Bt, 0.8)) {
+      if (pushing && (tier < 4 || s.mana < 65) && o("s1") && Dd(t, 2.8, Bt) >= a && ye(s.pos, Bt) <= 10.5 && dbAiFacingToward(s, Bt, 0.75)) {
+        n._dbMode = null;
         return (n.act.castSelf("s1"), !0);
       }
       if (!pushing && o("s2") && ye(s.pos, r.pos) <= 6.2 && t.length >= a) {
@@ -2243,18 +2338,20 @@ function aV(n, t, e) {
     c = a.projectileSpeed ?? 0,
     f = i.attackCooldown(),
     d = Math.max(1, s.stats.moveSpeed),
-    h = n.ranged ? 4.5 : 6,
+    h = n.ranged ? 6.5 : 7.5,
     u = n.myStruct;
   let m = 1 / 0,
     x = 1 / 0,
     p = 1 / 0;
   for (const g of n.foeMinions) {
     const y = ye(s.pos, g.pos) - g.radius,
-      v = Math.max(0, y - o);
+      v = Math.max(0, y - o),
+      isBigMinion = g.minionType === "siege" || g.minionType === "super",
+      foeSafe = n.safeFromFoes(g) || (isBigMinion && !n.inFoeRange && n.hpR >= 0.34 && n.adv >= 0.72);
     if (
       v > h ||
       !n.safeToHit(g) ||
-      !n.safeFromFoes(g) ||
+      !foeSafe ||
       (e && g.targetId !== s.id && !(u && g.targetId === u.id))
     )
       continue;
@@ -2263,22 +2360,57 @@ function aV(n, t, e) {
     let M = 0;
     for (const T of n.myMinions) T.targetId === g.id && (M += T.stats.ad * T.stats.attackSpeed * _);
     u && u.targetId === g.id && (M += u.stats.ad * yr.minionMult * u.stats.attackSpeed * _);
-    const S = v / d + l + (c > 0 ? Math.min(y, o) / c : 0) + f,
+    const S = v / d + l + (c > 0 ? Math.min(y, o) / c : 0) + f + n.interval * 0.55,
       b = g.hp - M * S,
-      w = k * (1 + i.rng.range(-1, 1) * n.prof.lastHitError);
+      w = k * (M > 0 ? 1.08 : 1) * (1 + i.rng.range(-1, 1) * n.prof.lastHitError);
     if (b <= w) {
       if (t && (t.targetId === g.id || b > w * 0.4)) continue;
-      const T = b - (g.minionType === "siege" || g.minionType === "super" ? 600 : 0);
+      const T = b - (isBigMinion ? 750 : 0);
       T < m && ((m = T), (Ao.kill = g));
       continue;
     }
     if (M > 0) {
       const T = (g.hp - k) / M - S;
-      T < r * 1.05 && T < p && ((p = T), (Ao.wait = g));
+      T > n.interval * 0.4 && T < r * 0.85 && T < p && ((p = T), (Ao.wait = g));
     }
     g.hp < x && ((x = g.hp), (Ao.push = g));
   }
   return (Ao.kill && n.prof.lastHitSkip > 0 && i.rng.chance(n.prof.lastHitSkip) && (Ao.kill = null), Ao);
+}
+
+// 技能补刀：当炮车/残血小兵快被自家兵打死、普攻正在 CD 或被敌方压走位时，用低冷却小技能稳稳补刀不漏经济！
+function trySkillLastHit(n, carry) {
+  if (carry || n.v.busy() || n.foeMinions.length === 0 || n.manaR < 0.32) return !1;
+  const s = n.me,
+    slot = wn(n, "s1") ? "s1" : wn(n, "s2") ? "s2" : null;
+  if (!slot) return !1;
+  const def = Se[n.heroId]?.skills?.[slot],
+    cast = def?.cast;
+  if (!cast || cast.type === "self") return !1;
+  // 辅助/位移保命型技能不用来随便补普通小兵
+  if (n.style.support) return !1;
+  const maxR = Math.min(11.5, (cast.range || 6.5) + 0.6),
+    estDmg = Math.max(85, s.stats.ad * 1.05 + s.stats.ap * 0.72 + s.level * 18);
+  let best = null,
+    bestPri = -1e9;
+  for (let i = 0; i < n.foeMinions.length; i++) {
+    const m = n.foeMinions[i];
+    if (!m.alive || m.hp > estDmg) continue;
+    const dm = ye(s.pos, m.pos) - m.radius;
+    if (dm > maxR) continue;
+    const isBig = m.minionType === "siege" || m.minionType === "super",
+      needSkill = isBig || n.v.attackCooldown() > 0.22 || dm > s.stats.attackRange + 0.4 || n.respect;
+    if (!needSkill) continue;
+    if (!n.safeToHit(m) && dm < s.stats.attackRange) continue;
+    const pri = (isBig ? 200 : 40) - m.hp * 0.2 - dm * 2;
+    if (pri > bestPri) ((bestPri = pri), (best = m));
+  }
+  if (!best) return !1;
+  if (cast.type === "target") n.act.castTarget(slot, best.id);
+  else if (cast.type === "position") n.act.castAt(slot, best.pos);
+  else n.act.castDir(slot, best.pos.x - s.pos.x, best.pos.y - s.pos.y);
+  n.label = "lane:skill-cs";
+  return !0;
 }
 
 function tdSegDist(fromPos, target) {
@@ -2386,15 +2518,13 @@ function oV(n, t, e) {
 
 function rV(n, t) {
   const e = t.foeStruct;
-  return e.invulnerable ||
-    n.foeStruct !== e ||
-    n.foeStructD - e.radius > n.me.stats.attackRange + 6 ||
-    n.tankers === 0 ||
-    n.tankHp < 450 ||
-    n.towerOnMe ||
-    (n.foes.length > 0 && n.adv < 0.95)
-    ? !1
-    : (n.act.attack(e.id), (n.label = "siege"), !0);
+  if (!e || e.invulnerable || n.towerOnMe) return !1;
+  const distToStruct = ye(n.me.pos, e.pos) - e.radius,
+    hasTank = (n.tankers > 0 && n.tankHp > 300) || t.atFoeStruct;
+  if (!hasTank) return !1;
+  if (distToStruct > n.me.stats.attackRange + 13) return !1;
+  if (n.foes.length > 0 && n.adv < 0.92) return !1;
+  return (n.act.attack(e.id), (n.label = "siege"), !0);
 }
 
 function lV(n, t) {
@@ -2448,7 +2578,7 @@ function E1(n, t, e) {
     }
   (e === "lane" && n.prof.harass < 0.3 && (g = Math.min(g, f * 0.5 + 3)),
     e === "push" && g > o.foeP - c - 9 && !lV(n, t) && (g = o.foeP - c - 9),
-    (n.foeStruct === l ? n.tankers > 0 && n.tankHp > 450 && !n.towerOnMe : o.atFoeStruct) ||
+    (n.foeStruct === l ? n.tankers > 0 && n.tankHp > 300 && !n.towerOnMe : o.atFoeStruct) ||
       (g = Math.min(g, o.foeP - (c + se.towerMargin + 0.8))),
     (g = Math.max(g, o.ownP - 4)),
     n.anchorLane === t && Math.abs(g - n.anchorP) < 6 && (g = n.anchorP + (g - n.anchorP) * 0.35),
@@ -2488,22 +2618,24 @@ function E1(n, t, e) {
     (n.act.attack(b.kill.id), (n.label = `${e}:lasthit`));
     return;
   }
+  // 普攻冷却期或被压出射程时，用低耗技能补炮车/残血兵，绝不白漏经济
+  if (trySkillLastHit(n, h)) return;
   const w = b.wait !== null && !S;
   if (!oV(n, w, e !== "lane") && !rV(n, o)) {
     if (n.heroId === "monkey" && monkeyAnnoyPeel(n)) return;
-    // 绝不原地硬吃小兵伤害：有小兵在打自己，或者视野内没有敌方英雄压制但附近有敌兵，立刻用技能+普攻清兵
+    // 绝不原地硬吃小兵伤害：有小兵在打自己，或者视野内没有敌方英雄压制但附近有敌兵，立刻用技能+普攻高效清兵发育
     if ((n.minionsOnMe > 0 || (n.foeMinions.length > 0 && n.foes.length === 0 && !n.inFoeRange)) && (!y || n.foes.length === 0)) {
       let bestM = null,
         bestScore = 1 / 0;
       for (const fm of n.foeMinions) {
         if (!n.safeToHit(fm)) continue;
         const dm = ye(s.pos, fm.pos) - fm.radius;
-        if (dm > r + 6.5) continue;
+        if (dm > r + 7.5) continue;
         const sc = (fm.targetId === s.id ? -8 : 0) + dm + (fm.hp / Math.max(1, fm.stats.maxHp)) * 2;
         if (sc < bestScore) ((bestScore = sc), (bestM = fm));
       }
       if (bestM) {
-        if (!n.v.busy() && n.foeMinions.length >= 2 && (n.minionsOnMe > 0 || S || !M)) oy(n, n.foeMinions, !1);
+        if (!n.v.busy() && n.foeMinions.length >= 2 && n.manaR >= 0.3 && (n.minionsOnMe > 0 || S || !M)) oy(n, n.foeMinions, !1);
         if (n.minionsOnMe > 0 || !M || !w) {
           (n.act.attack(bestM.id), (n.label = `${e}:clear`));
           return;
@@ -2511,8 +2643,8 @@ function E1(n, t, e) {
       }
     }
     if (
-      (S && !M && !n.v.busy() && n.foeMinions.length >= 3 && oy(n, n.foeMinions, !1),
-      b.push && !M && !y && !w)
+      (!M && !n.v.busy() && n.manaR >= 0.34 && (S ? n.foeMinions.length >= 2 : n.foeMinions.length >= 3) && oy(n, n.foeMinions, !1),
+      b.push && !M && (!y || n.foes.length === 0 || b.push.hp > s.stats.ad * 2.2) && !w)
     ) {
       (n.act.attack(b.push.id), (n.label = `${e}:push`));
       return;
@@ -2522,6 +2654,15 @@ function E1(n, t, e) {
       (ye(s.pos, T.pos) - T.radius > r - 0.3 ? n.act.moveTo(T.pos.x, T.pos.y) : n.act.halt(),
         (n.label = `${e}:wait`));
       return;
+    }
+    // 我方小兵正在压进且无敌兵时，主动随兵线前推压塔，不再傻蹲草丛发呆
+    if (n.foeMinions.length === 0 && n.myMinions.length >= 2 && !y && (n.foes.length === 0 || n.adv >= 1.0) && o.allyFront > d + 2.5) {
+      const pushP = Math.min(o.allyFront - (n.ranged ? 1.8 : 0.6), o.atFoeStruct ? o.foeP - 2.5 : o.foeP - (c + se.towerMargin + 0.6));
+      if (pushP > d + 1.5) {
+        i.point(a, t, pushP, cl, n.side * 0.5);
+        (n.act.moveTo(cl.x, cl.y), (n.label = `${e}:escort`));
+        return;
+      }
     }
     holdTactically(n, t, o, cl, y ? `${e}:zoned` : v ? `${e}:wait-wave` : `${e}:hold`, y);
   }
@@ -2542,29 +2683,373 @@ function z3(n, t) {
   return (Qp.sort((e, s) => e.hp - s.hp), Qp);
 }
 
+const CARNIVORE_JUNGLERS = new Set(["yeque", "chijin", "horseman"]),
+  CAMP_EXECUTE_SLOT = {
+    yeque: "s2",
+    chijin: "s1",
+    horseman: "s1",
+    skeleton: "s1",
+    cow: "s2",
+    mushroom: "s2",
+    niumo: "s1",
+    stone: "s2",
+    dungbeetle: "s1",
+    thunderdragon: "s1",
+    doll: "s1",
+    fengling: "s1",
+    xingli: "s1",
+    scallion: "s1",
+  };
+
+function posQuadrant(pos) {
+  if (!pos) return -1;
+  const x = pos.x,
+    y = pos.y;
+  if (Math.abs(x + y) < 12 && Math.abs(x - y) < 62) return -1; // 河道中段
+  if (x <= -10 && y >= -24 && y <= 24) return 0; // 西野（蓝上）
+  if (y >= 10 && x >= -24 && x <= 24) return 1; // 南野（蓝下）
+  if (x >= 10 && y >= -24 && y <= 24) return 2; // 东野（红下）
+  if (y <= -10 && x >= -24 && x <= 24) return 3; // 北野（红上）
+  return x < 0 ? (y > 0 ? 0 : 3) : (y > 0 ? 1 : 2);
+}
+
+function isUnseenByEnemies(v, me) {
+  const sim = v?.sim;
+  if (!sim || !me || !me.alive) return !1;
+  const vis = me.visible;
+  if (!vis) return !1;
+  for (let i = 0; i < sim.heroes.length; i++) {
+    const h = sim.heroes[i];
+    if (h.alive && h.team !== me.team && vis[h.team]) return !1;
+  }
+  return !0;
+}
+
+function estimateMonsterExecuteDmg(me, mon) {
+  if (!me || !mon) return 160;
+  const aa = S1(me, mon),
+    slot = CAMP_EXECUTE_SLOT[me.heroId] || "s1",
+    sk = me.skills?.[slot];
+  let burst = aa * 1.15;
+  if (sk && sk.level > 0 && sk.cd <= 0.35 && me.mana >= (sk.cost || 0)) {
+    const mult = me.heroId === "yeque" ? 2.45 : me.heroId === "chijin" || me.heroId === "horseman" ? 2.0 : 1.7;
+    burst += Math.max(95, (me.stats.ad * 1.15 + me.stats.ap * 0.75 + me.level * 26) * mult);
+  }
+  if (me.heroId === "yeque") burst *= 1.25;
+  return burst;
+}
+
+function getLiveGoldClam(v) {
+  const sim = v?.sim;
+  if (!sim) return null;
+  for (let i = 0; i < sim.units.length; i++) {
+    const u = sim.units[i];
+    if (u.kind === "monster" && u.alive && u.monsterType === "gold_clam") {
+      if ((u.monDive || 0) > 0.55) return null;
+      return { unit: u, coins: Math.max(1, u.goldCoins || 1), campId: u.campId, pos: u.pos };
+    }
+  }
+  return null;
+}
+
+function clearLineTo(v, a, b) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    d = Math.hypot(dx, dy);
+  if (d <= 2.2) return !0;
+  const steps = Math.min(5, Math.max(2, Math.ceil(d / 2.6)));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (!v.walkable({ x: a.x + dx * t, y: a.y + dy * t }, 0.35)) return !1;
+  }
+  return !0;
+}
+
+function trySnipeMonster(n, mon, allowFlash = !1) {
+  if (!mon || !mon.alive) return !1;
+  const me = n.me,
+    v = n.v,
+    d = ye(me.pos, mon.pos),
+    slot = CAMP_EXECUTE_SLOT[n.heroId] || "s1",
+    isBig = rn[mon.monsterType]?.epic || mon.monsterType === "frost_golem" || mon.monsterType === "ember_golem" || mon.monsterType === "gold_clam";
+  n._reserveExecuteSlot = null;
+  n._reserveExecuteUntil = 0;
+  // 距离稍远时果断位移/闪现冲脸抢最后一下，绝不站远处看戏白白让野！
+  const aaReach = me.stats.attackRange + mon.radius + 0.6;
+  if (!v.busy() && d > aaReach + 1.5 && d <= 12.5) {
+    const dashCfg = f6[n.heroId];
+    if (dashCfg && wn(n, dashCfg.slot)) {
+      const dc = Se[n.heroId]?.skills?.[dashCfg.slot]?.cast;
+      if (dc?.type === "position") n.act.castAt(dashCfg.slot, mon.pos);
+      else if (dc?.type === "target") n.act.castTarget(dashCfg.slot, mon.id);
+      else if (dc?.type === "self") n.act.castSelf(dashCfg.slot);
+      else n.act.castDir(dashCfg.slot, mon.pos.x - me.pos.x, mon.pos.y - me.pos.y);
+    } else if (allowFlash && isBig && d > aaReach + 2.5 && d <= 9.5 && v.skillReady("flash") && !v.enemyStructureCovering(mon.pos, 0.5)) {
+      const dx = (mon.pos.x - me.pos.x) / Math.max(0.01, d),
+        dy = (mon.pos.y - me.pos.y) / Math.max(0.01, d);
+      n.act.castDir("flash", dx, dy);
+      n.act.forget();
+    }
+  }
+  if (!v.busy() && wn(n, slot)) {
+    const def = Se[n.heroId]?.skills?.[slot],
+      cast = def?.cast,
+      rng = (cast?.range || 6.5) + mon.radius;
+    if (d <= rng + 1.5) {
+      if (cast?.type === "self") n.act.castSelf(slot);
+      else if (cast?.type === "target") n.act.castTarget(slot, mon.id);
+      else if (cast?.type === "position") n.act.castAt(slot, mon.pos);
+      else n.act.castDir(slot, mon.pos.x - me.pos.x, mon.pos.y - me.pos.y);
+    }
+  }
+  // 高斩杀大招也能抢史诗/高分野怪
+  if (!v.busy() && isBig && wn(n, "ult") && (n.heroId === "yeque" || n.heroId === "chijin" || n.heroId === "horseman" || n.heroId === "skeleton")) {
+    const uCast = Se[n.heroId]?.skills?.ult?.cast;
+    if (uCast && d <= (uCast.range || 6.5) + mon.radius + 1.2) {
+      if (uCast.type === "self") n.act.castSelf("ult");
+      else if (uCast.type === "target") n.act.castTarget("ult", mon.id);
+      else if (uCast.type === "position") n.act.castAt("ult", mon.pos);
+      else n.act.castDir("ult", mon.pos.x - me.pos.x, mon.pos.y - me.pos.y);
+    }
+  }
+  // 隔墙或距离较远时走寻路绕墙，防止一头撞墙卡死
+  if (d > aaReach + 1.0) {
+    if (!clearLineTo(v, me.pos, mon.pos)) n.travel(mon.pos.x, mon.pos.y, 1.8, !0);
+    else n.act.moveTo(mon.pos.x, mon.pos.y, !0);
+  } else {
+    n.act.attack(mon.id);
+  }
+  n.label = "jungle:snipe";
+  return !0;
+}
+
+// 玩命抢残血野怪最高优先级接管（在 survive() 之前运行）：
+// 只要视野内有正在被敌方打残的野怪（残血/进入斩杀线），绝不怂、绝不远远来回晃、绝不白让！直接玩命冲上去抢！
+function tryDesperateMonsterSnipe(n) {
+  const me = n.me,
+    v = n.v;
+  const isFfa = isJungleFfa(v.state);
+  if (!me || !me.alive || n.hpR < (isFfa ? 0.16 : 0.22)) return !1;
+  const mons = v.monsters();
+  if (mons.length === 0) return !1;
+  const hasDash = !!(f6[n.heroId] && wn(n, f6[n.heroId].slot));
+  let best = null,
+    bestPri = -1e9,
+    bestExec = 0,
+    bestBig = !1;
+  for (let i = 0; i < mons.length; i++) {
+    const m = mons[i];
+    if (!m.alive || m.rt?.untargetable) continue;
+    const isBig = rn[m.monsterType]?.epic || m.monsterType === "frost_golem" || m.monsterType === "ember_golem" || m.monsterType === "gold_clam",
+      aaReach = me.stats.attackRange + m.radius + 0.6,
+      maxD = isFfa ? (isBig ? 16.0 : 13.5) : isBig ? 12.5 : Math.min(11.5, aaReach + (hasDash ? 6.0 : 3.8)),
+      dm = ye(me.pos, m.pos);
+    if (dm > maxD) continue;
+    if (v.enemyStructureCovering(m.pos, 0.5)) continue;
+    let foeCnt = 0;
+    for (let k = 0; k < n.foesAll.length; k++) {
+      if (ye(n.foesAll[k].pos, m.pos) <= 11.5) foeCnt++;
+    }
+    if (foeCnt === 0) continue;
+    const execDmg = estimateMonsterExecuteDmg(me, m),
+      hpR = m.hp / Math.max(1, m.stats.maxHp),
+      trueSnipe = m.hp <= execDmg * 1.45,
+      desperate = isFfa
+        ? m.hp <= execDmg * (isBig ? 2.2 : 1.9) || hpR <= (isBig ? 0.46 : 0.36)
+        : trueSnipe || (n.hpR >= 0.3 && foeCnt <= n.friendsNear + 1 && hpR <= (isBig ? 0.42 : 0.32));
+    if (!desperate) continue;
+    const pri = (isBig ? 60 : 20) + (1 - hpR) * 50 - dm * 1.6;
+    if (pri > bestPri) ((bestPri = pri), (best = m), (bestExec = execDmg), (bestBig = isBig));
+  }
+  if (!best) return !1;
+  // 取消胆小撤退，玩命冲上去拼最后一刀！
+  n.fleeUntil = 0;
+  n._ratUntil = 0;
+  trySnipeMonster(n, best, bestBig && best.hp <= bestExec * 1.45);
+  return !0;
+}
+
+// 规则 4（全英雄通用）+ 规则 2 蹲草偷抢：
+// 只要自己未暴露在敌方视野中，且附近有敌人在打血量还健康(>40%)的野怪，就死蹲草丛不动，
+// 一旦野怪进入低血/斩杀窗口立刻暴起抢刀，绝不在远处干看把残血野白白让给玩家！
+function tryBushRatAmbush(n) {
+  const me = n.me,
+    v = n.v,
+    now = n.time;
+  if (!me || !me.alive || v.busy() || now < n.fleeUntil || n.dmgRate > 0) {
+    n._ratUntil = 0;
+    return !1;
+  }
+  const unseen = isUnseenByEnemies(v, me);
+  if (!unseen) {
+    if (now < (n._ratUntil ?? 0)) n._ratUntil = 0;
+    return !1;
+  }
+  const inBush = v.bushAt(me.pos) >= 0;
+  let bestMon = null,
+    bestScore = -1e9,
+    bestContester = null;
+  const mons = v.monsters();
+  for (let i = 0; i < mons.length; i++) {
+    const m = mons[i];
+    if (!m.alive || m.rt?.untargetable) continue;
+    const dm = ye(me.pos, m.pos);
+    if (dm > 13.5) continue;
+    let foeNear = null,
+      foeD = 1e9;
+    for (let k = 0; k < n.foesAll.length; k++) {
+      const f = n.foesAll[k];
+      const df = ye(f.pos, m.pos);
+      if (df < 9.5 && df < foeD) ((foeD = df), (foeNear = f));
+    }
+    if (!foeNear) continue;
+    const hpR = m.hp / Math.max(1, m.stats.maxHp),
+      isBig = rn[m.monsterType]?.epic || m.monsterType === "frost_golem" || m.monsterType === "ember_golem" || m.monsterType === "gold_clam",
+      sc = (isBig ? 30 : 12) + (1 - hpR) * 24 - dm;
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestMon = m;
+      bestContester = foeNear;
+    }
+  }
+  if (bestMon) {
+    const execDmg = estimateMonsterExecuteDmg(me, bestMon),
+      hpR = bestMon.hp / Math.max(1, bestMon.stats.maxHp),
+      isBig = rn[bestMon.monsterType]?.epic || bestMon.monsterType === "frost_golem" || bestMon.monsterType === "ember_golem" || bestMon.monsterType === "gold_clam";
+    // 野怪进入斩杀或残血窗口：立刻跳草冲脸抢最后一刀（不管距离是 7m 还是 12m，直接冲，绝不原地干看！）
+    if (bestMon.hp <= execDmg * 1.85 || hpR <= (isBig ? 0.44 : 0.34)) {
+      n._ratUntil = 0;
+      n._snipedCampId = bestMon.campId;
+      trySnipeMonster(n, bestMon, isBig);
+      return !0;
+    }
+    // 只有野怪还很健康且自己确实打不过对方时才静蹲草丛等对方帮自己打残
+    if (inBush && n.adv < 0.95) {
+      n._ratUntil = now + 1.2;
+      n._ratCampId = bestMon.campId;
+      n.act.halt();
+      n.label = "rat:bush-wait";
+      return !0;
+    }
+    const nb = findBushNear(v.map, bestMon.pos, 9.5);
+    if (nb && n.adv < 0.92 && ye(me.pos, nb) <= 6.5 && v.walkable(nb, 0.45) && !v.enemyStructureCovering(nb, 1.0) && ye(bestContester.pos, nb) > 3.6) {
+      n._ratUntil = now + 1.8;
+      n._ratCampId = bestMon.campId;
+      ye(me.pos, nb) > 0.85 ? n.act.moveTo(nb.x, nb.y) : n.act.halt();
+      n.label = "rat:enter-bush";
+      return !0;
+    }
+  }
+  // 没在抢野，但自己正藏在草里没暴露视野，且有单个敌人朝草走近、尚未进致命范围 -> 死蹲不动阴他一套！
+  if (inBush && n.foes.length > 0 && n.hpR >= 0.42) {
+    const nf = n.nearFoe;
+    if (nf && n.nearFoeD > me.stats.attackRange + nf.radius + 0.8 && n.nearFoeD <= 9.5) {
+      const movingToward =
+        (nf.pos.x - nf.prevPos.x) * (me.pos.x - nf.pos.x) + (nf.pos.y - nf.prevPos.y) * (me.pos.y - nf.pos.y) > 0.001;
+      if (movingToward && n.adv >= 0.85 && !n.killable(nf)) {
+        n._ratUntil = now + 1.0;
+        n.act.halt();
+        n.label = "rat:ambush-wait";
+        return !0;
+      }
+    }
+  }
+  return !1;
+}
+
 function cV(n) {
   const t = n.v,
     e = n.me,
     s = t.map.camps,
-    i = t.state.camps;
+    i = t.state.camps,
+    now = n.time,
+    avoid = n.avoidCampUntil || (n.avoidCampUntil = new Map()),
+    brain = n.brain;
+
+  // 规则 5：金钱贝贝币数分级权重（3 币≈普通野怪，5 币≈红 buff，7 币≈小龙，9 币全队最高优先级）
+  const clam = getLiveGoldClam(t);
+  if (clam && clam.coins >= 5 && !t.enemyStructureCovering(clam.pos, 1.5)) {
+    const clamCamp = s[clam.campId];
+    if (clamCamp && (avoid.get(clamCamp.id) ?? -99) < now) {
+      const dc = ye(e.pos, clam.pos);
+      if (clam.coins >= 7 || dc <= 42) {
+        n.campId = clamCamp.id;
+        return clamCamp;
+      }
+    }
+  }
+
+  // 检查自家野区是否还有活着的营地（只要自家还有活野，绝不干等死营地刷新！）
+  let hasOwnAlive = !1;
+  for (let idx = 0; idx < s.length; idx++) {
+    const sc = s[idx];
+    if (!rn[sc.monsterType]?.epic && sc.side === n.team && i[sc.id]?.alive && (avoid.get(sc.id) ?? -99) < now) {
+      hasOwnAlive = !0;
+      break;
+    }
+  }
+
+  // 如果当前锁定营地依然存活且未被拉黑，继续刷完；若它已死而自家还有活野，立刻切换不干等！
   if (
-    (n.campId >= 0 && i[n.campId].alive) ||
-    (n.campId >= 0 && s[n.campId].side === n.team && i[n.campId].respawnIn <= o6)
-  )
+    n.campId >= 0 &&
+    (avoid.get(n.campId) ?? -99) < now &&
+    (i[n.campId]?.alive || (!hasOwnAlive && s[n.campId]?.side === n.team && (i[n.campId]?.respawnIn ?? 99) <= o6))
+  ) {
     return s[n.campId];
+  }
+
+  // 只有在真的被反野或者中后期(4级且140s后)才跨区反偷敌方野区，避免 2 级打野横穿全图送节奏
+  const invaded = (n._invadedUntil ?? 0) > now;
+  const allowInvade = invaded || (now >= 140 && e.level >= 4);
+  if (!n._campNoise || now > (n._campNoiseUntil ?? 0)) {
+    n._campNoise = s.map(() => t.rng.range(-9, 9));
+    n._campNoiseUntil = now + 22;
+  }
+
   let a = null,
     o = 1 / 0;
   const r = Math.max(1, e.stats.moveSpeed);
   for (const l of s) {
-    if (l.side !== n.team || rn[l.monsterType].epic) continue;
-    const c = ye(e.pos, l.pos),
-      f = i[l.id],
-      d = f.alive ? 0 : Math.max(0, f.respawnIn - c / r);
-    if (d > o6 && n.time > 30) continue;
+    if (rn[l.monsterType]?.epic) continue;
+    if ((avoid.get(l.id) ?? -99) > now) continue;
+    const isClam = l.monsterType === "gold_clam";
+    if (isClam) {
+      if (!clam || clam.campId !== l.id || clam.coins < 3) continue;
+    } else if (l.side !== n.team) {
+      if (!allowInvade) continue;
+      if (!i[l.id]?.alive) continue;
+      const q = posQuadrant(l.pos),
+        qSeen = brain.enemyQuadSeen?.[q] ?? -99;
+      if (now - qSeen < 18) continue;
+    }
+    const campPos = isClam ? clam.pos : l.pos,
+      c = ye(e.pos, campPos),
+      f = i[l.id];
+    // 自家还有活野时，跳过未刷新的死营地（开局 30s 前红/蓝未刷新除外）
+    if (!f.alive && hasOwnAlive && now > 30) continue;
+    const d = f.alive ? 0 : Math.max(0, f.respawnIn - c / r);
+    if (d > o6 && now > 30) continue;
     let h = c + d * r;
-    (l.monsterType === "frost_golem" && !r6(e, "frost_insight") && (h -= 10),
-      l.monsterType === "ember_golem" && !r6(e, "ember_might") && (h -= 12),
-      h < o && ((o = h), (a = l)));
+    if (isClam) {
+      // 3~4 币与普通野怪持平，5~6 币≈红buff(-13)，7+ 币≈小龙(-26)
+      h -= clam.coins >= 7 ? 26 : clam.coins >= 5 ? 13 : 2;
+    } else {
+      l.monsterType === "frost_golem" && !r6(e, "frost_insight") && (h -= 10);
+      l.monsterType === "ember_golem" && !r6(e, "ember_might") && (h -= 12);
+    }
+    // 避开敌方玩家刚刚出没的象限（防止像傻子一样一头撞进反野陷阱）
+    const q = posQuadrant(campPos),
+      qSeen = brain.enemyQuadSeen?.[q] ?? -99;
+    if (q >= 0 && now - qSeen < 22) h += 38;
+    if (invaded) {
+      // 被反野劣势时加入随机扰动，让玩家无法闭眼预判下一处野怪，并鼓励安全对角反偷
+      h += n._campNoise[l.id] || 0;
+      if (l.side !== n.team && q >= 0 && now - qSeen > 20) h -= 12;
+    } else if (l.side !== n.team) {
+      // 常规发育优先清干净自家野区，再顺路反偷
+      h += hasOwnAlive ? 22 : 4;
+    }
+    if (h < o) ((o = h), (a = l));
   }
   return ((n.campId = a ? a.id : -1), a);
 }
@@ -2590,8 +3075,9 @@ function fV(n) {
       d !== t && d.hp > d.stats.maxHp * 0.4 && ye(d.pos, a.pos) < 14 && (l = !0);
     if (!l) continue;
     const c = n.advantageAt(a.pos.x, a.pos.y);
-    if (c < 1.25 / n.prof.aggression) continue;
-    const f = c * (1.4 - a.hp / a.stats.maxHp) - o / 60;
+    if (c < (e.isHuman?.(a) ? 1.2 : 1.38) / n.prof.aggression) continue;
+    const humanHate = e.isHuman?.(a) ? 0.55 : 0;
+    const f = c * (1.4 - a.hp / a.stats.maxHp) + humanHate - o / 60;
     f > i && ((i = f), (s = a));
   }
   return s;
@@ -2638,6 +3124,131 @@ function l6(n) {
   );
 }
 
+// 抢野/野区遭遇战核心博弈处理器（规则 1 / 2 / 3 / 4）
+// 返回 true 表示本次思考已接管动作（打人留斩杀 / 蹲草等抢 / 止损撤离）
+function handleJungleContest(n, camp, mons) {
+  if (!camp || mons.length === 0) return !1;
+  const t = n.v,
+    e = n.me,
+    now = n.time,
+    mainMon = mons[0],
+    campPos = mainMon.pos,
+    avoid = n.avoidCampUntil || (n.avoidCampUntil = new Map());
+
+  // 刚抢完野怪的短暂止损撤离窗口：直接跑去下一个野怪，不恋战送人头
+  if (now < (n._postSnipeBailUntil ?? 0) && n.foes.length > 0 && n.adv < 1.08) {
+    avoid.set(camp.id, now + 18);
+    n.campId = -1;
+    return !1;
+  }
+
+  // 扫描 14m 内争夺该野怪的敌方英雄
+  let contester = null,
+    contesterD = 1e9,
+    foeCnt = 0;
+  for (let i = 0; i < n.foesAll.length; i++) {
+    const f = n.foesAll[i],
+      df = ye(f.pos, campPos);
+    if (df <= 14.0) {
+      foeCnt++;
+      if (df < contesterD) ((contesterD = df), (contester = f));
+    }
+  }
+  if (!contester) return !1;
+
+  // 记录敌方出没象限，供团队与后续反预判路线使用
+  const q = posQuadrant(campPos);
+  if (q >= 0 && n.brain.enemyQuadSeen) n.brain.enemyQuadSeen[q] = now;
+
+  const execDmg = estimateMonsterExecuteDmg(e, mainMon),
+    monHpR = mainMon.hp / Math.max(1, mainMon.stats.maxHp),
+    myDistMon = ye(e.pos, campPos),
+    myDistFoe = ye(e.pos, contester.pos),
+    isCarnivore = CARNIVORE_JUNGLERS.has(n.heroId),
+    isFfa = isJungleFfa(t.state),
+    isBigMon = rn[mainMon.monsterType]?.epic || mainMon.monsterType === "frost_golem" || mainMon.monsterType === "ember_golem" || mainMon.monsterType === "gold_clam";
+
+  // 玩命抢残血野怪：只要野怪进入斩杀/低血区间（普通野 <=36%，Buff/贝贝/史诗 <=48%），绝不让步、绝不后撤晃悠，直接玩命冲上去抢最后一刀！
+  if (mainMon.hp <= execDmg * (isBigMon ? 2.2 : 1.9) || monHpR <= (isBigMon ? 0.48 : 0.36)) {
+    n.fleeUntil = 0;
+    trySnipeMonster(n, mainMon, isBigMon && mainMon.hp <= execDmg * 1.45);
+    return !0;
+  }
+
+  // 规则 1：一级反野警报 -> 立刻呼叫中路过来逮捕！
+  if (!isFfa && camp.side === n.team && now < 115) {
+    n._invadedUntil = now + 45;
+    n.brain.callArrest(contester.id, contester.pos, now, e.id);
+    // 快打完时直接硬拼抢刀（中路正在赶来逮捕）
+    if (monHpR <= 0.52 && n.hpR >= 0.25 && myDistMon <= 11.0) {
+      if (mainMon.hp <= execDmg * 1.75) {
+        trySnipeMonster(n, mainMon, isBigMon);
+      } else {
+        n._reserveExecuteSlot = CAMP_EXECUTE_SLOT[n.heroId] || "s1";
+        n._reserveExecuteUntil = now + 1.2;
+        n.act.attack(mainMon.id);
+        n.label = "jungle:lv1-contest";
+      }
+      return !0;
+    }
+  }
+
+  // 真实战力对比：不再一看到人就怂，只有明显打不过（以少打多/血量差距悬殊/落后2级）才算劣势
+  const enemyStronger =
+    foeCnt > n.friendsNear + 1 ||
+    contester.hp > e.hp * 1.45 ||
+    contester.goldEarned > e.goldEarned + 750 ||
+    contester.level >= e.level + 2 ||
+    n.adv < (isFfa ? 0.68 : 0.76);
+
+  // 规则 2（食肉打野 + 抢野大乱斗全英雄）：打得过或五五开就直接冲上去硬干，怕个锤子！（野怪半血以下留斩杀技能随时抢刀）
+  if (isCarnivore || isFfa || (!enemyStronger && n.adv >= 0.9)) {
+    if (!enemyStronger && myDistFoe <= n.engageDist(contester) + 4.2 && n.hpR >= (isFfa ? 0.22 : 0.3)) {
+      if (monHpR <= 0.56) {
+        n._reserveExecuteSlot = CAMP_EXECUTE_SLOT[n.heroId] || "s1";
+        n._reserveExecuteUntil = now + 1.2;
+      }
+      n.fight(contester, myDistFoe, !0);
+      n.label = isFfa ? "ffa:contest-duel" : "jungle:carnivore-duel";
+      return !0;
+    }
+    // 明显打不过且野怪还很健康(>48%血)：只有草丛不在对手贴脸范围内且能真正藏视野时才蹲草等抢
+    if (monHpR > 0.48) {
+      const bush = findBushNear(t.map, campPos, 10.0);
+      if (bush && t.walkable(bush, 0.45) && !t.enemyStructureCovering(bush, 1.0) && n.hpR >= 0.24 && ye(contester.pos, bush) > 5.5) {
+        const dBush = ye(e.pos, bush);
+        if ((dBush <= 1.35 || t.bushAt(e.pos) >= 0) && isUnseenByEnemies(t, e)) {
+          n._ratCampId = camp.id;
+          n._ratUntil = now + 1.5;
+          n.act.halt();
+          n.label = "jungle:bush-steal-wait";
+          return !0;
+        }
+        if (dBush <= 10.0 && myDistFoe > 5.5) {
+          n._ratCampId = camp.id;
+          n.act.moveTo(bush.x, bush.y);
+          n.label = "jungle:bush-hide";
+          return !0;
+        }
+      }
+    }
+  }
+
+  // 规则 3：真正劣势且野怪还满血/健康(>52%)时，常规打野果断放弃止损转去刷其他野（绝不在原地来回晃）
+  if (enemyStronger && monHpR > 0.52 && !isFfa) {
+    avoid.set(camp.id, now + 24);
+    n._invadedUntil = now + 35;
+    n.campId = -1;
+    const nextCamp = cV(n);
+    if (nextCamp && nextCamp.id !== camp.id) {
+      n.travel(nextCamp.pos.x, nextCamp.pos.y, 4, !0);
+      n.label = "jungle:cut-loss";
+      return !0;
+    }
+  }
+  return !1;
+}
+
 function dV(n) {
   const t = n.v,
     e = n.me,
@@ -2645,7 +3256,7 @@ function dV(n) {
   if (n.gankId >= 0 && l6(n)) return;
   const i = t.state.camps;
   let a = !1;
-  if (n.campId >= 0 && i[n.campId].alive && ye(e.pos, t.map.camps[n.campId].pos) < 9)
+  if (n.campId >= 0 && i[n.campId]?.alive && ye(e.pos, t.map.camps[n.campId].pos) < 9)
     for (const c of z3(n, n.campId)) c.hp < c.stats.maxHp * 0.97 && (a = !0);
   if (!a && s >= n.nextGankEval) {
     n.nextGankEval = s + 1;
@@ -2663,23 +3274,38 @@ function dV(n) {
   }
   const o = cV(n);
   if (!o) {
+    // 规则 1 兜底：若被彻底反烂无野可刷且等级落后，主动去最近的安全分路蹭线吃经验，绝不 1 级 0 刀挂机
     let c = n.brain.pushLane,
       f = -1;
-    for (const d of ["top", "mid", "bot"]) {
+    for (const d of ["mid", "top", "bot"]) {
       const h = n.brain.lanes[d],
-        u = h.threat + h.foeHeroes * 0.5;
+        u = (e.level <= 3 ? 2 - h.foeHeroes : h.threat + h.foeHeroes * 0.5) - ye(e.pos, h.ownStruct.pos) * 0.02;
       u > f && ((f = u), (c = d));
     }
     E1(n, c, "lane");
     return;
   }
-  const r = z3(n, o.id),
-    l = ye(e.pos, o.pos);
+  const isClam = o.monsterType === "gold_clam",
+    clamLive = isClam ? getLiveGoldClam(t) : null,
+    goalPos = clamLive ? clamLive.pos : o.pos,
+    r = z3(n, o.id),
+    l = ye(e.pos, goalPos);
   if (r.length === 0) {
+    if (isClam && !clamLive) {
+      n.campId = -1;
+      return;
+    }
+    // 若已走到营地跟前却发现野怪不在（已被偷/还没刷且刷新太久），立刻换下一个营地绝不傻站！
+    const campSt = i[o.id];
+    if (l <= 5.5 && (!campSt?.alive ? (campSt?.respawnIn ?? 99) > 5.0 && s > 28 : !0)) {
+      n.campId = -1;
+      (n.avoidCampUntil || (n.avoidCampUntil = new Map())).set(o.id, s + 6);
+      return;
+    }
     if (l > 4.5) {
-      (n.travel(o.pos.x, o.pos.y), (n.label = "jungle:wait"));
+      (n.travel(goalPos.x, goalPos.y), (n.label = campSt?.alive ? "jungle:go" : "jungle:wait"));
     } else {
-      const waitBush = findBushNear(t.map, o.pos, 8.5);
+      const waitBush = findBushNear(t.map, goalPos, 6.5);
       if (waitBush && t.walkable(waitBush, 0.5) && !t.enemyStructureCovering(waitBush, 1.5) && ye(e.pos, waitBush) > 1.4) {
         n.act.moveTo(waitBush.x, waitBush.y);
       } else n.act.halt();
@@ -2687,49 +3313,176 @@ function dV(n) {
     }
     return;
   }
-  if (l > 9) {
-    (n.travel(o.pos.x, o.pos.y), (n.label = "jungle:go"));
+  // 野区争夺/反野博弈检查（规则 1 / 2 / 3 / 4）
+  if (l <= 13.5 && handleJungleContest(n, o, r)) return;
+  if (l > 9 || (l > e.stats.attackRange + r[0].radius + 1.5 && !clearLineTo(t, e.pos, r[0].pos))) {
+    (n.travel(goalPos.x, goalPos.y), (n.label = "jungle:go"));
     return;
   }
-  (t.busy() || oy(n, r, !0), n.act.attack(r[0].id), (n.label = "jungle:clear"));
+  (t.busy() || oy(n, r, !0), n.act.attack(r[0].id), (n.label = isClam ? "jungle:clam" : "jungle:clear"));
+}
+
+// ── 「抢野大乱斗」四方混战专用高智商 AI ───────────────────────────────────────
+function runJungleFfaAi(n) {
+  const v = n.v,
+    me = n.me,
+    now = n.time,
+    camps = v.map.camps,
+    cState = v.state.camps,
+    avoid = n.avoidCampUntil || (n.avoidCampUntil = new Map());
+
+  // 1. 优先收割/硬拼附近对手（击杀英雄 +5 分 + 25% 最大生命回复；有把握直接干，怕个锤子！）
+  for (let i = 0; i < n.foes.length; i++) {
+    const f = n.foes[i],
+      d = ye(me.pos, f.pos),
+      fHpR = f.hp / Math.max(1, f.stats.maxHp);
+    if (d <= n.engageDist(f) + 5.0 && (n.killable(f) || (fHpR < 0.56 && n.hpR > 0.3) || (n.adv >= 0.92 && n.hpR >= 0.42 && d <= n.engageDist(f) + 1.5))) {
+      n.fight(f, d, !0);
+      n.label = "ffa:thirdparty";
+      return;
+    }
+  }
+
+  // 2. 评估全场所有剩余活野怪营地（含即将刷新第 2 轮的小野/Buff；贝贝按金币×2计分；残血必抢！）
+  let bestCamp = null,
+    bestScore = -1e9,
+    bestPos = null;
+  for (let i = 0; i < camps.length; i++) {
+    const c = camps[i],
+      cs = cState[c.id];
+    const aliveNow = !!cs?.alive,
+      respawnSoon = !aliveNow && (cs?.respawnIn ?? 1e9) <= 7.5;
+    if (!aliveNow && !respawnSoon) continue;
+    if ((avoid.get(c.id) ?? -99) > now) continue;
+    const isClam = c.monsterType === "gold_clam",
+      clamLive = isClam ? getLiveGoldClam(v) : null;
+    if (isClam && aliveNow && !clamLive) continue;
+    const pos = clamLive ? clamLive.pos : c.pos,
+      dist = ye(me.pos, pos),
+      pts = isClam
+        ? getJungleFfaMonsterPoints("gold_clam", clamLive?.coins || 1)
+        : getJungleFfaMonsterPoints(c.monsterType) * (c.monsterType === "glimwing" ? 3 : 1);
+
+    const visMons = aliveNow ? z3(n, c.id) : [];
+    let lowBonus = 0,
+      foeAtCamp = 0;
+    for (let k = 0; k < visMons.length; k++) {
+      const m = visMons[k],
+        hpR = m.hp / Math.max(1, m.stats.maxHp);
+      if (hpR < 0.9) lowBonus = Math.max(lowBonus, (1 - hpR) * 65);
+    }
+    for (let k = 0; k < n.foesAll.length; k++) {
+      if (ye(n.foesAll[k].pos, pos) < 12) foeAtCamp++;
+    }
+    // 肥石巨人/粪海狂蛆：4 级先抢刷普通野怪、高币贝贝与红蓝 Buff 升 5~6 级；一旦有人把史诗打残就立刻全速冲去抢！
+    let epicGate = 0;
+    if (c.monsterType === "star_colossus" && me.level < 6 && lowBonus < 16) epicGate = -76;
+    else if (c.monsterType === "abyss_drake" && me.level < 5 && lowBonus < 12) epicGate = -44;
+    else if (c.monsterType === "star_colossus" && n.hpR < 0.58 && lowBonus < 16) epicGate = -48;
+
+    const waitPen = respawnSoon ? (cs.respawnIn || 0) * 3.5 : 0;
+    let sc = pts * 4.4 + lowBonus + epicGate - dist * 0.65 - waitPen;
+    if (c.id === n.campId) sc += 8;
+    if (foeAtCamp > 0 && lowBonus > 6) sc += 24;
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestCamp = c;
+      bestPos = pos;
+    }
+  }
+
+  // 如果暂时全图野怪在等第 2 轮刷新（>7.5s），提前去最近即将刷新的 Buff/野怪点埋伏或找对手打架拿 5 分！
+  if (!bestCamp) {
+    let soonest = null,
+      soonT = 1e9;
+    for (let i = 0; i < camps.length; i++) {
+      const cs = cState[camps[i].id];
+      if (cs && !cs.alive && cs.respawnIn < 1e7 && cs.respawnIn < soonT) {
+        soonT = cs.respawnIn;
+        soonest = camps[i];
+      }
+    }
+    if (n.nearFoe && n.hpR >= 0.35 && n.adv >= 0.78) {
+      n.fight(n.nearFoe, n.nearFoeD, !0);
+      n.label = "ffa:hunt";
+    } else if (soonest) {
+      n.travel(soonest.pos.x, soonest.pos.y, 4);
+      n.label = "ffa:pre-camp";
+    } else {
+      n.travel(0, 0, 5);
+      n.label = "ffa:roam";
+    }
+    return;
+  }
+
+  n.campId = bestCamp.id;
+  const mons = z3(n, bestCamp.id),
+    d = ye(me.pos, bestPos);
+  if (mons.length > 0 && d <= 14.5 && handleJungleContest(n, bestCamp, mons)) return;
+  if (mons.length === 0 || d > 8.5 || (d > me.stats.attackRange + mons[0].radius + 1.5 && !clearLineTo(v, me.pos, mons[0].pos))) {
+    n.travel(bestPos.x, bestPos.y, 4);
+    n.label = "ffa:go";
+    return;
+  }
+  (v.busy() || oy(n, mons, !0), n.act.attack(mons[0].id), (n.label = "ffa:clear"));
 }
 
 function hV(n, t) {
   const e = n.v,
     s = n.me,
     i = e.map.camps[t],
+    campSt = i ? e.state.camps[t] : null,
     a = z3(n, t);
-  if (!i || a.length === 0) {
-    (n.act.halt(), (n.label = "epic:none"));
+  if (!i || !campSt?.alive) {
+    // 营地已空时立即回归打野或分路发育，绝不原地发呆
+    if (s.lane === "jungle") dV(n);
+    else E1(n, s.lane && s.lane !== "jungle" ? s.lane : n.brain.pushLane, "lane");
+    return;
+  }
+  const isClam = i.monsterType === "gold_clam",
+    clamLive = isClam ? getLiveGoldClam(e) : null,
+    goalPos = clamLive ? clamLive.pos : i.pos;
+  if (a.length === 0) {
+    // 史诗/贝贝在战争迷雾里尚未露视野：必须寻路赶过去开视野开打，绝不能原地 halt 挂机！
+    if (isClam && !clamLive) {
+      if (s.lane === "jungle") dV(n);
+      else E1(n, s.lane && s.lane !== "jungle" ? s.lane : n.brain.pushLane, "lane");
+      return;
+    }
+    n.travel(goalPos.x, goalPos.y, 4);
+    n.label = isClam ? "clam:go" : "epic:go";
     return;
   }
   const o = a[0],
-    r = ye(s.pos, i.pos);
-  if (r > 11) {
-    const d = ye(n.home, i.pos) || 1;
-    (n.travel(i.pos.x + ((n.home.x - i.pos.x) / d) * 5, i.pos.y + ((n.home.y - i.pos.y) / d) * 5),
-      (n.label = "epic:go"));
+    r = ye(s.pos, goalPos);
+  if (r > 11 || (r > s.stats.attackRange + o.radius + 1.8 && !clearLineTo(e, s.pos, o.pos))) {
+    const d = ye(n.home, goalPos) || 1;
+    (n.travel(goalPos.x + ((n.home.x - goalPos.x) / d) * (isClam ? 1.5 : 4.2), goalPos.y + ((n.home.y - goalPos.y) / d) * (isClam ? 1.5 : 4.2)),
+      (n.label = isClam ? "clam:go" : "epic:go"));
     return;
   }
-  const c = i.monsterType === "star_colossus" ? se.colossusHeroes : se.drakeHeroes;
-  if (o.hp >= o.stats.maxHp * 0.985) {
-    let d = 1,
-      h = !0;
-    for (const u of n.friends) ye(u.pos, i.pos) > 12 || (d++, u.hp > s.hp && (h = !1));
-    if (d < c || !h) {
-      const guardBush = findBushNear(e.map, i.pos, 10.5);
-      if (guardBush && e.walkable(guardBush, 0.5) && !e.enemyStructureCovering(guardBush, 1.5)) {
-        const sp = spreadPointFromAllies(n, guardBush.x, guardBush.y, 2.2);
-        ye(s.pos, sp) > 1.3 ? n.act.moveTo(sp.x, sp.y) : n.act.halt();
-      } else {
-        const sp = spreadPointFromAllies(n, i.pos.x, i.pos.y, 3.0);
-        r > 6 || ye(s.pos, sp) > 1.8 ? n.act.moveTo(sp.x, sp.y) : n.act.halt();
+  if (!isClam) {
+    const c = i.monsterType === "star_colossus" ? se.colossusHeroes : se.drakeHeroes;
+    if (o.hp >= o.stats.maxHp * 0.985 && n.time - (n.brain.epicSince || 0) < 12) {
+      let d = 1,
+        h = !0;
+      for (const u of n.friends) ye(u.pos, goalPos) > 13.5 || (d++, u.hp > s.hp && (h = !1));
+      if (d < c || !h) {
+        const guardBush = findBushNear(e.map, goalPos, 8.5);
+        if (guardBush && e.walkable(guardBush, 0.5) && !e.enemyStructureCovering(guardBush, 1.5)) {
+          const sp = spreadPointFromAllies(n, guardBush.x, guardBush.y, 2.2);
+          ye(s.pos, sp) > 1.3 ? n.act.moveTo(sp.x, sp.y) : n.act.halt();
+        } else {
+          const sp = spreadPointFromAllies(n, goalPos.x, goalPos.y, 3.0);
+          r > 6 || ye(s.pos, sp) > 1.8 ? n.act.moveTo(sp.x, sp.y) : n.act.halt();
+        }
+        n.label = "epic:wait";
+        return;
       }
-      n.label = "epic:wait";
-      return;
     }
   }
-  (e.busy() || oy(n, a, !0), n.act.attack(o.id), (n.label = "epic:fight"));
+  if (r <= 12.5 && handleJungleContest(n, i, a)) return;
+  (e.busy() || oy(n, a, !0), n.act.attack(o.id), (n.label = isClam ? "clam:fight" : "epic:fight"));
 }
 
 function findItemSlot(h, itemId) {
@@ -2855,13 +3608,13 @@ function holdTactically(n, lane, laneInfo, anchor, label, zoned) {
   let bestSpot = null,
     bestScore = -1e9,
     bestTag = label;
-  // 1. 优先找附近安全草丛蹲草阴人 / 占草守视野，绝不傻站空路正中央
-  const bushMaxR = exposed ? 13.0 : 9.5;
+  // 1. 只在锚点贴身范围(<=6.5m)有安全草丛时才顺便占草，绝不把对线英雄拉到 12m 外傻蹲草丛！
+  const bushMaxR = exposed ? 6.8 : 5.5;
   for (let i = 0; i < bushes.length; i++) {
     const b = bushes[i],
       dAnchor = Math.hypot(b.x - anchor.x, b.y - anchor.y),
       dMe = Math.hypot(b.x - me.pos.x, b.y - me.pos.y);
-    if (dAnchor > bushMaxR || dMe > 16.0) continue;
+    if (dAnchor > bushMaxR || dMe > 10.5) continue;
     if (!v.walkable(b, 0.45) || v.enemyStructureCovering(b, 1.5) !== null) continue;
     if (zoned && n.nearFoe && Math.hypot(b.x - n.nearFoe.pos.x, b.y - n.nearFoe.pos.y) < 6.8) continue;
     let allyCrowd = 0;
@@ -3074,12 +3827,14 @@ function tryPlaceWard(n) {
 const HIGH_BURST_CLEAR = new Set(["yeque", "skeleton", "fengling", "chijin", "horseman"]);
 
 function tryOpportunisticJungle(n) {
-  if (!HIGH_BURST_CLEAR.has(n.heroId)) return !1;
+  // 全输出/战士/法师/射手英雄中前期兵线空档均懂得顺路吃野与抢金钱贝贝发育（不再仅限 5 个英雄）
+  if (n.style.support) return !1;
   const me = n.me,
     v = n.v,
-    now = n.time;
-  // 仅中后期且非英雄战斗状态触发，绝不在对线期或挨打时乱钻野区
-  if ((now < 240 && me.level < 6) || n.foes.length > 0 || n.heroesOnMe > 0 || now < n.fleeUntil || n.hpR < 0.42) {
+    now = n.time,
+    fastClear = HIGH_BURST_CLEAR.has(n.heroId);
+  // 对线期前 110 秒且未到 5 级先稳吃兵线；战斗中/低血不钻野区
+  if ((now < (fastClear ? 110 : 160) && me.level < 5) || n.foes.length > 0 || n.heroesOnMe > 0 || now < n.fleeUntil || n.hpR < 0.45) {
     n._passCampId = -1;
     return !1;
   }
@@ -3088,7 +3843,12 @@ function tryOpportunisticJungle(n) {
     n._passCampId = -1;
     return !1;
   }
-  if (task.kind === "defend" && n.brain.lanes[task.lane]?.threat >= 2.2) {
+  // 线上正有敌兵快撞塔或正在清兵时先吃兵线，吃完兵线再顺路吃野，绝不漏整波兵去打野！
+  if (n.foeMinions.length >= 2) {
+    n._passCampId = -1;
+    return !1;
+  }
+  if (task.kind === "defend" && n.brain.lanes[task.lane]?.threat >= 1.8) {
     n._passCampId = -1;
     return !1;
   }
@@ -3098,7 +3858,7 @@ function tryOpportunisticJungle(n) {
   let chosen = null,
     bestD = 1e9;
   const lockedId = n._passCampId ?? -1;
-  if (lockedId >= 0 && camps[lockedId] && cState[lockedId]?.alive && !rn[camps[lockedId].monsterType]?.epic && !rn[camps[lockedId].monsterType]?.roaming) {
+  if (lockedId >= 0 && camps[lockedId] && cState[lockedId]?.alive && !rn[camps[lockedId].monsterType]?.epic) {
     const ld = ye(me.pos, camps[lockedId].pos);
     if (ld <= 18.5 && !v.enemyStructureCovering(camps[lockedId].pos, 1.5)) {
       chosen = camps[lockedId];
@@ -3106,18 +3866,22 @@ function tryOpportunisticJungle(n) {
     } else n._passCampId = -1;
   }
   if (!chosen) {
+    const clam = getLiveGoldClam(v);
     for (let i = 0; i < camps.length; i++) {
       const c = camps[i];
-      if (!c || rn[c.monsterType]?.epic || rn[c.monsterType]?.roaming || !cState[c.id]?.alive) continue;
+      if (!c || rn[c.monsterType]?.epic || !cState[c.id]?.alive) continue;
+      const isClam = c.monsterType === "gold_clam";
+      if (isClam && (!clam || clam.campId !== c.id || clam.coins < 3)) continue;
       // 暴走骷髅刚丢过手的野怪不再原地回头盯着看，真正做到“丢个手就走”
       if (n.heroId === "skeleton" && now - (n._skelDroppedAt?.get(c.id) ?? -99) < 8.0) continue;
-      const d = ye(me.pos, c.pos);
-      if (d > 14.5 || d >= bestD) continue;
-      if (v.enemyStructureCovering(c.pos, 1.5)) continue;
-      // 无论敌方我方野区，顺路只要没人盯防就顺手清掉
+      const pos = isClam ? clam.pos : c.pos,
+        d = ye(me.pos, pos),
+        maxD = isClam ? 19.0 : fastClear ? 16.5 : 13.5;
+      if (d > maxD || d >= bestD) continue;
+      if (v.enemyStructureCovering(pos, 1.5)) continue;
       let enemyNear = !1;
       for (const f of n.foesAll) {
-        if (ye(f.pos, c.pos) < 13.5) {
+        if (ye(f.pos, pos) < 12.5) {
           enemyNear = !0;
           break;
         }
@@ -3169,12 +3933,15 @@ function tryOpportunisticJungle(n) {
     n._passCampId = -1;
     return !1;
   }
+  const clamLiveForChosen = chosen.monsterType === "gold_clam" ? getLiveGoldClam(v) : null,
+    chosenPos = clamLiveForChosen ? clamLiveForChosen.pos : chosen.pos;
   n._passCampId = chosen.id;
   if (mons.length === 0) {
-    (n.travel(chosen.pos.x, chosen.pos.y), (n.label = "roam:jungle"));
+    (n.travel(chosenPos.x, chosenPos.y), (n.label = "roam:jungle"));
     return !0;
   }
-  if (bestD > Math.max(me.stats.attackRange + 3.8, 6.8)) {
+  const dMon = ye(me.pos, mons[0].pos);
+  if (dMon > Math.max(me.stats.attackRange + 3.8, 6.8) || (dMon > me.stats.attackRange + mons[0].radius + 1.5 && !clearLineTo(v, me.pos, mons[0].pos))) {
     (n.travel(mons[0].pos.x, mons[0].pos.y), (n.label = "roam:jungle"));
     return !0;
   }
@@ -3213,32 +3980,31 @@ function uV(n) {
 }
 
 const HERO_LANE_FIT = {
-  // 主位 100 / 副位 78~88 / 其余按定位递减。改这里等于改 AI 的分路偏好，
-  // 必须和英雄定义里的 lane + laneSub 一致（图鉴与角色表读的是那两个字段）。
-  panyue: { sup: 100, top: 80, jungle: 34, mid: 34, bot: 30 },
-  chijin: { top: 100, jungle: 86, mid: 58, bot: 34, sup: 30 },
-  xingli: { mid: 100, bot: 58, top: 42, sup: 46, jungle: 4 },
-  fengling: { bot: 100, mid: 62, top: 40, sup: 18, jungle: 10 },
-  yeque: { jungle: 100, mid: 80, top: 58, bot: 36, sup: 12 },
-  mushroom: { top: 100, jungle: 82, sup: 70, mid: 46, bot: 30 },
-  niumo: { top: 100, mid: 80, jungle: 72, sup: 68, bot: 28 },
-  xuesong: { sup: 100, mid: 46, top: 34, bot: 30, jungle: 2 },
-  stone: { mid: 100, jungle: 82, top: 76, sup: 58, bot: 30 },
-  scallion: { bot: 100, mid: 60, top: 38, sup: 18, jungle: 8 },
-  paperboy: { sup: 100, mid: 60, top: 36, bot: 34, jungle: 2 },
-  maggot: { bot: 100, mid: 58, top: 38, sup: 20, jungle: 8 },
-  horseman: { jungle: 100, top: 86, mid: 52, bot: 32, sup: 26 },
-  cow: { mid: 100, bot: 78, top: 72, jungle: 62, sup: 52 },
-  monkey: { bot: 100, mid: 82, top: 70, jungle: 60, sup: 26 },
-  slime: { top: 100, jungle: 84, sup: 66, mid: 46, bot: 26 },
-  magnet: { mid: 100, sup: 78, top: 68, jungle: 60, bot: 32 },
-  doll: { mid: 100, jungle: 88, top: 44, bot: 56, sup: 40 },
-  skeleton: { jungle: 100, mid: 86, top: 64, bot: 62, sup: 12 },
-  dungbeetle: { top: 100, sup: 80, jungle: 72, mid: 52, bot: 28 },
-  bighead: { mid: 100, bot: 76, top: 62, jungle: 56, sup: 42 },
-  thunderdragon: { jungle: 100, mid: 86, top: 62, bot: 50, sup: 22 },
-  frog: { sup: 100, top: 82, jungle: 50, mid: 40, bot: 34 },
-  girlhead: { sup: 100, mid: 82, bot: 46, top: 40, jungle: 10 },
+  // 按全英雄官方主/副分路表配置（主位 100 / 双主位 98~100 / 副位 84~88）
+  panyue: { sup: 100, top: 86, mid: 32, bot: 24, jungle: 18 },
+  chijin: { top: 100, jungle: 88, mid: 48, bot: 32, sup: 28 },
+  xingli: { mid: 100, bot: 56, sup: 40, top: 36, jungle: 4 },
+  fengling: { bot: 100, mid: 58, top: 36, sup: 16, jungle: 8 },
+  yeque: { jungle: 100, mid: 86, top: 56, bot: 34, sup: 12 },
+  mushroom: { top: 100, jungle: 86, sup: 64, mid: 44, bot: 26 },
+  niumo: { top: 100, mid: 86, jungle: 58, sup: 52, bot: 24 },
+  xuesong: { sup: 100, mid: 38, top: 30, bot: 26, jungle: 2 },
+  stone: { mid: 100, jungle: 86, top: 68, sup: 42, bot: 28 },
+  scallion: { bot: 100, mid: 56, top: 34, sup: 16, jungle: 8 },
+  paperboy: { sup: 100, mid: 84, top: 34, bot: 32, jungle: 2 },
+  maggot: { bot: 100, mid: 54, top: 34, sup: 18, jungle: 8 },
+  horseman: { jungle: 100, top: 88, mid: 48, bot: 30, sup: 26 },
+  cow: { mid: 100, bot: 86, top: 66, jungle: 58, sup: 48 },
+  monkey: { bot: 100, mid: 88, top: 68, jungle: 46, sup: 24 },
+  slime: { top: 100, jungle: 86, sup: 64, mid: 44, bot: 24 },
+  magnet: { mid: 100, sup: 86, top: 66, jungle: 38, bot: 30 },
+  doll: { mid: 100, jungle: 98, top: 84, bot: 48, sup: 36 },
+  skeleton: { jungle: 100, mid: 96, bot: 84, top: 62, sup: 14 },
+  dungbeetle: { top: 100, sup: 86, mid: 46, jungle: 42, bot: 26 },
+  bighead: { mid: 100, bot: 86, top: 52, sup: 42, jungle: 10 },
+  thunderdragon: { jungle: 100, mid: 88, top: 64, bot: 42, sup: 18 },
+  frog: { sup: 100, top: 86, jungle: 48, mid: 42, bot: 26 },
+  girlhead: { sup: 100, mid: 86, bot: 48, top: 32, jungle: 4 },
 };
 
 function heroLaneScore(heroId, slot) {
@@ -3371,6 +4137,9 @@ class yV {
   aliveFoes = 5;
   turtle = !1;
   epicCamp = -1;
+  clamCamp = -1;
+  clamCoins = 0;
+  clamWarAnnouncedAt = -99;
   focusId = -1;
   massLane = null;
   massAt = -99;
@@ -3378,6 +4147,9 @@ class yV {
   squadUntil = 0;
   nextSquadAt = 0;
   focusUntil = 0;
+  arrest = null;
+  enemyQuadSeen = [-99, -99, -99, -99];
+  avgFoeLevel = 1;
   xsTargetId = -1;
   xsTargetUntil = 0;
   xsDrop = { x: 0, y: 0 };
@@ -3394,8 +4166,10 @@ class yV {
       (this.enemyTeam = t.enemyTeam),
       (this.geo = eV(t.map)),
       (this.profile = zk[t.difficulty]));
-    const e = t.alliedStructures().find((a) => a.kind === "core"),
-      s = t.enemyStructures().find((a) => a.kind === "core"),
+    const fallbackOwn = { pos: t.map.bases[t.team]?.fountain || { x: -46, y: 46 }, stats: { attackRange: 8, maxHp: 5000 }, hp: 5000, kind: "core", lastHitTime: -999 },
+      fallbackFoe = { pos: t.map.bases[t.enemyTeam]?.fountain || { x: 46, y: -46 }, stats: { attackRange: 8, maxHp: 5000 }, hp: 5000, kind: "core", lastHitTime: -999 },
+      e = t.alliedStructures().find((a) => a.kind === "core") || fallbackOwn,
+      s = t.enemyStructures().find((a) => a.kind === "core") || fallbackFoe,
       i = (a) => ({
         lane: a,
         allyFront: -1,
@@ -3422,9 +4196,16 @@ class yV {
     if (t.time === this.lastTime) return;
     this.lastTime = t.time;
     const e = t.scoreboard();
+    let foeLvSum = 0,
+      foeCnt = 0;
     for (let s = 0; s < e.length; s++) {
       const i = e[s];
-      if (i.team === this.team || !i.alive || !t.canSee(i)) continue;
+      if (i.team === this.team) continue;
+      foeLvSum += i.level || 1;
+      foeCnt++;
+      if (!i.alive || !t.canSee(i)) continue;
+      const q = posQuadrant(i.pos);
+      if (q >= 0) this.enemyQuadSeen[q] = t.time;
       const a = pV[i.heroId]?.[i.anim];
       if (!a || this.castStamp.get(i.id * 4 + (a === "s1" ? 0 : a === "s2" ? 1 : 2)) === i.animStart)
         continue;
@@ -3432,6 +4213,7 @@ class yV {
       let o = this.casts.get(i.id);
       (o || ((o = { s1: -999, s2: -999, ult: -999 }), this.casts.set(i.id, o)), (o[a] = i.animStart));
     }
+    if (foeCnt > 0) this.avgFoeLevel = foeLvSum / foeCnt;
   }
   enemyReady(t, e, s) {
     if (!e) return !1;
@@ -3445,18 +4227,67 @@ class yV {
     return s - a[e] >= o;
   }
   update(t) {
-    (this.observe(t),
-      !(t.time < this.nextUpdate) &&
-        ((this.nextUpdate = t.time + se.teamTick),
-        this.refreshLanes(t),
-        this.refreshPhase(t),
-        this.syncPlayerLaneYield(t),
-        this.choosePushLane(t),
-        this.refreshEpic(t),
-        this.refreshSquad(t),
-        this.assign(t),
-        t.time >= this.focusUntil && (this.focusId = -1),
-        t.time >= this.xsTargetUntil && (this.xsTargetId = -1)));
+    this.observe(t);
+    if (t.time < this.nextUpdate) return;
+    this.nextUpdate = t.time + se.teamTick;
+    if (isJungleFfa(t.state)) {
+      // 四方抢野模式：每个阵营仅 1 人，直接走专属抢野任务
+      this.tasks.set(t.hero.heroId, { kind: "jungle_ffa", lane: "mid", campId: -1 });
+      t.time >= this.focusUntil && (this.focusId = -1);
+      return;
+    }
+    this.refreshLanes(t);
+    this.refreshPhase(t);
+    this.syncPlayerLaneYield(t);
+    this.choosePushLane(t);
+    this.refreshEpic(t);
+    this.refreshSquad(t);
+    this.updateHiveMindFocus(t);
+    this.assign(t);
+    t.time >= this.focusUntil && (this.focusId = -1);
+    t.time >= this.xsTargetUntil && (this.xsTargetId = -1);
+    if (this.arrest && t.time >= this.arrest.until) this.arrest = null;
+  }
+  // 团队蜂群意识：把五个人当成一个整体统一集火，对人类玩家仇恨拉满
+  updateHiveMindFocus(t) {
+    const now = t.time,
+      allies = t.alliedHeroes(),
+      foes = t.enemyHeroes();
+    if (foes.length === 0 || allies.length === 0) return;
+    let bestId = -1,
+      bestScore = -1e9;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      if (!f.alive) continue;
+      let nearAllies = 0;
+      for (let k = 0; k < allies.length; k++) {
+        if (allies[k].alive && ye(allies[k].pos, f.pos) <= 22) nearAllies++;
+      }
+      if (nearAllies === 0) continue;
+      const hpR = f.hp / Math.max(1, f.stats.maxHp),
+        isHuman = !!t.isHuman?.(f),
+        role = Se[f.heroId]?.role,
+        cc = f.rt?.stunned || f.rt?.rooted || f.rt?.airborne ? 2.4 : 0,
+        st = getUnitAiState(f, null, null);
+      let sc = nearAllies * 2.2 + (1 - hpR) * 3.8 + cc + st.targetPriority;
+      if (role === "marksman" || role === "mage") sc += 1.4;
+      // 对人类玩家仇恨极大：越线/反野/脆皮/在团战圈里直接成为全队第一集火目标！
+      if (isHuman) sc += 3.2;
+      if (this.arrest && this.arrest.targetId === f.id && now < this.arrest.until) sc += 4.5;
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestId = f.id;
+      }
+    }
+    if (bestId >= 0) {
+      this.focusId = bestId;
+      this.focusUntil = Math.max(this.focusUntil, now + 2.8);
+    }
+  }
+  callArrest(targetId, pos, now, callerId = -1) {
+    this.arrest = { targetId, x: pos.x, y: pos.y, until: now + 7.5, callerId };
+    this.focusId = targetId;
+    this.focusUntil = Math.max(this.focusUntil, now + 4.5);
   }
   // 顺从玩家分路：开局对线期只要玩家往某条路/野区去，原本占那条路的 AI 会主动让位并去补玩家的空缺位（哪怕去打野也乖乖补位）
   syncPlayerLaneYield(t) {
@@ -3664,6 +4495,19 @@ class yV {
   }
   refreshEpic(t) {
     const e = t.time;
+    // 规则 5：实时追踪金钱贝贝币数（7 币≈小龙，9 币=全场最高优先级全队贝贝团！）
+    const clam = getLiveGoldClam(t);
+    if (clam && clam.coins >= 7) {
+      this.clamCamp = clam.campId;
+      this.clamCoins = clam.coins;
+      if (clam.coins >= 9 && e - this.clamWarAnnouncedAt > 25) {
+        this.clamWarAnnouncedAt = e;
+      }
+    } else {
+      this.clamCamp = -1;
+      this.clamCoins = clam ? clam.coins : 0;
+    }
+
     if (this.epicCamp >= 0) {
       (!t.state.camps[this.epicCamp]?.alive || e - this.epicSince > 50 || this.turtle) &&
         ((this.epicCamp = -1), (this.epicRetryAt = e + 12));
@@ -3819,6 +4663,28 @@ class yV {
         (this.tasks.set(c.heroId, { kind: "defend", lane: f.lane, campId: -1 }), r.add(c.heroId));
       }
     }
+    // 规则 5：金钱贝贝团队调度（9 币全队集结开贝贝团最高优先级；7~8 币打野+中单+近线联动抢）
+    if (this.clamCamp >= 0) {
+      const clamLive = getLiveGoldClam(t);
+      if (clamLive && clamLive.campId === this.clamCamp) {
+        if (this.clamCoins >= 9) {
+          for (const m of s) {
+            if (!m.alive || !i(m) || m.hp < m.stats.maxHp * 0.32) continue;
+            this.tasks.set(m.heroId, { kind: "epic", lane: "mid", campId: this.clamCamp });
+          }
+          return;
+        }
+        if (this.clamCoins >= 7) {
+          const nearList = s
+            .filter((m) => m.alive && i(m) && !r.has(m.heroId) && m.hp >= m.stats.maxHp * 0.45 && ye(m.pos, clamLive.pos) <= 52)
+            .sort((m, x) => (m.lane === "jungle" ? -80 : m.lane === "mid" ? -35 : 0) + ye(m.pos, clamLive.pos) - ((x.lane === "jungle" ? -80 : x.lane === "mid" ? -35 : 0) + ye(x.pos, clamLive.pos)));
+          for (let k = 0; k < Math.min(3, nearList.length); k++) {
+            this.tasks.set(nearList[k].heroId, { kind: "epic", lane: "mid", campId: this.clamCamp });
+          }
+          return;
+        }
+      }
+    }
     if (this.epicCamp >= 0) {
       const c = t.map.camps[this.epicCamp],
         f = c.monsterType === "star_colossus",
@@ -3872,9 +4738,9 @@ const c6 = new WeakMap();
 
 function vV(n) {
   let t = c6.get(n.state);
-  t || ((t = [null, null]), c6.set(n.state, t));
-  let e = t[n.team];
-  return (e || ((e = new yV(n)), (t[n.team] = e)), e);
+  t || ((t = new Map()), c6.set(n.state, t));
+  let e = t.get(n.team);
+  return (e || ((e = new yV(n)), t.set(n.team, e)), e);
 }
 
 const Ms = { x: 0, y: 0 },
@@ -4313,6 +5179,8 @@ function xuesongPickUltTarget(n, inFight) {
     const f = n.foesAll[i],
       d = ye(e.pos, f.pos);
     if (d > 6.5 || !f.alive || f.rt?.untargetable) continue;
+    // 对方身上带着纸替身/复活甲时绝不把宝贵的雪松大招交给他；一旦没被动直接优先抓回来秒杀！
+    if (getUnitAiState(f, e, n).reviveReady) continue;
     const role = Se[f.heroId]?.role,
       hpR = f.hp / f.stats.maxHp,
       noDash = XS_NO_DASH.has(f.heroId),
@@ -4322,7 +5190,14 @@ function xuesongPickUltTarget(n, inFight) {
     if (!nearTower && !hasTeam && !inFight && hpR > 0.58) continue;
     let sc = 0;
     if (role === "tank") {
-      const hasBetter = n.foesAll.some((o) => o.alive && !o.rt?.untargetable && Se[o.heroId]?.role !== "tank" && ye(e.pos, o.pos) <= 7.2);
+      const hasBetter = n.foesAll.some(
+        (o) =>
+          o.alive &&
+          !o.rt?.untargetable &&
+          !getUnitAiState(o, e, n).reviveReady &&
+          Se[o.heroId]?.role !== "tank" &&
+          ye(e.pos, o.pos) <= 7.2,
+      );
       if (hasBetter) continue;
       if (!nearTower && !hasTeam && hpR > 0.42) continue;
       sc = 2.6 + (1 - hpR) * 4.0 + (foeNearOwnTow ? 2.4 : 0);
@@ -4332,6 +5207,7 @@ function xuesongPickUltTarget(n, inFight) {
         (noDash ? 2.2 : 0.6) +
         (1 - hpR) * 3.5;
     }
+    if (f.heroId === "paperboy" && !e5(f, "paperboy_effigy_ready")) sc += 4.5;
     // 靠近自家塔边、中了沙子致盲减速、或者隔墙卡视野偷袭——必抓无疑！
     if (foeNearOwnTow) sc += 3.2;
     else if (nearTower) sc += 1.8;
@@ -5091,11 +5967,11 @@ function getHeroAi(heroId) {
         return !1;
       }
 
-      // 5. 正在推 1~3 阶球：区分【小球观】与【大球观】
+      // 5. 正在推 1~3 阶球：区分【小球观】与【大球观】（绝不为养球放弃眼前兵线与经验）
       if (pushing && tier < 4) {
-        const isSmallMode = tier === 1 && n._dbMode === "small";
+        const isSmallMode = n._dbMode === "small" || e.level < 4 || n.foeMinions.length > 0;
         if (isSmallMode) {
-          // 小球观：挖出来随便推一下对准敌人/小兵/野怪立刻放出去当小远程技能
+          // 小球观：对准敌人/小兵/野怪立刻放出去打伤害，不卡普攻与发育
           let tgtPos = null;
           if (n.nearFoe && n.nearFoeD <= 13.5) tgtPos = n.nearFoe.pos;
           else if (n.foeMinions.length > 0 && Dd(n.foeMinions, 2.8, Bt) >= 1 && ye(e.pos, Bt) <= 11.5) tgtPos = { x: Bt.x, y: Bt.y };
@@ -5112,7 +5988,7 @@ function getHeroAi(heroId) {
           }
           if (tgtPos) {
             const age = n.time - (n._dbSmallBornAt || 0);
-            if (wn(n, "s1") && ((age >= 0.35 && dbAiFacingToward(e, tgtPos, 0.85)) || e.mana < 50)) {
+            if (wn(n, "s1") && ((age >= 0.3 && dbAiFacingToward(e, tgtPos, 0.8)) || e.mana < 55 || age >= 2.2)) {
               n.act.castSelf("s1");
               n._dbMode = null;
               n.label = "db:small-fire";
@@ -5122,7 +5998,7 @@ function getHeroAi(heroId) {
             n.label = "db:small-aim";
             return !0;
           }
-          if (e.mana < 55 && wn(n, "s1")) {
+          if (wn(n, "s1") && (e.mana < 60 || n.time - (n._dbSmallBornAt || 0) >= 2.4)) {
             n.act.castSelf("s1");
             n._dbMode = null;
             return !0;
@@ -5130,9 +6006,8 @@ function getHeroAi(heroId) {
           return !1;
         }
 
-        // 大球观：持续在健康塔后方来回推球攒进度；没蓝了就往健康塔后撞墙停球！
-        const lv1Opening = n.time < 100 && e.level <= 2,
-          lowManaStop = lv1Opening ? n.manaR <= 0.12 || e.mana <= 42 : n.manaR <= 0.14 || e.mana <= 48;
+        // 大球观（仅 4 级以上且兵线空闲时）：在健康塔后方安全推球攒到 4 阶；没蓝/有敌人或兵线到来及时停球出击
+        const lowManaStop = n.manaR <= 0.16 || e.mana <= 52;
         if (lowManaStop || n.hpR < 0.36) {
           if (ye(e.pos, spot.behind) <= 5.2) {
             n.act.moveTo(spot.wallPt.x, spot.wallPt.y, !0);
@@ -5143,8 +6018,7 @@ function getHeroAi(heroId) {
           n.label = "db:return-park-big";
           return !0;
         }
-        // 如果身边恰好有敌方残血且我们有 3 阶球+大招，可以直接打；否则安心回塔后养球
-        if (tier >= 3 && n.nearFoe && n.nearFoeD <= 9.0 && dbSafeFromTower(n, n.nearFoe.pos, 1.8) && wn(n, "ult") && n.adv >= 1.05) {
+        if (tier >= 3 && n.nearFoe && n.nearFoeD <= 9.5 && dbSafeFromTower(n, n.nearFoe.pos, 1.8) && wn(n, "ult") && n.adv >= 0.95) {
           return !1;
         }
         if (ye(e.pos, spot.behind) > 13.5) {
@@ -5152,36 +6026,24 @@ function getHeroAi(heroId) {
           n.label = "db:haul-to-tower";
           return !0;
         }
-        // 在健康塔后方安全走廊流畅来回推球，速度高、不乱撞墙、飞速攒进度
         const idx = n._dbPatrolIdx ? 1 : 0,
           wp = idx === 0 ? spot.patrolA : spot.patrolB;
         if (ye(e.pos, wp) <= 2.6) n._dbPatrolIdx = idx === 0 ? 1 : 0;
         const nextWp = n._dbPatrolIdx ? spot.patrolB : spot.patrolA;
         n.act.moveTo(nextWp.x, nextWp.y, !0);
-        n.label = lv1Opening ? "db:lv1-grow-t3" : "db:grow-big-ball";
+        n.label = "db:grow-big-ball";
         return !0;
       }
 
-      // 6. 空手状态：决定 开局一级养3阶球 / 取金球出征 / 蓝量>=60%回去续推大球 / 吃线经验与野区发育
-      // 6a. 开局 1 级不急着硬对线：先去健康一塔后方挖球，消耗九成蓝量推出 3 阶球
-      if (n.time < 80 && e.level <= 2 && !bigParked && !goldParked && n.manaR >= 0.72 && n.hpR >= 0.65 && wn(n, "s1")) {
-        if (ye(e.pos, spot.behind) <= 4.2) {
-          n._dbMode = "grow";
-          n.act.castSelf("s1");
-          n.label = "db:lv1-dig-big";
-          return !0;
-        }
-        n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
-        n.label = "db:lv1-go-tower";
-        return !0;
-      }
+      // 6. 空手状态：前期先正常吃线/刷野升到 4~6 级，绝不在 1 级蹲塔后挂机丢等级！
+      const laneBusy = n.foeMinions.length > 0 || (n.nearFoe !== null && n.nearFoeD < 11.0);
 
-      // 6b. 塔后已存好四阶金球：状态够好且大招好了/快好了，或野外有人，立刻回去取金球虐杀！
+      // 6b. 塔后已存好四阶金球：仅在大招就绪或 16m 内真有野外敌人时回去取球，避免 28m/17m 往返死循环
       if (
         goldParked &&
         n.hpR >= 0.52 &&
-        n.manaR >= 0.42 &&
-        (wn(n, "ult", !0) || (e.skills.ult.level > 0 && e.skills.ult.cd <= 6) || !!dbPickOpenFoe(n, 28, !0))
+        n.manaR >= 0.45 &&
+        (wn(n, "ult", !0) || !!dbPickOpenFoe(n, 16, !1))
       ) {
         const dG = ye(e.pos, goldParked.pos);
         if (dG <= 7.2 && dG >= 2.6 && wn(n, "s2") && n.manaR >= 0.55) {
@@ -5190,17 +6052,18 @@ function getHeroAi(heroId) {
           n.label = "db:leap-gold";
           return !0;
         }
-        n._dbMode = "hunt";
-        n.travel(goldParked.pos.x, goldParked.pos.y, 1.6, !0);
-        n.label = "db:pickup-gold";
-        return !0;
+        if (dG <= 22) {
+          n._dbMode = "hunt";
+          n.travel(goldParked.pos.x, goldParked.pos.y, 1.6, !0);
+          n.label = "db:pickup-gold";
+          return !0;
+        }
       }
 
-      // 6c. 每次回城或蓝量自然恢复到 60% 以上后：立刻回去取大球来回推球攒进度！
-      if (bigParked && (bigParked.summon?.dbTier || 1) < 4 && n.manaR >= 0.6 && n.hpR >= 0.45) {
-        const urgentFight = n.nearFoe !== null && n.nearFoeD < 5.5 && n.adv >= 1.15;
-        if (!urgentFight) {
-          const dB = ye(e.pos, bigParked.pos);
+      // 6c. 4 级以上且兵线空闲时，回去把塔后存的大球续推成 4 阶金球
+      if (e.level >= 4 && !laneBusy && bigParked && (bigParked.summon?.dbTier || 1) < 4 && n.manaR >= 0.62 && n.hpR >= 0.48) {
+        const dB = ye(e.pos, bigParked.pos);
+        if (dB <= 18) {
           if (dB <= 7.2 && dB >= 3.0 && wn(n, "s2") && n.manaR >= 0.72) {
             n._dbMode = "grow";
             Bc(n, "s2", bigParked.pos);
@@ -5214,19 +6077,17 @@ function getHeroAi(heroId) {
         }
       }
 
-      // 6d. 没有在养的大球、蓝量充裕(>=65%)且暂时无紧迫交战：去健康塔后起一颗新的大球慢慢养
-      if (!bigParked && !goldParked && n.manaR >= 0.65 && n.hpR >= 0.55 && wn(n, "s1") && (!n.nearFoe || n.nearFoeD > 9.0)) {
+      // 6d. 4 级以上、兵线清完且路过自家健康塔后时，顺手起一颗大球养着
+      if (e.level >= 4 && !laneBusy && !bigParked && !goldParked && n.manaR >= 0.7 && n.hpR >= 0.6 && wn(n, "s1") && ye(e.pos, spot.behind) <= 10.5) {
         if (ye(e.pos, spot.behind) <= 4.5) {
           n._dbMode = "grow";
           n.act.castSelf("s1");
           n.label = "db:start-new-big";
           return !0;
         }
-        if (ye(e.pos, spot.behind) <= 24) {
-          n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
-          n.label = "db:go-start-big";
-          return !0;
-        }
+        n.travel(spot.behind.x, spot.behind.y, 2.2, !0);
+        n.label = "db:go-start-big";
+        return !0;
       }
 
       // 6e. 蓝量恢复期 (<60%)：偶尔顺路去己方安全野区打一组野怪发育，其余时间在线上安全吃经验、随便补补兵
@@ -5398,4 +6259,4 @@ function getHeroAi(heroId) {
   });
 })();
 
-export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, tdSegDist, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky, findItemSlot, findBushNear, tryPlaceWard, tryOpportunisticJungle, heroLaneScore, assignSmartLanes, draftBalancedTeam };
+export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, tdSegDist, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky, findItemSlot, findBushNear, tryPlaceWard, tryOpportunisticJungle, heroLaneScore, assignSmartLanes, draftBalancedTeam, tryPeelDash, tryChaseDash, tryLethalSkill, tryLeadSkill, tryBushRatAmbush, tryDesperateMonsterSnipe, runJungleFfaAi, isUnseenByEnemies, CARNIVORE_JUNGLERS };

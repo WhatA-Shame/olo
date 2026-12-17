@@ -27,7 +27,10 @@ import { preloadMobModels } from './51-mob-models.js';
 import { preloadMonsterModels } from './52-monster-models.js';
 import { screenFx } from './54-screen-fx.js';
 import { initMobilePwa, setLandscapeHintEnabled } from './49-mobile.js';
-import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, addPsychedelicStack, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
+import { $j, $m, AW, Aj, Ba, Bo, CW, Cj, Cs, Dh, FW, Fj, Gj, Gm, HW, Hm, Jj, Kj, Lj, MGP, MG_TIER_W, O6, Oj, Pr, Qj, Uj, Va, Vf, Vj, Wj, Wm, Wn, Xj, YW, Yj, Zj, _o, addPsychedelicStack, am, aq, by, dW, ds, eq, fW, fj, gS, gy, hj, ia, iq, jW, jj, maggotPoopList, maggotRemovePoop, maggotSetObs, maggotSpawnPoop, maggotTryStartMerges, maggotUpdatePoops, my, nS, nj, oa, om, qj, sq, tq, tr, vS, wo, xS, yS, zW, zh } from './43-data-3.js';
+import { initSurrender, stepSurrender } from './60-surrender.js';
+import { initBountyAndMvp, stepBountyAndMvp } from './63-bounty-mvp.js';
+import { buildJungleFfaLineup, getActiveTeamIds, initMinigameWorld, isJungleFfa, prepareMinigameMap, stepMinigameWorld } from './65-minigames.js';
 
 function applyPoopFilter(sim, target, dmg, minIntensity = 0.22, accum = !1) {
   if (!target || target.id !== sim.state.playerId) return;
@@ -1723,6 +1726,13 @@ function paperboyOrbitPos(sim, unit, anchor, ang, out) {
   return out;
 }
 
+function paperboyEffigyCdFor(unit) {
+  return (
+    PBP.effigyCd -
+    Math.min(1, Math.max(0, (unit.level - 1) / 14)) * (PBP.effigyCd - (PBP.effigyCdMin ?? PBP.effigyCd))
+  );
+}
+
 function paperboySpawnEffigy(sim, unit) {
   const anchor = paperboyFindTower(sim, unit);
   if (!anchor) return;
@@ -1741,7 +1751,7 @@ function paperboySpawnEffigy(sim, unit) {
     });
   ((unit.h._pbEffigyZone = zone),
     (unit.h._pbEffigyAng = ang),
-    (unit.h._pbEffigyReadyAt = 0),
+    (unit.h._pbEffigyCdRem = 0),
     Va(sim, unit, "paperboy_effigy_cd"),
     Wn(sim, unit, "paperboy_effigy_ready", {
       duration: 1 / 0,
@@ -1749,6 +1759,36 @@ function paperboySpawnEffigy(sim, unit) {
       key: "paperboy_effigy_ready",
       merge: "replace",
     }));
+}
+
+function paperboySyncEffigyCd(sim, unit, dt) {
+  if (unit.h._pbEffigyZone || unit.h._pbGhost?.active) return;
+  if (unit.h._pbEffigyCdRem === void 0) unit.h._pbEffigyCdRem = 0;
+  if (unit.h._pbEffigyCdRem > 0) {
+    // 只有非战斗状态才继续被动的冷却倒计时
+    if (!unit.inCombat) {
+      unit.h._pbEffigyCdRem = Math.max(0, unit.h._pbEffigyCdRem - dt);
+    }
+    if (unit.h._pbEffigyCdRem > 0) {
+      const cdBuff = Dh(unit, "paperboy_effigy_cd"),
+        cdMax = unit.h._pbEffigyCdMax || paperboyEffigyCdFor(unit);
+      if (cdBuff) {
+        cdBuff.duration = Math.max(cdMax, unit.h._pbEffigyCdRem);
+        cdBuff.timeLeft = Math.max(0.05, unit.h._pbEffigyCdRem);
+      } else if (unit.alive) {
+        Wn(sim, unit, "paperboy_effigy_cd", {
+          duration: Math.max(cdMax, unit.h._pbEffigyCdRem),
+          sourceId: unit.id,
+          key: "paperboy_effigy_cd",
+          merge: "replace",
+        });
+        const b = Dh(unit, "paperboy_effigy_cd");
+        b && (b.timeLeft = Math.max(0.05, unit.h._pbEffigyCdRem));
+      }
+      return;
+    }
+  }
+  if (unit.alive) paperboySpawnEffigy(sim, unit);
 }
 
 function paperboyAddGloom(sim, caster, target, stacks) {
@@ -1777,20 +1817,78 @@ function paperboyDetonateGloom(sim, caster, center, radius, hitSet) {
   }
 }
 
-tu("paperboy", {
+function paperboyTriggerDeathExplosion(sim, unit, center, toPos = null) {
+  if (unit.h._pbLastBoomTick === sim.state.tick) return;
+  unit.h._pbLastBoomTick = sim.state.tick;
+  const hitSet = new Set();
+  ds(sim, "paperboy_effigy_shatter", center, unit.team, {
+    unitId: unit.id,
+    to: toPos ?? center,
+    radius: PBP.radius,
+  });
+  paperboyDetonateGloom(sim, unit, center, PBP.radius, hitSet);
+  if (toPos && Math.hypot(toPos.x - center.x, toPos.y - center.y) > 0.5) {
+    paperboyDetonateGloom(sim, unit, toPos, PBP.radius, hitSet);
+  }
+}
+
+function paperboyFinishGhostReturn(sim, unit) {
+  const gh = unit.h._pbGhost;
+  if (!gh || !gh.active) return;
+  gh.active = !1;
+  if (gh.riseZone) {
+    Xk(sim, gh.riseZone);
+    gh.riseZone = null;
+  }
+  const z = unit.h._pbEffigyZone,
+    dest = z ? Cs(z.pos) : Cs(gh.to);
+  if (z) {
+    Xk(sim, z);
+    unit.h._pbEffigyZone = null;
+  }
+  Va(sim, unit, "paperboy_ghost_return");
+  const landed = Cs(Xj(sim, unit, dest));
+  unit.hp = Math.min(unit.stats.maxHp, Math.max(1, gh.healed));
+  sim.emit({ type: "heal", targetId: unit.id, amount: Math.round(unit.hp), pos: landed });
+  eu(sim, unit, "revive", 0.65, !0);
+  ds(sim, "paperboy_effigy_revive", landed, unit.team, { unitId: unit.id, to: landed, radius: 2.8 });
+  paperboyDetonateGloom(sim, unit, landed, PBP.radius, new Set());
+  // 鬼魂归位后才开始替身重扎冷却（仅非战斗状态倒计时）
+  unit.h._pbEffigyCdMax = gh.effCd;
+  unit.h._pbEffigyCdRem = gh.effCd;
+  Wn(sim, unit, "paperboy_effigy_cd", {
+    duration: gh.effCd,
+    sourceId: unit.id,
+    key: "paperboy_effigy_cd",
+    merge: "replace",
+  });
+}
+
+const paperboyHeroHook = {
   onSpawn(n, t) {
-    t.h._pbEffigyReadyAt === void 0 && (t.h._pbEffigyReadyAt = 0);
+    t.h._pbEffigyCdRem === void 0 && (t.h._pbEffigyCdRem = 0);
     t.h._pbLastTowerId === void 0 && (t.h._pbLastTowerId = -1);
+    if (t.h._pbGhost?.active) {
+      t.h._pbGhost.active = !1;
+      if (t.h._pbGhost.riseZone) {
+        Xk(n, t.h._pbGhost.riseZone);
+        t.h._pbGhost.riseZone = null;
+      }
+      Va(n, t, "paperboy_ghost_return");
+    }
     if (!t.h._pbEffigyZone) {
-      const rem = t.h._pbEffigyReadyAt - n.state.time;
-      if (rem <= 0) paperboySpawnEffigy(n, t);
-      else
+      if (t.h._pbEffigyCdRem <= 0) paperboySpawnEffigy(n, t);
+      else {
+        const cdMax = t.h._pbEffigyCdMax || paperboyEffigyCdFor(t);
         Wn(n, t, "paperboy_effigy_cd", {
-          duration: rem,
+          duration: Math.max(cdMax, t.h._pbEffigyCdRem),
           sourceId: t.id,
           key: "paperboy_effigy_cd",
           merge: "replace",
         });
+        const b = Dh(t, "paperboy_effigy_cd");
+        b && (b.timeLeft = Math.max(0.05, t.h._pbEffigyCdRem));
+      }
     } else if (!Ba(t, "paperboy_effigy_ready")) {
       Wn(n, t, "paperboy_effigy_ready", {
         duration: 1 / 0,
@@ -1800,9 +1898,12 @@ tu("paperboy", {
       });
     }
   },
+  onDeadTick(n, t, e) {
+    paperboySyncEffigyCd(n, t, e);
+  },
   onTick(n, t, e) {
-    if (t.h._pbEffigyReadyAt === void 0) t.h._pbEffigyReadyAt = 0;
-    if (t.alive) {
+    if (t.h._pbEffigyCdRem === void 0) t.h._pbEffigyCdRem = 0;
+    if (t.alive && !t.h._pbGhost?.active) {
       let nearId = -1,
         nearD2 = 16 * 16;
       for (let i = 0; i < n.units.length; i++) {
@@ -1818,9 +1919,8 @@ tu("paperboy", {
       }
       nearId >= 0 && (t.h._pbLastTowerId = nearId);
     }
-    if (!t.h._pbEffigyZone) {
-      if (n.state.time >= t.h._pbEffigyReadyAt) paperboySpawnEffigy(n, t);
-    } else {
+    // 替身持续在塔下游荡（鬼魂滞留等待飞回期间也保持可见，飞到后才碎裂换位）
+    if (t.h._pbEffigyZone) {
       const z = t.h._pbEffigyZone,
         anchor = paperboyFindTower(n, t);
       if (anchor) {
@@ -1833,39 +1933,101 @@ tu("paperboy", {
         d > 0.02 && ((z.pos.x += (dx / d) * step), (z.pos.y += (dy / d) * step));
       }
     }
+    // 鬼魂离体两秒观赏爆炸现场 -> 0.45 秒凌空飞回替身处复活
+    const gh = t.h._pbGhost;
+    if (gh && gh.active) {
+      gh.elapsed += e;
+      if (t.h._pbEffigyZone) {
+        gh.to.x = t.h._pbEffigyZone.pos.x;
+        gh.to.y = t.h._pbEffigyZone.pos.y;
+      }
+      t.hp = 1;
+      if (gh.elapsed >= gh.riseDur) {
+        const p = Math.min(1, (gh.elapsed - gh.riseDur) / Math.max(0.05, gh.flyDur)),
+          ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        if (!gh.flightNotified) {
+          gh.flightNotified = !0;
+          ds(n, "paperboy_curse_link", gh.from, t.team, { unitId: t.id, from: Cs(gh.from), to: Cs(gh.to) });
+        }
+        t.pos.x = gh.from.x + (gh.to.x - gh.from.x) * ease;
+        t.pos.y = gh.from.y + (gh.to.y - gh.from.y) * ease;
+        const dx = gh.to.x - gh.from.x,
+          dy = gh.to.y - gh.from.y;
+        if (Math.hypot(dx, dy) > 0.1) t.facing = Math.atan2(dy, dx);
+        if (p >= 1) {
+          paperboyFinishGhostReturn(n, t);
+        }
+      } else {
+        t.pos.x = gh.from.x;
+        t.pos.y = gh.from.y;
+      }
+      return;
+    }
+    paperboySyncEffigyCd(n, t, e);
     if (Ba(t, "paperboy_suona") && !Dh(t, "shield", "paperboy_s1")) Va(n, t, "paperboy_suona");
   },
   onLethal(n, t) {
     const z = t.h._pbEffigyZone;
-    if (!z) return !1;
+    if (!z || t.h._pbGhost?.active) return !1;
     const deathPos = Cs(t.pos),
-      effigyPos = Cs(z.pos);
-    (Xk(n, z), (t.h._pbEffigyZone = null), Va(n, t, "paperboy_effigy_ready"));
-    const effCd =
-      PBP.effigyCd -
-      Math.min(1, Math.max(0, (t.level - 1) / 14)) * (PBP.effigyCd - (PBP.effigyCdMin ?? PBP.effigyCd));
-    ((t.h._pbEffigyReadyAt = n.state.time + effCd),
-      Wn(n, t, "paperboy_effigy_cd", {
-        duration: effCd,
-        sourceId: t.id,
-        key: "paperboy_effigy_cd",
-        merge: "replace",
-      }));
-    const ratio = PBP.minHeal + Math.min(1, Math.max(0, (t.level - 1) / 14)) * (PBP.maxHeal - PBP.minHeal),
+      effigyPos = Cs(z.pos),
+      effCd = paperboyEffigyCdFor(t),
+      ratio = PBP.minHeal + Math.min(1, Math.max(0, (t.level - 1) / 14)) * (PBP.maxHeal - PBP.minHeal),
       healed = Math.max(1, t.stats.maxHp * ratio);
-    ((t.hp = healed),
-      qj(n, t, PB_CC),
-      Va(n, t, "paperboy_suona"),
-      Va(n, t, "shield", "paperboy_s1"));
-    const landed = Cs(Xj(n, t, effigyPos));
-    n.emit({ type: "heal", targetId: t.id, amount: healed, pos: landed });
-    ds(n, "paperboy_effigy_shatter", deathPos, t.team, { unitId: t.id, to: landed, radius: PBP.radius });
-    const hitSet = new Set();
-    (paperboyDetonateGloom(n, t, deathPos, PBP.radius, hitSet),
-      paperboyDetonateGloom(n, t, landed, PBP.radius, hitSet));
+    // 立刻引爆爆炸现场所有晦气（不立刻传走，让玩家看清爆炸现场！）
+    Va(n, t, "paperboy_effigy_ready");
+    qj(n, t, PB_CC);
+    t.h._pbSuonaRecast = !0;
+    Va(n, t, "paperboy_suona");
+    Va(n, t, "shield", "paperboy_s1");
+    t.h._pbSuonaRecast = !1;
+    t.hp = 1;
+    paperboyTriggerDeathExplosion(n, t, deathPos);
+    const riseDur = 2.0,
+      flyDur = 0.45,
+      riseZone = Zo(n, {
+        visual: "paperboy_ghost_rise",
+        owner: t,
+        pos: deathPos,
+        radius: 1.8,
+        duration: riseDur + 0.15,
+      });
+    t.h._pbGhost = {
+      active: !0,
+      elapsed: 0,
+      riseDur,
+      flyDur,
+      from: deathPos,
+      to: effigyPos,
+      healed,
+      effCd,
+      riseZone,
+      flightNotified: !1,
+    };
+    Wn(n, t, "paperboy_ghost_return", {
+      duration: riseDur + flyDur + 0.25,
+      sourceId: t.id,
+      key: "paperboy_ghost_return",
+      merge: "replace",
+    });
     return !0;
   },
-});
+  // 未来复活甲 / 除颤仪等任何装备触发致命保命复活时，纸札人同样触发一次晦气爆炸！
+  onLethalSaved(n, t, _killer, saver) {
+    if (saver === paperboyHeroHook) return;
+    paperboyTriggerDeathExplosion(n, t, Cs(t.pos));
+  },
+  // 没有被动时本体真实死亡也能触发一次晦气爆炸！
+  onDeath(n, t) {
+    t.h._pbSuonaRecast = !0;
+    Va(n, t, "paperboy_suona");
+    Va(n, t, "shield", "paperboy_s1");
+    t.h._pbSuonaRecast = !1;
+    paperboyTriggerDeathExplosion(n, t, Cs(t.pos));
+  },
+};
+
+tu("paperboy", paperboyHeroHook);
 
 Oi("paperboy", "s1", {
   cast(n) {
@@ -1875,8 +2037,10 @@ Oi("paperboy", "s1", {
       stacksPerSec = n.val("stacksPerSec") + Math.floor((e.level - 1) / 4),
       shieldVal = oa(n, "shield", { hp: "hpRatio" });
     if (e.h._pbSuonaZone) {
-      Xk(t, e.h._pbSuonaZone);
-      e.h._pbSuonaZone = null;
+      e.h._pbSuonaRecast = !0;
+      Va(t, e, "paperboy_suona");
+      e.h._pbSuonaRecast = !1;
+      e.h._pbSuonaZone && (Xk(t, e.h._pbSuonaZone), (e.h._pbSuonaZone = null));
     }
     const zone = Zo(t, {
       visual: "paperboy_suona_ring",
@@ -1887,6 +2051,7 @@ Oi("paperboy", "s1", {
       follow: e,
     });
     e.h._pbSuonaZone = zone;
+    let ended = !1;
     const pulse = (sim, unit) => {
       if (!unit.alive) return;
       ds(sim, "paperboy_suona_pulse", unit.pos, unit.team, { unitId: unit.id, radius: rad });
@@ -1919,8 +2084,18 @@ Oi("paperboy", "s1", {
         }
         pulse(sim, unit);
       },
-      onExpire: cleanup,
-      onRemove: cleanup,
+      onExpire(sim, unit) {
+        ended = !0;
+        cleanup(sim, unit);
+      },
+      onRemove(sim, unit, buff) {
+        const interrupted = !ended && !unit.h._pbSuonaRecast && buff && buff.timeLeft > 0.12;
+        ended = !0;
+        cleanup(sim, unit);
+        if (interrupted) {
+          ds(sim, "paperboy_suona_interrupt", unit.pos, unit.team, { unitId: unit.id });
+        }
+      },
     });
     pulse(t, e);
   },
@@ -2036,293 +2211,7 @@ Oi("paperboy", "ult", {
   },
 });
 
-const MGP = Se.maggot.passive.values,
-  MG_TIER_R = [0, 1.05, 1.55, 2.15],
-  MG_TIER_OBSR = [0, 0.85, 1.32, 1.88],
-  MG_TIER_DUR = [0, MGP.smallDur, MGP.medDur, MGP.largeDur],
-  MG_TIER_VIS = ["", "maggot_poop_s", "maggot_poop_m", "maggot_poop_l"],
-  MG_TIER_W = [0, 1, 2, 4];
-
-function maggotPoopList(sim) {
-  return sim._maggotPoops ?? (sim._maggotPoops = []);
-}
-
-function maggotEase(u) {
-  const c = Math.max(0, Math.min(1, u));
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
-}
-
-function maggotRemovePoop(sim, rec) {
-  if (!rec || rec.removed) return;
-  rec.removed = !0;
-  if (rec.hasObs) {
-    sim.nav.removeObstacle(rec.obsId);
-    rec.hasObs = !1;
-  }
-  const list = maggotPoopList(sim),
-    idx = list.indexOf(rec);
-  idx >= 0 && list.splice(idx, 1);
-  rec.zone && Xk(sim, rec.zone);
-}
-
-function maggotPushUnitsOut(sim, pos, obsR) {
-  for (const u of Pr(sim, pos, obsR + 1.35)) {
-    if (!u.alive || Ss(u) || u.heroId === "maggot") continue;
-    const ox = u.pos.x - pos.x,
-      oy = u.pos.y - pos.y,
-      dist = Math.hypot(ox, oy),
-      need = obsR + u.radius + 0.18;
-    if (dist < need) {
-      const nx = dist > 1e-4 ? ox / dist : 1,
-        ny = dist > 1e-4 ? oy / dist : 0;
-      Xj(sim, u, { x: pos.x + nx * need, y: pos.y + ny * need });
-    }
-  }
-}
-
-function maggotSetObs(sim, rec, active) {
-  if (rec.removed) return;
-  if (active && !rec.hasObs) {
-    sim.nav.addObstacle(rec.obsId, rec.pos.x, rec.pos.y, rec.obsR, "poop");
-    rec.hasObs = !0;
-    maggotPushUnitsOut(sim, rec.pos, rec.obsR);
-  } else if (!active && rec.hasObs) {
-    sim.nav.removeObstacle(rec.obsId);
-    rec.hasObs = !1;
-  }
-}
-
-function maggotTryStartMerges(sim, owner) {
-  const list = maggotPoopList(sim);
-  // 严格按合成规则发起丝滑融合动画：
-  // 1) 金色大粪污吸收靠近的小粪污刷新时长
-  // 2) 两坨小粪污 -> 滑向中点合成一坨中粪污
-  // 3) 两坨中粪污 -> 滑向中点合成一坨金色大粪污
-  for (let i = 0; i < list.length; i++) {
-    const p3 = list[i];
-    if (p3.removed || p3.state !== "idle" || p3.tier !== 3) continue;
-    for (let j = 0; j < list.length; j++) {
-      const p1 = list[j];
-      if (p1.removed || p1.state !== "idle" || p1.tier !== 1) continue;
-      if (Math.hypot(p3.pos.x - p1.pos.x, p3.pos.y - p1.pos.y) <= p3.radius + p1.radius + 1.85) {
-        maggotSetObs(sim, p1, !1);
-        p1.state = "merging";
-        p1.mergeRole = "absorb_into";
-        p1.mergeTarget = p3;
-        p1.animT = 0;
-        p1.animDur = 0.3;
-        p1.startX = p1.pos.x;
-        p1.startY = p1.pos.y;
-        p1.endX = p3.pos.x;
-        p1.endY = p3.pos.y;
-        p1.mergeOwner = owner;
-      }
-    }
-  }
-  const pairMerge = (tier, nextTier, extraDist, dur) => {
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i];
-      if (a.removed || a.state !== "idle" || a.tier !== tier) continue;
-      let best = null,
-        bestD = 1e9;
-      for (let j = i + 1; j < list.length; j++) {
-        const b = list[j];
-        if (b.removed || b.state !== "idle" || b.tier !== tier) continue;
-        const d = Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
-        if (d <= a.radius + b.radius + extraDist && d < bestD) {
-          bestD = d;
-          best = b;
-        }
-      }
-      if (!best) continue;
-      const mid = { x: (a.pos.x + best.pos.x) * 0.5, y: (a.pos.y + best.pos.y) * 0.5 };
-      sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(mid.x, mid.y, 0.7, mid));
-      maggotSetObs(sim, a, !1);
-      maggotSetObs(sim, best, !1);
-      a.state = "merging";
-      a.mergeRole = "primary";
-      a.mergePartner = best;
-      a.mergeNextTier = nextTier;
-      a.mergeOwner = owner;
-      a.animT = 0;
-      a.animDur = dur;
-      a.startX = a.pos.x;
-      a.startY = a.pos.y;
-      a.endX = mid.x;
-      a.endY = mid.y;
-      best.state = "merging";
-      best.mergeRole = "secondary";
-      best.mergePartner = a;
-      best.animT = 0;
-      best.animDur = dur;
-      best.startX = best.pos.x;
-      best.startY = best.pos.y;
-      best.endX = mid.x;
-      best.endY = mid.y;
-    }
-  };
-  pairMerge(1, 2, 1.85, 0.34);
-  pairMerge(2, 3, 2.05, 0.38);
-}
-
-function maggotUpdatePoops(sim, dt) {
-  if (sim._mgPoopLastTick === sim.state.time) return;
-  sim._mgPoopLastTick = sim.state.time;
-  const list = maggotPoopList(sim);
-  let needCheckOwner = null;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const p = list[i];
-    if (p.removed) continue;
-    if (p.state === "sucking") {
-      p.animT += dt / p.animDur;
-      const caster = sim.byId.get(p.suckOwnerId);
-      if (caster && caster.alive) {
-        p.endX = caster.pos.x + p.suckOffX;
-        p.endY = caster.pos.y + p.suckOffY;
-      }
-      const k = maggotEase(p.animT);
-      p.pos.x = p.startX + (p.endX - p.startX) * k;
-      p.pos.y = p.startY + (p.endY - p.startY) * k;
-      if (p.zone) {
-        p.zone.pos.x = p.pos.x;
-        p.zone.pos.y = p.pos.y;
-      }
-      if (p.animT >= 1) {
-        sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(p.pos.x, p.pos.y, 0.7, p.pos));
-        if (p.zone) {
-          p.zone.pos.x = p.pos.x;
-          p.zone.pos.y = p.pos.y;
-        }
-        p.state = "idle";
-        maggotSetObs(sim, p, !0);
-        if (caster) needCheckOwner = caster;
-      }
-    } else if (p.state === "merging") {
-      if (p.mergeRole === "absorb_into") {
-        const tgt = p.mergeTarget;
-        if (!tgt || tgt.removed) {
-          p.state = "idle";
-          maggotSetObs(sim, p, !0);
-          continue;
-        }
-        p.endX = tgt.pos.x;
-        p.endY = tgt.pos.y;
-        p.animT += dt / p.animDur;
-        const k = maggotEase(p.animT);
-        p.pos.x = p.startX + (p.endX - p.startX) * k;
-        p.pos.y = p.startY + (p.endY - p.startY) * k;
-        if (p.zone) {
-          p.zone.pos.x = p.pos.x;
-          p.zone.pos.y = p.pos.y;
-        }
-        if (p.animT >= 1) {
-          const own = p.mergeOwner ?? sim.byId.get(p.ownerId);
-          maggotRemovePoop(sim, p);
-          if (tgt.zone) {
-            tgt.zone.timeLeft = MGP.largeDur;
-            tgt.zone.duration = MGP.largeDur;
-          }
-          own && ds(sim, "maggot_poop_merge", tgt.pos, own.team, { unitId: own.id, tier: 3 });
-        }
-      } else {
-        p.animT += dt / p.animDur;
-        const k = maggotEase(p.animT);
-        p.pos.x = p.startX + (p.endX - p.startX) * k;
-        p.pos.y = p.startY + (p.endY - p.startY) * k;
-        if (p.zone) {
-          p.zone.pos.x = p.pos.x;
-          p.zone.pos.y = p.pos.y;
-        }
-        if (p.mergeRole === "primary" && p.animT >= 1) {
-          const partner = p.mergePartner,
-            mid = { x: p.endX, y: p.endY },
-            nextTier = p.mergeNextTier,
-            own = p.mergeOwner ?? sim.byId.get(p.ownerId);
-          maggotRemovePoop(sim, partner);
-          maggotRemovePoop(sim, p);
-          if (own) {
-            maggotSpawnPoop(sim, own, mid, nextTier, !0);
-            ds(sim, "maggot_poop_merge", mid, own.team, { unitId: own.id, tier: nextTier });
-            needCheckOwner = own;
-          }
-        }
-      }
-    } else if (p.state === "draining") {
-      p.animT = Math.min(1, p.animT + dt / Math.max(0.1, p.animDur || 2));
-      const k = p.animT,
-        caster = sim.byId.get(p.drainOwnerId);
-      if (caster && caster.alive) {
-        p.pos.x = p.startX + (caster.pos.x - p.startX) * k * 0.55;
-        p.pos.y = p.startY + (caster.pos.y - p.startY) * k * 0.55;
-      }
-      if (p.zone) {
-        p.zone.pos.x = p.pos.x;
-        p.zone.pos.y = p.pos.y;
-        p.zone.radius = Math.max(0.06, p.radius * (1 - k * 0.94));
-      }
-    }
-  }
-  needCheckOwner && maggotTryStartMerges(sim, needCheckOwner);
-}
-
-function maggotSpawnPoop(sim, owner, rawPos, tier, skipMerge = !1) {
-  const t = Math.max(1, Math.min(3, tier | 0)),
-    pos = { x: rawPos.x, y: rawPos.y };
-  sim.nav.withNoPoop(!0, () => sim.nav.nearestFree(pos.x, pos.y, 0.7, pos));
-  const seq = (sim._maggotPoopSeq = (sim._maggotPoopSeq ?? 0) + 1),
-    obsId = `mg_poop_${seq}`,
-    r = MG_TIER_R[t],
-    obsR = MG_TIER_OBSR[t],
-    dur = MG_TIER_DUR[t],
-    list = maggotPoopList(sim);
-  const rec = {
-      id: seq,
-      ownerId: owner.id,
-      team: owner.team,
-      tier: t,
-      pos: Cs(pos),
-      radius: r,
-      obsR,
-      obsId,
-      hasObs: !1,
-      state: "idle",
-      animT: 0,
-      animDur: 0.34,
-      startX: pos.x,
-      startY: pos.y,
-      endX: pos.x,
-      endY: pos.y,
-      zone: null,
-      removed: !1,
-    },
-    zone = Zo(sim, {
-      visual: MG_TIER_VIS[t],
-      owner,
-      pos,
-      radius: r,
-      duration: dur,
-      tickInterval: 0.05,
-      onTick(s) {
-        maggotUpdatePoops(s, 0.05);
-      },
-      onEnd() {
-        if (!rec.removed) {
-          rec.removed = !0;
-          if (rec.hasObs) {
-            sim.nav.removeObstacle(obsId);
-            rec.hasObs = !1;
-          }
-          const idx = list.indexOf(rec);
-          idx >= 0 && list.splice(idx, 1);
-        }
-      },
-    });
-  rec.zone = zone;
-  maggotSetObs(sim, rec, !0);
-  list.push(rec);
-  !skipMerge && maggotTryStartMerges(sim, owner);
-  return rec;
-}
+// 统一粪污系统（maggotSpawnPoop / maggotTryStartMerges / maggotUpdatePoops 等）已抽离至 43-data-3.js，供活蛆、粪海狂蛆与屎壳郎共用。
 
 function maggotSyncUltCost(unit) {
   const u = unit && unit.skills && unit.skills.ult;
@@ -3294,7 +3183,8 @@ Oi("cow", "ult", {
       }
       st.stacks--;
       if (st.stacks > 0) {
-        e.skills.ult.cd = 0.65;
+        // 每段跺脚的最小间隔严格高于眩晕时长（0.85/0.95/1.05s → 1.25/1.30/1.40s），杜绝无限连晕
+        e.skills.ult.cd = Math.max(1.25, stun + 0.35);
       } else {
         const fullCd = e.h._cowUltFullCd || e.skills.ult.cdMax;
         Va(t, e, "cow_stomp_ready");
@@ -5045,8 +4935,7 @@ function mgTickCorpse(sim, unit, dt) {
     c.zone.pos.y = unit.pos.y;
   }
   // 继承被追目标的视野可见性，让击杀者与队友清楚看到这台缠人的永动机
-  unit.visible[0] = tgt.visible[0];
-  unit.visible[1] = tgt.visible[1];
+  for (const ti of getActiveTeamIds(sim)) unit.visible[ti] = tgt.visible[ti];
 
   // 硬体积挡路：把贴近尸体的敌方单位推到尸体阻挡圆外（不造成伤害，纯挡路）
   const bodyR = 0.96,
@@ -8728,7 +8617,7 @@ ql("demolish_smash", (n) => ({
       const bonus = Xl(n) + bonusAdOf(e) * jm(n),
         enemyTeam = ia(e.team);
       gS(t, e, s, bonus, "physical");
-      for (const u of Pr(t, s.pos, 2.6, (v) => v.alive && v.id !== s.id && v.team === enemyTeam && !Ss(v))) {
+      for (const u of Pr(t, s.pos, 2.6, (v) => v.id !== s.id && enemyTeam(v))) {
         gS(t, e, u, bonus * 0.5, "physical");
       }
       t.fx("item_smash_hit", s.pos, e.team, { unitId: e.id, targetId: s.id, radius: 2.6 });
@@ -8860,7 +8749,7 @@ ql("ap_echo", (n) => ({
     if (!eq(t, e, "item_ap_echo", 8)) return;
     const dmg = Xl(n) + e.stats.ap * jm(n),
       enemyTeam = ia(e.team);
-    for (const u of Pr(t, s.pos, 3.2, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+    for (const u of Pr(t, s.pos, 3.2, enemyTeam)) {
       gS(t, e, u, dmg, "magic");
     }
     t.fx("item_baijiu_boom", s.pos, e.team, { unitId: e.id, radius: 3.2 });
@@ -8879,7 +8768,7 @@ ql("immolate_aura", (n) => ({
     e.h.itemImmolateT -= 0.5;
     const dmg = (Xl(n) + e.stats.maxHp * jm(n)) * 0.5,
       enemyTeam = ia(e.team);
-    for (const u of Pr(t, e.pos, 4, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+    for (const u of Pr(t, e.pos, 4, enemyTeam)) {
       const cap = u.kind === "monster" || u.kind === "minion" ? 30 : 9999;
       gS(t, e, u, Math.min(cap, dmg), "magic", !0);
     }
@@ -8889,7 +8778,7 @@ ql("immolate_aura", (n) => ({
     if (!eq(t, e, "item_gas_boom", 45)) return;
     const boom = 140 + e.stats.maxHp * 0.05,
       enemyTeam = ia(e.team);
-    for (const u of Pr(t, e.pos, 5, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+    for (const u of Pr(t, e.pos, 5, enemyTeam)) {
       gS(t, e, u, boom, "magic");
     }
     t.fx("item_gas_boom", e.pos, e.team, { unitId: e.id, radius: 5 });
@@ -8925,7 +8814,7 @@ ql("shield_burst", (n) => ({
         const caster = sim.byId.get(casterId) ?? holder;
         const dmg = 80 + caster.stats.maxHp * 0.03,
           enemyTeam = ia(holder.team);
-        for (const u of Pr(sim, holder.pos, 3.5, (v) => v.alive && v.team === enemyTeam && !Ss(v))) {
+        for (const u of Pr(sim, holder.pos, 3.5, enemyTeam)) {
           gS(sim, caster, u, dmg, "magic");
           Wn(sim, u, "slow", { duration: 1.5, value: 0.25, sourceId: caster.id, key: "item_hydrant_slow", _fromItem: !0 });
         }
@@ -9138,10 +9027,11 @@ class wq {
   frozen = !1;
   views = new Map();
   constructor(t, e = {}) {
-    const s = kr.includes(t.playerHero) ? t.playerHero : kr[0];
+    const s = kr.includes(t.playerHero) ? t.playerHero : kr[0],
+      isFfa = t.mode === "jungle_ffa";
     ((this.config = { ...t, playerHero: s }),
-      (this.opts = e),
-      (this.map = u8(t.mapData || t.mapId || getActiveMapId())),
+      (this.opts = isFfa ? { ...e, noWaves: !0 } : e),
+      (this.map = prepareMinigameMap(u8(t.mapData || t.mapId || getActiveMapId()), this.config)),
       (this.nav = new NV(this.map)),
       (this.fog = createFogState(this.map, this.nav)),
       (this.rng = new om(t.seed)),
@@ -9160,10 +9050,7 @@ class wq {
         heroes: this.heroes,
         projectiles: this.projectiles,
         areas: this.areas,
-        teams: [
-          { kills: 0, towersDestroyed: 0, gold: 0, blessingLeft: 0 },
-          { kills: 0, towersDestroyed: 0, gold: 0, blessingLeft: 0 },
-        ],
+        teams: Array.from({ length: 5 }, () => ({ kills: 0, towersDestroyed: 0, gold: 0, blessingLeft: 0 })),
         camps: this.map.camps.map((c) => ({ campId: c.id, alive: !1, respawnIn: c.firstSpawn })),
         playerId: -1,
         spectator: !1,
@@ -9175,54 +9062,75 @@ class wq {
         winner: null,
       }));
     const i = () => ({ top: [null, null, null], mid: [null, null, null], bot: [null, null, null] });
-    ((this.towers = [i(), i()]),
-      (this.superAnnounced = [
-        { top: !1, mid: !1, bot: !1 },
-        { top: !1, mid: !1, bot: !1 },
-      ]));
+    ((this.towers = [i(), i(), i(), i(), i()]),
+      (this.superAnnounced = Array.from({ length: 5 }, () => ({ top: !1, mid: !1, bot: !1 }))));
     // 阵容：加载界面传来的那份优先（保证界面显示的就是真实参战名单），否则按 seed 现算
     const lu =
-      t.lineup && Array.isArray(t.lineup.blue) && Array.isArray(t.lineup.red) && t.lineup.blue.length + t.lineup.red.length > 0
+      t.lineup &&
+      ((Array.isArray(t.lineup.ffaSlots) && t.lineup.ffaSlots.length > 0) ||
+        (Array.isArray(t.lineup.blue) && Array.isArray(t.lineup.red) && t.lineup.blue.length + t.lineup.red.length > 0))
         ? t.lineup
-        : lineupOf(t.seed, s);
+        : isFfa
+          ? buildJungleFfaLineup(t.seed, s, t.minigame || t)
+          : lineupOf(t.seed, s);
     this.lineup = lu;
-    const totalSlots = Math.max(10, lu.blue.length + lu.red.length),
+    const totalSlots = Math.max(10, (lu.ffaSlots?.length || 0), (lu.blue?.length || 0) + (lu.red?.length || 0)),
       a = () => Array.from({ length: totalSlots }, () => ({ x: 0, y: 0, time: -999 }));
-    this.lastSeen = [a(), a()];
+    this.lastSeen = [a(), a(), a(), a(), a()];
     const heroDiffMap = new Map();
     this.peerToUnit = new Map();
-    for (const c of [0, 1]) {
-      const list = c === 0 ? lu.blue : lu.red,
-        lanes = (c === 0 ? lu.blueLanes : lu.redLanes) || [],
-        slots = (c === 0 ? lu.blueSlots : lu.redSlots) || null;
-      list.forEach((f, d) => {
-        const slotCfg = slots ? slots[d] : null,
-          isPlayer = slotCfg
-            ? !!slotCfg.isPlayer
-            : !lu.spectator && c === (lu.playerTeam ?? 0) && d === (lu.playerIdx ?? 0),
-          isLocalHero = lu.multiplayer ? !!slotCfg?.isLocal : isPlayer,
-          h = KV(this, c * 5 + d, c, f, isPlayer, lanes[d], slotCfg);
+    if (Array.isArray(lu.ffaSlots) && lu.ffaSlots.length > 0) {
+      lu.ffaSlots.forEach((slotCfg, idx) => {
+        const isPlayer = !!slotCfg.isPlayer,
+          isLocalHero = !!slotCfg.isLocal,
+          h = KV(this, idx, slotCfg.team, slotCfg.heroId, isPlayer, slotCfg.lane || "jungle", slotCfg);
         (this.addUnit(h),
           this.heroes.push(h),
-          (this.state.teams[c].gold += h.goldEarned),
-          slotCfg?.difficulty && heroDiffMap.set(h.id, slotCfg.difficulty),
-          h.peerId && this.peerToUnit.set(h.peerId, h.id),
+          (this.state.teams[slotCfg.team].gold += h.goldEarned),
+          slotCfg.difficulty && heroDiffMap.set(h.id, slotCfg.difficulty),
           isLocalHero && (this.state.playerId = h.id));
       });
+    } else {
+      for (const c of [0, 1]) {
+        const list = c === 0 ? lu.blue : lu.red,
+          lanes = (c === 0 ? lu.blueLanes : lu.redLanes) || [],
+          slots = (c === 0 ? lu.blueSlots : lu.redSlots) || null;
+        list.forEach((f, d) => {
+          const slotCfg = slots ? slots[d] : null,
+            isPlayer = slotCfg
+              ? !!slotCfg.isPlayer
+              : !lu.spectator && c === (lu.playerTeam ?? 0) && d === (lu.playerIdx ?? 0),
+            isLocalHero = lu.multiplayer ? !!slotCfg?.isLocal : isPlayer,
+            h = KV(this, c * 5 + d, c, f, isPlayer, lanes[d], slotCfg);
+          (this.addUnit(h),
+            this.heroes.push(h),
+            (this.state.teams[c].gold += h.goldEarned),
+            slotCfg?.difficulty && heroDiffMap.set(h.id, slotCfg.difficulty),
+            h.peerId && this.peerToUnit.set(h.peerId, h.id),
+            isLocalHero && (this.state.playerId = h.id));
+        });
+      }
     }
     this.state.spectator = this.state.playerId < 0;
-    for (const c of this.map.towers) {
-      const f = QV(this, c);
-      ((this.towers[c.team][c.lane][c.tier - 1] = f),
-        this.addUnit(f),
-        this.nav.addObstacle(f.id, f.pos.x, f.pos.y, f.radius));
+    if (!isFfa) {
+      for (const c of this.map.towers) {
+        const f = QV(this, c);
+        ((this.towers[c.team][c.lane][c.tier - 1] = f),
+          this.addUnit(f),
+          this.nav.addObstacle(f.id, f.pos.x, f.pos.y, f.radius));
+      }
+      const r = this.map.bases.map((c) => {
+        if (!c) return null;
+        const f = JV(this, c);
+        return (this.addUnit(f), this.nav.addObstacle(f.id, f.pos.x, f.pos.y, f.radius), f);
+      });
+      this.cores = [r[0], r[1]];
+    } else {
+      this.cores = [];
     }
-    const r = this.map.bases.map((c) => {
-      const f = JV(this, c);
-      return (this.addUnit(f), this.nav.addObstacle(f.id, f.pos.x, f.pos.y, f.radius), f);
-    });
-    ((this.cores = [r[0], r[1]]), nS(this), AW(this));
+    (nS(this), AW(this));
     for (const c of this.heroes) Lj(this, c);
+    initMinigameWorld(this);
     const l = new om((t.seed ^ 1540483477) >>> 0),
       pTeam = lu.playerTeam ?? 0;
     for (const c of this.heroes) {
@@ -9235,7 +9143,7 @@ class wq {
       (this.views.set(c.id, new jV(this, c, botDiff, l.fork())),
         !e.noBots && (!c.isPlayer || t.autoPlay) && this.setBotControl(c.id, !0));
     }
-    (this.grid.rebuild(this.units), x6(this), this.emit({ type: "announce", key: "match_start", team: 2 }));
+    (this.grid.rebuild(this.units), x6(this), !isFfa && initSurrender(this), initBountyAndMvp(this), this.emit({ type: "announce", key: "match_start", team: 2 }));
   }
   step() {
     const t = this.state;
@@ -9274,7 +9182,7 @@ class wq {
       }
       if (t.over) break;
     }
-    (this.grid.rebuild(s), HW(this, e), XV(this, e), hW(this), dbPostStepSync(this, e), stepTerrainMechanics(this, e), YW(this, e), t.tick % vq === 0 && x6(this));
+    (this.grid.rebuild(s), HW(this, e), XV(this, e), hW(this), dbPostStepSync(this, e), stepTerrainMechanics(this, e), YW(this, e), stepSurrender(this), stepBountyAndMvp(this), stepMinigameWorld(this), t.tick % vq === 0 && x6(this));
     for (let l = 0; l < s.length; l++) qV(this, s[l]);
     this.removeDead();
   }
@@ -9336,9 +9244,10 @@ class wq {
     }
   }
   updateBlessing(t) {
-    for (const e of [0, 1]) {
+    for (const e of getActiveTeamIds(this)) {
       const s = this.state.teams[e];
-      if (!(s.blessingLeft <= 0) && ((s.blessingLeft -= t), !(s.blessingLeft > 0))) {
+      if (!s || s.blessingLeft <= 0) continue;
+      if (((s.blessingLeft -= t), !(s.blessingLeft > 0))) {
         s.blessingLeft = 0;
         for (const i of this.units) i.kind === "minion" && i.team === e && i.alive && _o(this, i);
       }
@@ -9978,7 +9887,12 @@ async function Uq(n, t, e, s) {
   const { app: i, audio: a, perf: o } = n;
   n.setPhase("loading");
   // 阵容先算出来：加载界面按它列人，进对局再把同一份传下去，界面和实际参战不会再对不上
-  const lu = t.custom ? buildCustomLineup(t.custom) : lineupOf(e.seed, t.heroId, { mode: t.mode || "normal" }),
+  const lu =
+      t.mode === "jungle_ffa"
+        ? buildJungleFfaLineup(e.seed, t.heroId, t.minigame || t)
+        : t.custom
+          ? buildCustomLineup(t.custom)
+          : lineupOf(e.seed, t.heroId, { mode: t.mode || "normal" }),
     r = XH(i, t, n.menuHost, lu),
     l = to(),
     c = document.createElement("div");
@@ -10002,10 +9916,10 @@ async function Uq(n, t, e, s) {
   try {
     const needKarts = new Set();
     if (t.skin) needKarts.add(t.skin);
-    for (const sl of [...(lu?.blueSlots || []), ...(lu?.redSlots || [])]) {
+    for (const sl of [...(lu?.blueSlots || []), ...(lu?.redSlots || []), ...(lu?.ffaSlots || [])]) {
       if (sl?.skin) needKarts.add(sl.skin);
     }
-    for (const hid of [...(lu?.blue || []), ...(lu?.red || []), t.heroId]) {
+    for (const hid of [...(lu?.blue || []), ...(lu?.red || []), ...(lu?.ffaSlots?.map((z) => z.heroId) || []), t.heroId]) {
       if (!hid) continue;
       const kid = heroKartId(hid);
       if (kid) needKarts.add(kid);
@@ -10033,6 +9947,8 @@ async function Uq(n, t, e, s) {
         difficulty: t.difficulty || "normal",
         autoPlay: mp ? !1 : e.autoPlay,
         autoBuy: mp ? !1 : n.getSettings().autoBuy,
+        skillLevelMode: n.getSettings().skillLevelMode,
+        skillPriority: n.getSettings().skillPriority,
         lineup: lu,
         mapId: t.mapId ?? t.custom?.mapId ?? getActiveMapId(),
         mapData: t.mapData ?? t.custom?.mapData ?? null,
@@ -10266,7 +10182,15 @@ async function Uq(n, t, e, s) {
     document.addEventListener("visibilitychange", N);
     const J = n.onSettings((lt) => {
       (lt.autoBuy !== void 0 && !v.over && v.playerId >= 0 && ct.command({ type: "autoBuy", enabled: lt.autoBuy }),
-        (lt.inputMode !== void 0 || lt.touchScale !== void 0 || lt.extraAttackBtns !== void 0) &&
+        (lt.skillLevelMode !== void 0 || lt.skillPriority !== void 0) &&
+          !v.over &&
+          v.playerId >= 0 &&
+          ct.command({
+            type: "skillMode",
+            mode: n.getSettings().skillLevelMode,
+            priority: n.getSettings().skillPriority,
+          }),
+        (lt.inputMode !== void 0 || lt.touchScale !== void 0 || lt.extraAttackBtns !== void 0 || lt.quickBuy !== void 0) &&
           rt.applySettings?.(n.getSettings()),
         d &&
           (lt.quality !== void 0 && d.setQuality(lt.quality),
@@ -10773,7 +10697,10 @@ function Xq() {
   }
   d = !0;
   const _ = y.current,
-    k = () => v.setVolumes({ master: _.masterVolume, sfx: _.sfxVolume, music: _.musicVolume });
+    k = () => {
+      v.setVolumes({ master: _.masterVolume, sfx: _.sfxVolume, music: _.musicVolume });
+      v.setUiSoundStyle?.(_.uiSoundStyle ?? "kalimba");
+    };
   k();
   initMobilePwa(_);
   const M = new Set(),
@@ -10872,7 +10799,7 @@ function Xq() {
       const mt = await rt.finished;
       if (B !== l) return;
       if (mt.kind === "quit") {
-        (x(rt), (o = null), (et = ct.mode === "mp" ? "mp" : "title"));
+        (x(rt), (o = null), (et = ct.mode === "mp" ? "mp" : ct.mode === "jungle_ffa" ? "minigame" : "title"));
         continue;
       }
       ((a = "result"), rt.disposeHud(), _.tutorial && !rt.config.autoPlay && b({ tutorial: !1 }));
@@ -10881,7 +10808,7 @@ function Xq() {
       (x(rt), (o = null));
       const H = await nt;
       if (B !== l) return;
-      et = ct.mode === "mp" ? "mp" : H === "again" ? (ct.mode === "custom" ? "custom" : "select") : "title";
+      et = ct.mode === "mp" ? "mp" : H === "again" ? (ct.mode === "custom" ? "custom" : ct.mode === "jungle_ffa" ? "minigame" : "select") : "title";
     }
   }
   function P(L) {
@@ -10925,4 +10852,6 @@ function Xq() {
   F();
 }
 
-Xq();
+if (!globalThis.__SF_HEADLESS__) Xq();
+
+export { wq, lineupOf };

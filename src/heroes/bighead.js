@@ -476,7 +476,7 @@ registerHero({
 
   builds: [
     { name: '炮台猛喷流', items: ['spicy_strips', 'spray_can', 'roller_shoes', 'spring_shoes', 'radio', 'ddvp_concentrate', 'baijiu', 'steel_basin', 'suona'] },
-    { name: '零食烟酒流', items: ['betel_nut', 'milk_tea', 'spray_can', 'slippers', 'canvas_shoes', 'air_cooler', 'hotpot', 'ddvp_concentrate', 'baijiu'] },
+    { name: '零食烟酒流', items: ['betel_nut', 'milk_tea', 'spray_can', 'slippers', 'canvas_shoes', 'air_cooler', 'hotpot', 'ddvp_concentrate', 'baijiu', 'suona'] },
     { name: '重伤减速流', items: ['potato_chips', 'spray_can', 'slippers', 'rain_boots', 'stinky_tofu', 'air_cooler', 'radio', 'steel_basin', 'baijiu'] },
   ],
 
@@ -936,10 +936,10 @@ registerHero({
         .color(BhUltGlow, 2.1, 0.96)
         .under(BhUltDeep, 0.76);
       n.decals
-        .add(Xt.cracks, s, i, r * 1.05, 3.4)
+        .add(Xt.acidBubble, s, i, r * 1.06, 3.4)
         .params(1, 0.28)
-        .color(BhUltHot, 2.2, 0.94)
-        .under(BhUltDeep, 0.66);
+        .color(BhUltHot, 2.1, 0.94)
+        .under(BhUltDeep, 0.7);
       n.decals.add(Xt.rings, s, i, r * 1.24, 0.98).params(4, 0.24).color(BhUltHot, 2.6);
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * oe + rnd.signed() * 0.35,

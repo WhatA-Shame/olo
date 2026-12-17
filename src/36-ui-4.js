@@ -17,6 +17,7 @@ import { NB, PB, ln } from './33-data-2.js';
 import { Ar, Ml, Po, Qx, S3, Tf, Vt, Zh, descHtml, ey, hh, k3, kl, ks, rk, ty } from './34-ui-2.js';
 import { WH, uk } from './35-ui-3.js';
 import { kartSpec, lookId, setPlayerSkin } from './47-kart.js';
+import { FFA_TEAM_META, computeJungleFfaRankings, isJungleFfa } from './65-minigames.js';
 const EMPTY_HERO_GUIDE = { play: { strength: '', tips: [] }, counter: [] };
 const getHeroGuide = () => EMPTY_HERO_GUIDE;
 
@@ -161,6 +162,7 @@ function XH(n, t, e, lu) {
   setPlayerSkin(t.skin ?? null);
   (Hf(), Zn("sf-menu-loading", jH));
   const isSpec = !!lu?.spectator,
+    isFfa = t.mode === "jungle_ffa",
     pTeam = lu?.playerTeam ?? 0,
     pIdx = lu?.playerIdx ?? 0,
     roster = (y) => (y === 0 ? (lu?.blue ?? Ml.slice(0, 5)) : (lu?.red ?? Ml.slice(0, 5))),
@@ -191,14 +193,38 @@ function XH(n, t, e, lu) {
         ),
       );
     },
+    buildFfaPair = (slots, sideCls, heading, sub) => {
+      const box = z(
+        "section",
+        `sf-loading__team ${sideCls}`,
+        z("h3", "sf-loading__team-name", heading, z("small", null, sub)),
+        z(
+          "div",
+          "sf-loading__cards",
+          ...slots.map((sl, idx) => {
+            const isMe = !isSpec && !!sl.isPlayer;
+            const card = qH(e, lookId(sl.heroId, isMe), sl.team, isMe, idx, "jungle");
+            const meta = FFA_TEAM_META[sl.team];
+            if (meta) card.style.setProperty("--team", meta.hex);
+            return card;
+          }),
+        ),
+      );
+      const cardsWrap = box.querySelector(".sf-loading__cards");
+      if (cardsWrap) cardsWrap.style.gridTemplateColumns = `repeat(${Math.max(1, slots.length)}, minmax(0, 1fr))`;
+      return box;
+    },
     tipTag = z("em", "sf-loading__tip-tag"),
     i = z("span", "sf-loading__tip-text"),
     a = z("p", "sf-loading__tip", _e(Vt("info")), tipTag, i),
     o = z("span", "sf-loading__label", "正在准备战场…"),
     r = z("span", "sf-loading__pct sf-num", "0%"),
     l = AB(),
-    modeTag =
-      t.mode === "mp"
+    modeTag = isFfa
+      ? isSpec
+        ? "4 阵营 · 抢野大乱斗观战"
+        : "4 阵营 · 抢野大乱斗"
+      : t.mode === "mp"
         ? isSpec
           ? `${blueN}v${redN} 联机观战`
           : `${blueN}v${redN} 联机房间`
@@ -208,18 +234,36 @@ function XH(n, t, e, lu) {
             ? `${blueN}v${redN} 自定义模式`
             : `${blueN}v${redN} 普通模式`,
     sideText = isSpec
-      ? "上帝视角 · 全图视野"
-      : `你的阵营：${pTeam === 0 ? "蓝色方" : "红色方"} · ${(() => {
+      ? isFfa
+        ? "4 阵营 AI 自由混战"
+        : "上帝视角 · 全图视野"
+      : `你的阵营：${FFA_TEAM_META[pTeam]?.name || (pTeam === 0 ? "蓝色方" : "红色方")} · ${(() => {
           const sp = kartSpec(lookId(me, !0));
           return sp ? `${sp.name} · ${Se[sp.kit].roleName}` : z0(me);
         })()}`,
+    ffaSlots = isFfa ? (lu?.ffaSlots || []) : [],
+    versusEl = isFfa
+      ? z(
+          "div",
+          "sf-loading__versus",
+          buildFfaPair(ffaSlots.slice(0, 2), "sf-loading__team--blue", "蓝方 & 红方", "4级开局 · 抢野决胜"),
+          z("div", "sf-loading__vs", z("span"), z("b", "sf-metal", "FFA")),
+          buildFfaPair(ffaSlots.slice(2, 4), "sf-loading__team--red", "金方 & 紫方", `AI 难度 · ${diffLabel}`),
+        )
+      : z(
+          "div",
+          "sf-loading__versus",
+          s(0),
+          z("div", "sf-loading__vs", z("span"), z("b", "sf-metal", "VS")),
+          s(1),
+        ),
     c = z(
       "div",
       "sf-screen sf-loading",
       z(
         "header",
         "sf-loading__head",
-        z("h2", "sf-title sf-metal", t.mapData?.name || getMapById(t.mapId || t.custom?.mapId || getActiveMapId()).name || "野猪城"),
+        z("h2", "sf-title sf-metal", isFfa ? "抢野大乱斗" : (t.mapData?.name || getMapById(t.mapId || t.custom?.mapId || getActiveMapId()).name || "野猪城")),
         z(
           "p",
           "sf-loading__mode",
@@ -227,22 +271,18 @@ function XH(n, t, e, lu) {
           z("i"),
           sideText,
           z("i"),
-          t.mode === "mp"
-            ? "实时帧同步联机"
-            : t.mode === "custom"
-              ? lu?.bpEnabled
-                ? "模拟排位 BP"
-                : "自由配置"
-              : `对手难度：${diffLabel}`,
+          isFfa
+            ? "小野/Buff 刷新一轮 · 蛆/巨人不刷新 · 贝贝每币 2 分"
+            : t.mode === "mp"
+              ? "实时帧同步联机"
+              : t.mode === "custom"
+                ? lu?.bpEnabled
+                  ? "模拟排位 BP"
+                  : "自由配置"
+                : `对手难度：${diffLabel}`,
         ),
       ),
-      z(
-        "div",
-        "sf-loading__versus",
-        s(0),
-        z("div", "sf-loading__vs", z("span"), z("b", "sf-metal", "VS")),
-        s(1),
-      ),
+      versusEl,
       z("footer", "sf-loading__foot", a, z("div", "sf-loading__bar", o, r, l.el)),
     ),
     f = z("div", "sf-root sf-loading-root", c),
@@ -533,9 +573,13 @@ function QH(n, t, e, s = {}) {
   const playerHero =
       t.playerId >= 0 ? t.heroes.find((E) => E.id === t.playerId) : t.spectator ? null : t.heroes.find((E) => E.isPlayer),
     isSpec = !playerHero,
+    isFfa = isJungleFfa(t),
+    ffaRanks = isFfa ? computeJungleFfaRankings(t) : null,
     i = playerHero ?? t.heroes[0],
     a = i ? i.team : 0,
-    o = t.winner ?? (t.teams[0].kills >= t.teams[1].kills ? 0 : 1),
+    o = isFfa
+      ? (t.winner ?? ffaRanks?.[0]?.team ?? 0)
+      : (t.winner ?? (t.teams[0].kills >= t.teams[1].kills ? 0 : 1)),
     r = isSpec ? !0 : o === a,
     l = KH({ ...t, winner: o }),
     c = [],
@@ -549,17 +593,41 @@ function QH(n, t, e, s = {}) {
       return A;
     },
     d = f(o),
-    h = f(o === 0 ? 1 : 0),
+    h = isFfa ? -1 : f(o === 0 ? 1 : 0),
     u = Math.max(1, ...t.heroes.map((E) => E.dmgDealt)),
     m = Math.max(1, ...t.heroes.map((E) => E.dmgTaken)),
-    titleStr = isSpec ? (o === 0 ? "蓝色方胜利" : "红色方胜利") : r ? "胜利" : "失败",
-    subStr = isSpec
-      ? o === 0
-        ? "红色方水晶已被摧毁"
-        : "蓝色方水晶已被摧毁"
-      : r
-        ? "敌方水晶已被摧毁"
-        : "我方水晶被摧毁",
+    winMeta = FFA_TEAM_META[o] || { name: o === 0 ? "蓝色方" : "红色方" },
+    titleStr = isFfa
+      ? isSpec
+        ? `${winMeta.name}夺冠`
+        : r
+          ? "野王夺冠"
+          : "抢野结束"
+      : isSpec
+        ? o === 0
+          ? "蓝色方胜利"
+          : "红色方胜利"
+        : r
+          ? "胜利"
+          : "失败",
+    hasSurrender = !isFfa && (t.surrenderTeam === 0 || t.surrenderTeam === 1),
+    subStr = isFfa
+      ? `抢野大乱斗结算 · 冠军 ${winMeta.name} ${ffaRanks?.[0]?.points ?? 0} 分`
+      : hasSurrender
+        ? isSpec
+          ? t.surrenderTeam === 0
+            ? "蓝色方已发起投降"
+            : "红色方已发起投降"
+          : t.surrenderTeam === a
+            ? "我方已投降认负"
+            : "敌方已投降认负"
+        : isSpec
+          ? o === 0
+            ? "红色方水晶已被摧毁"
+            : "蓝色方水晶已被摧毁"
+          : r
+            ? "敌方水晶已被摧毁"
+            : "我方水晶被摧毁",
     x = z("h1", "sf-result__title sf-metal", titleStr),
     p = z(
       "div",
@@ -570,33 +638,51 @@ function QH(n, t, e, s = {}) {
     ),
     g = t.teams[0],
     y = t.teams[1],
+    summaryEl = isFfa
+      ? z(
+          "div",
+          "sf-result__summary",
+          ...ffaRanks.map((row, idx) => {
+            const tm = FFA_TEAM_META[row.team] || { name: "阵营", hex: "#4da3ff" };
+            const chip = z(
+              "span",
+              "sf-result__chip",
+              z("b", null, `#${idx + 1} ${tm.name}`),
+              z("b", "sf-num", `${row.points}分`),
+            );
+            chip.style.borderColor = tm.hex;
+            return chip;
+          }),
+          z("span", "sf-result__chip", _e(Vt("clock")), "时长", z("b", null, rk(t.endTime ?? t.time))),
+        )
+      : z(
+          "div",
+          "sf-result__summary",
+          z(
+            "span",
+            "sf-result__vs",
+            z("small", null, "蓝方"),
+            z("b", "is-blue", String(g.kills)),
+            _e(Vt("kill")),
+            z("b", "is-red", String(y.kills)),
+            z("small", null, "红方"),
+          ),
+          z("span", "sf-result__chip", _e(Vt("clock")), "时长", z("b", null, rk(t.endTime ?? t.time))),
+          z(
+            "span",
+            "sf-result__chip",
+            _e(Vt("tower")),
+            "推塔",
+            z("b", null, `${g.towersDestroyed} : ${y.towersDestroyed}`),
+          ),
+        ),
     v = z(
       "header",
       "sf-result__banner",
       z("div", "sf-result__rays"),
       p,
       z("p", "sf-result__sub", subStr),
-      z(
-        "div",
-        "sf-result__summary",
-        z(
-          "span",
-          "sf-result__vs",
-          z("small", null, "蓝方"),
-          z("b", "is-blue", String(g.kills)),
-          _e(Vt("kill")),
-          z("b", "is-red", String(y.kills)),
-          z("small", null, "红方"),
-        ),
-        z("span", "sf-result__chip", _e(Vt("clock")), "时长", z("b", null, rk(t.endTime ?? t.time))),
-        z(
-          "span",
-          "sf-result__chip",
-          _e(Vt("tower")),
-          "推塔",
-          z("b", null, `${g.towersDestroyed} : ${y.towersDestroyed}`),
-        ),
-      ),
+      summaryEl,
     ),
     _ = z(
       "div",
@@ -611,31 +697,47 @@ function QH(n, t, e, s = {}) {
           z("span", "sf-rt__h-full", "击杀 / 阵亡 / 助攻"),
           z("span", "sf-rt__h-short", "战绩"),
         ),
-        D4("补兵", "cs"),
+        D4(isFfa ? "野怪" : "补兵", "cs"),
         z("span", "sf-rt__c", "经济"),
         z("span", "sf-rt__c", "对英雄伤害"),
         z("span", "sf-rt__c", "承受伤害"),
-        D4("推塔伤害", "tower"),
+        D4(isFfa ? "抢野" : "推塔伤害", "tower"),
         z("span", "sf-rt__items-h", "装备"),
-        z("span", "sf-rt__c", "评分"),
+        z("span", "sf-rt__c", isFfa ? "总分" : "评分"),
       ),
     );
   let k = 0;
-  for (const E of [a, a === 0 ? 1 : 0]) {
-    const A = t.teams[E],
+  const teamOrder = isFfa ? ffaRanks.map((row) => row.team) : [a, a === 0 ? 1 : 0];
+  for (let tIdx = 0; tIdx < teamOrder.length; tIdx++) {
+    const E = teamOrder[tIdx],
+      A = t.teams[E] || { kills: 0, towersDestroyed: 0, gold: 0 },
       C = t.heroes.filter((F) => F.team === E),
-      R = E === 0 ? "77, 163, 255" : "255, 93, 93",
+      tmMeta = FFA_TEAM_META[E],
+      R = tmMeta ? tmMeta.rgb : E === 0 ? "77, 163, 255" : "255, 93, 93",
       I = A.gold > 0 ? A.gold : C.reduce((F, L) => F + L.goldEarned, 0),
-      P = z(
-        "div",
-        "sf-rt__team",
-        z("b", null, E === 0 ? "蓝色方" : "红色方"),
-        isSpec ? null : z("span", null, E === a ? "我方" : "敌方"),
-        z("span", null, _e(Vt("kill")), z("span", "sf-num", String(A.kills))),
-        z("span", null, _e(Vt("tower")), z("span", "sf-num", String(A.towersDestroyed))),
-        z("span", null, _e(Vt("gold")), z("span", "sf-num", kl(I))),
-        za(E === o ? "胜利" : "失败", E === o ? "solid" : "mute"),
-      );
+      scRow = isFfa ? t.minigame?.scores?.[E] : null,
+      P = isFfa
+        ? z(
+            "div",
+            "sf-rt__team",
+            z("b", null, `#${tIdx + 1} ${tmMeta?.name || "阵营"}`),
+            !isSpec && E === a ? z("span", null, "你") : null,
+            z("span", null, "总分 ", z("span", "sf-num", `${scRow?.points ?? 0}分`)),
+            z("span", null, "野怪 ", z("span", "sf-num", String(scRow?.monsters ?? 0))),
+            z("span", null, "抢野 ", z("span", "sf-num", String(scRow?.steals ?? 0))),
+            z("span", null, _e(Vt("gold")), z("span", "sf-num", kl(I))),
+            za(tIdx === 0 ? "野王" : `第${tIdx + 1}名`, tIdx === 0 ? "solid" : "mute"),
+          )
+        : z(
+            "div",
+            "sf-rt__team",
+            z("b", null, E === 0 ? "蓝色方" : "红色方"),
+            isSpec ? null : z("span", null, E === a ? "我方" : "敌方"),
+            z("span", null, _e(Vt("kill")), z("span", "sf-num", String(A.kills))),
+            z("span", null, _e(Vt("tower")), z("span", "sf-num", String(A.towersDestroyed))),
+            z("span", null, _e(Vt("gold")), z("span", "sf-num", kl(I))),
+            za(E === o ? "胜利" : "失败", E === o ? "solid" : "mute"),
+          );
     (P.style.setProperty("--team-rgb", R), _.appendChild(P));
     for (const F of C) {
       const L = l.get(F.id)?.score ?? 0,
@@ -683,18 +785,20 @@ function QH(n, t, e, s = {}) {
         }
         mt.appendChild(it);
       }
-      const nt = ll("score", "评分", YH(L));
+      const nt = isFfa
+        ? ll("score", "总分", `${scRow?.points ?? 0}分`)
+        : ll("score", "评分", YH(L));
       nt.classList.add("sf-rt__score");
       const H = z(
         "div",
         `sf-rt__row${isMeHero ? " is-me" : ""}${B ? " is-mvp" : ""}`,
         et,
         ct,
-        ll("cs", "补兵", String(F.cs)),
+        ll("cs", isFfa ? "野怪" : "补兵", String(isFfa ? (scRow?.monsters ?? F.cs) : F.cs)),
         ll("gold", "经济", kl(F.goldEarned), null, "sf-rt__gold"),
         ll("dmg", "伤害", kl(F.dmgDealt), rt(F.dmgDealt / u, "sf-rt__bar--dealt")),
         ll("taken", "承伤", kl(F.dmgTaken), rt(F.dmgTaken / m, "sf-rt__bar--taken")),
-        ll("tower", "推塔", kl(F.dmgTower)),
+        ll("tower", isFfa ? "抢野" : "推塔", isFfa ? String(scRow?.steals ?? 0) : kl(F.dmgTower)),
         mt,
         nt,
       );
@@ -1391,12 +1495,12 @@ const A3 = ["s1", "s2", "ult", "recall", "flash"],
 
 /* 触控端主动装备快捷圆键（拥有主动装备时自动出现在轮盘上方） */
 .sf-hud__actitems {
-  position: absolute; right: calc(var(--hud-sk) * 0.22); bottom: calc(var(--hud-sk) * 4.02); z-index: 3;
+  position: absolute; right: calc(var(--hud-sk) * 0.22); bottom: calc(var(--hud-sk) * 4.62); z-index: 3;
   display: none; flex-direction: row-reverse; align-items: center; gap: calc(var(--hud-sk) * 0.18); pointer-events: none;
 }
 .sf-hud--touch .sf-hud__actitems:not(:empty) { display: flex; }
 @media (orientation: portrait) {
-  .sf-hud__actitems { right: calc(var(--hud-sk) * 0.2); bottom: calc(var(--hud-sk) * 3.85); }
+  .sf-hud__actitems { right: calc(var(--hud-sk) * 0.2); bottom: calc(var(--hud-sk) * 4.92); }
 }
 .sf-hud__actitem {
   --d: calc(var(--hud-sk) * 0.72); --cd: 0;
@@ -1428,6 +1532,40 @@ const A3 = ["s1", "s2", "ult", "recall", "flash"],
   background: rgba(8, 14, 34, 0.92); box-shadow: 0 0 0 1px rgba(243, 207, 133, 0.75); pointer-events: none;
 }
 .sf-hud__actitem-cnt:empty { display: none; }
+
+/* 手动加点 "+" 方形角标：完全沿用技能快捷键键帽的位置与尺寸，有可加技能点时直接顶掉原 Q/E/R 键帽 */
+.sf-hud__sk-up {
+  position: absolute;
+  left: calc(var(--d) * -0.06);
+  top: calc(var(--d) * -0.06);
+  z-index: 6;
+  display: none;
+  place-items: center;
+  min-width: max(19px, 21u);
+  height: max(19px, 21u);
+  padding: 0 4u;
+  border-radius: 4.5u;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  font-family: var(--sf-font-num);
+  font-size: max(14px, 15u);
+  font-weight: 900;
+  line-height: 1;
+  color: #1c1204;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  box-shadow:
+    inset 0 1px 0 #fef9c3,
+    0 0 0 1px #b45309,
+    0 max(1.5px, 2u) 0 #92400e,
+    0 3u 6u rgba(28, 36, 78, 0.28);
+  transition: transform 0.08s ease, filter 0.1s ease;
+}
+.sf-hud__sk-up::before { content: ''; position: absolute; inset: -6px; }
+.sf-hud__sk.is-up > .sf-hud__key { display: none; }
+.sf-hud__sk.is-up > .sf-hud__sk-up { display: inline-grid; }
+.sf-hud__sk-up:active { transform: translateY(1.5px); }
+@media (hover: hover) { .sf-hud__sk-up:hover { filter: brightness(1.07); } }
 
 .sf-hud__skills.is-dead .sf-hud__sk, .sf-hud__skills.is-dead .sf-hud__actitem { filter: grayscale(1) brightness(0.55); }
 

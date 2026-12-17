@@ -16,7 +16,24 @@ import { B0, Hn, Ia, Ln, Rs, We, XB, dn, ek, fn, hn, je, ln, xe } from './33-dat
 import { T3, hH, rH } from './34-ui-2.js';
 import { registerHeroHud } from './37-ui-5.js';
 import { registerHeroPriceMod } from './39-ui-7.js';
-import { $a, BG, E0, Gi, Nm, OG, Oa, Pk, S1, bi, ze } from './40-ui-8.js';
+import {
+  $a,
+  BG,
+  E0,
+  Gi,
+  Nm,
+  OG,
+  Oa,
+  Pk,
+  S1,
+  bi,
+  getUnitAiState,
+  isLethalBlocked,
+  registerBuffAiTag,
+  registerHeroDamageMod,
+  registerUnitAiEvaluator,
+  ze,
+} from './40-ui-8.js';
 import {
   $s,
   Bc,
@@ -35,6 +52,10 @@ import {
   pV,
   registerHeroAi,
   se,
+  tryChaseDash,
+  tryLeadSkill,
+  tryLethalSkill,
+  tryPeelDash,
   uh,
   wn,
   x0,
@@ -240,6 +261,10 @@ export function registerHero(spec) {
       if (typeof bDef.stat === 'function') {
         registerBuffStat(bid, bDef.stat);
       }
+      // 通用 AI 战术语义标签（如复活、无敌、反伤、死亡自爆等）
+      if (bDef.ai) {
+        registerBuffAiTag(bid, bDef.ai);
+      }
     }
   }
   // 自定义 BUFF 的 3D 表现：单文件英雄可以自己画（蛤蟆的背上毒包、脚下跳跃范围圈）
@@ -300,6 +325,39 @@ export function registerHero(spec) {
       f6[id] = typeof er === 'number' ? { slot: 's2', reach: er } : er;
     }
     if (typeof spec.ai.threat === 'number') d6[id] = spec.ai.threat;
+    if (spec.ai.damageMod || spec.ai.skillMod || spec.ai.attackMod || spec.ai.dpsMod) {
+      const dm = typeof spec.ai.damageMod === 'object' && spec.ai.damageMod ? spec.ai.damageMod : {};
+      registerHeroDamageMod(id, {
+        skillMod: dm.skillMod || spec.ai.skillMod,
+        attackMod: dm.attackMod || spec.ai.attackMod,
+        dpsMod: dm.dpsMod || spec.ai.dpsMod,
+      });
+    }
+    if (typeof spec.ai.unitState === 'function') {
+      const evalFn = spec.ai.unitState;
+      registerUnitAiEvaluator((unit, viewer, ctx, out) => {
+        if (unit.heroId !== id) return;
+        const piece = evalFn(unit, viewer, ctx, out);
+        if (piece && typeof piece === 'object') {
+          if (typeof piece.targetPriority === 'number') out.targetPriority += piece.targetPriority;
+          if (typeof piece.effHpMult === 'number' && piece.effHpMult > 0) out.effHpMult *= piece.effHpMult;
+          if (piece.ignoreLethal) out.ignoreLethal = true;
+          if (piece.invuln) ((out.invuln = true), (out.ignoreLethal = true));
+          if (piece.reviveReady) ((out.reviveReady = true), (out.ignoreLethal = true));
+          if (typeof piece.reflect === 'number' && piece.reflect > 0) out.reflect += piece.reflect;
+          if (typeof piece.selfAggroMult === 'number' && piece.selfAggroMult > 0) out.selfAggroMult *= piece.selfAggroMult;
+          if (typeof piece.selfFleeHp === 'number') {
+            out.selfFleeHp = out.selfFleeHp === null ? piece.selfFleeHp : Math.min(out.selfFleeHp, piece.selfFleeHp);
+          }
+          if (typeof piece.selfFleeAdv === 'number') {
+            out.selfFleeAdv = out.selfFleeAdv === null ? piece.selfFleeAdv : Math.min(out.selfFleeAdv, piece.selfFleeAdv);
+          }
+          if (piece.deathHazard && piece.deathHazard.radius > 0) {
+            if (!out.deathHazard || piece.deathHazard.threat > out.deathHazard.threat) out.deathHazard = piece.deathHazard;
+          }
+        }
+      });
+    }
     if (
       spec.ai.fight ||
       spec.ai.lethal ||
@@ -311,7 +369,8 @@ export function registerHero(spec) {
       spec.ai.combatAggro ||
       spec.ai.engageDist ||
       spec.ai.bully ||
-      spec.ai.pokeRange
+      spec.ai.pokeRange ||
+      spec.ai.targetScore
     ) {
       registerHeroAi(id, {
         fight: spec.ai.fight,
@@ -325,6 +384,7 @@ export function registerHero(spec) {
         engageDist: spec.ai.engageDist,
         bully: spec.ai.bully,
         pokeRange: spec.ai.pokeRange,
+        targetScore: spec.ai.targetScore,
       });
     }
   }
@@ -403,5 +463,34 @@ export const simKit = {
   Fj,
   Uj,
 };
-export const aiKit = { se, ye, e5, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, Nm, S1, xo };
+export const aiKit = {
+  se,
+  ye,
+  e5,
+  wn,
+  x0,
+  $s,
+  _s,
+  Bc,
+  Cl,
+  Kd,
+  Ii,
+  Bt,
+  Dd,
+  Zp,
+  uh,
+  D3,
+  Nm,
+  S1,
+  xo,
+  getUnitAiState,
+  isLethalBlocked,
+  registerBuffAiTag,
+  registerHeroDamageMod,
+  registerUnitAiEvaluator,
+  tryPeelDash,
+  tryChaseDash,
+  tryLethalSkill,
+  tryLeadSkill,
+};
 export const poseKit = { evalChainFK, solveArmIK, setEuler, addEuler, setQ, setId };

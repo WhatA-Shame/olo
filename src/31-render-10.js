@@ -12,9 +12,9 @@
 import { Se } from './02-data.js';
 import { Cr, Fh, Pi, mo, ri, sM } from './04-audio-2.js';
 import { dt } from './05-three.js';
-import { Ut } from './06-three-2.js';
-import { Ae, An, Ji, N0, Qs, Sn, Yi, wM } from './07-three-3.js';
-import { Cf, DM, LM, PM } from './08-three-4.js';
+import { Ke, Ut, yM } from './06-three-2.js';
+import { Ae, An, Bn, Ji, N0, Qs, Sn, Yi, kM, wM } from './07-three-3.js';
+import { Cf, DM, Gl, LM, PM, uf, xm } from './08-three-4.js';
 import { ee } from './10-render-2.js';
 import { Yt, fs } from './14-three-7.js';
 import { aa, as, sh, ux, zf } from './15-render-4.js';
@@ -780,7 +780,7 @@ class of {
   snap() {
     ((this.lastAnim = null), (this.blendDur = 0), this.skeleton.resetChains());
   }
-  update(t, e, s, i, a, o, r = 1) {
+  update(t, e, s, i, a, o, r = 1, pitch = 0, roll = 0, pivotY = 0) {
     const l = this.input,
       c = this.def;
     if (
@@ -800,7 +800,7 @@ class of {
       const f = this.blendT / this.blendDur;
       (this.pose.blendFrom(this.from, f * f * (3 - 2 * f)), (this.blendT += e));
     }
-    (this.skeleton.solve(this.pose, s, i, a, o, r * c.scale), this.skeleton.simulate(this.pose, e, l.time));
+    (this.skeleton.solve(this.pose, s, i, a, o, r * c.scale, pitch, roll, pivotY), this.skeleton.simulate(this.pose, e, l.time));
   }
   settle() {
     this.skeleton.settle(this.pose, this.input.time);
@@ -1061,41 +1061,8 @@ void main() {
     col = vCol.rgb;
     glow = vec3(0.0);
   } else {
-    float cs = cos(vStyle.y);
-    float sn = sin(vStyle.y);
-    // q.x 指向单位朝向
-    vec2 q = vec2(p.x * cs + p.y * sn, -p.x * sn + p.y * cs);
-    float ring = 0.0;
-    float fill = 0.0;
-    if (style < 1.5) {
-      ring = 1.0 - smoothstep(0.05, 0.05 + aa, abs(r - 0.92));
-      fill = smoothstep(0.5, 0.92, r) * step(r, 0.92) * 0.18;
-    } else {
-      float w = style < 2.5 ? 0.055 : 0.07;
-      ring = 1.0 - smoothstep(w, w + aa, abs(r - 0.93));
-      // 朝向缺口 + 箭头
-      float ang = atan(q.y, q.x);
-      float gap = smoothstep(0.2, 0.26, abs(ang));
-      ring *= gap;
-      vec2 t = q - vec2(1.0, 0.0);
-      float tri = max(abs(t.y) * 1.25 + t.x * 0.9 - 0.2, -t.x - 0.16);
-      float arrow = 1.0 - smoothstep(0.0, aa * 1.5, tri);
-      ring = max(ring, arrow);
-      fill = smoothstep(0.45, 0.93, r) * step(r, 0.93) * 0.16;
-      if (style > 2.5) {
-        // 玩家：内圈一环缓慢转动的刻度
-        float a2 = atan(p.y, p.x) + uTime * 0.6;
-        float dash = smoothstep(0.25, 0.35, abs(fract(a2 / 6.2831853 * 12.0) - 0.5));
-        float inner = (1.0 - smoothstep(0.022, 0.022 + aa, abs(r - 0.76))) * dash;
-        ring = max(ring, inner * 0.85);
-        fill *= 1.35;
-      }
-    }
-    float halo = exp(-pow(max(r - 0.93, 0.0) * 7.0, 2.0)) * step(0.93, r) * 0.35;
-    float a = saturate(ring + fill) * vCol.a;
-    alpha = a;
-    col = vCol.rgb * (0.85 + 0.6 * ring);
-    glow = vCol.rgb * (ring * 0.55 + halo) * vCol.a;
+    // 已移除单位脚底塑料荧光环、朝向三角与虚线圈，仅保留柔和接触阴影与水面涟漪
+    discard;
   }
   if (alpha + glow.r + glow.g + glow.b < 0.004) discard;
   gl_FragColor = vec4(col * alpha + glow, alpha);
@@ -1457,20 +1424,398 @@ function lB(n) {
     r = [],
     ghosts = [],
     waterRipples = [],
+    clamTears = [],
     l = new GO(440),
     c = new jO(16),
     f = Math.hypot(as.x, as.z) || 1,
     d = -as.x / f,
     h = -as.z / f,
     u = Math.atan2(h, d);
-  (t.add(l.mesh), t.add(c.mesh));
+  // 金钱贝贝惊慌逃跑时的 3D 泪珠池（单次 InstancedMesh 合批，零 GC，水滴头部圆润尾部尖细）
+  const TEAR_MAX = 64,
+    tearGeo = new xm(0.12, 8, 6);
+  {
+    const tp = tearGeo.attributes.position;
+    for (let vi = 0; vi < tp.count; vi++) {
+      let tx = tp.getX(vi),
+        ty = tp.getY(vi),
+        tz = tp.getZ(vi);
+      const ny = ty / 0.12;
+      if (ny < 0) {
+        // 尾端向 -Y 顺滑拉尖成漫画泪滴尾巴
+        const k = 1 + ny;
+        const pinch = Math.max(0.08, k * k);
+        tx *= pinch;
+        tz *= pinch;
+        ty *= 1.95;
+      } else {
+        tx *= 1.08;
+        tz *= 1.08;
+        ty *= 1.15;
+      }
+      tp.setXYZ(vi, tx, ty, tz);
+    }
+    tearGeo.computeVertexNormals();
+  }
+  const tearMat = new yM({ color: 0x7ef2ff, transparent: !0, opacity: 0.9, depthWrite: !1 }),
+    tearMesh = new kM(tearGeo, tearMat, TEAR_MAX),
+    _tearMat = new Ke(),
+    _tearEyeR = new dt(),
+    _tearEyeL = new dt();
+  ((tearMesh.count = 0), (tearMesh.visible = !1), (tearMesh.frustumCulled = !1), (tearMesh.renderOrder = 14));
+  (t.add(l.mesh), t.add(c.mesh), t.add(tearMesh));
+  // 纸札人吹唢呐专属 3D 组合模型（朴素传统造型：芦苇哨 + 小气牌 + 铜芯子 + 暗红木杆 + 哑光铜碗，严格沿嘴-双手心连线定位）
+  const suonaMat = (hex, metal = 0, rough = 0.65, doubleSide = !1) =>
+      new An({
+        side: doubleSide ? 2 : 0,
+        uniforms: {
+          uCol: { value: new Ut(hex) },
+          uMetal: { value: metal },
+          uRough: { value: rough },
+        },
+        vertexShader: `
+          varying vec3 vN;
+          varying vec3 vW;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vW = wp.xyz;
+            vN = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uCol;
+          uniform float uMetal;
+          uniform float uRough;
+          varying vec3 vN;
+          varying vec3 vW;
+          void main() {
+            vec3 N = normalize(gl_FrontFacing ? vN : -vN);
+            vec3 L = normalize(vec3(0.42, 0.86, 0.32));
+            vec3 V = normalize(cameraPosition - vW);
+            vec3 H = normalize(L + V);
+            float ndl = dot(N, L) * 0.5 + 0.5;
+            float specPow = mix(10.0, 36.0, 1.0 - uRough);
+            float spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.06, 0.34, uMetal);
+            vec3 col = uCol * (0.46 + 0.56 * ndl) + mix(vec3(0.95, 0.92, 0.85), uCol * 1.15, uMetal) * spec;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      }),
+    suonaGeos = {
+      reed: new uf(0.008, 0.006, 0.04, 8),
+      disc: new uf(0.034, 0.034, 0.008, 12),
+      staple: new uf(0.016, 0.012, 0.052, 10),
+      wood: new uf(0.032, 0.016, 0.295, 12),
+      bellMid: new uf(0.064, 0.032, 0.095, 16, 1, !0),
+      bellFlare: new uf(0.114, 0.064, 0.082, 18, 1, !0),
+      bellRim: new uf(0.118, 0.112, 0.012, 18, 1, !0),
+      throat: new uf(0.106, 0.024, 0.155, 14, 1, !0),
+    },
+    suonaMats = {
+      reed: suonaMat(0xdcc89a, 0.02, 0.82),
+      brass: suonaMat(0xc89a42, 0.34, 0.42, !0),
+      wood: suonaMat(0x5a2318, 0.04, 0.72),
+      dark: suonaMat(0x21110b, 0.04, 0.9, !0),
+    },
+    suonaProps = new Map(),
+    _suoP0 = new dt(),
+    _suoP1 = new dt(),
+    _suoHandL = new dt(),
+    _suoHandR = new dt(),
+    _suoMid = new dt(),
+    _suoX = new dt(),
+    _suoY = new dt(),
+    _suoZ = new dt(),
+    _suoMat = new Ke(),
+    getSuonaProp = (uid) => {
+      let item = suonaProps.get(uid);
+      if (item) return item;
+      const gRoot = new Ji(),
+        body = new Ji(),
+        addPart = (geo, mat, z) => {
+          const ms = new Sn(geo, mat);
+          ms.position.set(0, 0, z);
+          ms.rotation.x = Math.PI * 0.5;
+          ms.frustumCulled = !1;
+          ms.renderOrder = 11;
+          body.add(ms);
+          return ms;
+        };
+      // 沿 +Z 方向从嘴部（z=0）经双手握持段（z=0.175 / 0.295，中点 z=0.235）延伸至前方铜碗（z=0.56）
+      addPart(suonaGeos.reed, suonaMats.reed, 0.015);
+      addPart(suonaGeos.disc, suonaMats.brass, 0.04);
+      addPart(suonaGeos.staple, suonaMats.brass, 0.068);
+      addPart(suonaGeos.wood, suonaMats.wood, 0.238);
+      addPart(suonaGeos.bellMid, suonaMats.brass, 0.432);
+      addPart(suonaGeos.bellFlare, suonaMats.brass, 0.518);
+      addPart(suonaGeos.bellRim, suonaMats.brass, 0.562);
+      addPart(suonaGeos.throat, suonaMats.dark, 0.482);
+      gRoot.add(body);
+      gRoot.visible = !1;
+      gRoot.frustumCulled = !1;
+      t.add(gRoot);
+      item = { group: gRoot, body, blend: 0, seen: !1 };
+      suonaProps.set(uid, item);
+      return item;
+    },
+    // 纸札人大招「替身牵魂」：红线贯连本体与队友 + 线身中段串挂翻飞的传统方孔黄纸钱
+    PB_CORD_SEGS = 20,
+    PB_PAPER_CNT = 6,
+    pbCordMat = new An({
+      transparent: !0,
+      depthWrite: !1,
+      side: 2,
+      uniforms: {},
+      vertexShader: `
+        varying float vU;
+        varying vec3 vN;
+        varying vec3 vW;
+        void main() {
+          vU = uv.x;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vW = wp.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying float vU;
+        varying vec3 vN;
+        varying vec3 vW;
+        void main() {
+          vec3 N = normalize(gl_FrontFacing ? vN : -vN);
+          vec3 V = normalize(cameraPosition - vW);
+          float core = 0.55 + 0.45 * abs(dot(N, V));
+          float twist = 0.92 + 0.08 * sin(vU * 56.0);
+          vec3 col = mix(vec3(0.68, 0.04, 0.07), vec3(0.95, 0.14, 0.16), core) * twist;
+          gl_FragColor = vec4(col, 0.95);
+        }
+      `,
+    }),
+    pbPaperMat = new An({
+      transparent: !0,
+      depthWrite: !1,
+      side: 2,
+      uniforms: {},
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vN;
+        void main() {
+          vUv = uv;
+          vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vN;
+        void main() {
+          vec2 d = abs(vUv - 0.5);
+          // 传统方孔纸钱：正中镂空方孔供红线穿过
+          if (max(d.x, d.y) < 0.115) discard;
+          // 纸边略作自然毛糙剪纸感
+          float edge = max(d.x, d.y);
+          float grain = fract(sin(dot(floor(vUv * 42.0), vec2(12.9898, 78.233))) * 43758.5453);
+          vec3 base = mix(vec3(0.89, 0.78, 0.48), vec3(0.96, 0.89, 0.65), 0.55 + 0.3 * grain);
+          // 纸钱内圈传统印框与方孔朱印边
+          float innerFrame = smoothstep(0.39, 0.415, edge) * (1.0 - smoothstep(0.435, 0.455, edge));
+          float holeRing = smoothstep(0.115, 0.132, max(d.x, d.y)) * (1.0 - smoothstep(0.148, 0.168, max(d.x, d.y)));
+          vec3 ink = vec3(0.76, 0.16, 0.12);
+          vec3 col = mix(base, ink, innerFrame * 0.42 + holeRing * 0.62);
+          // 柔和纸面漫反射明暗
+          vec3 N = normalize(gl_FrontFacing ? vN : -vN);
+          float lit = 0.68 + 0.34 * (dot(N, normalize(vec3(0.35, 0.88, 0.32))) * 0.5 + 0.5);
+          col *= lit;
+          float alpha = smoothstep(0.5, 0.475, edge) * 0.94;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    }),
+    pbPaperGeo = new Gl(0.34, 0.42),
+    pbKnotGeo = new xm(0.08, 8, 6),
+    pbBindProps = new Map(),
+    _pbA = new dt(),
+    _pbB = new dt(),
+    _pbPt = new dt(),
+    _pbTan = new dt(),
+    _pbSide = new dt(),
+    _pbBin = new dt(),
+    getPbBindProp = (uid) => {
+      let item = pbBindProps.get(uid);
+      if (item) return item;
+      const grp = new Ji(),
+        vCnt = (PB_CORD_SEGS + 1) * 4,
+        pos = new Float32Array(vCnt * 3),
+        nrm = new Float32Array(vCnt * 3),
+        uvs = new Float32Array(vCnt * 2),
+        idx = [];
+      for (let si = 0; si <= PB_CORD_SEGS; si++) {
+        const u = si / PB_CORD_SEGS;
+        for (let k = 0; k < 4; k++) {
+          const vi = si * 4 + k;
+          uvs[vi * 2] = u;
+          uvs[vi * 2 + 1] = k / 4;
+        }
+      }
+      for (let si = 0; si < PB_CORD_SEGS; si++) {
+        const b0 = si * 4,
+          b1 = (si + 1) * 4;
+        for (let k = 0; k < 4; k++) {
+          const kn = (k + 1) & 3;
+          idx.push(b0 + k, b1 + k, b1 + kn, b0 + k, b1 + kn, b0 + kn);
+        }
+      }
+      const cordGeo = new Bn();
+      cordGeo.setAttribute("position", new Ae(pos, 3));
+      cordGeo.setAttribute("normal", new Ae(nrm, 3));
+      cordGeo.setAttribute("uv", new Ae(uvs, 2));
+      cordGeo.setIndex(idx);
+      const cordMesh = new Sn(cordGeo, pbCordMat);
+      cordMesh.frustumCulled = !1;
+      cordMesh.renderOrder = 12;
+      grp.add(cordMesh);
+      const knotA = new Sn(pbKnotGeo, pbCordMat),
+        knotB = new Sn(pbKnotGeo, pbCordMat);
+      knotA.frustumCulled = !1;
+      knotB.frustumCulled = !1;
+      knotA.renderOrder = 12;
+      knotB.renderOrder = 12;
+      grp.add(knotA);
+      grp.add(knotB);
+      const papers = [];
+      for (let pi = 0; pi < PB_PAPER_CNT; pi++) {
+        const pm = new Sn(pbPaperGeo, pbPaperMat);
+        pm.frustumCulled = !1;
+        pm.renderOrder = 13;
+        grp.add(pm);
+        papers.push(pm);
+      }
+      grp.visible = !1;
+      grp.frustumCulled = !1;
+      t.add(grp);
+      item = { group: grp, cordGeo, pos, nrm, knotA, knotB, papers, seen: !1 };
+      pbBindProps.set(uid, item);
+      return item;
+    },
+    // 轮椅大圣大招「铁棍修行」：大招期间掏出金箍棒挥击/立棍时，棒身缠绕流光金辉与两端金环光晕
+    mkStickCoreGeo = new uf(0.088, 0.088, 1.0, 14, 1, !0).translate(0, 0.5, 0),
+    mkStickAuraGeo = new uf(0.185, 0.185, 1.06, 16, 1, !0).translate(0, 0.5, 0),
+    mkStickCapGeo = new xm(0.165, 12, 8),
+    mkStickCoreMat = new An({
+      transparent: !0,
+      depthWrite: !1,
+      blending: 2,
+      side: 2,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vN;
+        varying vec3 vV;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vN;
+        varying vec3 vV;
+        void main() {
+          float endFade = smoothstep(0.0, 0.1, vUv.y) * smoothstep(1.0, 0.9, vUv.y);
+          float ndv = abs(dot(normalize(vN), normalize(vV)));
+          float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), 0.75);
+          float pulse = 0.78 + 0.22 * sin(uTime * 11.0 - vUv.y * 10.0);
+          float bands = 0.55 + 0.45 * sin(vUv.y * 22.0 - uTime * 15.0 + vUv.x * 6.2831);
+          float caps = exp(-pow((vUv.y - 0.08) * 9.5, 2.0)) + exp(-pow((vUv.y - 0.92) * 9.5, 2.0));
+          vec3 col = mix(vec3(1.0, 0.74, 0.14), vec3(1.0, 0.97, 0.72), clamp(0.45 + 0.35 * ndv + 0.35 * caps, 0.0, 1.0));
+          float alpha = (0.34 + 0.38 * rim + 0.22 * bands + 0.38 * caps) * pulse * endFade;
+          gl_FragColor = vec4(col * alpha, alpha);
+        }
+      `,
+    }),
+    mkStickAuraMat = new An({
+      transparent: !0,
+      depthWrite: !1,
+      blending: 2,
+      side: 2,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vN;
+        varying vec3 vV;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vN;
+        varying vec3 vV;
+        void main() {
+          float endFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+          float ndv = abs(dot(normalize(vN), normalize(vV)));
+          float edge = pow(clamp(ndv, 0.0, 1.0), 1.35);
+          float w1 = 0.5 + 0.5 * sin(vUv.y * 16.0 - uTime * 13.0 + vUv.x * 12.566);
+          float w2 = 0.5 + 0.5 * sin(vUv.y * 28.0 - uTime * 19.0 - vUv.x * 6.2831);
+          float flame = 0.45 + 0.55 * (w1 * 0.65 + w2 * 0.35);
+          vec3 col = mix(vec3(1.0, 0.56, 0.06), vec3(1.0, 0.91, 0.45), w1);
+          float alpha = edge * flame * endFade * 0.52;
+          gl_FragColor = vec4(col * alpha, alpha);
+        }
+      `,
+    }),
+    mkStickProps = new Map(),
+    _mkP0 = new dt(),
+    _mkP1 = new dt(),
+    _mkX = new dt(),
+    _mkY = new dt(),
+    _mkZ = new dt(),
+    _mkMat = new Ke(),
+    getMkStickProp = (uid) => {
+      let item = mkStickProps.get(uid);
+      if (item) return item;
+      const grp = new Ji(),
+        core = new Sn(mkStickCoreGeo, mkStickCoreMat),
+        aura = new Sn(mkStickAuraGeo, mkStickAuraMat),
+        capA = new Sn(mkStickCapGeo, mkStickCoreMat),
+        capB = new Sn(mkStickCapGeo, mkStickCoreMat);
+      core.frustumCulled = !1;
+      aura.frustumCulled = !1;
+      capA.frustumCulled = !1;
+      capB.frustumCulled = !1;
+      core.renderOrder = 12;
+      aura.renderOrder = 13;
+      capA.renderOrder = 13;
+      capB.renderOrder = 13;
+      capA.position.set(0, 0.06, 0);
+      capB.position.set(0, 0.94, 0);
+      capA.scale.set(1, 0.14, 1);
+      capB.scale.set(1, 0.14, 1);
+      grp.add(core, aura, capA, capB);
+      grp.visible = !1;
+      grp.frustumCulled = !1;
+      t.add(grp);
+      item = { group: grp, capA, capB, seen: !1 };
+      mkStickProps.set(uid, item);
+      return item;
+    };
   let m = n.settings.name,
     x = m !== "low" && m !== "eco" && m !== "potato",
     p = n.settings.shadows,
     g = 0,
     y = 0,
     v = -1;
-  const _ = [0, 0];
+  const _ = [0, 0, 0, 0, 0];
   let k = !1,
     M = !1,
     S = !1;
@@ -1483,6 +1828,8 @@ function lB(n) {
   const R = {
     blue: new Ut(Yt.blue.main),
     red: new Ut(Yt.red.main),
+    gold: new Ut(0xf5b83d),
+    violet: new Ut(0xc074ff),
     neutral: new Ut(Yt.neutral.main),
     player: new Ut(Yt.player.main),
     shadow: new Ut(659488),
@@ -1491,7 +1838,7 @@ function lB(n) {
     deadTint: new Ut(8949920),
     xSelf: new Ut(10354522),
     blessRing: new Ut(16764768),
-    shield: [new Ut(5813503), new Ut(16738882)],
+    shield: [new Ut(5813503), new Ut(16738882), new Ut(15911008), new Ut(0xf5b83d), new Ut(0xc074ff)],
     xAlly: new Ut(5810943),
     xEnemy: new Ut(16734792),
     xNeutral: new Ut(15911008),
@@ -1507,7 +1854,7 @@ function lB(n) {
   const visT = (D) => ((D === 0 || D === 1) && globalThis.__sfFlipTeams ? 1 - D : D),
     P = (D) => {
       const vt = visT(D);
-      return vt === 0 ? R.blue : vt === 1 ? R.red : R.neutral;
+      return vt === 0 ? R.blue : vt === 1 ? R.red : vt === 3 ? R.gold : vt === 4 ? R.violet : R.neutral;
     },
     F = new Map(),
     L = (D, Q) => {
@@ -1571,6 +1918,7 @@ function lB(n) {
       const ot = {
         id: D.id,
         kind: D.kind,
+        heroId: D.heroId || "",
         team: D.team,
         def: ut,
         puppet: new of(ut, N),
@@ -1609,7 +1957,7 @@ function lB(n) {
         radius: Math.max(D.radius, ut.radius * ut.scale * Z),
         height: ut.height * ut.scale * Z,
         hp: 1,
-        ring: D.kind === "hero" ? (D.id === Q.playerId ? BO : OO) : D.summon ? (D.summon.noRing ? -1 : D.summon.mega ? OO : e4) : D.kind === "minion" ? e4 : -1,
+        ring: -1,
         tintAmount: 0,
         tintColor: new Ut(1, 1, 1),
         pulseColor: new Ut(1, 1, 1),
@@ -1757,6 +2105,11 @@ function lB(n) {
         (r.length = 0),
         (ghosts.length = 0),
         (waterRipples.length = 0),
+        (clamTears.length = 0),
+        ((tearMesh.count = 0), (tearMesh.visible = !1)),
+        suonaProps.forEach((sp) => ((sp.group.visible = !1), (sp.blend = 0), (sp.seen = !1))),
+        pbBindProps.forEach((bp) => ((bp.group.visible = !1), (bp.seen = !1))),
+        mkStickProps.forEach((mp) => ((mp.group.visible = !1), (mp.seen = !1))),
         burrowMounds.clear(),
         baseShops.clear(),
         (k = !1),
@@ -1871,16 +2224,21 @@ function lB(n) {
       }
       const Rt = $.fullVision || Q.team === $.playerTeam || f0[Q.kind] || Q.visible[$.playerTeam];
       let kt = Rt ? 1 : 0;
+      let hasStasis = !1,
+        hasPbGhost = !1;
       if (Rt) {
         Q.bushId >= 0 && (kt = 0.62);
-        if (!Q.summon?.tdMini) {
-          for (let ft = 0; ft < Q.buffs.length; ft++)
-            if (Q.buffs[ft].id === "untargetable") {
-              kt = Math.min(kt, 0.42);
-              break;
-            }
+        for (let ft = 0; ft < Q.buffs.length; ft++) {
+          const bid = Q.buffs[ft].id;
+          if (bid === "stasis") hasStasis = !0;
+          else if (bid === "paperboy_ghost_return") hasPbGhost = !0;
+          else if (bid === "untargetable" && !Q.summon?.tdMini) kt = Math.min(kt, 0.42);
         }
+        if (hasStasis) kt = 1;
+        else if (hasPbGhost) kt = Math.min(kt, 0.56);
       }
+      D.stasisGold = Q.alive && hasStasis;
+      D.pbGhost = Q.alive && hasPbGhost;
       const V = ut.time - (1 - N) * xo;
       if (Q.kind === "hero" && !Q.alive) {
         const ft = V - Q.animStart,
@@ -1959,6 +2317,22 @@ function lB(n) {
         Y && (D.special = D.variant % 3 === 0);
         D.special && Q.anim === "attack" && (O.mode |= 1);
         Q.targetId >= 0 && (O.mode |= 2);
+        D.monsterType = Q.monsterType || "";
+        D.heroId = Q.heroId || "";
+        const hDir = Q.lastHitDir ?? (Q.facing || 0) + Math.PI,
+          hwx = Math.cos(hDir),
+          hwz = Math.sin(hDir),
+          cyH = Math.cos(D.yaw),
+          syH = Math.sin(D.yaw);
+        D.hitWx = hwx;
+        D.hitWz = hwz;
+        D.hitPow = Q.lastHitPow || 1;
+        O.hitPow = D.hitPow;
+        O.hitLocalX = cyH * hwx - syH * hwz;
+        O.hitLocalZ = syH * hwx + cyH * hwz;
+        O.clamFlee = Q.monsterType === "gold_clam" ? Q.clamFlee || 0 : 0;
+        D.clamFlee = O.clamFlee;
+        D.monDive = Q.monDive || 0;
       } else if (Q.kind === "tower" || Q.kind === "core") {
         Q.invulnerable && (O.mode |= 1);
         Q.targetId >= 0 && e.get(Q.targetId)?.kind === "hero" && (O.mode |= 2);
@@ -2012,6 +2386,7 @@ function lB(n) {
         xsLifted = !1,
         xsDigP = 0;
       D.grabId = -1;
+      D.pbBindId = -1;
       let cowGiant = !1,
         mkEatP = 0,
         slPuddle = !1,
@@ -2060,7 +2435,9 @@ function lB(n) {
                                 ? (O.mode |= 256)
                                 : _t.id === "paperboy_suona"
                                   ? (O.mode |= 512)
-                                  : _t.id === "maggot_spray"
+                                  : _t.id === "paperboy_bind"
+                                    ? (D.pbBindId = _t.sourceId ?? -1)
+                                    : _t.id === "maggot_spray"
                                     ? (O.mode |= 1024)
                                     : _t.id === "maggot_vacuum"
                                       ? (O.mode |= 2048)
@@ -2102,7 +2479,14 @@ function lB(n) {
           (mgUltVictimP = Math.max(0, Math.min(1, (_t.duration - _t.timeLeft) / Math.max(0.1, _t.duration))));
       }
       Q.kind === "hero" && D.special && Q.anim === "attack" && (O.mode |= 1);
-      (xsLifted || mgUltVictimP >= 0) && (O.anim = "airborne");
+      const colThrown = Q.buffs && Q.buffs.some((bf) => bf.id === "colossus_thrown");
+      (xsLifted || mgUltVictimP >= 0 || colThrown) && (O.anim = "airborne");
+      D.tumblePitch = colThrown ? Q.throwPitch || 0 : 0;
+      D.tumbleRoll = colThrown ? Q.throwRoll || 0 : 0;
+      D.tumblePivotY = colThrown ? Math.max(0.85, D.height * 0.48) : 0;
+      if (Q.kind === "monster" && Q.monsterType === "star_colossus" && Q.throwGrabId >= 0) {
+        D.grabId = Q.throwGrabId;
+      }
       const dtPole = Math.min(0.1, Math.max(0.001, $.dt || 0.016));
       D.poleT = xsPole ? Math.min(1, (D.poleT ?? 0) + dtPole / 0.38) : Math.max(0, (D.poleT ?? 0) - dtPole / 0.22);
       D.giantT = cowGiant ? Math.min(1, (D.giantT ?? 0) + dtPole / 0.35) : Math.max(0, (D.giantT ?? 0) - dtPole / 0.35);
@@ -2248,7 +2632,7 @@ function lB(n) {
           O.skelArmBuff = !1;
           O.skelInvuln = !1;
           O.skelMoving = !1;
-          D.ghostTint = "fire";
+          D.ghostTint = Q.heroId === "paperboy" ? "skel" : "fire";
         }
         if (Q.heroId === "dungbeetle") {
           const szBuf = Q.buffs.find((bf) => bf.id === "dungbeetle_ball_size"),
@@ -2381,30 +2765,55 @@ function lB(n) {
           D.tintAmount = 0;
         }
       }
-      // 金钱贝贝视觉：河道中轻快浮游，接近中路桥底时潜水下沉并半隐入河水
+      // 金钱贝贝视觉：使用编辑器原生游动动画，接近中路石桥底时顺滑潜水半隐入河水
       if (Q.kind === "monster" && Q.monsterType === "gold_clam") {
         const dv = Q.monDive || 0;
-        D.y += 0.18 + Math.sin(g * 5.2 + Q.id) * 0.06 - dv * 1.48;
+        if (dv > 0.01) {
+          D.y -= dv * 1.48;
+        }
         if (dv > 0.15) {
           D.targetOpacity = Math.max(0.06, 1 - dv * 0.94);
         }
-        const shine = Math.min(0.32, 0.08 + ((Q.goldCoins || 1) - 1) * 0.035);
-        D.tintColor.setRGB(1.0, 0.86, 0.32);
-        D.tintAmount = shine * (0.65 + 0.35 * Math.sin(g * 4.5));
+        const shine = Math.min(0.24, 0.05 + ((Q.goldCoins || 1) - 1) * 0.025);
+        D.tintColor.setRGB(1.0, 0.88, 0.36);
+        D.tintAmount = shine * (0.65 + 0.35 * Math.sin(g * 4.2));
       }
-      mgLift > 0.001
-        ? (D.lift = mgLift)
-        : D.poleT > 0.001
-          ? (D.lift = 2.65 * poleEase)
-          : xsLifted
-            ? (D.lift = 2.45)
-            : Q.jumpZ > 0.01
-              ? (D.lift = Q.jumpZ)
-              : Q.anim === "leap"
-                ? (D.lift = 4 * 3.4 * O.p * (1 - O.p))
-                : Q.anim === "airborne"
-                  ? (D.lift = 4 * Math.min(2.2, Math.max(0.8, Q.animDur * 1.7)) * O.p * (1 - O.p))
-                  : (D.lift = 0);
+      let pbGhostLift = 0;
+      if (D.pbGhost && Q.heroId === "paperboy" && Q.h?._pbGhost?.active) {
+        const gh = Q.h._pbGhost,
+          riseDur = gh.riseDur || 2.0,
+          flyDur = gh.flyDur || 0.45;
+        if (gh.elapsed < riseDur) {
+          const u = Math.max(0, Math.min(1, gh.elapsed / riseDur)),
+            ease = 1 - Math.pow(1 - u, 2.2);
+          pbGhostLift = 0.18 + ease * 1.92 + Math.sin(g * 5.4) * 0.14;
+          D.targetOpacity = 0.42 + 0.14 * Math.sin(g * 6.8);
+          D.pbGhostFly = !1;
+        } else {
+          const fp = Math.max(0, Math.min(1, (gh.elapsed - riseDur) / flyDur));
+          pbGhostLift = 2.1 + Math.sin(fp * Math.PI) * 2.15;
+          D.targetOpacity = 0.62;
+          D.pbGhostFly = !0;
+          D.mode |= 131072;
+        }
+      } else {
+        D.pbGhostFly = !1;
+      }
+      pbGhostLift > 0.001
+        ? (D.lift = pbGhostLift)
+        : mgLift > 0.001
+          ? (D.lift = mgLift)
+          : D.poleT > 0.001
+            ? (D.lift = 2.65 * poleEase)
+            : xsLifted
+              ? (D.lift = 2.45)
+              : Q.jumpZ > 0.01
+                ? (D.lift = Q.jumpZ)
+                : Q.anim === "leap"
+                  ? (D.lift = 4 * 3.4 * O.p * (1 - O.p))
+                  : Q.anim === "airborne"
+                    ? (D.lift = 4 * Math.min(2.2, Math.max(0.8, Q.animDur * 1.7)) * O.p * (1 - O.p))
+                    : (D.lift = 0);
     },
     st = (D) => {
       ((D.dying = 0), (D.alive = !1), D.kind === "tower" && D.team !== 2 && et(D.x, D.z, D.team, 0));
@@ -2450,7 +2859,43 @@ function lB(n) {
             (ot.grabZ = (sy * dx + cy * dz) / sc));
         } else ot.grabOn = !1;
       } else ot.grabOn = !1;
-      ((ot.time = g),
+      const isHitShakeMon = D.kind === "monster" && (D.monsterType === "gold_clam" || D.monsterType === "abyss_drake");
+      let renderTime = g,
+        shakeX = 0,
+        shakeY = 0,
+        shakeZ = 0;
+      if (isHitShakeMon && D.alive && D.dying < 0) {
+        // 卡肉顿挫：受击前 48ms 瞬间定帧，叠加高频衰减的模型晃动与受击方向微退
+        if (D.hitT >= 0 && D.hitT < 0.06 && D.hitStopSeen !== D.flashSeen) {
+          D.hitStopSeen = D.flashSeen;
+          D.hitFreezeLeft = 0.048;
+          D.hitFreezeTime = g;
+        }
+        if (D.hitFreezeLeft > 0) {
+          D.hitFreezeLeft = Math.max(0, D.hitFreezeLeft - $);
+          renderTime = D.hitFreezeTime ?? g;
+        }
+        if (D.hitT >= 0 && D.hitT < 0.24) {
+          const ht = D.hitT,
+            uHit = ht / 0.24,
+            env = Math.exp(-ht * 14.5) * (1 - uHit * uHit) * (D.hitPow || 1),
+            amp = D.monsterType === "abyss_drake" ? 0.34 : 0.25,
+            knock = (ht < 0.048 ? 1 : Math.cos((ht - 0.048) * 62)) * amp * env,
+            jitter = Math.sin(ht * 92 + (D.id || 0)) * amp * 0.65 * env,
+            wx = D.hitWx || 0,
+            wz = D.hitWz || 1;
+          shakeX = wx * knock - wz * jitter;
+          shakeZ = wz * knock + wx * jitter;
+          shakeY = -Math.abs(env) * (D.monsterType === "gold_clam" ? 0.08 : 0.05);
+        }
+      }
+      if (D.stasisGold && D.alive && D.dying < 0) {
+        if (D.stasisFreezeTime == null) D.stasisFreezeTime = g;
+        renderTime = D.stasisFreezeTime;
+      } else {
+        D.stasisFreezeTime = null;
+      }
+      ((ot.time = renderTime),
         (ot.stride = D.stride),
         (ot.speed = D.speed),
         D.dying >= 0 &&
@@ -2467,12 +2912,73 @@ function lB(n) {
         D.puppet.update(
           D.lastStart + D.mode * 1e-4 + (ot.spawnT >= 0 ? 5e-4 : 0) + (D.dbPoseTag || 0) * 1e-3,
           $,
-          D.x,
-          D.y + D.lift,
-          D.z,
+          D.x + shakeX,
+          D.y + D.lift + shakeY,
+          D.z + shakeZ,
           D.yaw,
           D.scale * (1 + 0.42 * (D.giantT ?? 0)) * (D.scaleMul ?? 1),
+          D.tumblePitch || 0,
+          D.tumbleRoll || 0,
+          D.tumblePivotY || 0,
         ));
+      // 金钱贝贝挨打惊慌逃跑时，从左右哭眼实时飙出漫画感 3D 泪珠流
+      if (
+        D.kind === "monster" &&
+        D.monsterType === "gold_clam" &&
+        D.alive &&
+        D.dying < 0 &&
+        D.clamFlee > 0.04 &&
+        (D.monDive || 0) < 0.35
+      ) {
+        const sk = D.puppet.skeleton,
+          hasEyes = sk && sk.rig && sk.rig.count > 31,
+          cy = Math.cos(D.yaw),
+          sy = Math.sin(D.yaw),
+          // 角色本地 +Z(前) = (sy, 0, cy)，本地 +X(左) = (cy, 0, -sy)
+          fwdX = sy,
+          fwdZ = cy,
+          leftX = cy,
+          leftZ = -sy;
+        if (hasEyes) {
+          sk.point(27, -0.02, 0.02, 0.07, _tearEyeR);
+          sk.point(31, 0.02, 0.02, 0.07, _tearEyeL);
+        } else {
+          _tearEyeR.set(D.x - leftX * 0.22 + fwdX * 0.36, D.y + 0.72, D.z - leftZ * 0.22 + fwdZ * 0.36);
+          _tearEyeL.set(D.x + leftX * 0.22 + fwdX * 0.36, D.y + 0.72, D.z + leftZ * 0.22 + fwdZ * 0.36);
+        }
+        const spawnTearPair = (burst) => {
+          for (let side = -1; side <= 1; side += 2) {
+            if (clamTears.length >= TEAR_MAX) break;
+            const ep = side < 0 ? _tearEyeR : _tearEyeL,
+              rnd1 = ((Math.sin(g * 73.1 + side * 19.7 + clamTears.length * 11.3) + 1) * 0.5),
+              rnd2 = ((Math.cos(g * 51.9 + side * 31.3 + clamTears.length * 7.1) + 1) * 0.5),
+              outSpd = (burst ? 3.2 : 2.35) + rnd1 * 1.45,
+              backSpd = (burst ? 1.85 : 1.55) + rnd2 * 1.35,
+              upSpd = (burst ? 3.45 : 2.45) + rnd1 * 1.35;
+            clamTears.push({
+              x: ep.x,
+              y: ep.y,
+              z: ep.z,
+              vx: leftX * side * outSpd - fwdX * backSpd,
+              vy: upSpd,
+              vz: leftZ * side * outSpd - fwdZ * backSpd,
+              age: 0,
+              dur: burst ? 0.68 : 0.56,
+              sc: (burst ? 1.28 : 0.92) + rnd2 * 0.34,
+            });
+          }
+        };
+        if (D.hitT >= 0 && D.hitT < 0.12 && D.tearBurstSeen !== D.flashSeen) {
+          D.tearBurstSeen = D.flashSeen;
+          spawnTearPair(!0);
+          spawnTearPair(!0);
+        }
+        D.tearAcc = (D.tearAcc || 0) + $;
+        if (D.tearAcc >= 0.048) {
+          D.tearAcc = 0;
+          spawnTearPair(!1);
+        }
+      }
       const j = D.look,
         at = D.puppet.output;
       ((j.opacity = D.opacity), (j.flash = D.flash), (j.glow = at.glow));
@@ -2491,7 +2997,130 @@ function lB(n) {
         : (j.tint.copy(V), (j.tintAmount = kt));
       let U = 0;
       const ht =
-        D.alive && D.dying < 0 && D.team !== 2 && (D.kind === "hero" || D.kind === "minion") ? _[D.team] : 0;
+        D.alive && D.dying < 0 && D.team !== 2 && (D.kind === "hero" || D.kind === "minion") ? (_[D.team] || 0) : 0;
+      if (D.stasisGold && D.alive && D.dying < 0) {
+        // 金身水桶（凝滞）：整个人化为纯粹亮金雕像并带流光金边
+        const gp = 0.9 + 0.1 * Math.sin(g * 7.2);
+        j.body.setRGB(1.26 * gp, 1.04 * gp, 0.44 * gp);
+        j.team.setRGB(1.3 * gp, 0.98 * gp, 0.24 * gp);
+        j.tint.setRGB(1.0, 0.78, 0.14);
+        j.tintAmount = 0.96;
+        j.glow = Math.max(j.glow, 1.42);
+        U = Math.max(U, 0.88 + 0.12 * Math.sin(g * 7.2));
+      } else if (D.pbGhost && D.alive && D.dying < 0) {
+        // 纸札人鬼魂离体：半透明青白幽魂泛灵光，2 秒后凌空飞回替身
+        const gp = 0.88 + 0.12 * Math.sin(g * 6.5);
+        j.body.setRGB(0.62 * gp, 1.18 * gp, 1.12 * gp);
+        j.team.setRGB(0.55 * gp, 1.24 * gp, 1.14 * gp);
+        j.tint.setRGB(0.45, 0.96, 0.88);
+        j.tintAmount = 0.76;
+        j.glow = Math.max(j.glow, 1.55);
+        U = Math.max(U, 0.92);
+      }
+      // 纸札人吹唢呐时，严格沿「嘴巴(105) -> 左右手心(54/70)中点」连线渲染传统 3D 唢呐
+      if (D.kind === "hero" && D.heroId === "paperboy") {
+        const sp = getSuonaProp(D.id),
+          curAnim = D.puppet?.input?.anim || D.lastAnim,
+          blowingQ = !!(D.mode & 512) || curAnim === "cast_s1",
+          blowingAtk = curAnim === "attack" || curAnim === "attack2",
+          wantSuona = D.alive && D.dying < 0 && !D.pbGhost && D.opacity > 0.12 && (blowingQ || blowingAtk);
+        sp.seen = !0;
+        sp.blend += ((wantSuona ? 1 : 0) - sp.blend) * (1 - Math.exp(-(wantSuona ? 36 : 16) * $));
+        if (sp.blend > 0.03) {
+          const sk = D.puppet.skeleton,
+            hasBone = sk && sk.rig && sk.rig.count > 105;
+          if (hasBone) {
+            sk.point(105, 0, 0, 0, _suoP0);
+            sk.point(105, 0, 0, 0.5, _suoP1);
+            sk.point(54, 0, 0, 0, _suoHandL);
+            sk.point(70, 0, 0, 0, _suoHandR);
+            const boneScale = _suoP1.distanceTo(_suoP0) * 2;
+            _suoMid.addVectors(_suoHandL, _suoHandR).multiplyScalar(0.5);
+            _suoZ.subVectors(_suoMid, _suoP0);
+            const dMid = _suoZ.length();
+            if (boneScale > 0.01 && dMid > 0.04) {
+              _suoZ.multiplyScalar(1 / dMid);
+              // 以世界竖直向上为参考构造稳定正交基
+              if (Math.abs(_suoZ.y) < 0.96) _suoX.set(_suoZ.z, 0, -_suoZ.x).normalize();
+              else _suoX.set(1, 0, 0);
+              _suoY.crossVectors(_suoZ, _suoX).normalize();
+              const ratio = Math.max(0.88, Math.min(1.22, dMid / Math.max(0.01, boneScale * 0.235))),
+                sc = boneScale * ratio * sp.blend,
+                me = _suoMat.elements;
+              me[0] = _suoX.x * sc;
+              me[1] = _suoX.y * sc;
+              me[2] = _suoX.z * sc;
+              me[3] = 0;
+              me[4] = _suoY.x * sc;
+              me[5] = _suoY.y * sc;
+              me[6] = _suoY.z * sc;
+              me[7] = 0;
+              me[8] = _suoZ.x * sc;
+              me[9] = _suoZ.y * sc;
+              me[10] = _suoZ.z * sc;
+              me[11] = 0;
+              me[12] = _suoP0.x;
+              me[13] = _suoP0.y;
+              me[14] = _suoP0.z;
+              me[15] = 1;
+              sp.group.matrixAutoUpdate = !1;
+              sp.group.matrix.copy(_suoMat);
+              sp.group.matrixWorldNeedsUpdate = !0;
+              sp.group.visible = !0;
+            }
+          }
+        } else {
+          sp.group.visible = !1;
+        }
+      }
+      // 轮椅大圣大招期间，掏出右手金箍棒（骨 223）时附着流光金辉光鞘与两端金光晕
+      if (D.kind === "hero" && D.heroId === "monkey") {
+        const curAnim = D.puppet?.input?.anim || D.lastAnim,
+          inUlt = !!(D.mode & 16777216) || curAnim === "cast_ult",
+          sk = D.puppet.skeleton,
+          hasBone = sk && sk.rig && sk.rig.count > 223;
+        if (inUlt && hasBone && D.alive && D.dying < 0 && D.opacity > 0.12) {
+          sk.point(223, 0, -0.26, 0, _mkP0);
+          sk.point(223, 0, 1.38, 0, _mkP1);
+          _mkY.subVectors(_mkP1, _mkP0);
+          const stickLen = _mkY.length();
+          if (stickLen > 0.16) {
+            const mp = getMkStickProp(D.id);
+            mp.seen = !0;
+            _mkY.multiplyScalar(1 / stickLen);
+            if (Math.abs(_mkY.y) < 0.96) _mkX.set(_mkY.z, 0, -_mkY.x).normalize();
+            else _mkX.set(1, 0, 0);
+            _mkZ.crossVectors(_mkX, _mkY).normalize();
+            const radSc = Math.max(0.18, Math.hypot(sk.ws[223 * 3], sk.ws[223 * 3 + 2]) * 0.7071),
+              pulse = 1 + 0.1 * Math.sin(g * 14),
+              r = radSc * pulse,
+              me = _mkMat.elements;
+            me[0] = _mkX.x * r;
+            me[1] = _mkX.y * r;
+            me[2] = _mkX.z * r;
+            me[3] = 0;
+            me[4] = _mkY.x * stickLen;
+            me[5] = _mkY.y * stickLen;
+            me[6] = _mkY.z * stickLen;
+            me[7] = 0;
+            me[8] = _mkZ.x * r;
+            me[9] = _mkZ.y * r;
+            me[10] = _mkZ.z * r;
+            me[11] = 0;
+            me[12] = _mkP0.x;
+            me[13] = _mkP0.y;
+            me[14] = _mkP0.z;
+            me[15] = 1;
+            const capY = Math.min(0.24, Math.max(0.04, (radSc * 0.22) / stickLen));
+            mp.capA.scale.set(1.05, capY, 1.05);
+            mp.capB.scale.set(1.12, capY * 1.1, 1.12);
+            mp.group.matrixAutoUpdate = !1;
+            mp.group.matrix.copy(_mkMat);
+            mp.group.matrixWorldNeedsUpdate = !0;
+            mp.group.visible = !0;
+          }
+        }
+      }
       if (
         (ht > 0 &&
           ((U = ht < 5 ? 0.3 + 0.22 * Math.cos(g * 9) : 0.52), D.kind === "minion" && (j.glow *= 1.3)),
@@ -2505,10 +3134,14 @@ function lB(n) {
         const lt = D.deathDur - D.dying;
         lt < 0.4 && (j.opacity = Math.max(0, D.opacity * (lt / 0.4)));
       }
+      const loadK = Q.loadScale ?? 1,
+        lowTier = m === "low" || m === "eco" || m === "potato";
       if ((D.batch.push(D.puppet.skeleton, j), y++, (D.mode & 131072) && D.alive && D.dying < 0 && D.opacity > 0.15)) {
-        const isSkelG = D.ghostTint === "skel";
+        const isSkelG = D.ghostTint === "skel",
+          ghostCap = lowTier || loadK < 0.72 ? 10 : 18,
+          ghostStep = (isSkelG ? 0.024 : 0.032) * (loadK < 0.72 || lowTier ? 1.85 : 1);
         D.ghostAcc = (D.ghostAcc ?? 0.04) + $;
-        if (D.ghostAcc >= (isSkelG ? 0.024 : 0.032)) {
+        if (D.ghostAcc >= ghostStep && ghosts.length < ghostCap) {
           D.ghostAcc = 0;
           const packed = new Float32Array(D.batch.bones * 16);
           D.puppet.skeleton.pack(packed, 0);
@@ -2541,14 +3174,15 @@ function lB(n) {
       // 已彻底移除防御塔与主水晶的护盾屏障特效（仅保留机制无敌）
       if (!f0[D.kind] && D.dying < 0) {
         const inWat = n.terrain.inWater(D.x, D.z);
+        const rippleCap = loadK < 0.72 ? 28 : lowTier ? 44 : 96;
         if (inWat && D.alive && D.lift < 0.16 && D.opacity > 0.15) {
           // 涉水移动时在水面激起轻柔细密的水波涟漪，站立时偶发极轻水纹
           if (Z < 3 && Z > 0.004) {
             D.rippleDist = (D.rippleDist || 0) + Z;
-            const stepD = D.kind === "hero" ? 0.62 : 0.85;
+            const stepD = (D.kind === "hero" ? 0.62 : 0.85) * (loadK < 0.75 ? 1.55 : 1);
             if (D.rippleDist >= stepD) {
               D.rippleDist = 0;
-              if (waterRipples.length < 96) {
+              if (waterRipples.length < rippleCap) {
                 waterRipples.push({
                   x: D.x,
                   z: D.z,
@@ -2561,11 +3195,11 @@ function lB(n) {
                 });
               }
             }
-          } else {
+          } else if (loadK >= 0.78) {
             D.rippleIdle = (D.rippleIdle || 0) + $;
             if (D.rippleIdle >= 1.65) {
               D.rippleIdle = 0;
-              if (waterRipples.length < 96) {
+              if (waterRipples.length < rippleCap) {
                 waterRipples.push({
                   x: D.x,
                   z: D.z,
@@ -2586,51 +3220,24 @@ function lB(n) {
           Y = D.opacity * (p ? 1 : 1.4),
           gt = 1 / (1 + D.lift * 0.35),
           ft = D.radius * 0.25 + D.lift * 0.5;
-        if (
-          (l.push(D.x, O, D.z, D.radius * 0.62 * gt, R.shadow, 0.45 * Y * gt, t4),
-          l.push(D.x + d * ft, O, D.z + h * ft, D.radius * 1.5 * gt, R.shadow, 0.3 * Y * gt, t4, u, 1.45),
-          D.ring >= 0 && D.alive)
-        ) {
-          const _t = D.isPlayer ? R.player : P(D.team);
-          (l.push(
-            D.x,
-            O + 0.01,
-            D.z,
-            D.radius * (D.kind === "hero" ? 1.3 : 1.15),
-            _t,
-            (D.kind === "hero" ? 0.85 : 0.6) * Y,
-            D.ring,
-            Math.PI / 2 - D.yaw,
-          ),
-            ht > 0 &&
-              D.kind === "minion" &&
-              l.push(
-                D.x,
-                O + 0.012,
-                D.z,
-                D.radius * 1.34,
-                R.blessRing,
-                (ht < 5 ? 0.35 + 0.25 * Math.cos(g * 9) : 0.6) * Y,
-                e4,
-              ));
-          if (D.tdSegs && D.tdSegs.length === 4 && !D.tdMini) {
-            // 电光独龙胸/腹/尾三节独立贴地阴影与脚环，让四节躯体如四个跟随单位一样落地清晰
-            const tdA = D.tdAlpha ?? 1;
-            const segScales = [1, 0.88, 0.82, 0.68];
-            for (let si = 1; si < 4; si++) {
-              const sg = D.tdSegs[si];
-              const sb = (sg.prevBurrow ?? sg.burrow ?? 0) + ((sg.burrow || 0) - (sg.prevBurrow ?? sg.burrow ?? 0)) * tdA;
-              const vis = 1 - sb * 0.72;
-              if (vis <= 0.08) continue;
-              const sx = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * tdA;
-              const sz = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * tdA;
-              const sy = n.terrain.inWater(sx, sz) ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(sx, sz) + 0.05;
-              const sr = D.radius * segScales[si];
-              const sft = sr * 0.25 + D.lift * 0.5;
-              l.push(sx, sy, sz, sr * 0.6 * gt, R.shadow, 0.42 * Y * gt * vis, t4);
-              l.push(sx + d * sft, sy, sz + h * sft, sr * 1.38 * gt, R.shadow, 0.26 * Y * gt * vis, t4, u, 1.45);
-              l.push(sx, sy + 0.01, sz, sr * 1.18, _t, 0.52 * Y * vis, e4, sg.yaw ?? Math.PI / 2 - D.yaw);
-            }
+        (l.push(D.x, O, D.z, D.radius * 0.62 * gt, R.shadow, 0.45 * Y * gt, t4),
+          l.push(D.x + d * ft, O, D.z + h * ft, D.radius * 1.5 * gt, R.shadow, 0.3 * Y * gt, t4, u, 1.45));
+        if (D.alive && D.tdSegs && D.tdSegs.length === 4 && !D.tdMini) {
+          // 电光独龙胸/腹/尾三节仅保留贴地柔和接触阴影，不叠加塑料脚环
+          const tdA = D.tdAlpha ?? 1;
+          const segScales = [1, 0.88, 0.82, 0.68];
+          for (let si = 1; si < 4; si++) {
+            const sg = D.tdSegs[si];
+            const sb = (sg.prevBurrow ?? sg.burrow ?? 0) + ((sg.burrow || 0) - (sg.prevBurrow ?? sg.burrow ?? 0)) * tdA;
+            const vis = 1 - sb * 0.72;
+            if (vis <= 0.08) continue;
+            const sx = (sg.prevX ?? sg.x) + (sg.x - (sg.prevX ?? sg.x)) * tdA;
+            const sz = (sg.prevY ?? sg.y) + (sg.y - (sg.prevY ?? sg.y)) * tdA;
+            const sy = n.terrain.inWater(sx, sz) ? n.terrain.waterLevel + 0.03 : n.terrain.heightAt(sx, sz) + 0.05;
+            const sr = D.radius * segScales[si];
+            const sft = sr * 0.25 + D.lift * 0.5;
+            l.push(sx, sy, sz, sr * 0.6 * gt, R.shadow, 0.42 * Y * gt * vis, t4);
+            l.push(sx + d * sft, sy, sz + h * sft, sr * 1.38 * gt, R.shadow, 0.26 * Y * gt * vis, t4, u, 1.45);
           }
         }
         if (D.tdSegs && D.tdSegs.length === 4 && D.tdMini && D.alive) {
@@ -2656,8 +3263,10 @@ function lB(n) {
         const Q = D.state;
         ((g += D.dt),
           (I = D.playerTeam),
-          (_[0] = Q.teams[0].blessingLeft),
-          (_[1] = Q.teams[1].blessingLeft),
+          (_[0] = Q.teams[0]?.blessingLeft || 0),
+          (_[1] = Q.teams[1]?.blessingLeft || 0),
+          (_[3] = Q.teams[3]?.blessingLeft || 0),
+          (_[4] = Q.teams[4]?.blessingLeft || 0),
           Q.time < v - 0.5 && rt(),
           (v = Q.time),
           M && ((M = !1), ct(Q)),
@@ -2774,6 +3383,187 @@ function lB(n) {
             rad = rp.r0 + (rp.r1 - rp.r0) * ease;
           l.push(rp.x, n.terrain.waterLevel + 0.024, rp.z, rad, R.ripple, rp.alpha, 4, pf, rp.seed);
         }
+        // 更新金钱贝贝 3D 泪珠物理轨迹与朝向（零 GC，入水自动溅起细小水花涟漪）
+        let tearCount = 0;
+        const wlT = n.terrain.waterLevel + 0.03;
+        for (let ut = clamTears.length - 1; ut >= 0; ut--) {
+          const tr = clamTears[ut];
+          tr.age += D.dt;
+          tr.vy -= 11.8 * D.dt;
+          tr.x += tr.vx * D.dt;
+          tr.y += tr.vy * D.dt;
+          tr.z += tr.vz * D.dt;
+          if (tr.age >= tr.dur || tr.y <= wlT) {
+            if (tr.y <= wlT && waterRipples.length < 96 && n.terrain.inWater(tr.x, tr.z)) {
+              waterRipples.push({
+                x: tr.x,
+                z: tr.z,
+                age: 0,
+                dur: 0.52,
+                r0: 0.1,
+                r1: 0.46,
+                alpha: 0.45,
+                seed: (ut * 0.29 + g) % 1,
+              });
+            }
+            clamTears.splice(ut, 1);
+            continue;
+          }
+          if (tearCount >= TEAR_MAX) continue;
+          const spd = Math.hypot(tr.vx, tr.vy, tr.vz) || 1,
+            ux = tr.vx / spd,
+            uy = tr.vy / spd,
+            uz = tr.vz / spd;
+          let ax = 0,
+            ay = 1,
+            az = 0;
+          if (Math.abs(uy) > 0.9) ((ax = 1), (ay = 0));
+          let rx = ay * uz - az * uy,
+            ry = az * ux - ax * uz,
+            rz = ax * uy - ay * ux;
+          const rl = Math.hypot(rx, ry, rz) || 1;
+          ((rx /= rl), (ry /= rl), (rz /= rl));
+          const zx = uy * rz - uz * ry,
+            zy = uz * rx - ux * rz,
+            zz = ux * ry - uy * rx,
+            life = 1 - tr.age / tr.dur,
+            sFade = tr.sc * Math.min(1, life * 2.4),
+            sxz = sFade * 0.92,
+            sy = sFade * (1.08 + Math.min(0.85, spd * 0.14)),
+            me = _tearMat.elements;
+          ((me[0] = rx * sxz),
+            (me[1] = ry * sxz),
+            (me[2] = rz * sxz),
+            (me[3] = 0),
+            (me[4] = ux * sy),
+            (me[5] = uy * sy),
+            (me[6] = uz * sy),
+            (me[7] = 0),
+            (me[8] = zx * sxz),
+            (me[9] = zy * sxz),
+            (me[10] = zz * sxz),
+            (me[11] = 0),
+            (me[12] = tr.x),
+            (me[13] = tr.y),
+            (me[14] = tr.z),
+            (me[15] = 1));
+          tearMesh.setMatrixAt(tearCount++, _tearMat);
+        }
+        ((tearMesh.count = tearCount), (tearMesh.visible = tearCount > 0));
+        if (tearCount > 0) tearMesh.instanceMatrix.needsUpdate = !0;
+        suonaProps.forEach((sp) => {
+          if (!sp.seen) sp.group.visible = !1;
+          sp.seen = !1;
+        });
+        mkStickCoreMat.uniforms.uTime.value = g;
+        mkStickAuraMat.uniforms.uTime.value = g;
+        mkStickProps.forEach((mp) => {
+          if (!mp.seen) mp.group.visible = !1;
+          mp.seen = !1;
+        });
+        // 纸札人大招红线 + 纸钱实时更新（在所有单位位置更新完后统一连线）
+        for (let bi = 0; bi < i.length; bi++) {
+          const U0 = i[bi];
+          if (
+            U0.kind !== "hero" ||
+            U0.heroId !== "paperboy" ||
+            !U0.seen ||
+            !U0.alive ||
+            U0.dying >= 0 ||
+            U0.pbGhost ||
+            U0.opacity < 0.08 ||
+            !(U0.pbBindId >= 0) ||
+            U0.pbBindId === U0.id
+          )
+            continue;
+          const U1 = e.get(U0.pbBindId);
+          if (!U1 || !U1.seen || !U1.alive || U1.dying >= 0 || U1.opacity < 0.08) continue;
+          if (!U0.culled && U0.puppet.attach("chest", _pbA)) {
+            // already in _pbA
+          } else {
+            _pbA.set(U0.x, U0.y + U0.lift + U0.height * 0.52, U0.z);
+          }
+          if (!U1.culled && U1.puppet.attach("chest", _pbB)) {
+            // already in _pbB
+          } else {
+            _pbB.set(U1.x, U1.y + U1.lift + U1.height * 0.52, U1.z);
+          }
+          const dx = _pbB.x - _pbA.x,
+            dy = _pbB.y - _pbA.y,
+            dz = _pbB.z - _pbA.z,
+            dist = Math.hypot(dx, dy, dz);
+          if (dist < 0.15) continue;
+          const bp = getPbBindProp(U0.id);
+          bp.seen = !0;
+          bp.group.visible = !0;
+          bp.knotA.position.copy(_pbA);
+          bp.knotB.position.copy(_pbB);
+          const sag = Math.min(1.25, Math.max(0.22, dist * 0.13)),
+            invHz = 1 / Math.max(0.01, Math.hypot(dx, dz)),
+            perpX = -dz * invHz,
+            perpZ = dx * invHz,
+            rad = 0.044,
+            pos = bp.pos,
+            nrm = bp.nrm,
+            evalPt = (u, out) => {
+              const arc = 4 * u * (1 - u),
+                sway = Math.sin(g * 2.8 + u * 5.2) * 0.14 * arc;
+              out.set(
+                _pbA.x + dx * u + perpX * sway,
+                _pbA.y + dy * u - sag * arc + Math.sin(g * 3.6 + u * 4.0) * 0.045 * arc,
+                _pbA.z + dz * u + perpZ * sway,
+              );
+            };
+          for (let si = 0; si <= PB_CORD_SEGS; si++) {
+            const u = si / PB_CORD_SEGS;
+            evalPt(u, _pbPt);
+            const uNext = Math.min(1, u + 0.02),
+              uPrev = Math.max(0, u - 0.02);
+            evalPt(uNext, _pbTan);
+            evalPt(uPrev, _pbSide);
+            _pbTan.sub(_pbSide).normalize();
+            if (Math.abs(_pbTan.y) < 0.96) _pbSide.set(_pbTan.z, 0, -_pbTan.x).normalize();
+            else _pbSide.set(1, 0, 0);
+            _pbBin.crossVectors(_pbTan, _pbSide).normalize();
+            const twist = u * 6.0 + g * 1.4;
+            for (let k = 0; k < 4; k++) {
+              const ang = twist + k * (Math.PI * 0.5),
+                ca = Math.cos(ang),
+                sa = Math.sin(ang),
+                nx = _pbSide.x * ca + _pbBin.x * sa,
+                ny = _pbSide.y * ca + _pbBin.y * sa,
+                nz = _pbSide.z * ca + _pbBin.z * sa,
+                vi = (si * 4 + k) * 3;
+              pos[vi] = _pbPt.x + nx * rad;
+              pos[vi + 1] = _pbPt.y + ny * rad;
+              pos[vi + 2] = _pbPt.z + nz * rad;
+              nrm[vi] = nx;
+              nrm[vi + 1] = ny;
+              nrm[vi + 2] = nz;
+            }
+          }
+          bp.cordGeo.attributes.position.needsUpdate = !0;
+          bp.cordGeo.attributes.normal.needsUpdate = !0;
+          // 在红线中段（u = 0.22 ~ 0.78）串挂 6 张传统方孔黄纸钱随风轻摆
+          const yawLine = Math.atan2(dx, dz);
+          for (let pi = 0; pi < PB_PAPER_CNT; pi++) {
+            const u = 0.22 + (pi / (PB_PAPER_CNT - 1)) * 0.56,
+              pm = bp.papers[pi];
+            evalPt(u, _pbPt);
+            pm.position.copy(_pbPt);
+            pm.rotation.set(
+              Math.sin(g * 4.1 + pi * 1.35) * 0.42 + 0.16,
+              yawLine + Math.PI * 0.5 + Math.sin(g * 2.5 + pi * 1.7) * 0.55,
+              Math.cos(g * 3.4 + pi * 1.1) * 0.34,
+            );
+            const ps = 0.92 + 0.12 * Math.sin(pi * 2.3);
+            pm.scale.set(ps, ps, ps);
+          }
+        }
+        pbBindProps.forEach((bp) => {
+          if (!bp.seen) bp.group.visible = !1;
+          bp.seen = !1;
+        });
         if (S) {
           n.rig.getFocus(w);
           for (const ut of Qw()) {
@@ -2784,7 +3574,8 @@ function lB(n) {
             (Z.update(0, 0, w.x, 0, w.z, 0, 1), J.push(Z.skeleton, b));
           }
         }
-        for (let ut = 0; ut < o.length; ut++) o[ut].end();
+        const effOutline = x && (D.loadScale ?? 1) >= 0.55;
+        for (let ut = 0; ut < o.length; ut++) (o[ut].setOutlineVisible(effOutline), o[ut].end());
         (l.end(), c.end());
       },
       prewarm() {
@@ -2898,6 +3689,26 @@ function lB(n) {
         (F.clear(),
           l.dispose(),
           c.dispose(),
+          tearGeo.dispose(),
+          tearMat.dispose(),
+          (clamTears.length = 0),
+          suonaProps.forEach((sp) => t.remove(sp.group)),
+          suonaProps.clear(),
+          Object.values(suonaGeos).forEach((g0) => g0.dispose()),
+          Object.values(suonaMats).forEach((m0) => m0.dispose()),
+          pbBindProps.forEach((bp) => (t.remove(bp.group), bp.cordGeo.dispose())),
+          pbBindProps.clear(),
+          pbCordMat.dispose(),
+          pbPaperMat.dispose(),
+          pbPaperGeo.dispose(),
+          pbKnotGeo.dispose(),
+          mkStickProps.forEach((mp) => t.remove(mp.group)),
+          mkStickProps.clear(),
+          mkStickCoreGeo.dispose(),
+          mkStickAuraGeo.dispose(),
+          mkStickCapGeo.dispose(),
+          mkStickCoreMat.dispose(),
+          mkStickAuraMat.dispose(),
           e.clear(),
           s.clear(),
           (i.length = 0),

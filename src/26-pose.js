@@ -308,4 +308,200 @@ export function niumoUltPose(R, J, time, p) {
   return R;
 }
 
+// ── 牛伟专属 41 骨程序化动作库（与修正后 M_AXE 握斧坐标系精确匹配） ──
+// 修正后握斧：斧柄沿 R_Hand +Z（拇指侧为斧头），主锋刃沿 R_Hand +Y（指节挥砍平面）。
+// 彻底淘汰直垂断腕站姿、拳击普攻、以及僵尸 T-Pose 旋转。
+
+export function niuweiIdlePose(R, J, time) {
+  const b = Math.sin(time * 2.1),
+    b2 = Math.sin(time * 0.9);
+  // 沉稳霸气的蛮牛战斗站姿：重心略沉、双膝微屈外展、肩胸微侧蓄力
+  R.move(J.root, 0, -0.045 + b * 0.012, 0);
+  R.add(J.pelvis, -2, -10, 1.5);
+  R.add(J.thighL, -11, 8, -8);
+  R.add(J.calfL, 16, 0, 0);
+  R.add(J.thighR, -13, -9, 9);
+  R.add(J.calfR, 18, 0, 0);
+  R.add(J.waist, 2 + b * 0.8, 4, 0);
+  R.add(J.spine1, 2 + b * 1.1, 4, 0);
+  R.add(J.chest, 3 + b * 1.5, 4, 0);
+  R.add(J.clavR, 0, -4, -3 - b * 1.2);
+  R.add(J.clavL, 0, 6, 4 + b * 1.2);
+  R.add(J.head, -2 - b * 1.0, -3 + b2 * 5.0, b2 * 1.6);
+  // 右手自然屈肘提斧于体侧前方，斧柄斜向上、锋刃朝正前（彻底告别断腕直垂）
+  R.add(J.upperR, 16 + b * 1.6, -12, 20);
+  R.add(J.foreR, 42 - b * 1.2, 10, 0);
+  R.add(J.handR, 14, -8, -8);
+  // 左臂自然微屈护胸稳重心
+  R.add(J.upperL, 20 + b * 1.4, 14, -22);
+  R.add(J.foreL, 38 - b * 1.0, -10, 0);
+  R.add(J.handL, 0, 0, 12);
+  return R;
+}
+
+// 牛伟两段重斧普攻（彻底取代原来的 box_03 拳击动画！）
+export function niuweiAttackPose(R, J, p, variant = 0) {
+  const rev = (variant & 1) === 1;
+  const up = smooth(p / 0.36),
+    hit = smooth((p - 0.36) / 0.24),
+    rec = smooth((p - 0.72) / 0.28),
+    w = up * (1 - hit),
+    s = hit * (1 - rec * 0.55);
+  if (!rev) {
+    // 第一斧：向右后方高举斜劈 -> 沉腰跨步向前下方猛斩
+    R.move(J.root, 0, -0.05 - 0.04 * w - 0.1 * s, -0.08 * w + 0.18 * s);
+    R.add(J.pelvis, 4 * w - 8 * s, -16 * w + 18 * s, 3 * w - 4 * s);
+    R.add(J.thighL, -11 - 6 * w - 18 * s, 8, -8);
+    R.add(J.calfL, 16 + 10 * w + 22 * s, 0, 0);
+    R.add(J.thighR, -13 + 8 * w + 14 * s, -9, 9);
+    R.add(J.calfR, 18 + 8 * w + 8 * s, 0, 0);
+    R.add(J.waist, 6 * w - 10 * s, -14 * w + 16 * s, 3 * w - 4 * s);
+    R.add(J.spine1, 7 * w - 11 * s, -10 * w + 14 * s, 0);
+    R.add(J.chest, 8 * w - 14 * s, -12 * w + 16 * s, 4 * w - 5 * s);
+    R.add(J.clavR, 0, -10 * w + 12 * s, -14 * w + 8 * s);
+    R.add(J.head, -3 * w + 10 * s, 12 * w - 12 * s, 0);
+    R.add(J.upperR, 16 + 114 * w + 14 * s, -12 - 18 * w + 34 * s, 20 - 18 * w + 4 * s);
+    R.add(J.foreR, 42 - 16 * w - 22 * s, 10 - 10 * s, 0);
+    R.add(J.handR, 14 - 4 * w - 40 * s, -8 + 18 * s, -8);
+    R.add(J.upperL, 20 + 34 * w - 42 * s, 14, -22 - 10 * w - 14 * s);
+    R.add(J.foreL, 38 + 12 * w - 14 * s, -10, 0);
+    return R;
+  }
+  // 第二斧：低身向左蓄力反手横撩 -> 凶猛向右上方斜挑劈开
+  R.move(J.root, 0, -0.05 - 0.08 * w - 0.04 * s, -0.06 * w + 0.16 * s);
+  R.add(J.pelvis, -6 * w + 5 * s, 22 * w - 22 * s, -5 * w + 5 * s);
+  R.add(J.thighL, -11 - 14 * w + 6 * s, 8, -8);
+  R.add(J.calfL, 16 + 18 * w + 6 * s, 0, 0);
+  R.add(J.thighR, -13 + 4 * w - 16 * s, -9, 9);
+  R.add(J.calfR, 18 + 8 * w + 20 * s, 0, 0);
+  R.add(J.waist, -8 * w + 7 * s, 18 * w - 20 * s, -4 * w + 5 * s);
+  R.add(J.spine1, -6 * w + 8 * s, 14 * w - 18 * s, 0);
+  R.add(J.chest, -6 * w + 10 * s, 16 * w - 20 * s, -5 * w + 6 * s);
+  R.add(J.clavR, 0, 12 * w - 14 * s, 8 * w - 16 * s);
+  R.add(J.head, 4 * w - 4 * s, -16 * w + 16 * s, 0);
+  R.add(J.upperR, 16 + 44 * w + 72 * s, -12 + 48 * w - 38 * s, 20 + 20 * w - 38 * s);
+  R.add(J.foreR, 42 - 10 * w - 18 * s, 10, 0);
+  R.add(J.handR, 14 - 38 * w - 28 * s, -8 - 42 * w + 58 * s, -8);
+  R.add(J.upperL, 20 - 20 * w + 42 * s, 14, -22 + 8 * w - 22 * s);
+  R.add(J.foreL, 38 + 10 * w - 12 * s, -10, 0);
+  return R;
+}
+
+// 牛伟被动「血怒重斧」：纵身微跃、高举过顶力劈华山
+export function niuweiHeavyChopPose(R, J, p) {
+  const up = smooth(p / 0.4),
+    hit = smooth((p - 0.4) / 0.22),
+    rec = smooth((p - 0.74) / 0.26),
+    w = up * (1 - hit),
+    s = hit * (1 - rec * 0.45),
+    leap = Math.sin(clamp01(p / 0.52) * Math.PI);
+  R.move(J.root, 0, -0.05 + 0.22 * leap * (1 - hit * 0.85) - 0.14 * s, -0.1 * w + 0.24 * s);
+  R.add(J.pelvis, 10 * w - 12 * s, -8 * w + 12 * s, 0);
+  R.add(J.thighL, -11 - 16 * w - 22 * s, 8, -9);
+  R.add(J.calfL, 16 + 22 * w + 30 * s, 0, 0);
+  R.add(J.thighR, -13 - 14 * w + 16 * s, -9, 9);
+  R.add(J.calfR, 18 + 20 * w + 14 * s, 0, 0);
+  R.add(J.waist, 10 * w - 14 * s, -6 * w + 10 * s, 0);
+  R.add(J.spine1, 12 * w - 16 * s, -6 * w + 8 * s, 0);
+  R.add(J.chest, 15 * w - 20 * s, -8 * w + 12 * s, 0);
+  R.add(J.clavR, 0, 0, -18 * w + 10 * s);
+  R.add(J.clavL, 0, 0, 18 * w - 10 * s);
+  R.add(J.head, 14 * w + 12 * s, 0, 0);
+  R.add(J.upperR, 16 + 132 * w + 8 * s, -12 - 6 * w + 16 * s, 20 - 16 * w + 6 * s);
+  R.add(J.foreR, 42 - 14 * w - 24 * s, 10 - 10 * s, 0);
+  R.add(J.handR, 14 + 4 * w - 42 * s, -8 + 12 * s, -8);
+  R.add(J.upperL, 20 + 118 * w - 42 * s, 14 - 10 * w, -22 - 10 * w - 18 * s);
+  R.add(J.foreL, 38 + 8 * w - 16 * s, -10, 0);
+  return R;
+}
+
+// 牛伟一技能「裂地横扫」：深蹲向右蓄力 -> 110° 跨步大力横抡一整弧
+export function niuweiS1Pose(R, J, p) {
+  const up = smooth(p / 0.34),
+    hit = smooth((p - 0.34) / 0.28),
+    rec = smooth((p - 0.72) / 0.28),
+    w = up * (1 - hit),
+    s = hit * (1 - rec * 0.45);
+  R.move(J.root, 0, -0.06 - 0.08 * w - 0.09 * s, -0.06 * w + 0.22 * s);
+  R.add(J.pelvis, -6 * w - 8 * s, -34 * w + 38 * s, 5 * w - 6 * s);
+  R.add(J.thighL, -12 - 8 * w - 22 * s, 10, -10);
+  R.add(J.calfL, 18 + 14 * w + 26 * s, 0, 0);
+  R.add(J.thighR, -14 - 12 * w + 12 * s, -10, 10);
+  R.add(J.calfR, 20 + 16 * w + 12 * s, 0, 0);
+  R.add(J.waist, -6 * w - 10 * s, -28 * w + 32 * s, 4 * w - 5 * s);
+  R.add(J.spine1, -5 * w - 10 * s, -22 * w + 26 * s, 0);
+  R.add(J.chest, -6 * w - 12 * s, -26 * w + 30 * s, 5 * w - 6 * s);
+  R.add(J.clavR, 0, -16 * w + 18 * s, -18 * w + 10 * s);
+  R.add(J.head, 4 * w + 8 * s, 26 * w - 24 * s, 0);
+  // 斧身拉平大横扫，锋刃水平切过 110° 扇面
+  R.add(J.upperR, 22 + 12 * w + 42 * s, -28 - 22 * w + 64 * s, -12 - 14 * w + 24 * s);
+  R.add(J.foreR, 28 + 4 * w + 8 * s, 0, 0);
+  R.add(J.handR, -48 * w - 22 * s, 68 * w - 42 * s, -8);
+  R.add(J.upperL, 24 + 28 * w - 46 * s, 14, -22 + 14 * w - 24 * s);
+  R.add(J.foreL, 42 - 10 * s, -10, 0);
+  return R;
+}
+
+// 牛伟二技能「蛮牛冲撞」：低头顶角俯冲、巨斧低拖体侧蓄势挑斩
+export function niuweiDashPose(R, J, p) {
+  const k = smooth(Math.min(1, p / 0.16)),
+    rec = p > 0.78 ? smooth((p - 0.78) / 0.22) : 0,
+    w = k * (1 - rec * 0.4);
+  R.move(J.root, 0, -0.14 * w, 0.2 * w);
+  R.add(J.pelvis, -16 * w, 8 * w, 0);
+  R.add(J.thighL, -34 * w, 6, -9);
+  R.add(J.calfL, 42 * w, 0, 0);
+  R.add(J.thighR, 20 * w, -6, 9);
+  R.add(J.calfR, 26 * w, 0, 0);
+  R.add(J.waist, -14 * w, 8 * w, 0);
+  R.add(J.spine1, -14 * w, 6 * w, 0);
+  R.add(J.chest, -16 * w, 8 * w, 0);
+  // 压低牛头用双角顶向正前方！
+  R.add(J.head, -24 * w, -6 * w, 0);
+  // 右手提斧向后低拖蓄势，冲刺收尾微微上挑
+  R.add(J.upperR, -24 * w + 48 * rec, -12 * w, 16 * w);
+  R.add(J.foreR, 30 * w, 0, 0);
+  R.add(J.handR, -32 * w, -10 * w, -8);
+  // 左臂屈肘架在胸侧护肩冲锋
+  R.add(J.upperL, 48 * w, 24 * w, -16 * w);
+  R.add(J.foreL, 52 * w, -14 * w, 0);
+  return R;
+}
+
+// 牛伟三技能「狂牛旋风」：低重心宽马步狂战旋斩（彻底消灭僵尸直立 T-Pose！）
+// 身体压低前倾压入离心力、双膝微屈宽步蓄力、右臂屈肘平抡巨斧使主锋刃直切旋风切线、左臂反甩配重并随旋转节拍律动
+export function niuweiSpinPose(R, J, time, o = {}) {
+  const dps = o.dps ?? 780,
+    wind = smooth((o.p ?? 1) / 0.16),
+    ang = -((time * dps) % 360), // 顺时针（俯视）：+Z 扫向 -X，恰好让主锋刃(-X)正切劈砍！
+    bob = Math.sin(time * 18),
+    sway = Math.cos(time * 18);
+  // 压低重心、宽马步前弓后蹬，像真正的蛮力战士抡斧狂转
+  R.move(J.root, 0, (-0.15 + bob * 0.032) * wind, 0.08 * wind);
+  R.add(J.pelvis, (-14 + bob * 3) * wind, 18 * wind, (8 + sway * 3) * wind);
+  R.add(J.thighL, (-28 + bob * 6) * wind, 12 * wind, -14 * wind);
+  R.add(J.calfL, (36 - bob * 5) * wind, 0, 0);
+  R.add(J.thighR, (-18 - bob * 5) * wind, -14 * wind, 16 * wind);
+  R.add(J.calfR, (28 + bob * 4) * wind, 0, 0);
+  // 躯干前倾并向甩斧侧倾斜吃住离心力，腰胸拧转带出沉重甩劲
+  R.add(J.waist, (-12 + bob * 2.5) * wind, -14 * wind, -6 * wind);
+  R.add(J.spine1, -10 * wind, -12 * wind, -5 * wind);
+  R.add(J.chest, (-10 + bob * 2) * wind, -14 * wind, -6 * wind);
+  R.add(J.clavR, 0, -12 * wind, -14 * wind);
+  R.add(J.clavL, 0, 14 * wind, 10 * wind);
+  R.add(J.head, (12 - bob * 3) * wind, 14 * wind, 5 * wind);
+  // 右臂屈肘外展平抡（经节点矩阵验证：斧柄近水平外展，锋刃正对旋转切线 -X 劈出！）
+  R.add(J.upperR, (16 + bob * 4) * wind, -24 * wind, -18 * wind);
+  R.add(J.foreR, (26 - bob * 3) * wind, 0, 0);
+  R.add(J.handR, -65 * wind, 55 * wind, 0);
+  // 左臂强力屈肘向胸前/斜后配重拉满，像扛着巨斧惯性甩圆
+  R.add(J.upperL, (46 - bob * 4) * wind, 28 * wind, -26 * wind);
+  R.add(J.foreL, (58 + bob * 4) * wind, -18 * wind, 0);
+  R.add(J.handL, -12 * wind, 0, 16 * wind);
+  // 绕世界竖直轴高速狂转
+  R.pre(J.root, 0, ang, 0);
+  return R;
+}
+
 export { clamp01, smooth, lerp };
+

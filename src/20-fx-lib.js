@@ -43,7 +43,7 @@ function magnetSlamFx(n, t) {
     r = t.radius || 2.8,
     rnd = n.rnd;
   Lr(n, s, i, 0.4, r * 1.05, 0.36, MagRed, 2.5, 0.95);
-  n.decals.add(Xt.cracks, s, i, r * 0.88, 1.4).params(1, 0.22).color(MagRed, 1.8, 0.85).under(MagDeep, 0.45);
+  n.decals.add(Xt.magField, s, i, r * 0.92, 1.4).params(1, 0.22).color(MagRed, 1.85, 0.88).under(MagDeep, 0.5);
   n.glow
     .spawn(qe.hoop, sn.hoop, 0.34)
     .at(s, 0.4, i)
@@ -296,10 +296,10 @@ function dbBallSlamFx(n, t) {
     .color(isGold ? DbOchre : DbMud, 1.85, 0.94)
     .under(DbDeep, 0.72);
   n.decals
-    .add(Xt.cracks, s, i, r * 0.96, 2.4)
+    .add(Xt.dungSplat, s, i, r * 0.98, 2.5)
     .params(1, 0.25)
-    .color(DbDeep, 1.9, 0.9)
-    .under(DbMud, 0.55);
+    .color(DbSlime, 1.65, 0.92)
+    .under(DbDeep, 0.72);
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * oe + rnd.signed() * 0.5,
       d = rnd.range(r * 0.38, r * 0.82);
@@ -410,10 +410,10 @@ function dbUltBoomFx(n, t) {
     .color(isGold ? DbOchre : DbMud, 2.0, 0.96)
     .under(DbDeep, 0.78);
   n.decals
-    .add(Xt.cracks, s, i, r * 1.05, 3.6)
+    .add(Xt.dungSplat, s, i, r * 1.08, 3.6)
     .params(1, 0.28)
-    .color(DbDeep, 2.1, 0.94)
-    .under(DbMud, 0.64);
+    .color(isGold ? DbGold : DbSlime, 1.85, 0.94)
+    .under(DbDeep, 0.76);
   // 四散溅射的大块屎泥滩
   const splats = isGold ? 8 : 6;
   for (let k = 0; k < splats; k++) {

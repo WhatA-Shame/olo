@@ -22,6 +22,7 @@ import { openAudioStudio } from './54-hero-voice.js';
 import { createCustomLobbyScreen, createDefaultCustomConfig, createDraftBpScreen } from './57-custom-mode.js';
 import { createMultiplayerScreen } from './58-multiplayer.js';
 import { createMapEditorScreen } from './59-map-editor.js';
+import { createMinigameLobbyScreen } from './66-minigame-ui.js';
 
 const I2 = { passive: "被动", s1: "一技能", s2: "二技能", ult: "大招" },
   MH = { s1: "Q", s2: "E", ult: "R" },
@@ -1198,6 +1199,12 @@ function BH(n) {
       sound: "confirm",
       onClick: () => n.onMp && n.onMp(),
     }),
+    minigameBtn = po({
+      label: "小游戏",
+      size: "lg",
+      sound: "confirm",
+      onClick: () => n.onMinigame && n.onMinigame(),
+    }),
     a = z(
       "button",
       "sf-home__guide",
@@ -1247,7 +1254,7 @@ function BH(n) {
       "div",
       "sf-screen sf-home",
       z("div", "sf-home__logo", s),
-      z("nav", "sf-home__menu", z("div", "sf-home__start", i, mpBtn, customBtn, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, mapEdBtn), z("div", "sf-home__row", studioBtn, r), z("div", "sf-home__row", l))),
+      z("nav", "sf-home__menu", z("div", "sf-home__start", i, mpBtn, customBtn, minigameBtn, a), z("div", "sf-home__side", z("div", "sf-home__row", codexBtn, mapEdBtn), z("div", "sf-home__row", studioBtn, r), z("div", "sf-home__row", l))),
       mobBar,
       z(
         "p",
@@ -1339,7 +1346,7 @@ function $H(n, t, e = {}) {
           i.appendChild(v.el);
         },
         p = () => {
-          c || x(BH({ host: t, root: i, onStart: g, onCustom: openCustom, onMp: openMp, onMapEditor: openMapEditor }));
+          c || x(BH({ host: t, root: i, onStart: g, onCustom: openCustom, onMp: openMp, onMinigame: openMinigame, onMapEditor: openMapEditor }));
         },
         g = () => {
           c ||
@@ -1416,6 +1423,18 @@ function $H(n, t, e = {}) {
               }),
             );
         },
+        openMinigame = () => {
+          c ||
+            x(
+              createMinigameLobbyScreen({
+                host: t,
+                root: i,
+                initial: { heroId: r.heroId, difficulty: "hard" },
+                onBack: p,
+                onConfirm: (cfg) => y(cfg),
+              }),
+            );
+        },
         openMapEditor = () => {
           c ||
             x(
@@ -1436,7 +1455,7 @@ function $H(n, t, e = {}) {
         y = (v) => {
           c ||
             ((c = !0),
-            v.mode !== "custom" && v.mode !== "mp" && ((r = v), I4(v)),
+            v.mode !== "custom" && v.mode !== "mp" && v.mode !== "jungle_ffa" && ((r = v), I4(v)),
             zi(),
             l?.freeze(),
             (i.style.transition = "opacity 0.35s linear"),
@@ -1447,7 +1466,15 @@ function $H(n, t, e = {}) {
             }, 360)));
         };
       (t.audio.setMusic("menu"),
-        e.start === "select" ? g() : e.start === "custom" ? openCustom() : e.start === "mp" ? openMp() : p());
+        e.start === "select"
+          ? g()
+          : e.start === "custom"
+            ? openCustom()
+            : e.start === "mp"
+              ? openMp()
+              : e.start === "minigame"
+                ? openMinigame()
+                : p());
     })
   );
 }

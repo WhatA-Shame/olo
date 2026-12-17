@@ -7,7 +7,7 @@ const { W, Lt, Lr, Mt, qe, sn, Xt } = fxKit;
 const { Rs, dn, je, We, xe } = svgKit;
 const { bi, ze, Gi, $a } = specKit;
 const { wo, oa, ds, my, fW, Wn, Va, Ba, Dh, am, tr, yS, Pr, ia, Cs, Ss } = simKit;
-const { se, ye, e5, wn, x0, $s, _s, Bt } = aiKit;
+const { se, ye, e5, wn, x0, $s, _s, Bt, tryPeelDash, tryChaseDash, tryLethalSkill, tryLeadSkill, isLethalBlocked } = aiKit;
 
 export function registerTemplateHeroExample() {
   registerHero({
@@ -121,9 +121,16 @@ export function registerTemplateHeroExample() {
     // 6b. 选将界面的五维雷达图（生存/输出/控制/机动/上手，满分10）
     radar: { survive: 4.5, damage: 9.0, control: 6.5, mobility: 7.0, ease: 6.5 },
 
-    // 7. 状态图标与悬浮文案
+    // 7. 状态图标、悬浮文案与通用 AI 战术语义标签（可选 ai 字段：复活/无敌/反伤/死亡自爆会自动被全游戏 AI 识别）
     buffs: {
-      demo_hero_haste: { name: '提速中', kind: 'buff', icon: 's2', tip: (b) => `移动速度提高 ${Math.round((b.value || 0) * 100)}%。` },
+      demo_hero_haste: {
+        name: '提速中',
+        kind: 'buff',
+        icon: 's2',
+        tip: (b) => `移动速度提高 ${Math.round((b.value || 0) * 100)}%。`,
+        // 示例：若是复活/自爆/无敌类 Buff，直接声明 ai 字段即可零改核心：
+        // ai: { targetPriority: -5, effHpMult: 2, ignoreLethal: true, reviveReady: true, deathHazard: { radius: 8, threat: 2 } },
+      },
     },
 
     // 8. 技能图标（passive / s1 / s2 / ult）
@@ -206,18 +213,30 @@ export function registerTemplateHeroExample() {
       },
     }),
 
-    // 11. 电脑打法
+    // 11. 电脑打法（复用光标走A拉扯 + 喵精准斩杀原语，支持自定义伤害修正与选靶加权）
     ai: {
       profile: { fleeHp: 0.32, recallHp: 0.4, engage: 1.05, initiator: false, diveBackline: 0, support: false },
       engageReach: null,
       threat: 0.85,
+      // 可选：接入底层精确伤害估算（让公共斩杀/越塔/补刀自动算准被动增伤）
+      // damageMod: { skillMod(caster, slot, target, raw) { return raw; }, attackMod(caster, target, raw) { return raw; } },
+      // 可选：动态单位状态评估（非 Buff 的特殊状态如场上分身复活）
+      // unitState(unit, viewer, ctx) { return null; },
       fight(n, t, { dist }) {
-        if (wn(n, 's1') && dist <= 10.5) return (_s(n, t, 0.12, 24, Bt), $s(n, 's1', Bt), true);
+        if (tryPeelDash(n, 's2', 6.0, 3.5)) return true;
+        if (tryLethalSkill(n, t, 'ult', { mode: 'dir', range: 16, delay: 0.25, speed: 36, threshold: 0.92 })) return true;
+        if (tryLeadSkill(n, t, 's1', { mode: 'dir', range: 10.5, delay: 0.14, speed: 24 })) return true;
+        if (tryChaseDash(n, t, 's2', 6.0, { hpMax: 0.32, minAdv: 1.2 })) return true;
         return false;
       },
-      poke(n, t, { dist }) {
-        if (wn(n, 's1') && dist <= 10.5 && x0(n, 's1') >= se.pokeMana) return (_s(n, t, 0.12, 24, Bt), $s(n, 's1', Bt), true);
-        return false;
+      lethal(n, t) {
+        return (
+          tryLethalSkill(n, t, 's1', { mode: 'dir', range: 10.5, delay: 0.14, speed: 24, threshold: 1.05 }) ||
+          tryLethalSkill(n, t, 'ult', { mode: 'dir', range: 18, delay: 0.25, speed: 36, threshold: 1.02 })
+        );
+      },
+      poke(n, t) {
+        return tryLeadSkill(n, t, 's1', { mode: 'dir', range: 10.5, delay: 0.14, speed: 24, manaFloor: se.pokeMana });
       },
     },
 

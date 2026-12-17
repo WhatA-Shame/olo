@@ -6,7 +6,7 @@ const { W, Lt, oe, Lr, qe, sn, Xt, Mt, $n } = fxKit;
 const { Rs, dn, je, We, xe } = svgKit;
 const { Gi, Nh, Se } = specKit;
 const { FW, my, zh, gS, xS, ds, Wn, Va, Ba, Dh, Pr, ia, Cs, eu } = simKit;
-const { ye, e5, wn, x0 } = aiKit;
+const { ye, e5, wn, x0, $s, _s, Bt } = aiKit;
 
 const GhWhite = Lt(0xffffff);
 const GhWhiteSoft = Lt(0xe8f4ff);
@@ -645,19 +645,20 @@ registerHero({
         'wild_dog_milk',
         'big_whistle',
         'steel_basin',
+        'fire_hydrant',
       ],
     },
     {
       name: '怒容物攻集火流',
       items: [
         'spicy_strips',
-        'steel_nail',
         'baton',
         'roller_shoes',
         'skate_shoes',
         'brick',
         'nail_gun',
         'sledgehammer',
+        'pry_bar',
         'airbag',
       ],
     },
@@ -918,7 +919,7 @@ registerHero({
         rnd = n.rnd;
       Lr(n, s, i, 0.4, 4.0, 0.38, GhOrange, 3.0, 0.96);
       Lr(n, s, i, 0.28, 2.8, 0.3, GhOrangeHot, 2.5, 0.9);
-      n.decals.add(Xt.cracks, s, i, 3.2, 2.2).params(1, 0.26).color(GhOrange, 2.0).under(GhOrangeDeep, 0.65);
+      n.decals.add(Xt.furyBurst, s, i, 3.2, 1.8).params(1, 0.26).color(GhOrange, 2.0).under(GhOrangeDeep, 0.72);
       const sp = n.particles.use(Mt.spark).tint(GhOrangeHot, GhOrange);
       for (let k = 0; k < n.n(18); k++) {
         const a = (k / 18) * oe + rnd.signed() * 0.2;
@@ -1071,7 +1072,7 @@ registerHero({
         rnd = n.rnd;
       Lr(n, s, i, 0.3, 2.8, 0.3, GhOrangeHot, 3.2, 0.98);
       Lr(n, s, i, 0.2, 2.0, 0.24, GhYellow, 2.8, 0.92);
-      n.decals.add(Xt.cracks, s, i, 2.4, 1.6).params(1, 0.24).color(GhOrangeHot, 2.1).under(GhOrangeDeep, 0.7);
+      n.decals.add(Xt.furyBurst, s, i, 2.4, 1.4).params(1, 0.24).color(GhOrangeHot, 2.1).under(GhOrangeDeep, 0.75);
       n.particles.use(Mt.hitFlash).tint(GhYellow, GhOrange).spawn(s, 1.05, i, 0, 0, 0, 0.22, 1.75, 2.5);
       const fl = n.particles.use(Mt.flame).tint(GhYellow, GhOrange);
       for (let k = 0; k < n.n(8); k++) {
@@ -1652,68 +1653,126 @@ registerHero({
   },
 
   ai: {
-    profile: { role: 'mage', style: 'poke', preferRange: 5.5, aimLead: 0.9, retreatHp: 0.25 },
+    profile: { fleeHp: 0.32, recallHp: 0.38, engage: 0.8, initiator: false, diveBackline: 0.05, support: true },
     castMap: { cast_s1: 's1', cast_s2: 's2', cast_ult: 'ult' },
-    engageReach: 9.2,
-    threat: 1.1,
+    engageReach: { slot: 's2', reach: 9.8 },
+    threat: 0.88,
+    pokeRange() {
+      return 9.8;
+    },
     preAct(n) {
       const me = n.me;
-      if (e5(me, 'girlhead_form_kiss') && n.v.attackCooldown() <= 0.05) {
-        const allies = n.v.alliedHeroes();
-        let lowAlly = null;
-        let lowPct = 0.72;
-        for (let i = 0; i < allies.length; i++) {
-          const al = allies[i];
-          if (al === me || !al.alive) continue;
-          const pct = al.hp / Math.max(1, al.stats.maxHp);
-          if (pct < lowPct && ye(me.pos, al.pos) <= me.stats.attackRange + al.radius) {
-            lowPct = pct;
-            lowAlly = al;
-          }
+      const form = ghForm(me);
+
+      // 1. 刺客/近战贴脸自保：立刻反手大飞吻魅惑打断
+      if (n.nearFoe && n.nearFoeD <= 3.8 && wn(n, 's2', true)) {
+        _s(n, n.nearFoe, 0.24, 15.5, Bt);
+        $s(n, 's2', Bt);
+        n.label = 'girlhead:peel-charm';
+        return true;
+      }
+
+      // 2. 寻找身边需要治疗的残血队友
+      const allies = n.v ? n.v.alliedHeroes() : [];
+      let lowAlly = null;
+      let lowPct = 0.78;
+      for (let i = 0; i < allies.length; i++) {
+        const al = allies[i];
+        if (!al || al.id === me.id || !al.alive) continue;
+        const pct = al.hp / Math.max(1, al.stats.maxHp);
+        if (pct < lowPct && ye(me.pos, al.pos) <= me.stats.attackRange + al.radius) {
+          lowPct = pct;
+          lowAlly = al;
         }
-        if (lowAlly && (!n.nearFoe || n.nearFoe.hp / Math.max(1, n.nearFoe.stats.maxHp) > 0.28)) {
+      }
+
+      // 3. 已处于绿色飞吻形态：用强化普攻定点奶队友（除非眼前有残血敌人可斩杀）
+      if (lowAlly && form === 'kiss' && n.v.attackCooldown() <= 0.08) {
+        const canExecFoe = n.nearFoe && n.nearFoeD <= me.stats.attackRange + 0.5 && n.nearFoe.hp / Math.max(1, n.nearFoe.stats.maxHp) < 0.22;
+        if (!canExecFoe) {
           n.act.attack(lowAlly.id);
+          n.label = 'girlhead:heal-aa';
           return true;
         }
+      }
+
+      // 4. 队友血量告急且不在绿脸形态：主动交 2 技能（优先顺带预判魅惑敌人），同时触发 8 发绿吻回血+切绿脸普攻奶
+      if (lowAlly && lowPct < 0.62 && form !== 'kiss' && wn(n, 's2') && x0(n, 's2') >= 0.22) {
+        if (n.nearFoe && n.nearFoeD <= 10.2) {
+          _s(n, n.nearFoe, 0.24, 15.5, Bt);
+          $s(n, 's2', Bt);
+        } else {
+          $s(n, 's2', lowAlly.pos);
+        }
+        n.label = 'girlhead:heal-s2';
+        return true;
       }
       return false;
     },
     fight(n, t, { me, dist }) {
-      if (dist > 10.2) return false;
+      if (dist > 10.4) return false;
       const form = ghForm(me);
+      // 1. 先手/反手预判大飞吻魅惑（10.5m 射程 + 1.1~1.7s 强控 + 8 发追踪绿吻）
       if (wn(n, 's2') && dist <= 10.0) {
-        n.act.castDir('s2', t.pos.x - me.pos.x, t.pos.y - me.pos.y);
+        _s(n, t, 0.24, 15.5, Bt);
+        $s(n, 's2', Bt);
         return true;
       }
-      if (wn(n, 'ult') && form !== 'fury' && dist <= 9.2) {
+      // 2. 低冷却怒容大招：9.75m 追踪弹幕 + 队友可引爆高额标记
+      if (wn(n, 'ult') && dist <= 9.2 && (form !== 'fury' || dist <= 6.0 || n.foesNear >= 2 || n.friendsNear >= 1)) {
         n.act.castSelf('ult');
         return true;
       }
-      if (wn(n, 's1') && form !== 'shriek' && dist <= 9.2) {
+      // 3. 尖啸烧蓝震伤+8 发追踪蓝弹（避免刚切怒容就立刻顶掉）
+      if (wn(n, 's1') && dist <= 9.2 && form !== 'shriek' && (form !== 'fury' || dist <= 5.8)) {
+        n.act.castSelf('s1');
+        return true;
+      }
+      return false;
+    },
+    lethal(n, t, { me, dist }) {
+      if (wn(n, 'ult') && dist <= 9.5) {
+        n.act.castSelf('ult');
+        return true;
+      }
+      if (wn(n, 's2') && dist <= 10.2) {
+        _s(n, t, 0.24, 15.5, Bt);
+        $s(n, 's2', Bt);
+        return true;
+      }
+      if (wn(n, 's1') && dist <= 9.5) {
         n.act.castSelf('s1');
         return true;
       }
       return false;
     },
     poke(n, t, { me, dist }) {
-      if (dist > 10.0) return false;
+      if (dist > 10.2) return false;
       const form = ghForm(me);
-      if (wn(n, 's2') && x0(n, 's2') >= 0.35 && dist <= 9.8) {
-        n.act.castDir('s2', t.pos.x - me.pos.x, t.pos.y - me.pos.y);
+      if (wn(n, 's2') && x0(n, 's2') >= 0.34 && dist <= 10.0) {
+        _s(n, t, 0.24, 15.5, Bt);
+        $s(n, 's2', Bt);
         return true;
       }
-      if (wn(n, 's1') && x0(n, 's1') >= 0.35 && form !== 'shriek' && dist <= 9.0) {
+      if (wn(n, 's1') && x0(n, 's1') >= 0.42 && form !== 'shriek' && dist <= 9.0) {
         n.act.castSelf('s1');
         return true;
       }
       return false;
     },
-    clear() {
+    clear(n, list, isJungle, { me, canCast, first }) {
+      if (!first) return false;
+      const d = ye(me.pos, first.pos);
+      if (canCast('s1') && d <= 6.0 && (isJungle ? list.length >= 1 : list.length >= 3 && n.foesNear === 0)) {
+        n.act.castSelf('s1');
+        return true;
+      }
       return false;
     },
     flee(n, tx, ty, { me }) {
-      if (n.nearFoe && wn(n, 's2') && ye(me.pos, n.nearFoe.pos) <= 9.5) {
-        n.act.castDir('s2', n.nearFoe.pos.x - me.pos.x, n.nearFoe.pos.y - me.pos.y);
+      if (n.nearFoe && wn(n, 's2', true) && ye(me.pos, n.nearFoe.pos) <= 9.8) {
+        _s(n, n.nearFoe, 0.24, 15.5, Bt);
+        $s(n, 's2', Bt);
         return true;
       }
       return false;

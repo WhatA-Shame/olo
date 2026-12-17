@@ -12,15 +12,18 @@
 import { Nh, Se, kr, z0 } from './02-data.js';
 import { Hf, Jn, M0, Sf, T0, W8, Zn, _e, j8, po, qx, ro, z, zi } from './32-ui.js';
 import { BB, IB, Ia, UB, Yh, ek, ln, u4 } from './33-data-2.js';
-import { Ar, Po, T3, Tf, Vt, Zh, descHtml, fk, ks, lH, ny } from './34-ui-2.js';
+import { Ar, Po, T3, Tf, Vt, Zh, descHtml, fk, ks, lH, ny, rk } from './34-ui-2.js';
 import { Ef, Vn, a$, br, c$, e$, gk, i$, is, l$, o$, u$, uo, vo } from './36-ui-4.js';
 import { A$, D$, E$, N$, p$ } from './37-ui-5.js';
 import { fG, oG } from './38-ui-6.js';
 import { kartAnimDur, kartSpec, lookId } from './47-kart.js';
 import { openCodex } from './48-codex.js';
 import { traitIcon } from './48-item-icons.js';
-import { Ak, EG, Ek, Gf, K2, M1, MG, Rk, SG, TG, Tk, X2, Y2, Yd, Z4, _G, bG, getBuildsInto, getHeroBuilds, kG, mG, q2, renderCraftingTree, wG, yG } from './39-ui-7.js';
+import { Ak, Dm, EG, Ek, Gf, K2, M1, MG, Rk, SG, Sk, TG, Tk, X2, Y2, Yd, Z4, _G, bG, findNextBuildTarget, getBuildsInto, getHeroBuild, getHeroBuilds, isConsItem, isItemBanned, kG, mG, q2, renderCraftingTree, wG, yG, zm } from './39-ui-7.js';
 import { ICON_EXIT_FULLSCREEN, ICON_FULLSCREEN, TOUCH_SCALE_MAP, canFullscreen, isFullscreen, onFullscreenChange, toggleFullscreen } from './49-mobile.js';
+import { getRequiredYes } from './60-surrender.js';
+import { SKILL_MODE_LABEL, canUpgradeSkill, formatSkillPriority, getBuyMode, getQuickBuyCandidates, normalizeSkillMode, normalizeSkillPriority } from './64-skill-quickbuy.js';
+import { FFA_TEAM_META, computeJungleFfaRankings, isJungleFfa } from './65-minigames.js';
 
 function AG(n) {
   Zn("sf-hud-shop", _G);
@@ -31,39 +34,76 @@ function AG(n) {
     a = null,
     o = null,
     r = [],
-    l = "",
-    c = null;
+    l = "";
+  const SHOP_HELPERS = { M1, Gf, zm, Ak, Dm, Sk, findNextBuildTarget, getHeroBuild, getHeroBuilds, isConsItem, isItemBanned, X2 };
   const f = z("button", "sf-hud__shopbtn", _e(Vt("shop")), z("span", "sf-hud__key", "P"));
   ((f.type = "button"),
     (f.tabIndex = -1),
     (f.dataset.sfSnd = "click"),
     f.setAttribute("aria-label", "商店"),
     f.addEventListener("click", () => n.actions.toggleShop()));
+  const modeChip = z("button", "sf-hud__buymode", "快捷");
+  modeChip.type = "button";
+  modeChip.tabIndex = -1;
+  modeChip.dataset.sfSnd = "select";
+  modeChip.setAttribute("aria-label", "切换出装辅助模式");
+  modeChip.title = "点击切换：快捷推荐 / 全自动 / 全手动";
+  modeChip.addEventListener("click", () => {
+    if (n.state.over) return;
+    const cur = getBuyMode({ ...t.getSettings(), autoBuy: n.me.autoBuy === !0 });
+    const next = cur === "quick" ? "auto" : cur === "auto" ? "manual" : "quick";
+    const nextAuto = next === "auto";
+    const nextQuick = next === "quick";
+    t.command({ type: "autoBuy", enabled: nextAuto });
+    t.updateSettings({ autoBuy: nextAuto, quickBuy: nextQuick });
+    n.toast(
+      next === "quick"
+        ? "出装模式：快捷推荐（左侧 1~3 件点选购买）"
+        : next === "auto"
+          ? "出装模式：全自动出装"
+          : "出装模式：全手动",
+      "info",
+    );
+    Wf(n.me);
+    s && Ue();
+  });
+  const shopCol = z("div", "sf-hud__shopcol", f, modeChip);
   const d = is(f, "is-open"),
     h = is(f, "is-ready"),
     u = is(f, "is-saving"),
-    m = br(f, "--p", 0.01),
-    x = ro(null),
-    p = z("span", "sf-hud__quick-name"),
-    g = z("span", "sf-num"),
-    y = z(
-      "button",
-      "sf-hud__quick",
-      x,
-      z(
-        "span",
-        "sf-hud__quick-text",
-        z("span", "sf-hud__quick-tag", "推荐 · 可购买"),
-        z("span", "sf-hud__quick-price", _e(Vt("gold")), p, g),
-      ),
-    );
-  ((y.type = "button"),
-    (y.tabIndex = -1),
-    y.addEventListener("click", () => {
-      c && n.actions.buy(c);
-    }));
-  const v = is(y, "is-on"),
-    _ = ro(null),
+    m = br(f, "--p", 0.01);
+  // 左侧王者荣耀风 1~3 件待选快捷出装卡片
+  const quickHd = z("div", "sf-hud__quick-hd", "回城推荐"),
+    quickList = z("div", "sf-hud__quicklist"),
+    quickCards = [];
+  for (let qi = 0; qi < 3; qi++) {
+    const slotEl = ro(null),
+      nameEl = z("span", "sf-hud__qcard-name"),
+      priceNum = z("span", "sf-num"),
+      priceRow = z("span", "sf-hud__qcard-price", _e(Vt("gold")), priceNum),
+      statsEl = z("span", "sf-hud__qcard-stats"),
+      cardBtn = z(
+        "button",
+        "sf-hud__qcard",
+        slotEl,
+        z("span", "sf-hud__qcard-info", z("span", "sf-hud__qcard-top", nameEl, priceRow), statsEl),
+      );
+    cardBtn.type = "button";
+    cardBtn.tabIndex = -1;
+    const entry = { el: cardBtn, slotEl, nameEl, statsEl, priceNum, itemId: null, ok: !1, iconId: null };
+    cardBtn.addEventListener("click", () => {
+      if (!entry.itemId) return;
+      if (entry.ok) n.actions.buy(entry.itemId);
+      else n.actions.setShop(!0);
+    });
+    quickCards.push(entry);
+    quickList.appendChild(cardBtn);
+  }
+  const quickWrap = z("div", "sf-hud__quickwrap", quickHd, quickList);
+  let quickCount = 0,
+    quickSig = "",
+    lastChipMode = "";
+  const _ = ro(null),
     k = z("span", "sf-hud__autobuy-ico", _e(Vt("info"))),
     M = z("span", "sf-hud__autobuy-tag"),
     S = z("span", "sf-hud__autobuy-name"),
@@ -117,9 +157,9 @@ function AG(n) {
     be ? C(be, Tt) : Zt >= Y2 && (b.classList.add("is-out"), (A = Tt + TG));
   }
   function F() {
-    v(c !== null && T === null);
+    quickWrap.classList.toggle("is-on", quickCount > 0 && T === null && !s);
   }
-  const L = z("div", "sf-hud__shopbar", f, y, b),
+  const L = z("div", "sf-hud__shopbar", shopCol, quickWrap, b),
     B = z("div", "sf-hud__shop-dock"),
     G = W8({
       tabs: wG.map((Tt) => ({ id: Tt, label: u4[Tt] })),
@@ -901,23 +941,67 @@ function AG(n) {
   }
   function Wf(Tt) {
     const Zt = Tt.autoBuy === !0,
+      cfg = t.getSettings(),
+      buyMode = getBuyMode({ ...cfg, autoBuy: Zt }),
       be = Zt ? yG(Tt) : -1;
     (u(be >= 0), be >= 0 && m(be));
-    const ce = Zt ? null : X2(Tt),
-      Ze = ce ? M1(Tt, ce) : null,
-      hs = ce && Ze && Ze.ok && !s ? ce : null;
-    if (
-      (hs !== c &&
-        ((c = hs),
-        h(!!hs),
-        hs &&
-          ((x.innerHTML = Po(hs)),
-          x.classList.remove("sf-slot--empty"),
-          y.setAttribute("aria-label", `快捷购买 ${ln[hs].name}`)),
-        F()),
-      hs && Ze && ((p.textContent = ln[hs].name), (g.textContent = String(Ze.cost))),
-      Zt)
-    ) {
+    if (buyMode !== lastChipMode) {
+      lastChipMode = buyMode;
+      modeChip.textContent = buyMode === "auto" ? "自动" : buyMode === "quick" ? "快捷" : "手动";
+      modeChip.classList.toggle("is-quick", buyMode === "quick");
+      modeChip.classList.toggle("is-auto", buyMode === "auto");
+    }
+    const showQuick = buyMode === "quick" && !s;
+    const res = showQuick ? getQuickBuyCandidates(Tt, SHOP_HELPERS) : { items: [], atBase: !1, isRecalling: !1 };
+    const list = res.items;
+    const anyBuyable = list.some((it) => it.ok);
+    h(!Zt && (anyBuyable || (buyMode === "manual" && !s && !!X2(Tt) && !!M1(Tt, X2(Tt))?.ok)));
+    quickCount = list.length;
+    const sig = `${res.atBase ? 1 : 0}:${res.isRecalling ? 1 : 0}|${list.map((it) => `${it.id}:${it.ok ? 1 : 0}:${it.cost}:${it.missingGold}:${it.tag}`).join(",")}`;
+    if (sig !== quickSig) {
+      quickSig = sig;
+      quickWrap.classList.toggle("is-base", !!(res.atBase && list.length));
+      quickHd.textContent = res.isRecalling ? "回城推荐" : "泉水推荐";
+      for (let qi = 0; qi < quickCards.length; qi++) {
+        const entry = quickCards[qi];
+        const cand = list[qi] || null;
+        if (!cand) {
+          entry.itemId = null;
+          entry.ok = !1;
+          entry.el.classList.remove("is-on");
+          continue;
+        }
+        entry.itemId = cand.id;
+        entry.ok = cand.ok;
+        if (entry.iconId !== cand.id) {
+          entry.iconId = cand.id;
+          entry.slotEl.innerHTML = Po(cand.id);
+          entry.slotEl.classList.remove("sf-slot--empty");
+        }
+        entry.nameEl.textContent = cand.name;
+        const itemDef = ln[cand.id];
+        const statTxt = itemDef
+          ? (itemDef.category === "boots" && !itemDef.active ? BB(itemDef.stats, 3) : Z4(itemDef)) ||
+            itemDef.passive?.brief ||
+            ""
+          : "";
+        entry.statsEl.textContent = statTxt;
+        entry.statsEl.hidden = !statTxt;
+        entry.priceNum.textContent = cand.ok ? String(cand.cost) : `差${cand.missingGold}`;
+        entry.el.title = statTxt ? `${cand.name} · ${statTxt}` : cand.name;
+        entry.el.classList.toggle("is-boots", !!cand.isBoots);
+        entry.el.classList.toggle("is-wait", !cand.ok);
+        entry.el.setAttribute(
+          "aria-label",
+          cand.ok
+            ? `快捷购买 ${cand.name} (${cand.cost} 金币${statTxt ? "，" + statTxt : ""})`
+            : `查看推荐装备 ${cand.name}${statTxt ? "（" + statTxt + "）" : ""}`,
+        );
+        entry.el.classList.add("is-on");
+      }
+    }
+    F();
+    if (Zt) {
       const gi = q2(Tt);
       (gi === "paused" &&
         !Tn &&
@@ -928,6 +1012,8 @@ function AG(n) {
   let Mo = -1,
     BoIdx = -1,
     FoIn = null,
+    RecOn = null,
+    QbOn = null,
     BoStk = -1,
     UoKey = "",
     AcKey = "";
@@ -937,6 +1023,8 @@ function AG(n) {
     const Zt = Math.floor(Tt.gold),
       bi = Tt.buildIdx ?? 0,
       fnt = Tt.inFountain !== !1 || !Tt.alive,
+      rec = !!(Tt.buffs && Tt.buffs.some((bf) => bf.id === "recall")),
+      qb = t.getSettings().quickBuy !== !1,
       bstk = Math.floor(Tt.rt?.bowlStacks ?? 0),
       uLen = Tt.shopUndo?.length ?? 0,
       uTop = uLen > 0 ? Tt.shopUndo[uLen - 1] : null,
@@ -946,6 +1034,8 @@ function AG(n) {
       Zt !== Mo ||
       bi !== BoIdx ||
       fnt !== FoIn ||
+      rec !== RecOn ||
+      qb !== QbOn ||
       bstk !== BoStk ||
       uKey !== UoKey ||
       acKey !== AcKey ||
@@ -957,6 +1047,8 @@ function AG(n) {
       ((Mo = Zt),
         (BoIdx = bi),
         (FoIn = fnt),
+        (RecOn = rec),
+        (QbOn = qb),
         (BoStk = bstk),
         (UoKey = uKey),
         (AcKey = acKey),
@@ -1005,6 +1097,9 @@ function AG(n) {
             ft()),
           R(),
           Wf(n.me));
+      },
+      refreshQuick() {
+        Wf(n.me);
       },
       update(Tt) {
         const Zt = Tt.me,
@@ -1714,88 +1809,7 @@ const PG = Jn(`
 .sf-hud__tr .sf-iconbtn { width: max(38px, 40u); height: max(38px, 40u); }
 .sf-hud__tr .sf-hud__key { right: -4u; bottom: -8u; min-width: max(15px, 16u); height: max(14px, 15u); font-size: max(9px, 9.5u); }
 
-/* ── 小地图下方：视角锁定(Y) & 视野缩放(-/+) ── */
-.sf-hud__cam {
-  position: absolute;
-  left: var(--hud-l);
-  top: calc(var(--hud-t) + var(--hud-mini) + 7u);
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 4u;
-  padding: 3u 5u;
-  border-radius: 9u;
-  background: linear-gradient(180deg, rgba(16, 26, 52, 0.88), rgba(9, 15, 32, 0.92));
-  box-shadow: 0 4u 14u rgba(2, 4, 12, 0.52), inset 0 0 0 1px rgba(224, 177, 96, 0.34);
-  backdrop-filter: blur(6px);
-  pointer-events: auto;
-}
-.sf-hud__cam-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: max(26px, 28u);
-  height: max(24px, 26u);
-  padding: 0 5u;
-  border: 0;
-  border-radius: 6u;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--sf-c-text);
-  font-family: inherit;
-  font-size: max(12px, 13u);
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
-}
-.sf-hud__cam-btn svg { width: max(14px, 15u); height: max(14px, 15u); display: block; }
-.sf-hud__cam-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); color: #fff; }
-.sf-hud__cam-btn:active:not(:disabled) { transform: scale(0.95); }
-.sf-hud__cam-btn:disabled { opacity: 0.32; cursor: default; }
-.sf-hud__cam-btn.is-lock {
-  gap: 4u;
-  padding: 0 7u;
-  font-size: max(10px, 11u);
-  letter-spacing: 0.04em;
-  color: var(--sf-c-gold-100);
-  background: rgba(224, 177, 96, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(255, 214, 130, 0.36);
-}
-.sf-hud__cam-btn.is-lock.is-free {
-  color: #8fe9ff;
-  background: rgba(56, 189, 248, 0.18);
-  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.55), 0 0 10u rgba(56, 189, 248, 0.25);
-}
-.sf-hud__cam-btn .sf-hud__key {
-  position: static;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  font-size: 9px;
-  box-shadow: none;
-  background: rgba(6, 11, 24, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-.sf-hud__cam-sep { width: 1px; height: 14u; background: rgba(255, 255, 255, 0.14); margin: 0 1u; }
-.sf-hud__cam-val {
-  min-width: max(30px, 32u);
-  height: max(24px, 26u);
-  padding: 0 4u;
-  border: 0;
-  border-radius: 5u;
-  background: transparent;
-  color: var(--sf-c-text-2);
-  font-size: max(10.5px, 11.5u);
-  font-weight: 700;
-  cursor: pointer;
-  text-align: center;
-}
-.sf-hud__cam-val:hover { color: var(--sf-c-gold-100); background: rgba(255, 255, 255, 0.08); }
-@media (orientation: portrait) {
-  .sf-hud__cam { gap: 2u; padding: 2u 4u; }
-  .sf-hud__cam-btn.is-lock .sf-hud__key { display: none; }
-}
+
 
 /* ── 表情下拉：挂在按钮下面，点外面或再点一次关掉 ── */
 .sf-hud__emote { position: relative; display: flex; align-items: center; }
@@ -1816,6 +1830,134 @@ const PG = Jn(`
 }
 .sf-hud__emote-item:hover, .sf-hud__emote-item:focus-visible { background: rgba(255, 255, 255, 0.1); }
 .sf-hud__emote-item > i { font-style: normal; color: var(--sf-c-text-3); font-size: max(10px, 10.5u); letter-spacing: 0.02em; }
+
+
+
+/* ── LoL 风格右侧实时投降投票面板 ── */
+.sf-hud__ff {
+  position: absolute;
+  right: var(--hud-r);
+  top: calc(var(--hud-t) + max(112px, 122u));
+  z-index: 6;
+  width: max(226px, 238u);
+  padding: 10u 12u 10u;
+  border-radius: 13u;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(241, 245, 254, 0.96));
+  color: #1b2452;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(45, 62, 128, 0.22),
+    0 3u 0 #cbd5ec,
+    0 12u 28u rgba(22, 29, 54, 0.24);
+  pointer-events: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 7u;
+  animation: sf-hud-ff-in 0.24s var(--sf-ease-out) both;
+}
+.sf-hud__ff::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3u;
+  background: linear-gradient(90deg, #6d28d9, #2563eb 55%, #ef4444);
+}
+.sf-hud__ff[hidden] { display: none; }
+.sf-hud.is-over .sf-hud__ff { opacity: 0; pointer-events: none; transition: opacity 0.35s linear; }
+@keyframes sf-hud-ff-in { from { opacity: 0; transform: translateX(26u) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes sf-hud-ff-pop { 0% { transform: scaleY(1.45); filter: brightness(1.35); } 100% { transform: none; filter: none; } }
+
+.sf-hud__ff-hd { display: flex; align-items: center; justify-content: space-between; gap: 6u; }
+.sf-hud__ff-title { display: inline-flex; align-items: center; gap: 5u; font-size: max(13px, 14u); font-weight: 900; letter-spacing: 0.04em; color: #1b2452; }
+.sf-hud__ff-title .sf-i { width: 1.1em; height: 1.1em; color: #6d28d9; }
+.sf-hud__ff-meta { display: inline-flex; align-items: center; gap: 6u; }
+.sf-hud__ff-req {
+  font-size: max(10px, 10.5u); font-weight: 800; color: #5b21b6;
+  background: rgba(109, 40, 217, 0.1); padding: 1.5u 6u; border-radius: 5u;
+}
+.sf-hud__ff-sec { font-size: max(12px, 13u); font-weight: 800; color: #334155; min-width: 26u; text-align: right; }
+.sf-hud__ff-sub { font-size: max(11px, 11.5u); font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-hud__ff-sub b { color: #1d4ed8; font-weight: 800; }
+
+/* LoL 经典 5 格投票进度条（左绿同意 · 中红反对 · 右灰未表决 + 通过阈值标线） */
+.sf-hud__ff-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--ff-n, 5), 1fr);
+  gap: 5u;
+  padding: 2u 0;
+}
+.sf-hud__ff-bar {
+  height: max(10px, 11u);
+  border-radius: 4u;
+  background: #d7dfef;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+.sf-hud__ff-bar.is-yes {
+  background: linear-gradient(180deg, #34d399, #10b981);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 8u rgba(16, 185, 129, 0.45);
+  animation: sf-hud-ff-pop 0.24s var(--sf-ease-out);
+}
+.sf-hud__ff-bar.is-no {
+  background: linear-gradient(180deg, #f87171, #dc2626);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 8u rgba(220, 38, 38, 0.4);
+  animation: sf-hud-ff-pop 0.24s var(--sf-ease-out);
+}
+.sf-hud__ff-bar.is-thresh { position: relative; }
+.sf-hud__ff-bar.is-thresh::after {
+  content: '';
+  position: absolute;
+  right: -3.5u;
+  top: -3u;
+  bottom: -3u;
+  width: 2px;
+  border-radius: 1px;
+  background: #6d28d9;
+  opacity: 0.75;
+}
+
+.sf-hud__ff-tally { display: flex; align-items: center; justify-content: space-between; font-size: max(10.5px, 11u); font-weight: 700; color: #475569; }
+.sf-hud__ff-tally .is-y { color: #059669; font-weight: 800; }
+.sf-hud__ff-tally .is-n { color: #dc2626; font-weight: 800; }
+
+.sf-hud__ff-prog { height: 4u; border-radius: 2u; background: #e2e8f4; overflow: hidden; }
+.sf-hud__ff-prog > i {
+  display: block; height: 100%; width: 100%; transform-origin: left center;
+  background: linear-gradient(90deg, #6d28d9, #3b82f6);
+  transform: scaleX(var(--p, 1));
+  transition: transform 0.1s linear;
+}
+
+.sf-hud__ff-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7u; }
+.sf-hud__ff-btn {
+  height: max(30px, 32u); border: 0; border-radius: 8u; cursor: pointer;
+  font-family: inherit; font-size: max(12px, 13u); font-weight: 800; letter-spacing: 0.06em;
+  color: #ffffff; transition: transform 0.1s ease, filter 0.12s ease;
+}
+.sf-hud__ff-btn:hover { filter: brightness(1.06); }
+.sf-hud__ff-btn:active { transform: translateY(1.5u); }
+.sf-hud__ff-btn.is-yes { background: linear-gradient(180deg, #10b981, #059669); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2u 0 #065f46; }
+.sf-hud__ff-btn.is-no { background: linear-gradient(180deg, #ef4444, #dc2626); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2u 0 #991b1b; }
+
+.sf-hud__ff-voted {
+  text-align: center; padding: 4u 6u; border-radius: 7u;
+  font-size: max(11.5px, 12u); font-weight: 800; letter-spacing: 0.04em;
+  background: #edf2fc; color: #334155;
+}
+.sf-hud__ff-voted.is-yes { background: #ecfdf5; color: #047857; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.35); }
+.sf-hud__ff-voted.is-no { background: #fef2f2; color: #b91c1c; box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.35); }
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .sf-hud__ff { top: calc(var(--hud-t) + 46px); width: 204px; padding: 7px 9px; gap: 5px; }
+  .sf-hud__ff-btn { height: 26px; font-size: 11.5px; }
+}
+@media (orientation: portrait) {
+  .sf-hud__ff { top: calc(var(--hud-t) + 144u); width: max(206px, 214u); }
+}
 
 /* ── 左上小地图与中央比分牌之间：4 名队友头像 + 外围绿色血量环 + 底部大招冷却宝石 ── */
 .sf-hud__allies {
@@ -1965,6 +2107,55 @@ const PG = Jn(`
 
 function DG(n) {
   Zn("sf-hud-top", PG);
+  const isFfa = isJungleFfa(n.state);
+  if (isFfa) {
+    Zn("sf-hud-ffa", Jn(`
+      .sf-ffa-board {
+        display: flex; align-items: stretch; gap: 4u;
+        padding: 4u 6u;
+        background: rgba(7, 13, 28, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-top: 2px solid rgba(245, 184, 61, 0.78);
+        box-shadow: 0 8u 20u rgba(0, 0, 0, 0.48);
+        backdrop-filter: blur(8px);
+      }
+      .sf-ffa-row {
+        display: flex; align-items: center; gap: 6u;
+        padding: 3u 8u;
+        background: rgba(255, 255, 255, 0.04);
+        border-left: 3px solid var(--team, #4da3ff);
+        min-width: 98u;
+      }
+      .sf-ffa-row.is-me {
+        background: rgba(245, 184, 61, 0.14);
+        box-shadow: inset 0 0 0 1px rgba(245, 184, 61, 0.45);
+      }
+      .sf-ffa-rank {
+        font-family: var(--sf-font-num); font-weight: 900; font-size: var(--sf-fs-xs);
+        color: rgba(235, 242, 255, 0.65); width: 16u;
+      }
+      .sf-ffa-row.is-first .sf-ffa-rank { color: #ffd470; }
+      .sf-ffa-name {
+        font-size: var(--sf-fs-xs); font-weight: 700; color: #eef4ff;
+        max-width: 58u; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .sf-ffa-pts {
+        margin-left: auto; font-family: var(--sf-font-num); font-weight: 900;
+        font-size: var(--sf-fs-sm); color: var(--team, #4da3ff);
+        font-variant-numeric: tabular-nums;
+      }
+      .sf-ffa-meta {
+        display: flex; align-items: center; gap: 10u;
+        padding: 2u 10u; margin-top: 2u;
+        background: rgba(7, 13, 28, 0.84);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: var(--sf-fs-xs); color: #cbd8ee;
+      }
+      .sf-ffa-meta b {
+        color: #ffd470; font-family: var(--sf-font-num); font-variant-numeric: tabular-nums;
+      }
+    `));
+  }
   const t = (q, et = "") => z("span", q, et),
     e = t("sf-hud__score-kills sf-num", "0"),
     s = t("sf-hud__score-kills sf-num", "0"),
@@ -1977,7 +2168,33 @@ function DG(n) {
     c = t("sf-num", ""),
     f = z("span", "sf-hud__wave", _e(Vt("hourglass")), c);
   f.title = "下一波小兵";
-  const d = z(
+  let ffaRows = null,
+    ffaRemEl = null,
+    ffaTimeEl = null;
+  let d;
+  if (isFfa) {
+    ffaRows = [];
+    const board = z("div", "sf-ffa-board");
+    for (let idx = 0; idx < 4; idx++) {
+      const rkEl = z("span", "sf-ffa-rank", `#${idx + 1}`),
+        nmEl = z("span", "sf-ffa-name", "-"),
+        ptEl = z("span", "sf-ffa-pts", "0分"),
+        row = z("div", "sf-ffa-row", rkEl, nmEl, ptEl);
+      board.appendChild(row);
+      ffaRows.push({ row, rkEl, nmEl, ptEl });
+    }
+    ffaRemEl = z("b", null, "0");
+    ffaTimeEl = z("b", null, "00:00");
+    const metaBar = z(
+      "div",
+      "sf-ffa-meta",
+      z("span", null, "抢野大乱斗"),
+      z("span", null, "剩余野怪 ", ffaRemEl),
+      z("span", null, "计时 ", ffaTimeEl),
+    );
+    d = z("div", "sf-hud__score", board, metaBar);
+  } else {
+    d = z(
       "div",
       "sf-hud__score",
       z(
@@ -1988,8 +2205,9 @@ function DG(n) {
         z("div", "sf-hud__score-side is-red", t("sf-hud__score-team", "红"), r, s),
       ),
       z("div", "sf-hud__clock", z("div", "sf-hud__clock-in", l, f)),
-    ),
-    h = z("b", "sf-num", "0"),
+    );
+  }
+  const h = z("b", "sf-num", "0"),
     u = z("b", "sf-num is-d", "0"),
     m = z("b", "sf-num is-a", "0"),
     x = z("b", "sf-num", "0"),
@@ -2063,75 +2281,10 @@ function DG(n) {
     fsBtn.setAttribute("aria-label", lbl);
     fsBtn.title = lbl;
   });
-  const codexBtn = T0({ icon: Vt("codex"), label: "图鉴", onClick: () => n.actions.openCodex() });
   const _ = T0({ icon: Vt("pause"), label: "暂停 / 设置", onClick: () => n.actions.openSettings() });
   _.appendChild(z("span", "sf-hud__key", "Esc"));
-  const k = z("div", "sf-hud__tr", p, y, v, codexBtn, emote, fsBtn, _),
-    alliesEl = z("div", "sf-hud__allies"),
-    ICON_CAM_LOCK =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
-    ICON_CAM_FREE =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.4-2.1"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
-    camLockIcon = z("span", null),
-    camLockTxt = z("span", null, "锁定"),
-    camLockKey = z("span", "sf-hud__key", "Y"),
-    camLockBtn = z("button", "sf-hud__cam-btn is-lock", camLockIcon, camLockTxt, camLockKey),
-    camOutBtn = z("button", "sf-hud__cam-btn", "−"),
-    camValBtn = z("button", "sf-hud__cam-val sf-num", "1.0×"),
-    camInBtn = z("button", "sf-hud__cam-btn", "+"),
-    camBar = z("div", "sf-hud__cam", camLockBtn, z("i", "sf-hud__cam-sep"), camOutBtn, camValBtn, camInBtn);
-  ((camLockBtn.type = "button"),
-    (camLockBtn.tabIndex = -1),
-    camLockBtn.setAttribute("data-hud-hit", ""),
-    (camOutBtn.type = "button"),
-    (camOutBtn.tabIndex = -1),
-    camOutBtn.setAttribute("data-hud-hit", ""),
-    (camValBtn.type = "button"),
-    (camValBtn.tabIndex = -1),
-    camValBtn.setAttribute("data-hud-hit", ""),
-    (camInBtn.type = "button"),
-    (camInBtn.tabIndex = -1),
-    camInBtn.setAttribute("data-hud-hit", ""),
-    (camOutBtn.title = "拉远视野（滚轮向下）"),
-    (camInBtn.title = "拉近视野（滚轮向上）"),
-    (camValBtn.title = "当前视野倍率（点击切换预设）"));
-  camLockBtn.addEventListener("click", (ev) => {
-    (ev.stopPropagation(), n.actions.toggleCameraLock?.());
-  });
-  camOutBtn.addEventListener("click", (ev) => {
-    (ev.stopPropagation(), n.actions.adjustCameraZoom?.(0.17));
-  });
-  camInBtn.addEventListener("click", (ev) => {
-    (ev.stopPropagation(), n.actions.adjustCameraZoom?.(-0.17));
-  });
-  camValBtn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    const cur = n.host.getCameraZoom ? n.host.getCameraZoom() : 1;
-    const next = cur < 1.25 ? 1.35 : cur < 1.65 ? 1.7 : 1;
-    n.actions.setCameraZoom?.(next);
-  });
-  let lastCamLocked = null,
-    lastCamZoom = -1;
-  function syncCamUi() {
-    const locked = n.host.isCameraLocked ? n.host.isCameraLocked() : !0;
-    const zoom = n.host.getCameraZoom ? n.host.getCameraZoom() : 1;
-    if (locked !== lastCamLocked) {
-      lastCamLocked = locked;
-      camLockBtn.classList.toggle("is-free", !locked);
-      camLockIcon.innerHTML = locked ? ICON_CAM_LOCK : ICON_CAM_FREE;
-      camLockTxt.textContent = locked ? "锁定" : "自由";
-      camLockBtn.title = locked
-        ? "视角已锁定英雄（按 Y 切换自由视角）"
-        : "自由视角（移鼠至屏边移屏，按住 Ctrl 锁定英雄，按 Y 重新锁定）";
-    }
-    if (Math.abs(zoom - lastCamZoom) > 0.005) {
-      lastCamZoom = zoom;
-      camValBtn.textContent = `${zoom.toFixed(1)}×`;
-      camInBtn.disabled = zoom <= 1.01;
-      camOutBtn.disabled = zoom >= 1.84;
-    }
-  }
-  syncCamUi();
+  const k = z("div", "sf-hud__tr", p, y, v, emote, fsBtn, _),
+    alliesEl = z("div", "sf-hud__allies");
   const M = Vn(e),
     S = Vn(s),
     b = Vn(i),
@@ -2305,30 +2458,50 @@ function DG(n) {
     L = -1,
     B = -1,
     G = !1;
+  if (isFfa) alliesEl.hidden = !0;
   return {
-    els: [d, alliesEl, k, camBar],
-    syncCamUi,
+    els: [d, alliesEl, k],
     update(q) {
-      syncCamUi();
       const et = q.state,
-        ct = et.teams[q.team],
-        rt = et.teams[q.team === 0 ? 1 : 0];
-      (M(ct.kills),
-        S(rt.kills),
-        ct.kills !== F && (F >= 0 && uo(e, "is-bump"), (F = ct.kills)),
-        rt.kills !== L && (L >= 0 && uo(s, "is-bump"), (L = rt.kills)),
-        b(ct.towersDestroyed),
-        w(rt.towersDestroyed),
-        T(Math.floor(et.time)));
-      const mt = Math.ceil(et.nextWaveIn);
-      E(mt > 0 ? `${mt}秒` : "出兵");
-      const nt = mt > 0 && mt <= 3;
-      nt !== G && ((G = nt), f.classList.toggle("is-soon", nt));
-      const H = q.me;
+        H = q.me;
+      if (isFfa) {
+        const ranks = computeJungleFfaRankings(et);
+        for (let idx = 0; idx < 4; idx++) {
+          const item = ranks[idx],
+            slot = ffaRows[idx];
+          if (!item || !slot) continue;
+          const meta = FFA_TEAM_META[item.team] || { name: "阵营", hex: "#4da3ff" };
+          const hero = et.heroes.find((hh) => hh.team === item.team);
+          const heroName = hero ? (Se[hero.heroId]?.name || hero.name) : meta.name;
+          slot.row.style.setProperty("--team", meta.hex);
+          slot.row.classList.toggle("is-first", idx === 0);
+          slot.row.classList.toggle("is-me", !et.spectator && item.team === q.team);
+          slot.rkEl.textContent = `#${idx + 1}`;
+          slot.nmEl.textContent = heroName;
+          slot.ptEl.textContent = `${item.points}分`;
+        }
+        if (ffaRemEl) ffaRemEl.textContent = String(et.minigame?.remainingMonsters ?? 0);
+        if (ffaTimeEl) ffaTimeEl.textContent = gk(Math.floor(et.time));
+      } else {
+        const ct = et.teams[q.team] || et.teams[0],
+          rt = et.teams[q.team === 0 ? 1 : 0] || et.teams[1];
+        (M(ct.kills),
+          S(rt.kills),
+          ct.kills !== F && (F >= 0 && uo(e, "is-bump"), (F = ct.kills)),
+          rt.kills !== L && (L >= 0 && uo(s, "is-bump"), (L = rt.kills)),
+          b(ct.towersDestroyed),
+          w(rt.towersDestroyed),
+          T(Math.floor(et.time)));
+        const mt = Math.ceil(et.nextWaveIn);
+        E(mt > 0 ? `${mt}秒` : "出兵");
+        const nt = mt > 0 && mt <= 3;
+        nt !== G && ((G = nt), f.classList.toggle("is-soon", nt));
+      }
       (A(H.kills), C(H.deaths), R(H.assists), I(H.cs));
       const st = Math.floor(H.gold);
       (P(st), st !== B && (B >= 0 && st - B >= 15 && uo(y, "is-pop"), (B = st)));
 
+      if (isFfa) return;
       // 更新 4 名队友头像的绿色血量环、复活倒计时与底部大招冷却宝石
       const mates = [];
       for (const hh of et.heroes) {
@@ -2389,12 +2562,196 @@ function DG(n) {
   };
 }
 
+// ── LoL 风格实时投降投票面板 ──
+function createSurrenderBox(n) {
+  const titleEl = z("div", "sf-hud__ff-title", _e(Vt("surrender")), z("span", null, "投降投票")),
+    reqEl = z("span", "sf-hud__ff-req sf-num", "需3票"),
+    secEl = z("span", "sf-hud__ff-sec sf-num", "30s"),
+    hdEl = z("div", "sf-hud__ff-hd", titleEl, z("div", "sf-hud__ff-meta", reqEl, secEl)),
+    subEl = z("div", "sf-hud__ff-sub"),
+    barsEl = z("div", "sf-hud__ff-bars"),
+    tallyL = z("span"),
+    tallyR = z("span"),
+    tallyEl = z("div", "sf-hud__ff-tally", tallyL, tallyR),
+    progFill = z("i"),
+    progEl = z("div", "sf-hud__ff-prog", progFill),
+    yesBtn = z("button", "sf-hud__ff-btn is-yes", "同意"),
+    noBtn = z("button", "sf-hud__ff-btn is-no", "反对"),
+    btnsEl = z("div", "sf-hud__ff-btns", yesBtn, noBtn),
+    votedEl = z("div", "sf-hud__ff-voted"),
+    el = z("section", "sf-hud__ff", hdEl, subEl, barsEl, tallyEl, progEl, btnsEl, votedEl);
+  ((el.hidden = !0),
+    el.setAttribute("data-hud-hit", ""),
+    el.setAttribute("aria-live", "polite"),
+    (yesBtn.type = "button"),
+    (noBtn.type = "button"),
+    (yesBtn.dataset.sfSnd = "confirm"),
+    (noBtn.dataset.sfSnd = "back"),
+    el.addEventListener("pointerdown", (ev) => ev.stopPropagation()));
+  yesBtn.addEventListener("click", (ev) => {
+    (ev.stopPropagation(), n.actions.voteSurrender?.(!0));
+  });
+  noBtn.addEventListener("click", (ev) => {
+    (ev.stopPropagation(), n.actions.voteSurrender?.(!1));
+  });
+
+  let barEls = [],
+    lastBarSig = "",
+    lastStateSig = "",
+    lastSec = -1,
+    wasShown = !1;
+
+  function ensureBars(total, req) {
+    const sig = `${total}:${req}`;
+    if (sig === lastBarSig) return;
+    lastBarSig = sig;
+    barsEl.style.setProperty("--ff-n", String(Math.max(1, total)));
+    barsEl.textContent = "";
+    barEls = [];
+    for (let i = 0; i < total; i++) {
+      const b = z("i", `sf-hud__ff-bar${i === req - 1 && req < total ? " is-thresh" : ""}`);
+      barsEl.appendChild(b);
+      barEls.push(b);
+    }
+  }
+
+  return {
+    el,
+    update(ctx) {
+      const st = ctx.state,
+        active = st.surrender?.active ?? null,
+        isSpec = !!st.spectator,
+        visible = !!active && !st.over && (isSpec || active.team === ctx.team);
+      if (!visible) {
+        if (wasShown) {
+          wasShown = !1;
+          el.hidden = !0;
+          lastStateSig = "";
+          lastSec = -1;
+        }
+        return;
+      }
+      if (!wasShown) {
+        wasShown = !0;
+        el.hidden = !1;
+      }
+
+      const total = active.totalVoters || active.slots.length || 5,
+        req = active.requiredYes || 3,
+        yes = active.yesCount || 0,
+        no = active.noCount || 0,
+        undecided = Math.max(0, total - yes - no),
+        remain = Math.max(0, active.endsAt - st.time),
+        remainSec = Math.ceil(remain),
+        frac = Math.max(0, Math.min(1, remain / Math.max(1, active.duration || 30)));
+
+      progFill.style.setProperty("--p", frac.toFixed(3));
+      if (remainSec !== lastSec) {
+        lastSec = remainSec;
+        secEl.textContent = `${remainSec}s`;
+      }
+
+      const mySlot = !isSpec ? active.slots.find((s) => s.unitId === st.playerId) : null,
+        myVote = mySlot ? mySlot.vote : 0,
+        sig = `${active.team}:${active.initiatorId}:${yes}:${no}:${req}:${total}:${myVote}`;
+      if (sig === lastStateSig) return;
+      lastStateSig = sig;
+
+      ensureBars(total, req);
+      // LoL 经典排列：左侧绿色同意，接着红色反对，右侧灰色未表决
+      for (let i = 0; i < barEls.length; i++) {
+        const cls = i < yes ? "is-yes" : i < yes + no ? "is-no" : "";
+        const prev = barEls[i].dataset.st || "";
+        if (prev !== cls) {
+          barEls[i].dataset.st = cls;
+          barEls[i].classList.toggle("is-yes", cls === "is-yes");
+          barEls[i].classList.toggle("is-no", cls === "is-no");
+        }
+      }
+
+      reqEl.textContent = `需${req}票`;
+      if (isSpec) {
+        const teamTxt = active.team === 0 ? "蓝方" : "红方";
+        subEl.innerHTML = `<b>${ks(teamTxt)} · ${ks(active.initiatorName)}</b> 发起了投降`;
+      } else if (active.initiatorId === st.playerId) {
+        subEl.innerHTML = `<b>你</b> 发起了投降投票`;
+      } else {
+        subEl.innerHTML = `我方 <b>${ks(active.initiatorName)}</b> 发起了投降`;
+      }
+
+      const needMore = Math.max(0, req - yes);
+      tallyL.innerHTML = `<span class="is-y">同意 ${yes}</span> · <span class="is-n">反对 ${no}</span>`;
+      tallyR.textContent = needMore > 0 ? `还差 ${needMore} 票` : "即将通过";
+
+      if (isSpec) {
+        btnsEl.hidden = !0;
+        votedEl.hidden = !1;
+        votedEl.className = "sf-hud__ff-voted";
+        votedEl.textContent = undecided > 0 ? `观战中 · 还有 ${undecided} 人未表决` : "观战中";
+      } else if (myVote === 0) {
+        btnsEl.hidden = !1;
+        votedEl.hidden = !0;
+      } else {
+        btnsEl.hidden = !0;
+        votedEl.hidden = !1;
+        votedEl.className = `sf-hud__ff-voted ${myVote > 0 ? "is-yes" : "is-no"}`;
+        votedEl.textContent =
+          myVote > 0
+            ? undecided > 0
+              ? `你已投：同意（等待 ${undecided} 名队友）`
+              : "你已投：同意"
+            : undecided > 0
+              ? `你已投：反对（等待 ${undecided} 名队友）`
+              : "你已投：反对";
+      }
+    },
+    handleEvent(ev, ctx) {
+      const isSpec = !!ctx.state.spectator;
+      if (ev.type === "surrenderStart") {
+        if (!isSpec && ev.team === ctx.team) {
+          const who = ev.initiatorIsPlayer ? "你" : `我方 ${ev.initiatorName}`;
+          ctx.toast(`${who}发起了投降投票（需 ${ev.requiredYes} 票通过）`, "info");
+          ctx.host.audio.ui("select");
+        } else if (isSpec) {
+          const side = ev.team === 0 ? "蓝色方" : "红色方";
+          ctx.toast(`${side} ${ev.initiatorName} 发起了投降投票`, "info");
+        }
+      } else if (ev.type === "surrenderVote") {
+        if (!isSpec && ev.team === ctx.team && !ev.isPlayer) {
+          ctx.host.audio.ui(ev.agree ? "select" : "back");
+        }
+      } else if (ev.type === "surrenderResult") {
+        if (ev.isEnemyAi && (isSpec || ev.team !== ctx.team)) {
+          const side = isSpec ? (ev.team === 0 ? "蓝色方" : "红色方") : "敌方";
+          ctx.toast(`${side}已发起投降并全票通过！`, "good");
+          ctx.host.audio.ui("confirm");
+        } else if (isSpec || ev.team === ctx.team) {
+          if (ev.passed) {
+            ctx.toast(`投降投票通过（${ev.yesCount} 票同意，${ev.noCount} 票反对）`, "warn");
+            ctx.host.audio.ui("error");
+          } else {
+            ctx.toast(`投降未通过（${ev.yesCount} 票同意，${ev.noCount} 票反对）· 4分钟后可再次发起`, "info");
+            ctx.host.audio.ui("back");
+          }
+        }
+      } else if (ev.type === "surrenderBlocked" && ev.unitId === ctx.state.playerId) {
+        if (ev.reason === "cooldown") {
+          ctx.toast(`投降冷却中，还需等待 ${rk(ev.remain)}`, "warn");
+          ctx.host.audio.ui("error");
+        } else if (ev.reason === "active") {
+          ctx.toast("当前已有投降投票正在进行", "info");
+        }
+      }
+    },
+  };
+}
+
 const zG = 2,
   NG = Jn(`
 /* 对局结束：收起操作类部件，把画面留给终局演出与结算页 */
-.sf-hud__skills, .sf-hud__joy, .sf-hud__shopbar, .sf-hud__status, .sf-hud__allies, .sf-hud__cam { transition: opacity 0.5s linear; }
-.sf-hud.is-over .sf-hud__skills, .sf-hud.is-over .sf-hud__joy, .sf-hud.is-over .sf-hud__shopbar, .sf-hud.is-over .sf-hud__status, .sf-hud.is-over .sf-hud__allies, .sf-hud.is-over .sf-hud__cam { opacity: 0; pointer-events: none; }
-.sf-hud.is-over .sf-hud__skills *, .sf-hud.is-over .sf-hud__shopbar *, .sf-hud.is-over .sf-hud__status *, .sf-hud.is-over .sf-hud__allies *, .sf-hud.is-over .sf-hud__cam * { pointer-events: none; }
+.sf-hud__skills, .sf-hud__joy, .sf-hud__shopbar, .sf-hud__status, .sf-hud__allies { transition: opacity 0.5s linear; }
+.sf-hud.is-over .sf-hud__skills, .sf-hud.is-over .sf-hud__joy, .sf-hud.is-over .sf-hud__shopbar, .sf-hud.is-over .sf-hud__status, .sf-hud.is-over .sf-hud__allies { opacity: 0; pointer-events: none; }
+.sf-hud.is-over .sf-hud__skills *, .sf-hud.is-over .sf-hud__shopbar *, .sf-hud.is-over .sf-hud__status *, .sf-hud.is-over .sf-hud__allies * { pointer-events: none; }
 /* 宿主关闭了输入(加载页还盖着 / 提示层开着)：控件与战场都不接指针，暂停对话框除外 */
 .sf-hud.is-locked .sf-hud__field, .sf-hud.is-locked button, .sf-hud.is-locked [data-hud-hit] { pointer-events: none; }
 .sf-hud.is-locked .sf-dialog-scrim, .sf-hud.is-locked .sf-dialog-scrim button { pointer-events: auto; }
@@ -2609,6 +2966,7 @@ function FG(n, t, e, s = {}) {
     k = o$(l),
     M = oG(l, { banner: u, minimap: f }),
     S = l$(l, isSpec || M.replacesTips ? 0 : (s.tipsSeconds ?? 8)),
+    ffBox = createSurrenderBox(l),
     specBar = isSpec ? createSpectatorBar(l) : null;
   function b(tt) {
     if (!(tt === l.mode && a.classList.contains(`sf-hud--${tt}`))) {
@@ -2632,31 +2990,76 @@ function FG(n, t, e, s = {}) {
     toggleScoreboard: () => w.setScoreboard(!g.isPinned(), !0),
     isScoreboardPinned: () => g.isPinned(),
     openSettings() {
-      o ||
-        r ||
-        l.state.over ||
-        (zi(),
-        T.reset(),
-        (l.paused = !0),
-        t.setPaused(!0),
-        (o = ny(a, {
-          mode: "match",
-          get: () => ({ ...t.getSettings(), autoBuy: l.me.autoBuy === !0 }),
-          update: (tt) => {
-            (tt.autoBuy !== void 0 && !l.state.over && t.command({ type: "autoBuy", enabled: tt.autoBuy }),
-              t.updateSettings(tt));
-          },
-          autoBuyNote: () =>
-            t.getSettings().autoBuy && l.me.autoBuy !== !0 && !l.state.over
-              ? "已出售推荐装备，本局自动出装已暂停，点击可重新开启。"
-              : null,
-          audio: t.audio,
-          onReplayTutorial: () => M.restartGuide(),
-          onQuit: () => t.quit(),
-          onClose: () => {
-            ((o = null), (l.paused = !1), r || t.setPaused(!1));
-          },
-        })));
+      if (o || r || l.state.over) return;
+      zi();
+      T.reset();
+      l.paused = !0;
+      t.setPaused(!0);
+      const surState = l.state.surrender,
+        team = l.team,
+        active = !!(surState?.active && surState.active.team === team),
+        cdLeft = Math.max(0, Math.ceil((surState?.cooldownUntil?.[team] ?? -1) - l.state.time)),
+        teamSize = l.state.heroes.filter((hh) => hh.team === team).length || 5,
+        reqYes = getRequiredYes(teamSize, l.state.time);
+      let pendingAutoBuy = l.me.autoBuy === !0,
+        pendingSkillMode = l.me.skillMode ?? t.getSettings().skillLevelMode ?? "auto",
+        pendingSkillPrio = l.me.skillPriority ?? t.getSettings().skillPriority ?? ["ult", "s1", "s2"];
+      o = ny(a, {
+        mode: "match",
+        get: () => ({
+          ...t.getSettings(),
+          autoBuy: pendingAutoBuy,
+          skillLevelMode: pendingSkillMode,
+          skillPriority: pendingSkillPrio,
+        }),
+        update: (tt) => {
+          if (tt.autoBuy !== void 0) {
+            pendingAutoBuy = !!tt.autoBuy;
+            !l.state.over && t.command({ type: "autoBuy", enabled: pendingAutoBuy });
+          }
+          if (tt.skillLevelMode !== void 0 || tt.skillPriority !== void 0) {
+            if (tt.skillLevelMode !== void 0) pendingSkillMode = tt.skillLevelMode;
+            if (tt.skillPriority !== void 0) pendingSkillPrio = tt.skillPriority;
+            !l.state.over &&
+              t.command({
+                type: "skillMode",
+                mode: pendingSkillMode,
+                priority: pendingSkillPrio,
+              });
+          }
+          t.updateSettings(tt);
+        },
+        camera: {
+          locked: t.isCameraLocked ? t.isCameraLocked() : !0,
+          zoom: t.getCameraZoom ? t.getCameraZoom() : 1,
+        },
+        onCameraLock: (locked) => {
+          t.setCameraLocked?.(!!locked);
+          t.setCameraEdgePan?.(0, 0);
+        },
+        onCameraZoom: (zVal) => {
+          t.setCameraZoom?.(zVal);
+        },
+        autoBuyNote: () =>
+          t.getSettings().autoBuy && !pendingAutoBuy && !l.state.over
+            ? "已出售推荐装备，本局自动出装已暂停，点击可重新开启。"
+            : null,
+        audio: t.audio,
+        surrender: isSpec
+          ? null
+          : { active, cooldownSec: cdLeft, requiredYes: reqYes },
+        onSurrender: () => {
+          w.startSurrender();
+        },
+        onOpenCodex: () => {
+          w.openCodex();
+        },
+        onReplayTutorial: () => M.restartGuide(),
+        onQuit: () => t.quit(),
+        onClose: () => {
+          ((o = null), (l.paused = !1), r || t.setPaused(!1));
+        },
+      });
     },
     openCodex() {
       o ||
@@ -2757,6 +3160,47 @@ function FG(n, t, e, s = {}) {
       d.syncCamUi?.();
       t.audio.ui("select");
     },
+    startSurrender() {
+      if (isSpec || l.state.over) return !1;
+      const sur = l.state.surrender,
+        team = l.team;
+      if (sur?.active && sur.active.team === team) {
+        return (t.audio.ui("error"), l.toast("当前已有投降投票正在进行", "info"), !1);
+      }
+      const cdLeft = Math.max(0, Math.ceil((sur?.cooldownUntil?.[team] ?? -1) - l.state.time));
+      if (cdLeft > 0) {
+        return (t.audio.ui("error"), l.toast(`投降冷却中，还需等待 ${rk(cdLeft)}`, "warn"), !1);
+      }
+      return (t.command({ type: "surrenderStart" }), !0);
+    },
+    voteSurrender(agree) {
+      if (isSpec || l.state.over) return !1;
+      return (t.command({ type: "surrenderVote", agree: !!agree }), !0);
+    },
+    levelSkill(slot) {
+      if (isSpec || l.state.over) return !1;
+      if (!canUpgradeSkill(l.me, slot)) return !1;
+      t.command({ type: "levelSkill", slot });
+      t.audio.ui("confirm");
+      return !0;
+    },
+    setSkillMode(mode, priority) {
+      if (isSpec) return !1;
+      const nextMode = normalizeSkillMode(mode ?? l.me.skillMode ?? t.getSettings().skillLevelMode);
+      const nextPrio = normalizeSkillPriority(priority ?? l.me.skillPriority ?? t.getSettings().skillPriority);
+      t.updateSettings({ skillLevelMode: nextMode, skillPriority: nextPrio });
+      if (!l.state.over) {
+        t.command({ type: "skillMode", mode: nextMode, priority: nextPrio });
+      }
+      t.audio.ui("select");
+      l.toast(
+        nextMode === "semi"
+          ? `技能加点：半自动 (${formatSkillPriority(nextPrio)})`
+          : `技能加点：${SKILL_MODE_LABEL[nextMode]}`,
+        "info",
+      );
+      return !0;
+    },
   };
   l.actions = w;
   const applySettings = (cfg) => {
@@ -2766,6 +3210,7 @@ function FG(n, t, e, s = {}) {
     const sc = TOUCH_SCALE_MAP[cfg.touchScale] ?? 1;
     a.style.setProperty("--sf-touch-scale", String(sc));
     a.classList.toggle("is-no-extra-atk", cfg.extraAttackBtns === !1);
+    p.refreshQuick?.();
   };
   const T = A$(l, { field: c, skills: x, minimap: f, forced: forcedMode, getForced: () => forcedMode, setMode: b });
   a.append(
@@ -2784,6 +3229,7 @@ function FG(n, t, e, s = {}) {
     _.el,
     S.el,
     v.el,
+    ffBox.el,
     y.els[2],
     g.el,
     p.els[1],
@@ -2794,6 +3240,7 @@ function FG(n, t, e, s = {}) {
       ["topbar", d],
       ["feed", h],
       ["banner", u],
+      ["surrender", ffBox],
       ...(!isSpec ? [["coach", M], ["status", m], ["skills", x], ["shop", p], ["death", y], ["channel", _], ["tips", S]] : []),
       ...(specBar ? [["spec", specBar]] : []),
       ["scoreboard", g],
@@ -3626,7 +4073,8 @@ const OG = {
     stone_train_ring: "none",
     scallion_ult_beam: "none",
     paperboy_effigy: "none",
-    paperboy_suona_ring: "damage",
+    paperboy_ghost_rise: "none",
+    paperboy_suona_ring: "none",
     maggot_poop_s: "none",
     maggot_poop_m: "none",
     maggot_poop_l: "none",
@@ -3644,6 +4092,319 @@ const OG = {
     fountain_zone: "none",
   };
 
+// ── 通用 AI 战术语义标签与可插拔伤害估算器 ─────────────────────────
+// 所有英雄/装备只要给自身 Buff 挂上 ai 标签（或在 registerHero 中声明），
+// 公共 AI 的选靶、斩杀、越塔、躲避、集火与撤退都会自动识别并反制，无需在核心写英雄名 if。
+const BUFF_AI_TAGS = new Map();
+const UNIT_AI_EVALUATORS = [];
+const HERO_DMG_MODS = new Map();
+
+function registerBuffAiTag(buffId, def) {
+  if (buffId && def) BUFF_AI_TAGS.set(buffId, def);
+}
+
+function registerUnitAiEvaluator(fn) {
+  if (typeof fn === "function") UNIT_AI_EVALUATORS.push(fn);
+}
+
+function registerHeroDamageMod(heroId, mod) {
+  if (!heroId || !mod) return;
+  const prev = HERO_DMG_MODS.get(heroId) || {};
+  HERO_DMG_MODS.set(heroId, { ...prev, ...mod });
+}
+
+function applyAiTagPiece(out, piece) {
+  if (!piece) return;
+  if (typeof piece.targetPriority === "number") out.targetPriority += piece.targetPriority;
+  if (typeof piece.effHpMult === "number" && piece.effHpMult > 0) out.effHpMult *= piece.effHpMult;
+  if (piece.ignoreLethal) out.ignoreLethal = !0;
+  if (piece.invuln) ((out.invuln = !0), (out.ignoreLethal = !0));
+  if (piece.reviveReady) ((out.reviveReady = !0), (out.ignoreLethal = !0));
+  if (typeof piece.reflect === "number" && piece.reflect > 0) out.reflect += piece.reflect;
+  if (typeof piece.selfAggroMult === "number" && piece.selfAggroMult > 0) out.selfAggroMult *= piece.selfAggroMult;
+  if (typeof piece.selfFleeHp === "number") {
+    out.selfFleeHp = out.selfFleeHp === null ? piece.selfFleeHp : Math.min(out.selfFleeHp, piece.selfFleeHp);
+  }
+  if (typeof piece.selfFleeAdv === "number") {
+    out.selfFleeAdv = out.selfFleeAdv === null ? piece.selfFleeAdv : Math.min(out.selfFleeAdv, piece.selfFleeAdv);
+  }
+  if (piece.deathHazard && piece.deathHazard.radius > 0) {
+    if (!out.deathHazard || piece.deathHazard.threat > out.deathHazard.threat) {
+      out.deathHazard = piece.deathHazard;
+    }
+  }
+}
+
+// 内置通用 Buff 战术标签（纸札人替身自爆、各类复活/无敌/金身/不可选中）
+registerBuffAiTag("paperboy_effigy_ready", () => ({
+  // 纸札人带替身时只微降团战集火优先级，绝不吓跑对线英雄；保留 reviveReady 让敌方省下关键大招与越塔闪现
+  targetPriority: -0.8,
+  effHpMult: 1.15,
+  ignoreLethal: !0,
+  reviveReady: !0,
+  selfAggroMult: 0.72,
+  selfFleeHp: 0.04,
+  selfFleeAdv: 0.36,
+}));
+registerBuffAiTag("paperboy_suona", {
+  // 正在吹唢呐叠晦气：立刻高优先级集火打破护盾打断！
+  targetPriority: 3.8,
+  effHpMult: 0.88,
+});
+registerBuffAiTag("paperboy_effigy_cd", {
+  // 替身冷却中无复活：果断集火往死里打！
+  targetPriority: 3.4,
+  effHpMult: 0.85,
+});
+registerBuffAiTag("paperboy_ghost_return", {
+  targetPriority: -10.0,
+  effHpMult: 5.0,
+  ignoreLethal: !0,
+  invuln: !0,
+});
+registerBuffAiTag("guardian_angel_ready", {
+  targetPriority: -3.2,
+  effHpMult: 1.75,
+  ignoreLethal: !0,
+  reviveReady: !0,
+});
+registerBuffAiTag("skeleton_invuln", {
+  targetPriority: -9.0,
+  effHpMult: 4.5,
+  ignoreLethal: !0,
+  invuln: !0,
+  selfAggroMult: 0.55,
+  selfFleeHp: 0.02,
+  selfFleeAdv: 0.32,
+});
+registerBuffAiTag("stasis", {
+  targetPriority: -10.0,
+  effHpMult: 5.0,
+  ignoreLethal: !0,
+  invuln: !0,
+});
+registerBuffAiTag("item_revive", {
+  targetPriority: -10.0,
+  effHpMult: 5.0,
+  ignoreLethal: !0,
+  invuln: !0,
+});
+registerBuffAiTag("respawn_guard", {
+  targetPriority: -9.0,
+  effHpMult: 4.5,
+  ignoreLethal: !0,
+  invuln: !0,
+});
+registerBuffAiTag("untargetable", {
+  targetPriority: -10.0,
+  effHpMult: 5.0,
+  ignoreLethal: !0,
+  invuln: !0,
+});
+
+// 通用单位状态评估器：自动识别装备复活被动、反伤装、不可选中/无敌标记、骷髅场上头分身等
+registerUnitAiEvaluator((unit, viewer, ctx, out) => {
+  if (unit.invulnerable) {
+    applyAiTagPiece(out, { targetPriority: -10, effHpMult: 5, invuln: !0 });
+  }
+  if (unit.rt?.untargetable) {
+    let hasExposedBody = !1;
+    if (unit.heroId === "thunderdragon" && unit.tdSegs) {
+      for (let i = 1; i < unit.tdSegs.length; i++) {
+        if (unit.tdSegs[i].burrow < 0.85) {
+          hasExposedBody = !0;
+          break;
+        }
+      }
+    }
+    if (!hasExposedBody) {
+      applyAiTagPiece(out, { targetPriority: -10, effHpMult: 5, invuln: !0 });
+    }
+  }
+  if (unit.reviveReady && !out.reviveReady) {
+    applyAiTagPiece(out, { targetPriority: -3.2, effHpMult: 1.75, reviveReady: !0 });
+  }
+  // 装备通用识别：任何带 revive / thorns 被动的装备（含未来新增装备）自动生效
+  const items = unit.items;
+  if (items && items.length > 0) {
+    let hasReviveItem = !1,
+      hasThorns = !1;
+    for (let i = 0; i < items.length; i++) {
+      const iid = items[i];
+      if (!iid) continue;
+      const def = ln[iid];
+      const pid = def?.passive?.id;
+      if (pid === "revive" || iid === "defibrillator" || iid === "guardian_angel" || iid === "revive_armor") {
+        hasReviveItem = !0;
+      } else if (pid === "thorns") {
+        hasThorns = !0;
+      }
+    }
+    if (hasReviveItem && !out.reviveReady) {
+      const cdUntil = unit.h?.cooldowns ? (unit.h.cooldowns.get("item_revive") ?? -1 / 0) : -1 / 0;
+      const nowT = ctx?.time ?? 0;
+      if (nowT >= cdUntil) {
+        applyAiTagPiece(out, { targetPriority: -2.8, effHpMult: 1.65, reviveReady: !0 });
+      }
+    }
+    if (hasThorns) {
+      const viewerFastAa =
+        viewer && viewer.kind === "hero" && (Se[viewer.heroId]?.role === "marksman" || (viewer.stats?.attackSpeed || 0) >= 1.2);
+      applyAiTagPiece(out, { reflect: 0.25, targetPriority: viewerFastAa ? -0.75 : -0.25 });
+    }
+  }
+  // 暴走骷髅场上有存活头残躯时具备异地复活能力
+  if (unit.heroId === "skeleton" && !out.reviveReady && ctx?.v?.enemies) {
+    for (const u of ctx.v.enemies()) {
+      if (u.kind === "minion" && u.alive && u.summon?.ownerId === unit.id && u.summon?.skelPart === "head") {
+        applyAiTagPiece(out, { targetPriority: -2.2, effHpMult: 1.5, reviveReady: !0 });
+        break;
+      }
+    }
+  }
+});
+
+function getUnitAiState(unit, viewer = null, ctx = null) {
+  const out = {
+    targetPriority: 0,
+    effHpMult: 1,
+    ignoreLethal: !1,
+    invuln: !1,
+    reviveReady: !1,
+    deathHazard: null,
+    reflect: 0,
+    selfAggroMult: 1,
+    selfFleeHp: null,
+    selfFleeAdv: null,
+  };
+  if (!unit) return out;
+  const buffs = unit.buffs;
+  if (buffs && buffs.length > 0) {
+    for (let i = 0; i < buffs.length; i++) {
+      const b = buffs[i];
+      const def = BUFF_AI_TAGS.get(b.id);
+      if (!def) continue;
+      const piece = typeof def === "function" ? def(b, unit, viewer, ctx) : def;
+      applyAiTagPiece(out, piece);
+    }
+  }
+  for (let i = 0; i < UNIT_AI_EVALUATORS.length; i++) {
+    UNIT_AI_EVALUATORS[i](unit, viewer, ctx, out);
+  }
+  return out;
+}
+
+function isLethalBlocked(target, viewer = null, ctx = null) {
+  const st = getUnitAiState(target, viewer, ctx);
+  return st.ignoreLethal || st.invuln || st.reviveReady;
+}
+
+function getHeroDpsMod(hero, baseDps) {
+  const mod = hero && HERO_DMG_MODS.get(hero.heroId);
+  return mod && typeof mod.dpsMod === "function" ? mod.dpsMod(hero, baseDps) : baseDps;
+}
+
+// 内置英雄精确伤害修正（心狠手辣喵、漂浮大脑袋、牛魔、转转光标、轮椅大圣、牛伟、半马人）
+registerHeroDamageMod("yeque", {
+  skillMod(caster, slot, target, raw) {
+    if (!target || target.kind === "tower" || target.kind === "core") return raw;
+    const pv = Se.yeque.passive.values;
+    let m = 1;
+    if (target.hp < target.stats.maxHp * pv.threshold) m *= 1 + pv.bonus;
+    if (target.kind === "monster") m *= 1 + pv.monsterBonus;
+    return raw * m;
+  },
+  attackMod(caster, target, raw) {
+    if (!target || target.kind === "tower" || target.kind === "core") return raw;
+    const pv = Se.yeque.passive.values;
+    let m = 1;
+    if (target.hp < target.stats.maxHp * pv.threshold) m *= 1 + pv.bonus;
+    if (target.kind === "monster") m *= 1 + pv.monsterBonus;
+    return raw * m;
+  },
+});
+registerHeroDamageMod("bighead", {
+  skillMod(caster, slot, target, raw) {
+    const lv = caster.skills?.[slot]?.level || 0;
+    if (lv <= 0) return raw;
+    const o = Se.bighead.skills[slot];
+    const hb = caster.buffs && caster.buffs.find((b) => b.id === "bighead_heat");
+    const heat = hb ? hb.stacks : 0;
+    if (slot === "ult") {
+      const inst = Nh(o, "instantHeat", lv) || 0;
+      const tot = Math.min(Se.bighead?.passive?.values?.maxHeat ?? 70, heat + inst);
+      return raw * (1 + tot * (Nh(o, "heatDmgPct", lv) || 0.025));
+    }
+    if (slot === "s1") {
+      return (
+        raw *
+        (heat >= 21 ? Nh(o, "thickDmgPct", lv) || 1.6 : heat >= 11 ? Nh(o, "lightDmgPct", lv) || 1.2 : Nh(o, "clearDmgPct", lv) || 0.75)
+      );
+    }
+    return raw;
+  },
+});
+registerHeroDamageMod("niumo", {
+  attackMod(caster, target, raw) {
+    const pv = Se.niumo.passive.values;
+    const mult = pv.dmgMin + Math.min(1, Math.max(0, (caster.stats.maxHp - pv.hpBase) / pv.hpSpan)) * (pv.dmgMax - pv.dmgMin);
+    let extra = 0;
+    if (
+      target &&
+      target.kind !== "tower" &&
+      target.kind !== "core" &&
+      caster.skills?.ult?.level > 0 &&
+      caster.buffs?.some((b) => b.id === "niumo_ult")
+    ) {
+      const fb = target.buffs?.find((b) => b.id === "niumo_flame");
+      if (fb && fb.stacks > 0) extra = Nm(caster, "ult", target, fb.stacks);
+    }
+    return { raw: raw * mult, extra };
+  },
+  dpsMod(hero, baseDps) {
+    const pv = Se.niumo.passive.values;
+    let e = baseDps * (pv.dmgMin + Math.min(1, Math.max(0, (hero.stats.maxHp - pv.hpBase) / pv.hpSpan)) * (pv.dmgMax - pv.dmgMin));
+    const s2Lv = hero.skills?.s2?.level || 0;
+    if (s2Lv > 0) e += Nh(Se.niumo.skills.s2, "flameDps", s2Lv) * 2.2;
+    if (hero.buffs?.some((b) => b.id === "niumo_ult")) e *= 1.25;
+    return e;
+  },
+});
+registerHeroDamageMod("fengling", {
+  attackMod(caster, target, raw) {
+    if (!target || target.kind === "tower" || target.kind === "core") return raw;
+    let out = raw;
+    if (caster.buffs?.some((b) => b.id === "fengling_crit")) {
+      const st = caster.stats;
+      const avgCrit = 1 + st.critChance * (st.critDamage - 1);
+      out = (out / Math.max(1, avgCrit)) * st.critDamage;
+    }
+    const gale = caster.buffs?.find((b) => b.id === "fengling_gale");
+    if (gale && (gale.stacks || 0) >= 5) {
+      const pv = Se.fengling.passive.values;
+      out += (pv.maxBonusBase || 22) + (pv.maxBonusAd || 0.2) * caster.stats.ad;
+    }
+    return out;
+  },
+});
+registerHeroDamageMod("monkey", {
+  attackMod(caster, target, raw) {
+    if (!target || target.kind === "tower" || target.kind === "core") return raw;
+    if (!caster.buffs?.some((b) => b.id === "monkey_ult")) return raw;
+    const lv = Math.max(1, caster.skills?.ult?.level || 1);
+    const bonus = Nh(Se.monkey.skills.ult, "bonusDmg", lv) || 0;
+    return raw + bonus + caster.stats.ad * 0.4;
+  },
+});
+registerHeroDamageMod("chijin", {
+  attackMod(caster, target, raw) {
+    if (!target || target.kind === "tower" || target.kind === "core") return raw;
+    if (!caster.buffs?.some((b) => b.id === "chijin_ember")) return raw;
+    const pv = Se.chijin.passive.values;
+    return raw + (pv.bonusBase || 35) + (pv.bonusAd || 0.35) * caster.stats.ad;
+  },
+});
+
 function Lk(n) {
   let t = 1;
   for (const e of n.buffs) e.id === "dmg_reduction" && (t *= 1 - Math.min(1, Math.max(0, e.value)));
@@ -3657,61 +4418,46 @@ function Ik(n, t, e, s) {
 }
 
 function Pk(n, t, e, s) {
-  const i = Oa[n.heroId][t].damage,
+  const i = Oa[n.heroId]?.[t]?.damage,
     a = n.skills[t].level;
   if (!i || typeof i !== "object" || a <= 0) return 0;
   const o = Se[n.heroId].skills[t],
     r = (f) => (typeof f === "number" ? f : f ? Nh(o, f, a) : 0);
   let l = r(i.base) + r(i.ad) * n.stats.ad + r(i.ap) * n.stats.ap + r(i.hp) * n.stats.maxHp;
-  if (n.heroId === "bighead") {
-    const hb = n.buffs && n.buffs.find((b) => b.id === "bighead_heat");
-    const heat = hb ? hb.stacks : 0;
-    if (t === "ult") {
-      const inst = Nh(o, "instantHeat", a) || 0;
-      const tot = Math.min(Se.bighead?.passive?.values?.maxHeat ?? 70, heat + inst);
-      l *= 1 + tot * (Nh(o, "heatDmgPct", a) || 0.025);
-    } else if (t === "s1") {
-      l *= heat >= 21 ? Nh(o, "thickDmgPct", a) || 1.6 : heat >= 11 ? Nh(o, "lightDmgPct", a) || 1.2 : Nh(o, "clearDmgPct", a) || 0.75;
-    }
-  }
   (e && i.missing && (l += r(i.missing) * Math.max(0, e.stats.maxHp - e.hp)),
     e && e.kind !== "hero" && (l *= i.nonHeroRatio));
   const c = Math.max(0, Math.min(i.hits, s ?? i.hits));
-  return c <= 0 ? 0 : l * (1 + (c - 1) * i.repeatRatio);
-}
-
-function Dk(n, t) {
-  if (n.heroId !== "yeque" || t.kind === "tower" || t.kind === "core") return 1;
-  const e = Se.yeque.passive.values;
-  let s = 1;
-  return (
-    t.hp < t.stats.maxHp * e.threshold && (s *= 1 + e.bonus),
-    t.kind === "monster" && (s *= 1 + e.monsterBonus),
-    s
-  );
+  let res = c <= 0 ? 0 : l * (1 + (c - 1) * i.repeatRatio);
+  const mod = HERO_DMG_MODS.get(n.heroId);
+  if (mod && typeof mod.skillMod === "function") {
+    res = mod.skillMod(n, t, e, res, c);
+  }
+  return res;
 }
 
 function Nm(n, t, e, s) {
-  const i = Oa[n.heroId][t].damage;
+  const i = Oa[n.heroId]?.[t]?.damage;
   if (!i) return 0;
-  const a = Pk(n, t, e, s) * Dk(n, e) * Lk(e);
+  if (e && getUnitAiState(e, n).invuln) return 0;
+  const a = Pk(n, t, e, s) * Lk(e);
   return Ik(a, i.type, n, e);
 }
 
 function S1(n, t) {
+  if (t && getUnitAiState(t, n).invuln) return 0;
   const e = n.stats,
     s = n.kind === "hero" ? Se[n.heroId].basicAttack.damageType : "physical",
     i = t.kind === "tower" || t.kind === "core" ? 0 : e.critChance;
   let a = e.ad * (1 + i * (e.critDamage - 1)) * Lk(t),
     extra = 0;
   if (n.kind === "hero") {
-    a *= Dk(n, t);
-    if (n.heroId === "niumo") {
-      const pv = Se.niumo.passive.values;
-      a *= pv.dmgMin + Math.min(1, Math.max(0, (e.maxHp - pv.hpBase) / pv.hpSpan)) * (pv.dmgMax - pv.dmgMin);
-      if (t.kind !== "tower" && t.kind !== "core" && n.skills.ult.level > 0 && n.buffs.some((b) => b.id === "niumo_ult")) {
-        const fb = t.buffs.find((b) => b.id === "niumo_flame");
-        if (fb && fb.stacks > 0) extra = Nm(n, "ult", t, fb.stacks);
+    const mod = HERO_DMG_MODS.get(n.heroId);
+    if (mod && typeof mod.attackMod === "function") {
+      const res = mod.attackMod(n, t, a);
+      if (typeof res === "number") a = res;
+      else if (res && typeof res === "object") {
+        if (typeof res.raw === "number") a = res.raw;
+        if (typeof res.extra === "number") extra += res.extra;
       }
     }
   }
@@ -3731,4 +4477,29 @@ function t6(n, t, e = OG[n.heroId]) {
 const HG = 0.9,
   $G = 1.4,
   GG = 0.35;
-export { FG, E0, $a, Ck, Oa, OG, BG, bi, ze, Gi, Pk, Nm, S1, t6, HG, $G, GG };
+export {
+  FG,
+  E0,
+  $a,
+  Ck,
+  Oa,
+  OG,
+  BG,
+  bi,
+  ze,
+  Gi,
+  Pk,
+  Nm,
+  S1,
+  t6,
+  HG,
+  $G,
+  GG,
+  BUFF_AI_TAGS,
+  registerBuffAiTag,
+  registerUnitAiEvaluator,
+  registerHeroDamageMod,
+  getUnitAiState,
+  isLethalBlocked,
+  getHeroDpsMod,
+};

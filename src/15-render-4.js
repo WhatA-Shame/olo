@@ -1531,8 +1531,9 @@ class ux {
       rs?.dispose(),
       l.dispose());
   }
+  _hasXray = !1;
   begin() {
-    this.count = 0;
+    ((this.count = 0), (this._hasXray = !1));
   }
   push(t, e) {
     this.count >= this.capacity && this.grow();
@@ -1554,6 +1555,7 @@ class ux {
         (l[s * 4 + 1] = e.xray.g),
         (l[s * 4 + 2] = e.xray.b),
         (l[s * 4 + 3] = e.xrayAmount));
+      e.xrayAmount > 0.001 && (this._hasXray = !0);
     }
   }
   end() {
@@ -1562,7 +1564,7 @@ class ux {
       this.outline && (this.outline.visible = t > 0 && this.outlineOn),
       this.shell && (this.shell.visible = t > 0),
       this.shellOutline && (this.shellOutline.visible = t > 0 && this.outlineOn),
-      this.xray && (this.xray.visible = t > 0 && this.xrayOn),
+      this.xray && (this.xray.visible = t > 0 && this.xrayOn && this._hasXray),
       (this.geo.instanceCount = t),
       this.shellGeo && (this.shellGeo.instanceCount = t),
       t !== 0 &&
@@ -2328,6 +2330,9 @@ class FowMap {
   lastTeam = -1;
   upAcc = 1;
   initialized = !1;
+  converged = !1;
+  _stepInterval =
+    typeof navigator < "u" && /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent) ? 0.068 : 0.048;
   constructor() {
     const n = this.size,
       total = n * n;
@@ -2366,6 +2371,7 @@ class FowMap {
         }
         this.lastTeam = 2;
         this.initialized = !0;
+        this.converged = !0;
         this.texture.needsUpdate = !0;
       }
       return;
@@ -2396,30 +2402,42 @@ class FowMap {
       }
       this.lastVer = fog.version;
       this.lastTeam = team;
+      this.converged = !1;
       if (!this.initialized) {
         this.cur.set(tgt);
         this.initialized = !0;
+        this.converged = !0;
         const b = this.bytes;
         for (let i = 0; i < total; i++) {
-          const v = Math.min(255, Math.max(0, Math.round(this.cur[i] * 255))),
+          const v = (this.cur[i] * 255 + 0.5) | 0,
             o = i * 4;
-          b[o] = b[o + 1] = b[o + 2] = v;
+          b[o] = b[o + 1] = b[o + 2] = v > 255 ? 255 : v < 0 ? 0 : v;
         }
         this.texture.needsUpdate = !0;
         return;
       }
     }
-    const k = dt > 0 ? Math.min(1, dt * 11) : 1,
+    if (this.converged) return;
+    // 合并插值与纹理上传节拍：桌面 20Hz / 移动端 ~15Hz，跳过空转的 23k 像素循环
+    this.upAcc += dt > 0 ? dt : 1 / 60;
+    if (this.upAcc < this._stepInterval) return;
+    const stepDt = this.upAcc;
+    this.upAcc = 0;
+    const k = Math.min(1, stepDt * 11),
       cur = this.cur,
       tgt = this.target,
       b = this.bytes;
-    let dirty = !1;
+    let dirty = !1,
+      stillMoving = !1;
     for (let i = 0; i < total; i++) {
       const diff = tgt[i] - cur[i];
       if (diff !== 0) {
-        const next = Math.abs(diff) < 0.004 ? tgt[i] : cur[i] + diff * k;
+        const snap = diff > -0.005 && diff < 0.005;
+        const next = snap ? tgt[i] : cur[i] + diff * k;
+        if (!snap) stillMoving = !0;
         cur[i] = next;
-        const v = Math.min(255, Math.max(0, Math.round(next * 255))),
+        const vi = (next * 255 + 0.5) | 0,
+          v = vi > 255 ? 255 : vi < 0 ? 0 : vi,
           o = i * 4;
         if (b[o] !== v) {
           b[o] = b[o + 1] = b[o + 2] = v;
@@ -2427,17 +2445,14 @@ class FowMap {
         }
       }
     }
-    if (dirty) {
-      // 视野纹理不必每帧重传：移动时它每帧都在变，128×128 的全量上传会让移动端
-      // 每帧多做一次隐式同步。20Hz 传一次，插值本身已经把过渡抹平了。
-      this.upAcc += dt > 0 ? dt : 1 / 60;
-      if (this.upAcc >= 0.048) ((this.upAcc = 0), (this.texture.needsUpdate = !0));
-    } else this.upAcc = 1;
+    this.converged = !stillMoving;
+    if (dirty) this.texture.needsUpdate = !0;
   }
   reset() {
     this.lastVer = -1;
     this.lastTeam = -1;
     this.initialized = !1;
+    this.converged = !1;
     this.upAcc = 1;
   }
   bind(on) {

@@ -10,14 +10,23 @@
 //
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { $3, A0, It, J6, L1, Lo, MS, My, Nl, Q6, Qi, RS, SS, Sl, TS, Ym, en, kS, rm, rn, tM, ui, wy, zl } from './01-audio.js';
-import { JS, Jl, KS, Kf, QS, ZS, r1, tT } from './03-vfx.js';
+import { JS, Jl, KS, Kf, QS, ZS, r1, tT, setUiSoundStyle } from './03-vfx.js';
 import { heroVoice } from './54-hero-voice.js';
+
+const isMobileAudio =
+  typeof navigator < "u" &&
+  (/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent) ||
+    (typeof matchMedia == "function" &&
+      matchMedia("(pointer: coarse)").matches &&
+      Math.min(screen.width, screen.height) < 900));
 
 class Ny {
   ctx;
   kit;
   musicIn;
   musicRev;
+  useReverb = !0;
+  maxVoices = ZS;
   now;
   stats = { played: 0, throttled: 0, capped: 0, stolen: 0, peakVoices: 0 };
   counts = new Map();
@@ -75,15 +84,20 @@ class Ny {
       this.musicDuck.connect(this.musicVol),
       this.musicVol.connect(i),
       this.graph.push(this.musicLp));
-    const a = t.createConvolver();
-    ((a.normalize = !1),
-      (a.buffer = this.kit.impulse(2.4, 2)),
-      (this.sfxRev = s(1)),
-      (this.musicRev = s(1)),
-      this.sfxRev.connect(a),
-      this.musicRev.connect(a),
-      a.connect(i),
-      this.graph.push(a));
+    const wantReverb = e.reverb !== void 0 ? Boolean(e.reverb) : !isMobileAudio;
+    this.useReverb = wantReverb;
+    this.maxVoices = isMobileAudio && !e.clock ? Math.min(ZS, 12) : Math.min(ZS, 22);
+    this.sfxRev = s(wantReverb ? 1 : 0);
+    this.musicRev = s(wantReverb ? 1 : 0);
+    if (wantReverb) {
+      const a = t.createConvolver();
+      ((a.normalize = !1),
+        (a.buffer = this.kit.impulse(2.4, 2)),
+        this.sfxRev.connect(a),
+        this.musicRev.connect(a),
+        a.connect(i),
+        this.graph.push(a));
+    }
   }
   play(t, e = {}) {
     const s = r1[t];
@@ -91,13 +105,16 @@ class Ny {
     const i = this.now() + (e.when ?? 0) + 0.004,
       a = s.group ?? t,
       o = this.lastAt.get(a);
-    if (o !== void 0 && i - o < s.gap && i >= o) return (this.stats.throttled++, null);
     const r = e.prio ?? s.prio;
     let l = 0,
       c = 0;
     for (const v of this.voices) v.stolen || v.killAt < i || (c++, v.key === t && l++);
-    if (l >= s.poly) return (this.stats.throttled++, null);
-    if (c >= ZS && !this.steal(r, i)) return (this.stats.capped++, null);
+    const busy = c >= Math.floor(this.maxVoices * 0.65),
+      effGap = busy && r <= 0 ? s.gap * 1.65 : s.gap;
+    if (o !== void 0 && i - o < effGap && i >= o) return (this.stats.throttled++, null);
+    const effPoly = isMobileAudio && r <= 0 ? Math.min(s.poly, 2) : s.poly;
+    if (l >= effPoly) return (this.stats.throttled++, null);
+    if (c >= this.maxVoices && !this.steal(r, i)) return (this.stats.capped++, null);
     this.lastAt.set(a, i);
     const f = this.ctx,
       d = KS(t),
@@ -105,7 +122,9 @@ class Ny {
     h.gain.value = (e.gain ?? 1) * d;
     let u = h,
       m = null;
-    e.lp &&
+    const lightVoice = isMobileAudio && r <= 0 && c >= 6;
+    !lightVoice &&
+      e.lp &&
       e.lp < 16e3 &&
       ((m = f.createBiquadFilter()),
       (m.type = "lowpass"),
@@ -114,12 +133,15 @@ class Ny {
       u.connect(m),
       (u = m));
     let x = null;
-    (e.pan !== void 0 &&
+    (!lightVoice &&
+      e.pan !== void 0 &&
       this.kit.canPan &&
       ((x = f.createStereoPanner()), (x.pan.value = e.pan), u.connect(x), (u = x)),
       u.connect(s.bus === "ui" ? this.uiBus : this.sfxBus));
     let p = null;
-    s.rev > 0 && ((p = f.createGain()), (p.gain.value = s.rev), u.connect(p), p.connect(this.sfxRev));
+    this.useReverb &&
+      s.rev > 0 &&
+      ((p = f.createGain()), (p.gain.value = s.rev), u.connect(p), p.connect(this.sfxRev));
     const g = new L1(this.kit, h, i);
     ((g.pm = (e.pitch ?? 1) * (1 + (this.kit.rnd() * 2 - 1) * s.jitter)),
       (g.dur = e.dur ?? s.len),
@@ -203,9 +225,9 @@ class Ny {
     (this.master.gain.setTargetAtTime(Jl(t), i, 0.03),
       this.sfxBus.gain.setTargetAtTime(Jl(e), i, 0.03),
       this.uiBus.gain.setTargetAtTime(Jl(e), i, 0.03),
-      this.sfxRev.gain.setTargetAtTime(Jl(e), i, 0.03),
+      this.useReverb && this.sfxRev.gain.setTargetAtTime(Jl(e), i, 0.03),
       this.musicVol.gain.setTargetAtTime(Jl(s), i, 0.03),
-      this.musicRev.gain.setTargetAtTime(Jl(s), i, 0.03));
+      this.useReverb && this.musicRev.gain.setTargetAtTime(Jl(s), i, 0.03));
   }
   fadeMaster(t, e) {
     const s = this.now();
@@ -1014,122 +1036,22 @@ class Ky {
   }
 }
 
-const MT = {
-    first_blood: "First blood!",
-    double_kill: "Double kill!",
-    triple_kill: "Triple kill!",
-    quadra_kill: "Quadra kill!",
-    penta_kill: "Penta kill!",
-    killing_spree: "Killing spree!",
-    unstoppable: "Unstoppable!",
-    legendary: "Legendary!",
-    shutdown: "Shut down!",
-    ace: "Ace!",
-    victory: "Victory!",
-    defeat: "Defeat.",
-  },
-  kT = [
-    "google uk english male",
-    "daniel",
-    "microsoft guy",
-    "microsoft david",
-    "microsoft ryan",
-    "microsoft george",
-    "alex",
-    "aaron",
-    "arthur",
-    "fred",
-    "male",
-  ];
-
-function ST(n) {
-  const t = n.filter((e) => /^en([-_]|$)/i.test(e.lang));
-  if (!t.length) return null;
-  for (const e of kT) {
-    const s = t.find((i) => i.name.toLowerCase().includes(e));
-    if (s) return s;
-  }
-  return t.find((e) => /en[-_](us|gb)/i.test(e.lang)) ?? t[0];
-}
-
+// 旧版英文机械 TTS 播报（First blood / Double kill 等）已彻底移除，播报统一走全新音频引擎
 class TT {
-  synth;
-  make;
-  setTimer;
-  clearTimer;
-  voice = null;
   volume = 1;
-  timers = new Set();
   disposed = !1;
-  constructor(t = {}) {
-    const e = globalThis;
-    this.synth = t.synth !== void 0 ? t.synth : (e.speechSynthesis ?? null);
-    const s = e.SpeechSynthesisUtterance;
-    if (
-      ((this.make = t.makeUtterance ?? (s ? (i) => new s(i) : null)),
-      (this.setTimer = t.setTimer ?? ((i, a) => globalThis.setTimeout(i, a))),
-      (this.clearTimer = t.clearTimer ?? ((i) => globalThis.clearTimeout(i))),
-      this.synth)
-    ) {
-      this.refreshVoice();
-      try {
-        this.synth.addEventListener?.("voiceschanged", this.refreshVoice);
-      } catch {}
-    }
-  }
   get available() {
-    return !this.disposed && this.synth !== null && this.make !== null;
+    return !1;
   }
-  refreshVoice = () => {
-    try {
-      this.voice = this.synth ? ST(this.synth.getVoices()) : null;
-    } catch {
-      this.voice = null;
-    }
-  };
   setVolume(t) {
     this.volume = Math.max(0, Math.min(1, t));
   }
-  say(t, e, s = 0) {
-    const i = MT[t];
-    if (!i || !this.available || this.volume <= 0.01) return !1;
-    const a = () => {
-      if (this.available)
-        try {
-          const o = this.make(i);
-          ((o.lang = this.voice?.lang ?? "en-US"),
-            this.voice && (o.voice = this.voice),
-            (o.rate = 0.92),
-            (o.pitch = e ? 0.5 : 0.75),
-            (o.volume = this.volume),
-            this.synth.cancel(),
-            this.synth.speak(o));
-        } catch {}
-    };
-    if (s <= 0.02) a();
-    else {
-      const o = this.setTimer(() => {
-        (this.timers.delete(o), a());
-      }, s * 1e3);
-      this.timers.add(o);
-    }
-    return !0;
+  say() {
+    return !1;
   }
-  stop() {
-    for (const t of this.timers) this.clearTimer(t);
-    this.timers.clear();
-    try {
-      this.synth?.cancel();
-    } catch {}
-  }
+  stop() {}
   dispose() {
-    if (!this.disposed) {
-      this.stop();
-      try {
-        this.synth?.removeEventListener?.("voiceschanged", this.refreshVoice);
-      } catch {}
-      this.disposed = !0;
-    }
+    this.disposed = !0;
   }
 }
 
@@ -1209,6 +1131,7 @@ const FX_SFX_MAP = {},
     xingli_s2_well: "area_xingli_well",
     xingli_ult_storm: "area_xingli_storm",
     fengling_ult_rain: "area_fengling_rain",
+    paperboy_suona_ring: "area_paperboy_suona",
   },
   hu = {
     gold_clam: 5,
@@ -1444,6 +1367,9 @@ class DT {
       this.wantTrack !== "none" && this.music.setTrack(this.wantTrack),
       this.mixer
     );
+  }
+  setUiSoundStyle(t) {
+    setUiSoundStyle(t);
   }
   ui(t) {
     this.live && this.mixer?.play(`ui_${t}`);
@@ -1748,7 +1674,7 @@ class DT {
                   : c.visual === "minion_siege"
                     ? 0.5
                     : 0.38,
-            m = c.visual === "xingli_basic" ? this.strum(c.ownerId, e.time) : void 0;
+            m = c.visual === "xingli_basic" ? Math.floor(Math.random() * 3) : void 0;
           this.at(RT[c.visual], c.pos, u, {
             pitch: c.visual === "core_bolt" ? 0.8 : 1,
             prio: f ? 2 : void 0,
@@ -1803,7 +1729,7 @@ class DT {
         }
         case "areaEnd": {
           const f = this.areaVoices.get(c.id);
-          f && (f.h.stop(0.25), this.areaVoices.delete(c.id));
+          f && (f.h.stop(f.key === "area_paperboy_suona" ? 0.03 : 0.25), this.areaVoices.delete(c.id));
           break;
         }
         case "death": {
@@ -2193,7 +2119,7 @@ class DT {
                 : e.h.set(0, 0));
             break;
           }
-        i || (e.h.stop(0.25), this.areaVoices.delete(s));
+        i || (e.h.stop(e.key === "area_paperboy_suona" ? 0.03 : 0.25), this.areaVoices.delete(s));
       });
   }
 }

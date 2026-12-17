@@ -15,7 +15,7 @@ import { Ke, Ut } from './06-three-2.js';
 import { Ae, An, Bn, Ji, K7, On, Sn, zr } from './07-three-3.js';
 import { Yt, fs, fx, ke, nh, nn, u1, un } from './14-three-7.js';
 import { Df, Ff, If, Nf, Pf, VM, Vl, aa, as, zf } from './15-render-4.js';
-import { Be, Bf, Cx, Er, Fn, H1, Ht, Pt, Rx, Sm, f3, mn, yo, yt } from './21-core-4.js';
+import { Be, Bf, Cx, Er, Fn, H1, Ht, Pt, Rx, SHOP_BAY_R, Sm, f3, mapHasShopBay, mn, yo, yt } from './21-core-4.js';
 import { Ts, Xo, gn, yf } from './22-render-6.js';
 
 const wF = `
@@ -46,6 +46,7 @@ ${Nf}
 ${Vl}
 uniform float uTime;
 uniform float uBound;
+uniform float uShopBay;
 uniform vec2 uAlert;
 uniform vec3 uShadeTintGround;
 varying vec2 vUv;
@@ -113,8 +114,23 @@ void main() {
     gl_FragColor = vec4(0.0, 0.0, 0.0, vParam.w * k * k);
     return;
   }
-  // 建筑/泉水的铺装不越过地图边界(界外是崖壁或下沉的台地)
-  if (type < 2.5 && (abs(vWorldPos.x) > uBound || abs(vWorldPos.z) > uBound)) discard;
+  // 建筑/泉水的铺装不越过地图边界(界外是崖壁或下沉的台地)，但保留左下/右上泉水-商店胶囊凹湾内侧
+  bool outOfMap = abs(vWorldPos.x) > uBound || abs(vWorldPos.z) > uBound;
+  if (outOfMap && uShopBay > 0.5) {
+    vec2 wp = vWorldPos.xz;
+    vec2 a0 = vec2(-(uBound - 4.2), (uBound - 4.2));
+    vec2 b0 = vec2(-(uBound + 1.5), (uBound + 1.5));
+    vec2 v0 = b0 - a0;
+    float t0 = clamp(dot(wp - a0, v0) / dot(v0, v0), 0.0, 1.0);
+    float d0 = length(wp - (a0 + v0 * t0));
+    vec2 a1 = -a0;
+    vec2 b1 = -b0;
+    vec2 v1 = b1 - a1;
+    float t1 = clamp(dot(wp - a1, v1) / dot(v1, v1), 0.0, 1.0);
+    float d1 = length(wp - (a1 + v1 * t1));
+    if (min(d0, d1) <= 5.35) outOfMap = false;
+  }
+  if (type < 2.5 && outOfMap) discard;
   float a = atan(p.y, p.x) + 3.141593;
   float aa = fwidth(r) * 1.3 + 1e-4;
   vec3 paint = vec3(0.0);
@@ -371,7 +387,7 @@ function SF(n) {
   return e;
 }
 
-function TF(n, t) {
+function TF(n, t, hasShopBay = !1) {
   const e = n.length,
     s = new Float32Array(e * 12),
     i = new Float32Array(e * 8),
@@ -412,7 +428,12 @@ function TF(n, t) {
     f.setAttribute("aColorB", new On(r, 3)),
     f.setIndex(l));
   const d = new An({
-      uniforms: Ff({ uTime: fs.uTime, uBound: { value: t }, uAlert: { value: new Ee(0, 0) } }),
+      uniforms: Ff({
+        uTime: fs.uTime,
+        uBound: { value: t },
+        uShopBay: { value: hasShopBay ? 1 : 0 },
+        uAlert: { value: new Ee(0, 0) },
+      }),
       vertexShader: wF,
       fragmentShader: MF,
       lights: !0,
@@ -1490,9 +1511,11 @@ void main() {
 `;
 
 function HF(n) {
-  const t = n.map.bound,
+  const mp = n.map,
+    t = mp.bound,
+    hasBay = mapHasShopBay(mp),
     e = 4,
-    s = -Math.ceil((t + 1.2) / e) * e,
+    s = -Math.ceil((t + (hasBay ? 8.0 : 1.2)) / e) * e,
     i = -s,
     a = 4,
     o = [],
@@ -1500,28 +1523,100 @@ function HF(n) {
     l = new Map(),
     c = (m, x) => Math.round((m - s) * 8) * 8192 + Math.round((x - s) * 8),
     f = t + 0.3,
+    rBayMesh = SHOP_BAY_R + 0.28,
+    bays = [];
+  if (hasBay) {
+    for (const b of mp.bases) {
+      const fn = b?.fountain;
+      if (!fn || Math.abs(fn.x) < 40 || Math.abs(fn.y) < 40) continue;
+      const isBL = fn.x < 0;
+      bays.push({
+        ax: fn.x,
+        ay: fn.y,
+        bx: isBL ? -t - 1.5 : t + 1.5,
+        by: isBL ? t + 1.5 : -t - 1.5,
+      });
+    }
+  }
+  const inDomain = (m, x) => {
+      if (Math.abs(m) <= f && Math.abs(x) <= f) return !0;
+      for (let k = 0; k < bays.length; k++) {
+        const b = bays[k],
+          vx = b.bx - b.ax,
+          vy = b.by - b.ay,
+          len2 = vx * vx + vy * vy || 1,
+          u = Math.max(0, Math.min(1, ((m - b.ax) * vx + (x - b.ay) * vy) / len2));
+        if (Math.hypot(m - (b.ax + vx * u), x - (b.ay + vy * u)) <= rBayMesh) return !0;
+      }
+      return !1;
+    },
+    clampPt = (m, x) => {
+      if (inDomain(m, x)) return [m, x];
+      let bestX = Math.max(-f, Math.min(f, m)),
+        bestZ = Math.max(-f, Math.min(f, x)),
+        bestD = Math.hypot(m - bestX, x - bestZ);
+      for (let k = 0; k < bays.length; k++) {
+        const b = bays[k],
+          vx = b.bx - b.ax,
+          vy = b.by - b.ay,
+          len2 = vx * vx + vy * vy || 1,
+          u = Math.max(0, Math.min(1, ((m - b.ax) * vx + (x - b.ay) * vy) / len2)),
+          sx = b.ax + vx * u,
+          sz = b.ay + vy * u,
+          dx = m - sx,
+          dz = x - sz,
+          len = Math.hypot(dx, dz) || 1,
+          dist = len - rBayMesh;
+        if (dist < bestD) {
+          bestD = dist;
+          bestX = sx + (dx / len) * rBayMesh;
+          bestZ = sz + (dz / len) * rBayMesh;
+        }
+      }
+      return [bestX, bestZ];
+    },
     d = (m, x) => {
-      const p = Math.max(-f, Math.min(f, m)),
-        g = Math.max(-f, Math.min(f, x)),
+      const [p, g] = clampPt(m, x),
         y = c(p, g);
       let v = l.get(y);
       return (
         v === void 0 &&
-          ((v = o.length / 3), o.push(p, n.groundBedHeightAt ? n.groundBedHeightAt(p, g) : n.heightAt(p, g), g), l.set(y, v)),
+          ((v = o.length / 3),
+          o.push(p, n.groundBedHeightAt ? n.groundBedHeightAt(p, g) : n.heightAt(p, g), g),
+          l.set(y, v)),
         v
       );
     },
     h = (m, x, p) => {
+      if (
+        !inDomain(m, x) &&
+        !inDomain(m + p, x) &&
+        !inDomain(m + p, x + p) &&
+        !inDomain(m, x + p) &&
+        !inDomain(m + p * 0.5, x + p * 0.5)
+      )
+        return;
       const g = d(m, x),
         y = d(m + p, x),
         v = d(m + p, x + p),
         _ = d(m, x + p);
-      r.push(g, _, v, g, v, y);
+      g !== _ && _ !== v && g !== v && r.push(g, _, v);
+      g !== v && v !== y && g !== y && r.push(g, v, y);
     };
   for (let m = s; m < i; m += e)
-    for (let x = s; x < i; x += e)
-      if (!(n.riverDist(x + e / 2, m + e / 2) < e * 0.75 + 0.6)) h(x, m, e);
+    for (let x = s; x < i; x += e) {
+      const cx = x + e / 2,
+        cz = m + e / 2;
+      let nearBay = !1;
+      for (let k = 0; k < bays.length; k++) {
+        if (Math.hypot(cx - bays[k].bx, cz - bays[k].by) < 13.5) {
+          nearBay = !0;
+          break;
+        }
+      }
+      if (!nearBay && !(n.riverDist(cx, cz) < e * 0.75 + 0.6)) h(x, m, e);
       else for (let g = 0; g < a; g++) for (let y = 0; y < a; y++) h(x + (y * e) / a, m + (g * e) / a, e / a);
+    }
   const u = new Bn();
   return (
     u.setAttribute("position", new Ae(o, 3)),

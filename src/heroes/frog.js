@@ -1302,9 +1302,9 @@ registerHero({
   },
 
   builds: [
-    { name: '半肉粘人震飞流', items: ['green_boots', 'steel_basin', 'stinky_tofu', 'hotpot', 'gas_tank', 'cotton_coat', 'rain_boots', 'radio', 'baijiu'] },
-    { name: '法强毒潭爆包流', items: ['spray_can', 'ddvp_concentrate', 'roller_shoes', 'stinky_tofu', 'radio', 'air_cooler', 'baijiu', 'steel_basin', 'hotpot'] },
-    { name: '勾墙游走开团流', items: ['spring_shoes', 'rain_boots', 'gas_tank', 'steel_basin', 'electric_rod', 'cotton_coat', 'hotpot', 'suona', 'stinky_tofu'] },
+    { name: '半肉粘人震飞流', items: ['cushion', 'slippers', 'rain_boots', 'stinky_tofu', 'hotpot', 'steel_basin', 'riot_armor', 'gas_tank'] },
+    { name: '法强毒潭爆包流', items: ['spray_can', 'roller_shoes', 'spring_shoes', 'stinky_tofu', 'radio', 'ddvp_concentrate', 'air_cooler', 'baijiu'] },
+    { name: '勾墙游走开团流', items: ['cushion', 'roller_shoes', 'spring_shoes', 'hotpot', 'steel_basin', 'fire_blanket', 'gas_tank', 'stinky_tofu'] },
   ],
 
   vfxPalette: { glow: FgSlime, hot: FgYellowHot, deep: FgPoisonDeep, accent: FgTongueHot, dark: FgDark },
@@ -3120,74 +3120,152 @@ registerHero({
   }),
 
   ai: {
-    profile: { fleeHp: 0.28, recallHp: 0.34, engage: 1.05, initiator: true, diveBackline: 0.65, support: false },
+    profile: { fleeHp: 0.22, recallHp: 0.3, engage: 0.9, initiator: true, diveBackline: 0.72, support: true },
     castMap: { cast_s1: 's1', cast_s2: 's2', cast_ult: 'ult', dash: 's1' },
-    engageReach: { slot: 's1', reach: 13.0 },
-    threat: 0.74,
+    engageReach: { slot: 's1', reach: 13.5 },
+    threat: 0.85,
     pokeRange() {
-      return 11.5;
+      return 13.0;
     },
     preAct(n) {
       const me = n.me;
+      // 1. 粘舌二段决策：拉英雄先拖一会儿拉近我方阵地，再贴脸接控/开大；勾墙时残血拉墙逃生、追击拉墙进场并退 75% CD
       const hst = me.h?._frogS1Hook;
       if (e5(me, 'frog_s1_recast') && hst) {
         if (hst.phase === 'hero') {
           const tgt = n.foesAll.find((f) => f.id === hst.targetId);
           if (tgt && tgt.alive) {
             const d = ye(me.pos, tgt.pos);
-            if (hst.timeLeft < 0.38 || (d > 3.5 && n.fightAdv >= 0.88 && !n.inFoeRange)) {
+            const underTower = n.v.enemyStructureCovering(tgt.pos, 0.5) !== null;
+            const safeDash = !underTower || n.diving || tgt.hp / Math.max(1, tgt.stats.maxHp) < 0.28;
+            const draggedEnough = (hst.elapsed || 0) >= 0.42 || hst.timeLeft < 0.32;
+            if (safeDash && draggedEnough && d > 2.8 && n.hpR > 0.32 && (n.fightAdv >= 0.85 || wn(n, 'ult', true))) {
               n.act.castSelf('s1');
               return true;
             }
           }
         } else if (hst.phase === 'wall') {
-          const distHome = ye({ x: hst.latchX, y: hst.latchY }, n.home);
+          const latchPos = { x: hst.latchX, y: hst.latchY };
+          const distHome = ye(latchPos, n.home);
           const meHome = ye(me.pos, n.home);
-          if (n.hpR < 0.45 && distHome + 2.5 < meHome) {
+          if (n.hpR < 0.46 && distHome + 2.0 < meHome) {
+            n.act.castSelf('s1');
+            return true;
+          }
+          if (n.nearFoe && n.hpR > 0.55 && n.fightAdv >= 1.0 && ye(latchPos, n.nearFoe.pos) + 2.5 < n.nearFoeD && !n.v.enemyStructureCovering(latchPos, 0.5)) {
             n.act.castSelf('s1');
             return true;
           }
         }
       }
+
+      // 2. 大招毒包大跳震期间无法普攻：主动蹦跳贴脸撞击每一个未感染的敌方英雄并砸落地击飞
+      if (e5(me, 'frog_ult_boil')) {
+        if (n.hpR < 0.18) return false;
+        const infected = me.h?._frogUltBoil?.infectedIds;
+        let best = null;
+        let bestScore = -1e9;
+        for (let i = 0; i < n.foes.length; i++) {
+          const f = n.foes[i];
+          if (!f || !f.alive) continue;
+          const d = ye(me.pos, f.pos);
+          if (d > 14.5) continue;
+          if (!n.diving && n.v.enemyStructureCovering(f.pos, 0.4) !== null && f.hp / Math.max(1, f.stats.maxHp) > 0.35) continue;
+          const freshBonus = infected && !infected.has(f.id) ? 8.0 : 0;
+          const sc = freshBonus - d + (1 - f.hp / Math.max(1, f.stats.maxHp)) * 4.5;
+          if (sc > bestScore) {
+            bestScore = sc;
+            best = f;
+          }
+        }
+        if (best) {
+          n.act.moveTo(best.pos.x, best.pos.y, true);
+          n.label = 'frog:ult-hop-slam';
+          return true;
+        }
+        return false;
+      }
+
+      // 3. 二技能脓包期间顺路贴一下残血队友，双套高额护盾
+      if (e5(me, 'frog_s2_boil') && n.v) {
+        const shielded = me.h?._frogS2Boil?.shieldedIds;
+        const allies = n.v.alliedHeroes();
+        let bestAlly = null;
+        let bestHp = 0.72;
+        for (let i = 0; i < allies.length; i++) {
+          const al = allies[i];
+          if (!al || al.id === me.id || !al.alive) continue;
+          if (shielded && shielded.has(al.id)) continue;
+          const hpP = al.hp / Math.max(1, al.stats.maxHp);
+          if (hpP < bestHp && ye(me.pos, al.pos) <= 4.4) {
+            bestHp = hpP;
+            bestAlly = al;
+          }
+        }
+        if (bestAlly) {
+          n.act.moveTo(bestAlly.pos.x, bestAlly.pos.y, true);
+          n.label = 'frog:s2-shield-ally';
+          return true;
+        }
+      }
+
+      // 4. 队友险情主动开二技能跑过去碰队友双套盾
+      if (wn(n, 's2') && !e5(me, 'frog_s2_boil') && n.foesNear >= 1 && n.v) {
+        const dangerAlly = n.v
+          .alliedHeroes()
+          .some((a) => a.id !== me.id && a.alive && ye(me.pos, a.pos) <= 3.6 && a.hp / Math.max(1, a.stats.maxHp) < 0.58);
+        if (dangerAlly) {
+          n.act.castSelf('s2');
+          return true;
+        }
+      }
       return false;
     },
     fight(n, t, { me, dist, hpRatio }) {
-      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && dist <= 13.8 && dist >= 3.2) {
+      // 穿兵长舌先手勾人（无视小兵阻挡）
+      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && dist <= 13.8 && dist >= 2.6) {
         _s(n, t, 0.28, 24, Bt);
         $s(n, 's1', Bt);
         return true;
       }
-      if (wn(n, 'ult') && dist <= 6.2 && !e5(me, 'frog_ult_boil')) {
+      // 近身进人群开大毒包大跳震（多目标/血线拼命/优势强开）
+      if (
+        wn(n, 'ult') &&
+        !e5(me, 'frog_ult_boil') &&
+        dist <= 5.6 &&
+        (n.foesNear >= 2 || hpRatio < 0.78 || n.fightAdv >= 0.95 || t.hp / Math.max(1, t.stats.maxHp) < 0.65)
+      ) {
         n.act.castSelf('ult');
         return true;
       }
+      // 二技能爆发加速贴脸撞毒+给身边队友双套盾
       const nearAllyLow =
         n.v &&
-        n.v.alliedHeroes().some((a) => a.id !== me.id && a.alive && ye(me.pos, a.pos) <= 3.6 && a.hp / Math.max(1, a.stats.maxHp) < 0.72);
-      if (wn(n, 's2') && (dist <= 4.2 || hpRatio < 0.45 || nearAllyLow) && !e5(me, 'frog_run')) {
+        n.v.alliedHeroes().some((a) => a.id !== me.id && a.alive && ye(me.pos, a.pos) <= 3.8 && a.hp / Math.max(1, a.stats.maxHp) < 0.72);
+      if (wn(n, 's2') && !e5(me, 'frog_run') && (dist <= 5.2 || hpRatio < 0.48 || nearAllyLow)) {
         n.act.castSelf('s2');
         return true;
       }
       return false;
     },
     lethal(n, t, { me, dist }) {
-      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && dist <= 13.8 && t.hp < S1(me, t) * 2.1) {
+      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && dist <= 14.0) {
         _s(n, t, 0.28, 24, Bt);
         $s(n, 's1', Bt);
         return true;
       }
-      if (wn(n, 'ult') && dist <= 4.8 && !e5(me, 'frog_ult_boil')) {
-        n.act.castSelf('ult');
+      if (wn(n, 's2') && !e5(me, 'frog_s2_boil') && dist <= 5.8) {
+        n.act.castSelf('s2');
         return true;
       }
-      if (wn(n, 's2') && dist <= 3.8 && !e5(me, 'frog_s2_boil')) {
-        n.act.castSelf('s2');
+      if (wn(n, 'ult') && !e5(me, 'frog_ult_boil') && dist <= 5.2) {
+        n.act.castSelf('ult');
         return true;
       }
       return false;
     },
     poke(n, t, { me, dist }) {
-      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && dist >= 5.5 && dist <= 13.2 && x0(n, 's1') > 0.45) {
+      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && dist >= 4.2 && dist <= 13.6 && x0(n, 's1') > 0.36) {
         _s(n, t, 0.28, 24, Bt);
         $s(n, 's1', Bt);
         return true;
@@ -3195,18 +3273,24 @@ registerHero({
       return false;
     },
     clear(n, list, isJungle, { me, canCast, first }) {
-      if (canCast('s2') && !e5(me, 'frog_run') && first && ye(me.pos, first.pos) <= 2.4 && list.length >= (isJungle ? 1 : 3)) {
+      if (!first) return false;
+      const d = ye(me.pos, first.pos);
+      if (canCast('s2') && !e5(me, 'frog_s2_boil') && d <= 3.2 && list.length >= (isJungle ? 1 : 2)) {
         n.act.castSelf('s2');
+        return true;
+      }
+      if (isJungle && canCast('s1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && d <= 6.5 && x0(n, 's1') > 0.35) {
+        $s(n, 's1', first.pos);
         return true;
       }
       return false;
     },
     flee(n, tx, ty, { me, threatened }) {
-      if (wn(n, 's2', true) && threatened) {
+      if (wn(n, 's2', true) && (threatened || n.hpR < 0.42)) {
         n.act.castSelf('s2');
         return true;
       }
-      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && n.hpR < 0.34) {
+      if (wn(n, 's1') && !e5(me, 'frog_s1_recast') && !e5(me, 'frog_s1_windup') && n.hpR < 0.36) {
         const len = Math.hypot(tx, ty) || 1;
         n.act.castDir('s1', tx / len, ty / len);
         return true;

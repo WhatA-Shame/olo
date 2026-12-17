@@ -25,7 +25,7 @@ const Ea = 192,
     ring: 0,
     glow: 1,
     cone: 2,
-    cracks: 3,
+    spadeCrater: 3,
     rune: 4,
     telegraph: 5,
     rect: 6,
@@ -44,11 +44,22 @@ const Ea = 192,
     rings: 19,
     shieldMark: 20,
     moon: 21,
+    hoofStamp: 22,
+    cloudHalo: 23,
+    magField: 24,
+    dungSplat: 25,
+    acidBubble: 26,
+    furyBurst: 27,
+    coilArc: 28,
+    burrowMound: 29,
+    herbArray: 30,
+    marqueeBox: 31,
   },
   bb = { potato: 0.3, eco: 0.45, low: 0.6, medium: 0.9, high: 1 },
   NI = `
 uniform float uNow;
 uniform float uXray;
+uniform float uHasMidBridge;
 attribute vec4 aA;
 attribute vec4 aB;
 attribute vec4 aT;
@@ -71,8 +82,25 @@ void main() {
   vec2 q = position.xz;
   float c = cos(aB.x);
   float s = sin(aB.x);
-  vec2 l = vec2(q.x, q.y * aB.y) * aA.w;
-  vec3 wp = vec3(aA.x + l.x * c - l.y * s, aA.y, aA.z + l.x * s + l.y * c);
+  // 英雄联盟风格三层范围圈在 UV 中把主环定在 R = 0.88，顶点外扩 1/0.88 保证主环严格落在真实技能半径 aA.w 上，同时给 0.88~1.0 预留外光晕空间
+  float tp = aB.z;
+  float pad = (tp < 0.5 || (tp > 3.5 && tp < 5.5) || (tp > 6.5 && tp < 8.5) || (tp > 13.5 && tp < 15.5) || (tp > 18.5 && tp < 19.5)) ? 1.1363636 : 1.0;
+  vec2 l = vec2(q.x, q.y * aB.y) * aA.w * pad;
+  vec2 wxz = vec2(aA.x + l.x * c - l.y * s, aA.z + l.x * s + l.y * c);
+  float surfY = 0.0;
+  if (uHasMidBridge > 0.5) {
+    float al = abs((wxz.x - wxz.y) * 0.70710678);
+    float ac = abs((wxz.x + wxz.y) * 0.70710678);
+    if (al < 9.6 && ac < 5.7) {
+      float u = min(1.0, al / 8.8);
+      float arch = 0.56 * pow(max(0.0, 1.0 - u * u), 1.15);
+      float lift = al < 8.4 ? 0.014 : max(0.0, 0.014 * (1.0 - (al - 8.4) / 1.2));
+      float halfW = al <= 6.5 ? 4.28 : mix(4.28, 5.12, clamp((al - 6.5) / 2.95, 0.0, 1.0));
+      float w = (1.0 - smoothstep(halfW, halfW + 0.45, ac)) * (1.0 - smoothstep(9.0, 9.55, al));
+      surfY = (arch + lift) * w;
+    }
+  }
+  vec3 wp = vec3(wxz.x, aA.y + surfY, wxz.y);
   vP = q;
   vT = vec4(t, aB.z, aT.z, aT.w);
   vC0 = aC0;
@@ -118,28 +146,6 @@ float sdStar(vec2 p, float r, float n, float m) {
   p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
   return length(p) * sign(p.x);
 }
-// Voronoi：返回 (到最近特征点的距离, F2 - F1)。后者在细胞边界处为 0，用来画龟裂
-vec2 voronoi(vec2 p) {
-  vec2 n = floor(p);
-  vec2 f = fract(p);
-  float f1 = 8.0;
-  float f2 = 8.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 g = vec2(float(i), float(j));
-      vec2 rr = g + hash22(n + g) - f;
-      float d = dot(rr, rr);
-      if (d < f1) {
-        f2 = f1;
-        f1 = d;
-      } else if (d < f2) {
-        f2 = d;
-      }
-    }
-  }
-  f1 = sqrt(f1);
-  return vec2(f1, sqrt(f2) - f1);
-}
 // 一圈符文：圆环切成 n 格，每格用哈希画几道短划
 float runes(float r, float a, float r0, float w, float n, float seed) {
   float fr = (r - r0) / w;
@@ -154,6 +160,29 @@ float runes(float r, float a, float r0, float w, float n, float seed) {
   return g * step(abs(fa), 0.4);
 }
 
+// 三层范围圈着色器（R = 0.88，预留 0.88~1.0 外光晕空间；预乘 Alpha 输出）
+vec4 evalLolRing(float d, float R, float coreW, float fillK, float glowK, float coreK, vec3 glowCol, vec3 coreCol, float aMul) {
+  float dist = abs(d - R);
+  float aa = max(fwidth(d), 0.0012);
+  // 1) 极细高明度核心线
+  float coreLine = 1.0 - smoothstep(coreW, coreW + aa * 1.6, dist);
+  // 2) 不对称指数光晕 + Quad 边缘软归零
+  float sharpness = (d > R) ? 27.0 : 13.0;
+  float edgeFade = 1.0 - smoothstep(0.90, 1.0, d);
+  float glow = exp(-dist * sharpness) * edgeFade;
+  // 3) 高次方向内渐隐填充
+  float inside = 1.0 - smoothstep(R - aa, R + aa, d);
+  float innerFill = pow(clamp(d / max(R, 0.01), 0.0, 1.0), 4.4) * inside;
+
+  float fillAlpha = clamp(innerFill * fillK, 0.0, 1.0) * aMul;
+  float glowAlpha = clamp(glow * glowK, 0.0, 1.0) * aMul;
+  float coreAlpha = clamp(coreLine * coreK, 0.0, 1.0) * aMul;
+
+  vec3 col = glowCol * (fillAlpha + glowAlpha * (1.0 - coreAlpha)) + coreCol * coreAlpha;
+  float alpha = clamp(fillAlpha + glowAlpha + coreAlpha, 0.0, 1.0);
+  return vec4(col, alpha);
+}
+
 void main() {
   float t = vT.x;
   float type = vT.y;
@@ -165,12 +194,20 @@ void main() {
   vec2 wp = vW.xy;
   float r = length(p);
   float ang = atan(p.y, p.x);
-  float aa = fwidth(r) * 1.2 + 1e-4;
+  float aa = max(fwidth(r), 0.0012);
   float now = uNow;
-  // 四个输出量：
-  //   fil = A 色「色块」的覆盖率(普通混合：先盖住地面再显色，亮地面上颜色才饱和)
-  //   e   = A 色发光线条(叠加，可溢出 bloom)，hot = 线条里的白热部分
-  //   cov = B 色深色底衬的覆盖率(线条两侧的暗晕、焦痕)
+  // 按输入原色保留独立色相与适度荧光提亮（红/蓝/青/紫/金各自鲜明，不再全部洗成同一种橙黄）
+  float cMax = max(vC0.r, max(vC0.g, vC0.b));
+  vec3 lolHue = cMax > 1.0 ? vC0.rgb / cMax : vC0.rgb;
+  float hdrBoost = cMax > 1.0 ? min(cMax, 1.48) : 1.0;
+  vec3 lolGlowCol = lolHue * hdrBoost;
+  vec3 lolCoreCol = mix(lolHue, vec3(1.0), 0.62) * min(hdrBoost, 1.32);
+  float lolCoreW = clamp(0.009 * (3.8 / max(vW.z, 2.6)), 0.0045, 0.011);
+  float lolBaseA = clamp(vC0.a * uAlpha, 0.0, 1.0);
+  bool useLol = false;
+  vec4 lolOut = vec4(0.0);
+
+  // 四个输出量（用于其余非范围圈地表贴花）
   float fil = 0.0;
   float e = 0.0;
   float hot = 0.0;
@@ -178,22 +215,12 @@ void main() {
   float disc = 1.0 - smoothstep(1.0 - aa * 2.0, 1.0, r);
 
   if (type < 0.5) {
-    // ── 冲击环 ──
+    // ── 冲击扩散细环（利落纤细扩散波，尾晕较柔） ──
     float k = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
-    float rr = mix(p0, p1, k);
-    float dir = p1 >= p0 ? 1.0 : -1.0;
-    float d = (r - rr) * dir;
-    float w = mix(0.26, 0.1, t);
-    float front = 1.0 - smoothstep(-aa, aa, d);
-    float trail = smoothstep(-w, 0.0, d);
-    float body = front * trail * trail;
-    float rim = band(d + 0.014, 0.014, aa);
-    float halo = band(d + 0.014, 0.07, 0.035);
-    float fade = 1.0 - smoothstep(0.3, 1.0, t);
-    fil = body * 0.55 * fade;
-    e = rim * 1.4 * fade;
-    hot = rim * 0.4 * fade;
-    cov = halo * 0.85 * fade;
+    float rr = mix(p0, p1, k) * 0.88;
+    float fade = smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.26, 1.0, t));
+    lolOut = evalLolRing(r, rr, lolCoreW * 0.85, 0.14 * uFill, 0.52, 0.92, lolGlowCol, lolCoreCol, lolBaseA * fade);
+    useLol = true;
   } else if (type < 1.5) {
     // ── 柔光斑 ──
     float g = pow(max(0.0, 1.0 - r), max(p0, 0.5));
@@ -219,121 +246,149 @@ void main() {
       hot = (lead * 0.6 + edge * 0.25 * burn) * inside * fade;
       cov = (edge * 0.7 + swept * 0.35) * inside * fade;
     } else {
-      float edge = max(band(da + 0.012, 0.012, aa), band(r - 0.98, 0.016, aa));
-      float flow = band(fract(r * 3.0 - now * 0.9) - 0.5, 0.05, 0.05) * 0.5 * smoothstep(0.15, 0.45, r);
-      float apex = smoothstep(0.03, 0.22, r);
-      fil = (0.2 + 0.3 * r * r) * inside * apex;
-      e = (edge * 1.25 + flow) * inside * apex;
-      hot = edge * 0.15 * inside * apex;
-      cov = (0.25 + edge * 0.5) * inside * apex;
+      // 扇形瞄准预览：极细高亮边界线 + 向外微渐显填充（无粗塑料边、无暗泥底衬）
+      float sideDist = abs(da);
+      float arcDist = abs(r - 0.96);
+      float edgeDist = min(sideDist, arcDist);
+      float coreLine = (1.0 - smoothstep(0.008, 0.008 + aa * 1.6, edgeDist)) * inside;
+      float glow = exp(-edgeDist * 18.0) * inside * (1.0 - smoothstep(0.96, 1.0, r));
+      float innerFill = pow(clamp(r / 0.96, 0.0, 1.0), 2.6) * inside;
+      float apex = smoothstep(0.03, 0.14, r);
+      float fA = clamp(innerFill * 0.18 * uFill, 0.0, 1.0) * lolBaseA * apex * (uXray > 0.5 ? 0.0 : 1.0);
+      float gA = clamp(glow * 0.42, 0.0, 1.0) * lolBaseA * apex * (uXray > 0.5 ? 0.4 : 1.0);
+      float cA = clamp(coreLine * 0.92, 0.0, 1.0) * lolBaseA * apex * (uXray > 0.5 ? 0.55 : 1.0);
+      lolOut = vec4(lolGlowCol * (fA + gA * (1.0 - cA)) + lolCoreCol * cA, clamp(fA + gA + cA, 0.0, 1.0));
+      useLol = true;
     }
   } else if (type < 3.5) {
-    // ── 地裂：龟裂的碎块(Voronoi 边) + 几条放射的锯齿主裂缝，由中心向外迅速蔓延，结束时噪声溶解 ──
-    float grow = min(1.0, t * 6.0 + 0.12);
-    vec2 q = wp * 0.8 + seed * 13.0;
-    q += (vec2(vnoise(wp * 1.7 + seed * 3.0), vnoise(wp * 1.7 + seed * 3.0 + 9.1)) - 0.5) * 0.45;
-    vec2 vo = voronoi(q);
-    float n1 = vnoise(wp * 2.1 + seed * 5.0);
-    float n2 = vnoise(wp * 2.1 + seed * 5.0 + vec2(5.2, 1.3));
-    // 中心粗、外缘细；越往外碎块越稀
-    float w = mix(0.1, 0.02, smoothstep(0.0, 0.9, r));
-    float sparse = 1.0 - smoothstep(0.45, 1.0, r + (n1 - 0.5) * 0.5);
-    float lineA = (1.0 - smoothstep(w * 0.4, w, vo.y)) * sparse;
-    float wideA = (1.0 - smoothstep(w, w * 2.8, vo.y)) * sparse;
-    float kk = 2.0 + floor(seed * 2.99);
-    float jag = (vnoise(vec2(r * 8.0, seed * 7.0)) - 0.5) * 0.55 + (vnoise(vec2(r * 21.0, seed * 3.0)) - 0.5) * 0.22;
-    float sp = abs(sin((ang + jag + seed * 6.0) * kk));
-    float hw = mix(0.04, 0.007, r) * kk / max(r, 0.06);
-    float lineB = 1.0 - smoothstep(hw * 0.5, hw, sp);
-    float wideB = 1.0 - smoothstep(hw, hw * 2.8, sp);
-    float crack = max(lineA, lineB);
-    float mask = (1.0 - smoothstep(grow - 0.3, grow, r)) * (1.0 - smoothstep(0.84, 1.0, r + (n1 - 0.5) * 0.25));
-    float gone = 1.0 - smoothstep(0.72, 1.0, t + (n2 - 0.5) * 0.3);
-    float heat = 1.0 - t;
-    heat = 0.3 + heat * heat * 1.5 + p1;
-    float flicker = 0.85 + 0.15 * sin(now * 7.0 + n1 * 30.0);
-    e = crack * mask * heat * gone * flicker;
-    hot = crack * mask * (1.0 - smoothstep(0.0, 0.2, t)) * 0.9;
-    cov = (max(wideA, wideB) * 0.6 + (1.0 - r) * 0.15) * mask * gone;
+    // ── 巨锹神专属 · 锹铲阶梯土坑：青铜宽铲挖出的月牙铲槽 + 三层同心夯土阶台 + 鎏金铲刃弧光 ──
+    float pop = 1.0 - pow(1.0 - min(1.0, t * 7.5), 3.0);
+    float sc = persist > 0.5 ? 1.0 : mix(0.68, 1.0, pop);
+    vec2 q = p / sc;
+    float rq = length(q);
+    float aq = atan(q.y, q.x);
+    float wob = (vnoise(vec2(aq * 2.5 + seed * 9.0, rq * 3.0)) - 0.5) * 0.05;
+    float rW = rq + wob;
+    // 阶梯状下凹夯土坑壁（外沿隆起土唇 + 中层平台 + 深凹坑心）
+    float outerLip = band(rW - 0.88, 0.055, aa * 1.4);
+    float midStep = band(rW - 0.62, 0.022, aa) * 0.78;
+    float innerPit = 1.0 - smoothstep(0.32, 0.44, rW);
+    // 前侧宽铲月牙刃印（沿 +X 弧面压出的厚重青铜铲边）
+    float frontArc = smoothstep(-0.35, 0.45, cos(aq));
+    float bladeRim = band(rq - 0.78, 0.036, aa) * frontArc;
+    float bladeBevel = band(rq - 0.71, 0.016, aa) * smoothstep(0.05, 0.65, cos(aq));
+    // 6 处青铜铆钉刻痕点缀外台
+    float tickA = abs(fract((aq + PI) / TAU * 6.0) - 0.5);
+    float bronzeTicks = (1.0 - smoothstep(0.035, 0.06, tickA)) * band(rq - 0.88, 0.065, aa) * 0.85;
+    float inside = 1.0 - smoothstep(0.94, 0.99, rW);
+    float heat = persist > 0.5 ? 0.15 : 1.0 - smoothstep(0.0, 0.28, t);
+    float fade = persist > 0.5 ? 1.0 : 1.0 - smoothstep(0.58, 1.0, t);
+    float ln = bladeRim * 1.15 + bladeBevel * 0.75 + midStep * 0.65 + bronzeTicks * 0.8 + outerLip * 0.45;
+    fil = (bladeRim * 0.42 + innerPit * 0.14 + outerLip * 0.22) * inside * fade;
+    e = ln * (0.68 + p1 + heat * 0.85) * inside * fade;
+    hot = (bladeRim * 0.75 + bronzeTicks * 0.35) * heat * inside * fade;
+    cov = (innerPit * 0.55 + outerLip * 0.62 + midStep * 0.45 + inside * 0.22) * fade;
   } else if (type < 4.5) {
-    // ── 符文阵 ──
-    float n = max(3.0, p0);
-    float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.65, 1.0, t));
-    float grow = 1.0 - min(1.0, t * 5.0);
-    float sc = persist > 0.5 ? 1.0 : 1.0 - 0.3 * grow * grow;
-    vec2 ps = p / sc;
-    float rs = r / sc;
-    float spin = now * p1;
-    float st = sdStar(rot2(ps, spin), 0.6, n, 2.0 + n * 0.1);
-    float st2 = sdStar(rot2(ps, -spin * 0.7 + PI / n), 0.36, n, 2.6);
-    float ln = band(rs - 0.945, 0.024, aa) + band(rs - 0.855, 0.008, aa) * 0.8 + band(rs - 0.64, 0.008, aa) * 0.7;
-    ln += runes(rs, ang + PI - spin * 0.5, 0.75, 0.065, floor(n * 3.0 + 0.5), seed * 9.0) * 0.9;
-    ln += (1.0 - smoothstep(0.008, 0.008 + aa * 1.5, abs(st))) * 0.95;
-    ln += (1.0 - smoothstep(0.006, 0.006 + aa * 1.5, abs(st2))) * 0.6;
-    float inside = 1.0 - smoothstep(0.975, 1.0, rs);
-    fil = ((1.0 - rs) * 0.06 + (1.0 - smoothstep(-0.02, 0.0, st)) * 0.07 + 0.02) * appear * inside;
-    e = ln * appear * inside;
-    hot = ln * 0.2 * appear * inside;
-    cov = (min(ln, 1.0) * 0.75 + 0.06) * appear * inside;
+    // ── 仪式双轨细光环：外主环 + 内细轨 + 柔和流转双弧光 ──
+    float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.62, 1.0, t));
+    float grow = 1.0 - min(1.0, t * 4.5);
+    float sc = persist > 0.5 ? 1.0 : 1.0 - 0.18 * grow * grow;
+    float dScaled = r / max(sc, 0.1);
+    float sheen = 0.80 + 0.20 * cos(ang * 2.0 - now * 2.1);
+    vec4 outer = evalLolRing(dScaled, 0.88, lolCoreW, 0.16 * uFill, 0.52 * sheen, 0.92, lolGlowCol, lolCoreCol, lolBaseA * appear);
+    vec4 inner = evalLolRing(dScaled, 0.74, lolCoreW * 0.65, 0.0, 0.24 * sheen, 0.46, lolGlowCol, lolCoreCol, lolBaseA * appear);
+    float aSum = clamp(outer.a + inner.a * (1.0 - outer.a), 0.0, 1.0);
+    lolOut = vec4(outer.rgb + inner.rgb * (1.0 - outer.a), aSum);
+    useLol = true;
   } else if (type < 5.5) {
-    // ── 预警圈：亮边 + 由内向外的倒计时填充 ──
+    // ── 预警圈：三层细腻外环 + 柔和由内向外推进填充（无粗塑料边、无暗晕泥斑） ──
+    float R = 0.88;
     float prog = clamp(p0, 0.0, 1.0);
-    float urgent = smoothstep(0.65, 1.0, prog);
-    float pulse = 0.7 + 0.3 * sin(now * 14.0);
-    float edge = band(r - 0.962, 0.03, aa);
-    float inner = 1.0 - smoothstep(prog - aa, prog + aa, r);
-    float lead = band(r - prog + 0.012, 0.016, aa) * step(0.03, prog) * (1.0 - step(0.985, prog));
-    // §7.1：边线实(0.9)、填充淡(0.18~0.28)，倒计时由内向外推进，快到点时边线加速闪。
-    // 只有一道外沿边线：不画刻度；推进的前沿只留一条很淡的线(读成填充的边，不是第二道环)——几个预警圈叠在一起时圈里的人还看得清
-    fil = (0.07 + inner * (0.12 + 0.05 * r + 0.06 * urgent * pulse)) * disc;
-    e = (edge * (1.1 + 0.45 * pulse * urgent) + lead * 0.32) * disc;
-    hot = (edge * 0.18 + lead * 0.08) * disc;
-    cov = (0.1 + edge * 0.6) * disc;
+    float urgent = smoothstep(0.7, 1.0, prog);
+    float pulse = 1.0 + 0.12 * urgent * sin(now * 14.0);
+    float xFill = uXray > 0.5 ? 0.0 : uFill;
+    vec4 base = evalLolRing(r, R, lolCoreW, 0.14 * xFill, 0.54 * pulse, 0.94, lolGlowCol, lolCoreCol, lolBaseA * (uXray > 0.5 ? 0.55 : 1.0));
+    float progR = R * prog;
+    float progFill = (1.0 - smoothstep(progR - aa, progR + aa, r)) * step(0.02, prog) * (0.09 + 0.08 * urgent) * xFill * lolBaseA;
+    float leadLine = (1.0 - smoothstep(lolCoreW * 0.65, lolCoreW * 0.65 + aa * 1.4, abs(r - progR))) * step(0.04, prog) * (1.0 - step(0.98, prog)) * 0.55 * lolBaseA;
+    vec3 extraCol = lolGlowCol * progFill + lolCoreCol * leadLine;
+    float extraA = clamp(progFill + leadLine, 0.0, 1.0);
+    lolOut = vec4(base.rgb + extraCol * (1.0 - base.a), clamp(base.a + extraA * (1.0 - base.a), 0.0, 1.0));
+    useLol = true;
   } else if (type < 6.5) {
-    // ── 方向条：箭身 + 箭头 + 向前流动的尖纹 ──
+    // ── 方向条瞄准预览：极细高明度外框 + 轻柔向前渐显填充（无粗发光边、无花哨流动块） ──
     float L = vW.z;
     float W = vW.w;
     float px = p.x * L;
     float py = abs(p.y) * W;
-    float hl = min(W * 1.5, L * 0.6);
-    float bw = W * 0.62;
+    float hl = min(W * 1.35, L * 0.45);
+    float bw = W * 0.68;
     float x0 = L - hl;
     float dBody = max(py - bw, max(px - x0, -(px + L)));
-    float dHead = max((py - W * (L - px) / hl) * (hl / sqrt(hl * hl + W * W)), x0 - px);
+    float dHead = max((py - W * (L - px) / max(hl, 0.01)) * (hl / sqrt(hl * hl + W * W)), x0 - px);
     float d = min(dBody, dHead);
-    float aw = fwidth(d) * 1.2 + 1e-4;
+    float aw = max(fwidth(d), 0.004);
     float inside = 1.0 - smoothstep(-aw, aw, d);
-    float edge = band(d + 0.06, 0.04, aw);
-    float along = (px + L) / (2.0 * L);
-    float chev = band(fract((px - py * 0.9) * 0.5 - now * 1.5) - 0.5, 0.09, 0.07) * 0.5;
-    float start = smoothstep(0.0, min(1.4, L * 0.5), px + L);
-    fil = (0.2 + 0.3 * along * along) * inside * start;
-    e = (edge * 1.2 + chev) * inside * start;
-    hot = edge * 0.12 * inside * start;
-    cov = (0.25 + edge * 0.5) * inside * start;
+    float coreW = clamp(aw * 1.15, 0.032, 0.075);
+    float coreLine = (1.0 - smoothstep(coreW, coreW + aw * 1.5, abs(d + coreW * 0.6))) * inside;
+    float glow = exp(-abs(d) * 7.5) * (1.0 - smoothstep(0.0, 0.28, max(d, 0.0)));
+    float along = clamp((px + L) / max(2.0 * L, 0.01), 0.0, 1.0);
+    float start = smoothstep(0.0, min(0.8, L * 0.35), px + L);
+    float xFill = uXray > 0.5 ? 0.0 : uFill;
+    float fA = clamp((0.06 + 0.16 * along * along) * inside * start * xFill, 0.0, 1.0) * lolBaseA;
+    float gA = clamp(glow * 0.40 * start, 0.0, 1.0) * lolBaseA * (uXray > 0.5 ? 0.38 : 1.0);
+    float cA = clamp(coreLine * 0.92 * start, 0.0, 1.0) * lolBaseA * (uXray > 0.5 ? 0.55 : 1.0);
+    lolOut = vec4(lolGlowCol * (fA + gA * (1.0 - cA)) + lolCoreCol * cA, clamp(fA + gA + cA, 0.0, 1.0));
+    useLol = true;
   } else if (type < 7.5) {
-    // ── 细圈(射程 / 塔的攻击范围) ──
-    float th = max(p0, 0.004);
-    float ln = band(r - (1.0 - th * 1.5), th, aa);
-    float dash = p1 > 0.5 ? 1.0 - smoothstep(0.3, 0.34, abs(fract(ang / TAU * p1 + now * 0.03) - 0.5)) : 1.0;
-    float halo = smoothstep(0.72, 1.0, r) * disc;
-    fil = halo * 0.16;
-    e = ln * dash;
-    hot = ln * dash * 0.1;
-    cov = band(r - (1.0 - th * 1.5), th * 3.0, aa * 2.0) * dash * 0.7 + halo * 0.12;
+    // ── 射程 / 防御塔红色荧光警戒 / 回城法阵（p0=0 通用射程；p0=1 防御塔警戒；p0=2 回城引导） ──
+    float xFill = uXray > 0.5 ? 0.0 : uFill;
+    float xScale = uXray > 0.5 ? 0.55 : 1.0;
+    if (p0 > 1.5) {
+      // 回城引导专属：外层湛蓝法阵环 + 内层收束细环 + 四向旋转星芒刻度
+      float sheen = 0.86 + 0.14 * cos(ang * 4.0 - now * 2.0);
+      vec4 outer = evalLolRing(r, 0.88, lolCoreW * 0.95, 0.18 * xFill, 0.58 * sheen, 0.94, lolGlowCol, lolCoreCol, lolBaseA);
+      vec4 inner = evalLolRing(r, 0.68, lolCoreW * 0.65, 0.0, 0.26, 0.52, lolGlowCol, lolCoreCol, lolBaseA * 0.85);
+      float aRot = ang - now * 0.75;
+      float qCard = abs(fract((aRot + PI * 0.25) / TAU * 4.0) - 0.5);
+      float pip = (1.0 - smoothstep(0.006, 0.013, qCard))
+        * smoothstep(0.68 - aa, 0.70 + aa, r)
+        * (1.0 - smoothstep(0.86 - aa, 0.88 + aa, r));
+      float pA = clamp(pip * 0.58 * lolBaseA, 0.0, 1.0);
+      vec4 mixR = vec4(outer.rgb + inner.rgb * (1.0 - outer.a), clamp(outer.a + inner.a * (1.0 - outer.a), 0.0, 1.0));
+      lolOut = vec4(mixR.rgb + lolCoreCol * pA * (1.0 - mixR.a), clamp(mixR.a + pA * (1.0 - mixR.a), 0.0, 1.0));
+    } else if (p0 > 0.5) {
+      // 防御塔红色荧光警戒圈（p1=0 临近预警；p1=1 踏入射程；p1=2 被塔锁定脉冲）
+      float threat = clamp(p1 * 0.5, 0.0, 1.0);
+      float scan = p1 > 1.5 ? (0.84 + 0.16 * cos(ang * 2.0 - now * 4.6)) : (0.94 + 0.06 * sin(now * 3.0));
+      float fK = mix(0.18, 0.30, threat) * xFill;
+      float gK = mix(0.62, 0.78, threat) * scan * xScale;
+      vec4 outer = evalLolRing(r, 0.88, lolCoreW * (1.02 + 0.14 * threat), fK, gK, 0.96 * xScale, lolGlowCol, lolCoreCol, lolBaseA);
+      if (p1 > 0.5) {
+        // 踏入塔下/被锁定时浮现内侧极细警示副线，强化防御塔压迫感
+        vec4 inner = evalLolRing(r, 0.835, lolCoreW * 0.52, 0.0, 0.24 * scan, 0.42 + 0.22 * threat, lolGlowCol, lolCoreCol, lolBaseA * xScale);
+        lolOut = vec4(outer.rgb + inner.rgb * (1.0 - outer.a), clamp(outer.a + inner.a * (1.0 - outer.a), 0.0, 1.0));
+      } else {
+        lolOut = outer;
+      }
+    } else {
+      lolOut = evalLolRing(r, 0.88, lolCoreW, 0.16 * xFill, 0.52 * xScale, 0.92 * xScale, lolGlowCol, lolCoreCol, lolBaseA);
+    }
+    useLol = true;
   } else if (type < 8.5) {
-    // ── 锁定圈 ──
-    float a2 = ang + now * 1.6;
-    float seg = abs(fract(a2 / TAU * 4.0) - 0.5);
-    float pulse = 0.82 + 0.18 * sin(now * 6.0);
-    float brack = band(r - 0.88, 0.065, aa) * (1.0 - smoothstep(0.2, 0.24, seg));
-    float tw = clamp((r - 0.52) / 0.26, 0.0, 1.0) * 0.1;
-    float tri = (1.0 - smoothstep(tw - 0.012, tw + 0.012, seg)) * step(0.52, r) * (1.0 - smoothstep(0.78 - aa, 0.78 + aa, r));
-    float inner = band(r - 0.6, 0.012, aa) * 0.5;
-    fil = (brack + tri) * 0.8 * pulse;
-    e = (brack * 0.6 + tri * 0.5 + inner) * pulse;
-    hot = brack * 0.2;
-    cov = (band(r - 0.88, 0.11, aa) * (1.0 - smoothstep(0.22, 0.27, seg)) + tri) * 0.6;
+    // ── 锁定敌人光圈：利落细环 + 四向锁敌卡口弧光与极细刻线 ──
+    float snapK = 1.0 - pow(1.0 - clamp(p0 / 0.18, 0.0, 1.0), 3.0);
+    float R = mix(0.93, 0.88, snapK);
+    float xFill = uXray > 0.5 ? 0.0 : uFill;
+    float cornerBoost = 0.78 + 0.22 * smoothstep(0.55, 0.92, abs(cos(ang * 2.0)));
+    vec4 base = evalLolRing(r, R, lolCoreW, 0.16 * xFill, 0.56 * cornerBoost, 0.94, lolGlowCol, lolCoreCol, lolBaseA);
+    float qTick = abs(fract((ang + PI * 0.25) / TAU * 4.0) - 0.5);
+    float tick = (1.0 - smoothstep(0.008, 0.015, qTick))
+      * smoothstep(R - 0.15 - aa, R - 0.14 + aa, r)
+      * (1.0 - smoothstep(R - 0.01 - aa, R + 0.01 + aa, r));
+    float tA = clamp(tick * 0.86 * lolBaseA, 0.0, 1.0);
+    lolOut = vec4(base.rgb + lolCoreCol * tA * (1.0 - base.a), clamp(base.a + tA * (1.0 - base.a), 0.0, 1.0));
+    useLol = true;
   } else if (type < 9.5) {
     // ── 旋涡 ──
     float arms = max(1.0, p0);
@@ -393,96 +448,75 @@ void main() {
     hot = pow(prof, 9.0) * taper * sweep * fade * 0.7;
     cov = pow(prof, 0.6) * taper * sweep * fade * 0.6;
   } else if (type < 13.5) {
-    // ── 脚下指向环 ──
-    float ring = band(r - 0.6, 0.022, aa);
-    float ty = abs(p.y);
-    float tri = (1.0 - smoothstep(-aa, aa, ty - (0.99 - p.x) * 0.62)) * smoothstep(0.7 - aa, 0.7 + aa, p.x);
-    float breath = 0.85 + 0.15 * sin(now * 3.0);
-    fil = tri * 0.8 * breath;
-    e = (ring * 0.9 + tri * 0.5) * breath;
-    hot = tri * 0.2;
-    cov = (band(r - 0.6, 0.05, aa) + tri) * 0.45;
+    // ── 已移除角色脚下移动朝向荧光箭头光圈 ──
+    discard;
   } else if (type < 14.5) {
-    // ── 持续区域边界 ──
-    // 只有一道外沿边线(不再有内圈刻度环)。p0 > 0：边线断成 p0 段短划；p0 < 0：边线按 -p0 个波起伏成弧形(音波)
-    float wav = p0 < -0.5 ? 0.014 * sin(ang * (-p0) + now * 1.6) : 0.0;
-    float gapK = p0 > 0.5 ? 1.0 - smoothstep(0.26, 0.3, abs(fract(ang / TAU * p0 + now * 0.05) - 0.5)) : 1.0;
-    float edge = band(r - 0.972 - wav, 0.022, aa) * gapK;
-    float falloff = exp(-(1.0 - r) * 6.0) * disc;
-    float pulse = 1.0 + 0.2 * sin(now * 4.0 + p1);
-    // 沿边流动的亮段：静止的环读成「贴图」，流动的环才读成「正在生效」
-    float flow = 0.75 + 0.25 * band(fract(ang / TAU * 3.0 - now * 0.35) - 0.5, 0.18, 0.12);
-    fil = (falloff * 0.12 + 0.03) * disc;
-    e = edge * 1.15 * pulse * flow;
-    hot = edge * 0.15 * flow;
-    cov = band(r - 0.972, 0.06, 0.03) * 0.7 + 0.05 * disc;
-  } else if (type < 15.5) {
-    // ── 纹章细环：外圈一条细带上的纹样，中心留空 ──
-    float pat = floor(p0 + 0.5);
-    float unfold = persist > 0.5 ? 1.0 : 1.0 - pow(1.0 - min(1.0, t * 3.0), 3.0);
-    float sc = mix(clamp(p1, 0.05, 1.0), 1.0, unfold);
-    vec2 ps = p / sc;
-    float rs = r / sc;
-    float fade = persist > 0.5 ? 1.0 : 1.0 - smoothstep(0.55, 1.0, t);
-    float inside = 1.0 - smoothstep(0.985, 1.0, rs);
-    float ln = band(rs - 0.955, 0.024, aa) + band(rs - 0.79, 0.013, aa) * 0.8;
-    float motif = 0.0;
-    if (pat < 0.5) {
-      // 六角霜纹：六边形外框 + 每角一枚小冰晶(三道短划)
-      float a6 = mod(ang + PI / 6.0, PI / 3.0) - PI / 6.0;
-      float hexR = 0.88 * cos(PI / 6.0) / cos(a6);
-      motif = band(rs - hexR, 0.016, aa);
-      vec2 q = vec2(rs * cos(a6), rs * sin(a6)) - vec2(0.88, 0.0);
-      float cr = length(q);
-      float spokes = band(abs(sin(atan(q.y, q.x) * 3.0)), 0.22, 0.08) * (1.0 - smoothstep(0.08, 0.11, cr));
-      motif = max(motif, spokes + (1.0 - smoothstep(0.02, 0.035, cr)));
-    } else if (pat < 1.5) {
-      // 三焰纹：三枚向外的火舌，火舌之间是短弧
-      float a3 = mod(ang + PI / 3.0, 2.0 * PI / 3.0) - PI / 3.0;
-      float x = rs - 0.8;
-      float flame = band(a3 * (0.9 + x * 1.6), 0.1 * (1.0 - smoothstep(0.0, 0.2, x)) + 0.006, 0.02) * step(-0.05, x) * (1.0 - smoothstep(0.18, 0.21, x));
-      motif = max(flame, band(rs - 0.88, 0.014, aa) * smoothstep(0.35, 0.55, abs(a3)));
-    } else if (pat < 2.5) {
-      // 八芒星轨：八枚尖角站在轨道上，长短相间；每 2 秒一道向外的细脉冲
-      float a8 = mod(ang + PI / 8.0, PI / 4.0) - PI / 8.0;
-      float k8 = mod(floor((ang + PI / 8.0) / (PI / 4.0)), 2.0);
-      float len = k8 > 0.5 ? 0.09 : 0.15;
-      float x = rs - 0.88;
-      motif = band(a8 * 6.0, 0.09 * (1.0 - smoothstep(0.0, len, abs(x))) + 0.005, 0.03) * (1.0 - smoothstep(len - 0.01, len, abs(x)));
-      float pr = fract(now * 0.5 + seed);
-      float pulseR = mix(0.82, 1.0, pr);
-      ln += band(rs - pulseR, 0.008, aa) * (1.0 - pr) * 0.9;
+    // ── 持续技能区域 & 落点瞄准（p1=0 英雄技能域；p1=1 施法落点准星；p1=2 唢呐声波扩散域；p1=3 灵体幽印域） ──
+    float xFill = uXray > 0.5 ? 0.0 : uFill;
+    float xScale = uXray > 0.5 ? 0.55 : 1.0;
+    if (p1 > 2.5) {
+      // 灵体幽印（纸扎替身 / 离魂）：外环 + 缓慢呼吸的内层幽光细环
+      float breathe = 0.84 + 0.16 * sin(now * 2.8);
+      vec4 outer = evalLolRing(r, 0.88, lolCoreW, 0.20 * xFill, 0.56 * breathe * xScale, 0.92 * xScale, lolGlowCol, lolCoreCol, lolBaseA);
+      vec4 inner = evalLolRing(r, 0.76 + 0.015 * sin(now * 2.2), lolCoreW * 0.6, 0.0, 0.24 * breathe, 0.42, lolGlowCol, lolCoreCol, lolBaseA * xScale);
+      lolOut = vec4(outer.rgb + inner.rgb * (1.0 - outer.a), clamp(outer.a + inner.a * (1.0 - outer.a), 0.0, 1.0));
+    } else if (p1 > 1.5) {
+      // 唢呐声波域（纸扎弟 Q）：主范围细环 + 2 道由内向外轻盈扩散的极细声波涟漪
+      vec4 base = evalLolRing(r, 0.88, lolCoreW, 0.22 * xFill, 0.60 * xScale, 0.94 * xScale, lolGlowCol, lolCoreCol, lolBaseA);
+      float w1 = fract(now * 0.74);
+      float w2 = fract(now * 0.74 + 0.5);
+      float a1 = smoothstep(0.0, 0.15, w1) * (1.0 - smoothstep(0.55, 1.0, w1)) * 0.52;
+      float a2 = smoothstep(0.0, 0.15, w2) * (1.0 - smoothstep(0.55, 1.0, w2)) * 0.52;
+      vec4 r1 = evalLolRing(r, mix(0.16, 0.84, w1), lolCoreW * 0.55, 0.0, 0.22, 0.58, lolGlowCol, lolCoreCol, lolBaseA * a1 * xScale);
+      vec4 r2 = evalLolRing(r, mix(0.16, 0.84, w2), lolCoreW * 0.55, 0.0, 0.22, 0.58, lolGlowCol, lolCoreCol, lolBaseA * a2 * xScale);
+      vec4 acc = vec4(base.rgb + r1.rgb * (1.0 - base.a), clamp(base.a + r1.a * (1.0 - base.a), 0.0, 1.0));
+      lolOut = vec4(acc.rgb + r2.rgb * (1.0 - acc.a), clamp(acc.a + r2.a * (1.0 - acc.a), 0.0, 1.0));
+    } else if (p1 > 0.5) {
+      // 技能落点瞄准准星：利落外环 + 中心极细十字准心与四向微刻度
+      vec4 base = evalLolRing(r, 0.88, lolCoreW, 0.20 * xFill, 0.58 * xScale, 0.94 * xScale, lolGlowCol, lolCoreCol, lolBaseA);
+      float cw = max(lolCoreW * 0.72, 0.005);
+      float crossH = (1.0 - smoothstep(cw, cw + aa * 1.4, abs(p.y))) * smoothstep(0.025, 0.032, abs(p.x)) * (1.0 - smoothstep(0.10, 0.115, abs(p.x)));
+      float crossV = (1.0 - smoothstep(cw, cw + aa * 1.4, abs(p.x))) * smoothstep(0.025, 0.032, abs(p.y)) * (1.0 - smoothstep(0.10, 0.115, abs(p.y)));
+      float dotC = 1.0 - smoothstep(0.012, 0.018 + aa, r);
+      float pipA = clamp(max(max(crossH, crossV) * 0.72, dotC * 0.82) * lolBaseA * xScale, 0.0, 1.0);
+      lolOut = vec4(base.rgb + lolCoreCol * pipA * (1.0 - base.a), clamp(base.a + pipA * (1.0 - base.a), 0.0, 1.0));
     } else {
-      // 龙鳞纹：两排错开的圆头鳞片
-      float row = rs > 0.88 ? 1.0 : 0.0;
-      float n = 22.0;
-      float u = ang / TAU * n + row * 0.5;
-      float fu = fract(u) - 0.5;
-      float y = (rs - mix(0.83, 0.92, row)) / 0.06;
-      float sd = length(vec2(fu * 1.3, y + fu * fu * 1.4)) - 0.48;
-      motif = band(sd, 0.08, 0.05) * step(abs(y), 1.3);
+      // 通用英雄技能域：带细微流光呼吸感的三层细环
+      float shimmer = 0.90 + 0.10 * sin(ang * 3.0 - now * 2.6);
+      lolOut = evalLolRing(r, 0.88, lolCoreW, 0.22 * xFill, 0.58 * shimmer * xScale, 0.94 * xScale, lolGlowCol, lolCoreCol, lolBaseA);
     }
-    ln += motif;
-    fil = (motif * 0.15 + band(rs - 0.875, 0.085, 0.04) * 0.1) * fade * inside;
-    e = ln * fade * inside;
-    hot = ln * 0.18 * fade * inside;
-    cov = (min(ln, 1.0) * 0.55) * fade * inside;
+    useLol = true;
+  } else if (type < 15.5) {
+    // ── 野区/增益脚底光环：细腻双轨 + 对称旋转流光弧 ──
+    float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.55, 1.0, t));
+    float unfold = persist > 0.5 ? 1.0 : 1.0 - pow(1.0 - min(1.0, t * 3.5), 3.0);
+    float sc = mix(clamp(p1, 0.35, 1.0), 1.0, unfold);
+    float dS = r / max(sc, 0.1);
+    float arcSheen = 0.74 + 0.26 * cos(ang * 2.0 + now * 2.4);
+    vec4 outer = evalLolRing(dS, 0.88, lolCoreW, 0.15 * uFill, 0.52 * arcSheen, 0.90, lolGlowCol, lolCoreCol, lolBaseA * appear);
+    vec4 inner = evalLolRing(dS, 0.76, lolCoreW * 0.62, 0.0, 0.22 * arcSheen, 0.44, lolGlowCol, lolCoreCol, lolBaseA * appear);
+    lolOut = vec4(outer.rgb + inner.rgb * (1.0 - outer.a), clamp(outer.a + inner.a * (1.0 - outer.a), 0.0, 1.0));
+    useLol = true;
   } else if (type < 16.5) {
-    // ── 扇形预警：A 色画实线边与刻度，B 色是由顶点向外推进的淡填充 ──
+    // ── 扇形预警：极细高亮边界 + 由顶点向外推进的柔和填充 ──
     float da = (abs(ang) - p0) * max(r, 0.05);
     float inside = (1.0 - smoothstep(-aa, aa, da)) * disc;
-    // p1 < 0：一次性贴花按自身寿命推进(预警时长 = 贴花寿命)
     float prog = p1 < 0.0 ? t : clamp(p1, 0.0, 1.0);
     float urgent = smoothstep(0.7, 1.0, prog);
-    float pulse = 0.75 + 0.25 * sin(now * 16.0);
-    float edge = max(band(da + 0.014, 0.014, aa), band(r - 0.975, 0.018, aa));
-    float lead = band(r - prog + 0.012, 0.014, aa) * step(0.03, prog) * (1.0 - step(0.985, prog));
-    float ticks = band(fract(r * 6.0) - 0.5, 0.03, 0.03) * band(abs(ang) - p0 + 0.05, 0.03, 0.02);
-    float inner = 1.0 - smoothstep(prog - aa, prog + aa, r);
+    float sideDist = abs(da);
+    float arcDist = abs(r - 0.96);
+    float edgeDist = min(sideDist, arcDist);
+    float coreLine = (1.0 - smoothstep(0.008, 0.008 + aa * 1.6, edgeDist)) * inside;
+    float glow = exp(-edgeDist * 18.0) * inside * (1.0 - smoothstep(0.96, 1.0, r));
+    float inner = (1.0 - smoothstep(prog * 0.96 - aa, prog * 0.96 + aa, r)) * inside;
+    float lead = (1.0 - smoothstep(0.006, 0.006 + aa * 1.4, abs(r - prog * 0.96))) * inside * step(0.04, prog) * (1.0 - step(0.98, prog));
     float apex = smoothstep(0.02, 0.12, r);
-    e = (edge * (1.05 + 0.5 * pulse * urgent) + lead * 0.8 + ticks * 0.5) * inside * apex;
-    hot = (edge * 0.15 + lead * 0.2) * inside * apex;
-    cov = (0.05 + inner * (0.18 + 0.08 * urgent * pulse)) * inside * apex;
+    float xFill = uXray > 0.5 ? 0.0 : uFill;
+    float fA = clamp((0.05 + inner * (0.14 + 0.08 * urgent)) * xFill, 0.0, 1.0) * lolBaseA * apex;
+    float gA = clamp(glow * 0.45, 0.0, 1.0) * lolBaseA * apex * (uXray > 0.5 ? 0.4 : 1.0);
+    float cA = clamp((coreLine * 0.92 + lead * 0.55), 0.0, 1.0) * lolBaseA * apex * (uXray > 0.5 ? 0.55 : 1.0);
+    lolOut = vec4(lolGlowCol * (fA + gA * (1.0 - cA)) + lolCoreCol * cA, clamp(fA + gA + cA, 0.0, 1.0));
+    useLol = true;
   } else if (type < 17.5) {
     // ── 墨迹笔触：起笔一顿(略粗) → 行笔 → 收笔渐细出锋；越到笔尾飞白越多。墨是遮挡层(B 色)，A 色只是中线上一闪而过的寒光 ──
     float u = p.x * 0.5 + 0.5;
@@ -538,11 +572,9 @@ void main() {
     float inked = (river * 0.6 + hills * 0.55 + hills2 * 0.45 + dots * 0.5) * (1.0 - smoothstep(0.5, 0.66, ay));
     fil = max(max(max(max(border * 0.8, inked), aged) * cloth, max(roll, rod) * 0.9), shade * 0.5) * fade;
   } else if (type < 19.5) {
-    // ── 音波环：若干道同心细环，带一点细微的颤动 ──
+    // ── 音波细环：多道极细同心波纹，干净克制不糊 ──
     float n = clamp(floor(p0 + 0.5), 1.0, 5.0);
-    float lw = max(0.011, 0.028 / max(vW.z, 0.1));
-    float ln = 0.0;
-    float hal = 0.0;
+    vec4 acc = vec4(0.0);
     for (int i = 0; i < 5; i++) {
       float fi = float(i);
       if (fi >= n) break;
@@ -551,27 +583,24 @@ void main() {
       if (persist > 0.5) {
         if (p1 > 1.5) {
           float ph = fract(now * 0.22 + fi / n + seed);
-          rr = mix(0.14, 0.97, ph);
-          br = smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.6, 1.0, ph)) * 0.6;
+          rr = mix(0.14, 0.88, ph);
+          br = smoothstep(0.0, 0.18, ph) * (1.0 - smoothstep(0.6, 1.0, ph)) * 0.65;
         } else {
-          rr = 0.965 - fi * 0.2;
-          br = 0.16 + 0.84 * smoothstep(fi / n, (fi + 0.6) / n, p1);
+          rr = 0.88 - fi * 0.18;
+          br = 0.2 + 0.8 * smoothstep(fi / n, (fi + 0.6) / n, p1);
         }
       } else {
         float stg = p1 >= 0.0 ? (p1 > 0.0 ? p1 : 0.16) : -p1;
         float tt = clamp((t - fi * stg) / max(1.0 - (n - 1.0) * stg, 0.05), 0.0, 1.0);
         float k = 1.0 - (1.0 - tt) * (1.0 - tt) * (1.0 - tt);
-        rr = p1 >= 0.0 ? mix(0.1, 0.975, k) : mix(0.975, 0.08, k);
+        rr = p1 >= 0.0 ? mix(0.12, 0.88, k) : mix(0.88, 0.10, k);
         br = step(0.001, tt) * (1.0 - smoothstep(0.45, 1.0, tt));
       }
-      float dd = r - rr + lw * 0.5 * sin(ang * 22.0 + now * 26.0 + fi * 2.1);
-      ln += band(dd, lw, aa) * br;
-      hal += band(dd, lw * 4.5, lw * 2.5) * br;
+      vec4 ringI = evalLolRing(r, rr, lolCoreW * 0.8, 0.0, 0.42, 0.85, lolGlowCol, lolCoreCol, lolBaseA * br);
+      acc = vec4(acc.rgb + ringI.rgb * (1.0 - acc.a), clamp(acc.a + ringI.a * (1.0 - acc.a), 0.0, 1.0));
     }
-    e = ln * 1.2 * disc;
-    hot = ln * 0.25 * disc;
-    cov = hal * 0.5 * disc;
-    fil = hal * 0.06 * disc;
+    lolOut = acc;
+    useLol = true;
   } else if (type < 20.5) {
     // ── 盾印：巨锹神重压贴地轮廓 ──
     float pop = 1.0 - pow(1.0 - min(1.0, t * 7.0), 3.0);
@@ -597,7 +626,7 @@ void main() {
     hot = outline * heat * 0.8 * fade;
     fil = inside * (0.08 + heat * 0.25) * fade;
     cov = (inside * 0.32 + outline * 0.6) * fade;
-  } else {
+  } else if (type < 21.5) {
     // ── 圆月：月盘 + 月缘亮线 + 月晕 ──
     float mr = p0 > 0.0 ? p0 : 0.72;
     float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.6, 1.0, t));
@@ -610,6 +639,352 @@ void main() {
     e = (limb * 0.55 + halo * 0.6 + body * 0.2) * appear;
     hot = limb * 0.1 * appear;
     cov = discM * 0.15 * appear;
+  } else if (type < 22.5) {
+    // ── 大脚牛专属 · 巨型分蹄脚印印记（双瓣牛蹄深压印 + 后蹄露爪点 + 扬尘冲击缘） ──
+    float pop = 1.0 - pow(1.0 - min(1.0, t * 8.0), 3.0);
+    float sc = mix(1.18, 1.0, pop);
+    vec2 q = p / sc;
+    vec2 sQ = vec2(q.x, abs(q.y));
+    // 左右对称双瓣牛蹄（前窄后圆，中缝清晰分开）
+    float bend = smoothstep(-0.22, 0.58, sQ.x) * 0.11;
+    vec2 toeC = sQ - vec2(0.10, 0.27 - bend);
+    float toeW = mix(0.24, 0.145, clamp((sQ.x + 0.26) / 0.88, 0.0, 1.0));
+    float dToe = length(vec2(toeC.x / 0.48, toeC.y / toeW)) - 1.0;
+    float toeFill = 1.0 - smoothstep(-0.04, 0.04, dToe);
+    float toeEdge = band(dToe, 0.11, aa * 2.4);
+    // 后方两枚副蹄露爪圆点
+    float dDew = length(sQ - vec2(-0.56, 0.24)) - 0.105;
+    float dewFill = 1.0 - smoothstep(-aa, aa, dDew);
+    float dewEdge = band(dDew, 0.028, aa);
+    // 脚印周围震起的圆环压痕
+    float dustRim = band(length(q) - 0.90, 0.036, aa * 1.6) * (0.65 + 0.35 * sin(ang * 10.0 + seed * 12.0));
+    float stamp = clamp(toeFill + dewFill, 0.0, 1.0);
+    float rim = clamp(toeEdge + dewEdge * 0.9 + dustRim * 0.72, 0.0, 1.2);
+    float flash = 1.0 - smoothstep(0.0, 0.26, t);
+    float fade = 1.0 - smoothstep(0.55, 1.0, t);
+    fil = (stamp * 0.36 + toeEdge * 0.45) * fade;
+    e = (rim * (0.95 + flash * 0.9) + stamp * flash * 0.5) * fade;
+    hot = (toeEdge * 0.65 + dewEdge * 0.4) * flash * fade;
+    cov = (stamp * 0.78 + toeEdge * 0.5 + dustRim * 0.45) * fade;
+  } else if (type < 23.5) {
+    // ── 轮椅大圣专属 · 紧箍金环 + 旋转祥云卷纹阵（支持持久插棍区域与砸地爆发） ──
+    float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.58, 1.0, t));
+    float spin = now * (persist > 0.5 ? 0.55 : 1.15) + seed * TAU;
+    vec2 q = rot2(p, spin);
+    float aq = atan(q.y, q.x);
+    // 内侧紧箍双金环（带开口卷头纹饰）
+    float hoopOut = band(r - 0.48, 0.024, aa);
+    float hoopIn = band(r - 0.39, 0.014, aa) * 0.85;
+    // 外圈 6 朵旋转祥云卷瓣
+    float sector = TAU / 6.0;
+    float a6 = mod(aq + sector * 0.5, sector) - sector * 0.5;
+    vec2 cPos = vec2(r * cos(a6), r * sin(a6));
+    float dCloud1 = length(cPos - vec2(0.74, 0.0)) - 0.145;
+    float dCloud2 = length(cPos - vec2(0.69, 0.13)) - 0.095;
+    float dCloud3 = length(cPos - vec2(0.69, -0.13)) - 0.095;
+    float dCloud = min(dCloud1, min(dCloud2, dCloud3));
+    float cloudFill = 1.0 - smoothstep(-aa, aa, dCloud);
+    float cloudRim = band(dCloud, 0.022, aa);
+    // 祥云中心小螺旋点
+    float curlDot = band(length(cPos - vec2(0.74, 0.0)) - 0.055, 0.015, aa);
+    // 最外层轻盈流光金边
+    float outerRing = band(r - 0.94, 0.016, aa) * (0.55 + 0.45 * sin(aq * 6.0 - now * 3.0));
+    float pulse = 0.88 + 0.12 * sin(now * 5.0);
+    float ln = (hoopOut * 1.15 + hoopIn * 0.85 + cloudRim * 1.05 + curlDot * 0.75 + outerRing * 0.7) * pulse;
+    fil = (cloudFill * 0.24 + hoopOut * 0.42) * appear * disc;
+    e = ln * appear * disc;
+    hot = (hoopOut * 0.42 + cloudRim * 0.28) * appear * disc;
+    cov = (cloudFill * 0.36 + hoopOut * 0.55 + cloudRim * 0.48) * appear * disc;
+  } else if (type < 24.5) {
+    // ── 智慧磁铁专属 · 偶极磁感线 + N/S 极性脉冲环 ──
+    float pop = 1.0 - pow(1.0 - min(1.0, t * 6.5), 3.0);
+    float sc = mix(0.55, 1.0, pop);
+    vec2 q = rot2(p / sc, seed * PI);
+    float rq = length(q);
+    float poleD = 0.44;
+    vec2 dN = q - vec2(-poleD, 0.0);
+    vec2 dS = q - vec2(poleD, 0.0);
+    float rN = length(dN);
+    float rS = length(dS);
+    // 精确物理偶极磁力线流函数：cos(thetaN) - cos(thetaS)
+    float cN = dN.x / max(rN, 1e-4);
+    float cS = dS.x / max(rS, 1e-4);
+    float psi = (cN - cS) * 0.5;
+    float fluxWave = abs(fract(psi * 4.0 + 0.5) - 0.5);
+    float fluxLine = (1.0 - smoothstep(0.055, 0.115, fluxWave))
+      * smoothstep(0.11, 0.19, rN)
+      * smoothstep(0.11, 0.19, rS)
+      * (1.0 - smoothstep(0.84, 0.97, rq));
+    // 沿磁力线流动的高亮电磁脉冲
+    float flow = 0.6 + 0.4 * sin((rN - rS) * 14.0 - now * 11.0);
+    // N/S 双磁极环 + 极性符号（+ / -）
+    float poleRing = band(rN - 0.145, 0.024, aa) + band(rS - 0.145, 0.024, aa);
+    float plusSign = max(
+      band(dN.y, 0.018, aa) * step(abs(dN.x), 0.07),
+      band(dN.x, 0.018, aa) * step(abs(dN.y), 0.07)
+    );
+    float minusSign = band(dS.y, 0.018, aa) * step(abs(dS.x), 0.075);
+    float outerRing = band(rq - 0.94, 0.016, aa);
+    float fade = 1.0 - smoothstep(0.55, 1.0, t);
+    float flash = 1.0 - smoothstep(0.0, 0.25, t);
+    float ln = fluxLine * (0.75 + 0.45 * flow) + poleRing * 1.2 + (plusSign + minusSign) * 1.15 + outerRing * 0.6;
+    fil = (fluxLine * 0.22 + poleRing * 0.4) * fade;
+    e = ln * (0.85 + flash * 0.65) * fade;
+    hot = (poleRing * 0.45 + plusSign + minusSign) * (0.4 + flash * 0.6) * fade;
+    cov = (fluxLine * 0.45 + poleRing * 0.65 + outerRing * 0.4) * fade;
+  } else if (type < 25.5) {
+    // ── 史太郎专属 · 粘稠粪泥大滩 + 咕嘟冒泡泡坑 ──
+    float splat = 1.0 - pow(1.0 - min(1.0, t * 7.5), 3.0);
+    float sc = mix(0.45, 1.0, splat);
+    vec2 q = p / sc;
+    float rq = length(q);
+    float aq = atan(q.y, q.x);
+    // 有机圆润波浪泥滩边缘（多瓣泥浆飞溅，绝无尖刺裂纹）
+    float edgeR = 0.78 + 0.11 * sin(aq * 5.0 + seed * 11.0) + 0.07 * sin(aq * 8.0 - seed * 7.0) + 0.04 * cos(aq * 13.0 + seed * 5.0);
+    float puddle = 1.0 - smoothstep(edgeR - 0.05, edgeR + 0.02, rq);
+    float rimGloss = band(rq - (edgeR - 0.05), 0.032, aa * 1.6) * puddle;
+    // 泥面粘稠同心涟漪
+    float ripple = band(rq - 0.42 - 0.04 * sin(aq * 3.0 + now * 2.5), 0.024, aa * 1.5) * puddle * 0.65;
+    // 5 颗此起彼伏鼓起破裂的沼气泥泡
+    float bubbles = 0.0;
+    float bubFill = 0.0;
+    for (int i = 0; i < 5; i++) {
+      float fi = float(i);
+      float ba = fi * 1.2566 + seed * 9.0;
+      float br = 0.18 + 0.38 * hash12(vec2(fi + 3.0, seed * 17.0));
+      vec2 bc = vec2(cos(ba), sin(ba)) * br;
+      float ph = fract(now * (0.65 + 0.15 * fi) + fi * 0.37 + seed);
+      float bRad = mix(0.03, 0.135, ph);
+      float bDist = length(q - bc);
+      float bLife = smoothstep(0.0, 0.15, ph) * (1.0 - smoothstep(0.75, 1.0, ph));
+      bubbles += band(bDist - bRad, 0.018, aa * 1.3) * bLife;
+      bubFill += (1.0 - smoothstep(bRad - 0.015, bRad, bDist)) * bLife * 0.4;
+    }
+    float fade = 1.0 - smoothstep(0.65, 1.0, t);
+    fil = (puddle * 0.42 + bubFill * 0.35 + rimGloss * 0.25) * fade;
+    e = (bubbles * 1.15 + rimGloss * 0.6 + ripple * 0.55) * fade;
+    hot = bubbles * 0.45 * fade;
+    cov = (puddle * 0.78 + bubbles * 0.35) * fade;
+  } else if (type < 26.5) {
+    // ── 漂浮大脑袋专属 · 剧毒酸液蚀泡池 + 滋滋沸腾毒沫（支持持续破甲 debuff 与大招浓痰坑） ──
+    float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.09, t) * (1.0 - smoothstep(0.62, 1.0, t));
+    float boil = vnoise(wp * 2.4 + vec2(now * 0.7, -now * 0.5) + seed * 7.0);
+    float poolMask = 1.0 - smoothstep(0.72, 0.96, r + (boil - 0.5) * 0.22);
+    // 蜂窝式沸腾酸液泡沫格子（每个网格独立鼓泡炸开）
+    vec2 gv = p * 4.2 + vec2(0.0, -now * 0.25);
+    vec2 gi = floor(gv);
+    vec2 gf = fract(gv) - 0.5;
+    float h = hash12(gi + floor(seed * 29.0));
+    vec2 jitter = (hash22(gi + 13.0) - 0.5) * 0.36;
+    float ph = fract(now * (0.85 + h * 0.65) + h * 7.0);
+    float bR = mix(0.08, 0.34, ph);
+    float bD = length(gf - jitter);
+    float bVis = smoothstep(0.0, 0.18, ph) * (1.0 - smoothstep(0.72, 1.0, ph)) * step(0.22, h);
+    float foamRing = band(bD - bR, 0.055, 0.03) * bVis * poolMask;
+    float foamCore = (1.0 - smoothstep(bR * 0.6, bR, bD)) * bVis * poolMask * 0.35;
+    // 外圈柔滑连续腐蚀边界（移除虚线）
+    float causticRim = band(r - 0.89, 0.012, aa) * 0.72;
+    float pulse = 0.90 + 0.10 * sin(now * 5.0);
+    fil = (poolMask * 0.34 + foamCore * 0.55) * appear;
+    e = (foamRing * 1.05 + causticRim * 0.85 + poolMask * 0.16) * pulse * appear;
+    hot = (foamRing * 0.42 + causticRim * 0.18) * appear;
+    cov = (poolMask * 0.58 + causticRim * 0.28) * appear;
+  } else if (type < 27.5) {
+    // ── 女生大脑袋专属 · 二次元暴怒十字青筋(💢) + 漫画冲击集中线 ──
+    float pop = 1.0 - pow(1.0 - min(1.0, t * 9.0), 3.0);
+    float sc = mix(0.38, 1.0, pop);
+    vec2 q = rot2(p / sc, seed * 0.6 - 0.3);
+    float rq = length(q);
+    float aq = atan(q.y, q.x);
+    // 中心 4 象限对称弯曲折角（标准漫画 💢 青筋符号）
+    vec2 aqAbs = abs(q);
+    float arcD = length(aqAbs - vec2(0.32, 0.32)) - 0.21;
+    float inQuad = step(0.08, aqAbs.x) * step(0.08, aqAbs.y) * (1.0 - smoothstep(0.33, 0.36, aqAbs.x)) * (1.0 - smoothstep(0.33, 0.36, aqAbs.y));
+    float veinCore = band(arcD, 0.034, aa * 1.3) * inQuad;
+    float veinOut = band(arcD, 0.068, aa * 1.6) * inQuad;
+    // 外圈漫画集中冲击爆线（20 条长短错落的尖锐速线）
+    float rays = 20.0;
+    float rCell = floor((aq + PI) / TAU * rays);
+    float rFrac = abs(fract((aq + PI) / TAU * rays) - 0.5);
+    float rH = hash12(vec2(rCell, floor(seed * 31.0) + 5.0));
+    float rStart = mix(0.46, 0.66, rH);
+    float rEnd = mix(0.86, 0.99, hash12(vec2(rCell + 11.0, 9.0)));
+    float rTaper = clamp((rq - rStart) / max(rEnd - rStart, 0.08), 0.0, 1.0);
+    float rW = mix(0.015, 0.095, rTaper);
+    float mangaLines = (1.0 - smoothstep(rW, rW + 0.03, rFrac)) * smoothstep(rStart - 0.02, rStart + 0.02, rq) * (1.0 - smoothstep(rEnd - 0.03, rEnd, rq));
+    float flash = 1.0 - smoothstep(0.0, 0.24, t);
+    float fade = 1.0 - smoothstep(0.52, 1.0, t);
+    fil = (veinCore * 0.9 + mangaLines * 0.45) * fade;
+    e = (veinCore * (1.3 + flash * 0.9) + mangaLines * (0.95 + flash * 0.65)) * fade;
+    hot = (veinCore * 0.7 + mangaLines * 0.35) * flash * fade;
+    cov = (veinOut * 0.85 + mangaLines * 0.48) * fade;
+  } else if (type < 28.5) {
+    // ── 雷龙雷电技能专属 · 高压特斯拉锯齿电弧环 + 6 节点等离子电容阵 ──
+    float pop = 1.0 - pow(1.0 - min(1.0, t * 8.0), 3.0);
+    float sc = mix(0.55, 1.0, pop);
+    vec2 q = p / sc;
+    float rq = length(q);
+    float aq = atan(q.y, q.x);
+    // 每 0.06 秒跳变一次的高压电弧锯齿抖动
+    float snapT = floor(now * 16.0);
+    float j1 = (vnoise(vec2(aq * 7.5 + snapT * 3.1, seed * 17.0)) - 0.5) * 0.11;
+    float j2 = (vnoise(vec2(aq * 15.0 - snapT * 4.7, seed * 23.0)) - 0.5) * 0.05;
+    float arcOut = band(rq - (0.83 + j1 + j2), 0.022, aa * 1.2);
+    float arcIn = band(rq - (0.50 - j1 * 0.8 + j2), 0.016, aa * 1.2) * 0.88;
+    // 6 个等离子电节点 + 内外跨接折线电弧
+    float sector = TAU / 6.0;
+    float a6 = mod(aq + sector * 0.5, sector) - sector * 0.5;
+    vec2 nPos = vec2(rq * cos(a6), rq * sin(a6));
+    float node = 1.0 - smoothstep(0.045, 0.075, length(nPos - vec2(0.83, 0.0)));
+    float zig = (vnoise(vec2(rq * 18.0 + snapT * 5.3, seed * 11.0)) - 0.5) * 0.14;
+    float bridge = (1.0 - smoothstep(0.015, 0.036, abs(nPos.y - zig))) * smoothstep(0.46, 0.52, rq) * (1.0 - smoothstep(0.80, 0.85, rq));
+    float fade = 1.0 - smoothstep(0.5, 1.0, t);
+    float flash = 1.0 - smoothstep(0.0, 0.25, t);
+    float ln = arcOut * 1.2 + arcIn + node * 1.3 + bridge * 1.1;
+    fil = (arcOut * 0.25 + node * 0.5) * fade * disc;
+    e = ln * (0.9 + flash * 0.8) * fade * disc;
+    hot = (arcOut * 0.55 + node * 0.8 + bridge * 0.6) * fade * disc;
+    cov = (band(rq - 0.83, 0.08, 0.04) * 0.55 + node * 0.5) * fade * disc;
+  } else if (type < 29.5) {
+    // ── 雷龙钻地技能专属 · 地下钻洞口 + 环形松软翻土丘（绝无地裂纹） ──
+    float pop = 1.0 - pow(1.0 - min(1.0, t * 7.5), 3.0);
+    float sc = mix(0.65, 1.0, pop);
+    vec2 q = p / sc;
+    float rq = length(q);
+    float aq = atan(q.y, q.x);
+    // 中心深暗圆洞口
+    float holeWob = (vnoise(vec2(aq * 3.0 + seed * 9.0, 1.7)) - 0.5) * 0.06;
+    float hole = 1.0 - smoothstep(0.34, 0.45, rq + holeWob);
+    // 外圈 10 块松软隆起的翻土土疙瘩环（柔和泥堆轮廓）
+    float clodN = 10.0;
+    float cAng = mod(aq + PI / clodN, TAU / clodN) - PI / clodN;
+    float cIdx = floor((aq + PI) / TAU * clodN);
+    float cH = hash12(vec2(cIdx, floor(seed * 19.0) + 2.0));
+    vec2 cPos = vec2(rq * cos(cAng), rq * sin(cAng));
+    float clodR = mix(0.14, 0.21, cH);
+    float clodD = length(cPos - vec2(mix(0.56, 0.66, cH), 0.0)) - clodR;
+    float clods = 1.0 - smoothstep(-0.04, 0.04, clodD);
+    float clodHi = band(clodD + 0.05, 0.045, 0.03) * clods;
+    float outerDirt = (1.0 - smoothstep(0.52, 0.94, rq + holeWob * 1.4)) * smoothstep(0.32, 0.50, rq);
+    float fade = 1.0 - smoothstep(0.62, 1.0, t);
+    fil = (clods * 0.48 + clodHi * 0.35 + outerDirt * 0.22) * fade;
+    e = clodHi * 0.32 * fade;
+    hot = 0.0;
+    cov = (hole * 0.92 + clods * 0.62 + outerDirt * 0.45) * fade;
+  } else if (type < 30.5) {
+    // ── 天冬宝专属 · 百草雪花经络寒阵（6瓣冰草叶脉 + 穴位霜点 + 寒露晶格） ──
+    // p0 < 0.5: 持久/展开百草寒阵；p0 < 1.5: 收脉向心牵引冰阵；p0 >= 1.5: 药性/寒莲瞬爆印记
+    float modeH = floor(p0 + 0.5);
+    float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.58, 1.0, t));
+    float sc = persist > 0.5 ? 1.0 : (modeH > 1.5 ? mix(0.45, 1.0, 1.0 - pow(1.0 - min(1.0, t * 5.0), 3.0)) : 1.0);
+    float spinRate = modeH > 0.5 && modeH < 1.5 ? -1.4 : (persist > 0.5 ? 0.32 : 0.65);
+    vec2 q = rot2(p / sc, now * spinRate + seed * TAU);
+    float rq = length(q);
+    float aq = atan(q.y, q.x);
+    float sector = TAU / 6.0;
+    float a6 = mod(aq + sector * 0.5, sector) - sector * 0.5;
+    vec2 sPos = vec2(rq * cos(a6), rq * sin(a6));
+    // 六角药草晶框（冰晶六边形外框 + 内层经络六芒）
+    float hexOut = band(rq * cos(a6) - 0.84, 0.018, aa);
+    float hexIn = band(rq * cos(a6) - 0.48, 0.012, aa) * 0.8;
+    // 六片尖锐冰草雪瓣（中脉 + 两侧对称霜晶叶耳）
+    float stem = band(sPos.y, 0.014, aa) * smoothstep(0.14, 0.2, sPos.x) * (1.0 - smoothstep(0.92, 0.96, sPos.x));
+    float leafW = 0.13 * sin(clamp((sPos.x - 0.22) / 0.68, 0.0, 1.0) * PI);
+    float leafFill = (1.0 - smoothstep(leafW - 0.015, leafW + 0.01, abs(sPos.y))) * step(0.22, sPos.x) * step(sPos.x, 0.9);
+    float leafRim = band(abs(sPos.y) - leafW, 0.014, aa) * step(0.22, sPos.x) * step(sPos.x, 0.9);
+    // 两侧45°雪晶分叉冰针
+    float barb = band(abs(sPos.y) - (sPos.x - 0.54) * 0.65, 0.011, aa) * step(0.54, sPos.x) * (1.0 - smoothstep(0.76, 0.8, sPos.x));
+    // 6枚穴位冰露节点（在顶点处明暗呼吸，收脉模式时向内滑移）
+    float nodeR = (modeH > 0.5 && modeH < 1.5) ? mix(0.88, 0.22, clamp(p1, 0.0, 1.0)) : 0.86;
+    float nodeD = length(sPos - vec2(nodeR, 0.0));
+    float node = (1.0 - smoothstep(0.032, 0.052, nodeD)) + band(nodeD - 0.075, 0.012, aa) * 0.7;
+    // 最外层轻薄寒雾圈
+    float rimRing = band(rq - 0.96, 0.016, aa) * (0.65 + 0.35 * sin(aq * 6.0 - now * 3.5));
+    // 收脉模式额外加向心收缩霜波
+    float pullWave = (modeH > 0.5 && modeH < 1.5) ? band(rq - mix(0.95, 0.15, fract(now * 1.9 + seed)), 0.022, aa) * 0.9 : 0.0;
+    float frostGlow = exp(-rq * 2.4) * 0.28 + leafFill * 0.22;
+    float ln = hexOut * 1.05 + hexIn * 0.72 + stem * 0.9 + leafRim * 1.0 + barb * 0.85 + node * 1.25 + rimRing * 0.75 + pullWave;
+    float flash = persist > 0.5 ? 0.0 : (1.0 - smoothstep(0.0, 0.25, t)) * 0.75;
+    fil = (frostGlow + leafFill * 0.25 + node * 0.35) * appear * disc;
+    e = ln * (0.95 + flash) * appear * disc;
+    hot = (node * 0.55 + stem * 0.35 + hexOut * 0.25) * (0.7 + flash) * appear * disc;
+    cov = clamp((leafFill * 0.35 + hexOut * 0.55 + rimRing * 0.45 + node * 0.55) * appear * disc, 0.0, 0.85);
+  } else {
+    // ── 转转光标专属 · 桌面鼠标框选虚线框 / 点击涟漪十字 / 拖拽虚线轨 ──
+    // p0 < 0.5: 框选矩形虚线框(蚂蚁线 + 8个白色拖拽控点 + 半透明系统蓝填充)
+    // p0 < 1.5: 鼠标点击涟漪(双层扩张圆环 + 4向点击短刺)
+    // p0 >= 1.5: 拖拽连接蚂蚁虚线轨(起点/终点方块锚点 + 流动虚线)
+    float modeC = floor(p0 + 0.5);
+    if (modeC < 0.5) {
+      float appear = persist > 0.5 ? 1.0 : smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.65, 1.0, t));
+      vec2 ap = abs(p);
+      float box = 0.88;
+      float dBox = max(ap.x - box, ap.y - box);
+      float inside = 1.0 - smoothstep(-aa, aa, dBox);
+      // 沿四条边绕行的经典「蚂蚁线」虚线框
+      float perim = ap.x > ap.y ? (p.x > 0.0 ? p.y : -p.y) : (p.y > 0.0 ? -p.x : p.x);
+      float dash = step(0.42, fract(perim * 7.5 - now * 1.8));
+      float borderBand = band(dBox + 0.012, 0.018, aa);
+      float ants = borderBand * dash;
+      float darkBorder = borderBand * (1.0 - dash);
+      // 四角 + 四边中点共 8 枚经典白色方块缩放控点
+      vec2 hCorner = abs(ap - vec2(box, box));
+      vec2 hMidX = abs(vec2(ap.x - box, ap.y));
+      vec2 hMidY = abs(vec2(ap.x, ap.y - box));
+      float dH = min(max(hCorner.x, hCorner.y), min(max(hMidX.x, hMidX.y), max(hMidY.x, hMidY.y)));
+      float handleIn = 1.0 - smoothstep(0.036, 0.044, dH);
+      float handleRim = band(dH - 0.048, 0.012, aa);
+      // 极淡的桌面网格细线
+      float grid = (band(fract(p.x * 3.0 + 0.5) - 0.5, 0.012, aa) + band(fract(p.y * 3.0 + 0.5) - 0.5, 0.012, aa)) * inside * 0.14;
+      float pulse = 0.88 + 0.12 * sin(now * 6.0);
+      fil = (inside * 0.18 + handleIn * 0.9) * appear;
+      e = (ants * 1.35 * pulse + handleIn * 1.4 + grid) * appear;
+      hot = (handleIn * 0.85 + ants * 0.45) * appear;
+      cov = clamp((inside * 0.24 + darkBorder * 0.82 + handleRim * 0.92 + borderBand * 0.35) * appear, 0.0, 0.92);
+    } else if (modeC < 1.5) {
+      float k = 1.0 - pow(1.0 - t, 3.0);
+      float fade = 1.0 - smoothstep(0.35, 1.0, t);
+      float r1 = mix(0.12, 0.92, k);
+      float r2 = mix(0.06, 0.62, clamp(k * 1.15 - 0.12, 0.0, 1.0));
+      float ring1 = band(r - r1, 0.024, aa);
+      float ring2 = band(r - r2, 0.016, aa) * step(0.1, k) * 0.85;
+      // 经典鼠标点击 4 向斜十字小爆裂线
+      vec2 rq4 = rot2(p, PI * 0.25);
+      float tick = max(band(rq4.x, 0.018, aa), band(rq4.y, 0.018, aa))
+        * smoothstep(mix(0.18, 0.58, k), mix(0.24, 0.64, k), r)
+        * (1.0 - smoothstep(mix(0.45, 0.94, k), mix(0.50, 0.98, k), r));
+      float ln = (ring1 * 1.25 + ring2 + tick * 1.35) * fade;
+      fil = (ring1 * 0.22 + tick * 0.4) * fade * disc;
+      e = ln * disc;
+      hot = (ring1 * 0.45 + tick * 0.7) * fade * disc;
+      cov = clamp((band(r - r1, 0.055, aa) * 0.55 + tick * 0.65) * fade * disc, 0.0, 0.85);
+    } else {
+      // 拖拽蚂蚁虚线轨（沿局部 X 轴 [-1, 1]）
+      float fade = 1.0 - smoothstep(0.45, 1.0, t);
+      float u = p.x * 0.5 + 0.5;
+      float seg = step(0.42, fract(u * 9.0 - now * 4.5));
+      float line = band(p.y, 0.22, 0.08) * step(abs(p.x), 0.94);
+      float endA = 1.0 - smoothstep(0.055, 0.085, max(abs(p.x + 0.92), abs(p.y * 0.26)));
+      float endB = 1.0 - smoothstep(0.055, 0.085, max(abs(p.x - 0.92), abs(p.y * 0.26)));
+      float nodes = max(endA, endB);
+      fil = (line * seg * 0.55 + nodes * 0.9) * fade;
+      e = (line * seg * 1.35 + nodes * 1.45) * fade;
+      hot = (nodes * 0.75 + line * seg * 0.4) * fade;
+      cov = clamp((line * (1.0 - seg) * 0.7 + line * 0.35 + nodes * 0.8) * fade, 0.0, 0.9);
+    }
+  }
+
+  if (useLol) {
+    if (lolOut.a < 0.003) discard;
+    #ifdef TONE_MAPPING
+    gl_FragColor = vec4(lolOut.rgb / max(lolOut.a, 1e-3), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor = vec4(gl_FragColor.rgb * lolOut.a, lolOut.a);
+    #else
+    gl_FragColor = lolOut;
+    #endif
+    return;
   }
 
   float alpha = vC0.a * uAlpha;
@@ -667,7 +1042,7 @@ class UI {
     return ((s[i] = t), (s[i + 2] = e), this);
   }
   y(t) {
-    return ((this.sys.data[this.o() + 1] = t), this);
+    return ((this.sys.baseY[this.slot] = t), (this.sys.data[this.o() + 1] = t), this);
   }
   radius(t) {
     return ((this.sys.data[this.o() + 3] = t), this);
@@ -730,6 +1105,7 @@ class OI {
   expire = new Float64Array(Ea);
   followId = new Int32Array(Ea).fill(-1);
   baseAlpha = new Float32Array(Ea);
+  baseY = new Float32Array(Ea).fill(0.06);
   vis = new Float32Array(Ea).fill(1);
   dirty = !1;
   used = new Uint8Array(Ea);
@@ -744,11 +1120,33 @@ class OI {
   tmp = new dt();
   xrayCount = 0;
   fill = { value: 1 };
+  hasMidBridge = { value: 0 };
+  terrain = null;
   constructor() {
     this.pen = new UI(this);
-    const t = new Cf();
-    (t.setAttribute("position", new On(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)),
-      t.setIndex([0, 3, 2, 0, 2, 1]));
+    const t = new Cf(),
+      gridN = 8,
+      stride = gridN + 1,
+      verts = new Float32Array(stride * stride * 3),
+      inds = [];
+    for (let iz = 0, p = 0; iz <= gridN; iz++) {
+      const gz = -1 + (2 * iz) / gridN;
+      for (let ix = 0; ix <= gridN; ix++) {
+        verts[p++] = -1 + (2 * ix) / gridN;
+        verts[p++] = 0;
+        verts[p++] = gz;
+      }
+    }
+    for (let iz = 0; iz < gridN; iz++) {
+      for (let ix = 0; ix < gridN; ix++) {
+        const v00 = iz * stride + ix,
+          v10 = v00 + 1,
+          v01 = v00 + stride,
+          v11 = v01 + 1;
+        inds.push(v00, v01, v11, v00, v11, v10);
+      }
+    }
+    (t.setAttribute("position", new On(verts, 3)), t.setIndex(inds));
     const e = new rx(this.data, mr, 1);
     (e.setUsage(Pi),
       ["aA", "aB", "aT", "aC0", "aC1"].forEach((a, o) => t.setAttribute(a, new No(e, 4, o * 4))),
@@ -763,6 +1161,7 @@ class OI {
             uXray: { value: a ? 1 : 0 },
             uAlpha: { value: a ? 0.5 : 1 },
             uFill: this.fill,
+            uHasMidBridge: this.hasMidBridge,
           },
           vertexShader: NI,
           fragmentShader: FI,
@@ -801,6 +1200,7 @@ class OI {
     return (
       i.fill(0, a, a + mr),
       (i[a + 1] = 0.06),
+      (this.baseY[s] = 0.06),
       (i[a + 5] = 1),
       (i[a + 6] = t),
       (i[a + 8] = this.now),
@@ -856,6 +1256,9 @@ class OI {
   }
   flush(t) {
     this.mat.uniforms.uNow.value = this.now;
+    const tr = this.terrain,
+      hasElev = !!(tr && tr.hasElevation && tr.elevationAt);
+    this.hasMidBridge.value = tr && tr.hasMidBridge ? 1 : 0;
     const e = this.data;
     let s = 0,
       i = 0;
@@ -884,12 +1287,15 @@ class OI {
         }
       }
       const l = this.followId[a];
-      (l >= 0 &&
+      l >= 0 &&
         this.resolve &&
         this.resolve(l, this.tmp) &&
-        ((e[o] = this.tmp.x), (e[o + 2] = this.tmp.z), (this.dirty = !0)),
-        e[o + 7] > 0.5 && i++,
-        (s = a + 1));
+        ((e[o] = this.tmp.x), (e[o + 2] = this.tmp.z), (this.dirty = !0));
+      if (hasElev) {
+        const wy = this.baseY[a] + Math.max(0, tr.elevationAt(e[o], e[o + 2]));
+        if (Math.abs(e[o + 1] - wy) > 1e-4) ((e[o + 1] = wy), (this.dirty = !0));
+      }
+      (e[o + 7] > 0.5 && i++, (s = a + 1));
     }
     ((this.hi = s),
       (this.xrayCount = i),
@@ -1157,25 +1563,25 @@ const Lt = (n) => new Ut(n),
       dark: Lt(3023384),
     },
     chijin: {
-      glow: Lt(16734750),
-      hot: Lt(16756280),
-      deep: Lt(13377042),
-      accent: Lt(16749608),
-      dark: Lt(2494478),
+      glow: Lt(0xe62238),
+      hot: Lt(0xf4f8ff),
+      deep: Lt(0x3b1822),
+      accent: Lt(0xc8daf0),
+      dark: Lt(0x140b10),
     },
     xingli: {
-      glow: Lt(9225471),
-      hot: Lt(15923455),
-      deep: Lt(3820188),
-      accent: Lt(16767370),
-      dark: Lt(1317436),
+      glow: Lt(0x5cc8ff),
+      hot: Lt(0xf0fbff),
+      deep: Lt(0x164a8a),
+      accent: Lt(0xa6e3ff),
+      dark: Lt(0x081a30),
     },
     fengling: {
-      glow: Lt(3072150),
-      hot: Lt(8320702),
-      deep: Lt(2070128),
-      accent: Lt(15320170),
-      dark: Lt(930856),
+      glow: Lt(0x2d9bff),
+      hot: Lt(0xffffff),
+      deep: Lt(0x1046a8),
+      accent: Lt(0xffd53d),
+      dark: Lt(0x0d1526),
     },
     yeque: {
       glow: Lt(9067760),
@@ -1220,11 +1626,11 @@ const Lt = (n) => new Ut(n),
       dark: Lt(736270),
     },
     paperboy: {
-      glow: Lt(13236223),
-      hot: Lt(16777215),
-      deep: Lt(3032914),
-      accent: Lt(15223391),
-      dark: Lt(1382436),
+      glow: Lt(0xff3b30),
+      hot: Lt(0xfff5e4),
+      deep: Lt(0x2b1b24),
+      accent: Lt(0xffbe3b),
+      dark: Lt(0x161218),
     },
     maggot: {
       glow: Lt(12116043),
@@ -1372,6 +1778,14 @@ const qe = {
     dagger: 11,
     shield: 12,
     glob: 13,
+    needle: 14,
+    snowHerb: 15,
+    cursor: 16,
+    pixelCube: 17,
+    talisman: 18,
+    origamiCrane: 19,
+    paperDoll: 20,
+    axeShard: 21,
   },
   Gg = new Set([qe.spike, qe.rock]),
   sn = {
@@ -1388,8 +1802,8 @@ const qe = {
     plate: 10,
     slime: 11,
   },
-  kb = { 0: 48, 1: 96, 2: 64, 3: 96, 4: 48, 5: 24, 6: 32, 7: 64, 8: 96, 9: 64, 10: 4, 11: 24, 12: 24, 13: 80 },
-  GI = 420,
+  kb = { 0: 48, 1: 96, 2: 64, 3: 96, 4: 48, 5: 24, 6: 32, 7: 64, 8: 96, 9: 64, 10: 4, 11: 24, 12: 24, 13: 80, 14: 80, 15: 64, 16: 96, 17: 128, 18: 96, 19: 32, 20: 16, 21: 64 },
+  GI = 640,
   VI = `
 uniform float uNow;
 attribute vec4 aTint;
@@ -2030,6 +2444,411 @@ function gGlob() {
   return g;
 }
 
+function gNeedle() {
+  // 天冬宝专属 · 寒玉银针（前锐后柄 + 冰晶四瓣护环，沿 +X 轴飞行）
+  const parts = [];
+  const tip = new mm(0.056, 0.82, 6, 1).toNonIndexed();
+  tip.rotateZ(-Math.PI / 2);
+  tip.translate(0.56, 0, 0);
+  Ll(tip, (x) => (x > 0.65 ? [1.62, 1.68, 1.75] : [1.3, 1.48, 1.65]));
+  parts.push(tip);
+  const shaft = new uf(0.036, 0.044, 0.72, 6, 1).toNonIndexed();
+  shaft.rotateZ(-Math.PI / 2);
+  shaft.translate(-0.2, 0, 0);
+  Ll(shaft, () => [0.95, 1.24, 1.48]);
+  parts.push(shaft);
+  const handle = new uf(0.068, 0.058, 0.34, 6, 1).toNonIndexed();
+  handle.rotateZ(-Math.PI / 2);
+  handle.translate(-0.7, 0, 0);
+  Ll(handle, () => [0.62, 1.12, 1.52]);
+  parts.push(handle);
+  const pommel = new mm(0.088, 0.16, 6, 1).toNonIndexed();
+  pommel.rotateZ(Math.PI / 2);
+  pommel.translate(-0.92, 0, 0);
+  Ll(pommel, () => [1.32, 1.5, 1.68]);
+  parts.push(pommel);
+  for (let i = 0; i < 4; i++) {
+    const fin = new mm(0.05, 0.24, 4, 1).toNonIndexed();
+    fin.rotateX((i * Math.PI) / 2);
+    fin.rotateZ(0.45);
+    fin.translate(-0.56, 0, 0);
+    Ll(fin, () => [0.86, 1.32, 1.58]);
+    parts.push(fin);
+  }
+  const merged = BI(parts, !1);
+  for (const g of parts) g.dispose();
+  return merged;
+}
+
+function gSnowHerb() {
+  // 天冬宝专属 · 3D 六瓣冰草雪花结晶（立体棱面雪瓣 + 冰露核心）
+  const pos = [],
+    col = [];
+  const pushTri = (a, b, c, ca, cb, cc) => {
+    pos.push(...a, ...b, ...c);
+    col.push(...ca, ...cb, ...cc);
+  };
+  const cTip = [1.45, 1.55, 1.6],
+    cMid = [0.68, 1.32, 1.35],
+    cIn = [0.35, 0.92, 1.05],
+    cCore = [1.35, 1.55, 1.48];
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i * Math.PI) / 3,
+      al = a0 - 0.22,
+      ar = a0 + 0.22;
+    const p0 = [0, 0.16, 0],
+      p0b = [0, -0.14, 0],
+      pTip = [Math.cos(a0), 0.0, Math.sin(a0)],
+      pRidge = [Math.cos(a0) * 0.56, 0.11, Math.sin(a0) * 0.56],
+      pRidgeB = [Math.cos(a0) * 0.56, -0.09, Math.sin(a0) * 0.56],
+      pL = [Math.cos(al) * 0.5, 0.0, Math.sin(al) * 0.5],
+      pR = [Math.cos(ar) * 0.5, 0.0, Math.sin(ar) * 0.5];
+    pushTri(p0, pL, pRidge, cCore, cIn, cMid);
+    pushTri(p0, pRidge, pR, cCore, cMid, cIn);
+    pushTri(pRidge, pL, pTip, cMid, cIn, cTip);
+    pushTri(pRidge, pTip, pR, cMid, cTip, cIn);
+    pushTri(p0b, pRidgeB, pL, cCore, cMid, cIn);
+    pushTri(p0b, pR, pRidgeB, cCore, cIn, cMid);
+    pushTri(pRidgeB, pTip, pL, cMid, cTip, cIn);
+    pushTri(pRidgeB, pR, pTip, cMid, cIn, cTip);
+    // 两侧小雪晶侧刺
+    for (const sgn of [-1, 1]) {
+      const ab = a0 + sgn * 0.42,
+        bBase = [Math.cos(a0) * 0.58, 0.03, Math.sin(a0) * 0.58],
+        bOut = [Math.cos(ab) * 0.84, 0.0, Math.sin(ab) * 0.84],
+        bIn = [Math.cos(a0) * 0.72, 0.0, Math.sin(a0) * 0.72];
+      if (sgn > 0) pushTri(bBase, bIn, bOut, cMid, cTip, cTip);
+      else pushTri(bBase, bOut, bIn, cMid, cTip, cTip);
+    }
+  }
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.setAttribute("uv", new Ae(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setAttribute("color", new Ae(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function gCursor() {
+  // 转转光标专属 · 立体桌面白色鼠标指针（经典白芯 + 深墨黑立体描边，尖端朝 +X）
+  // 外廓逆时针顶点 (x, z)
+  const out = [
+    [0.86, 0.0],
+    [-0.36, -0.56],
+    [-0.14, -0.15],
+    [-0.78, -0.22],
+    [-0.84, 0.06],
+    [-0.22, 0.14],
+    [-0.16, 0.50],
+  ];
+  const inn = [
+    [0.64, 0.0],
+    [-0.24, -0.40],
+    [-0.06, -0.09],
+    [-0.64, -0.15],
+    [-0.68, 0.02],
+    [-0.13, 0.08],
+    [-0.08, 0.36],
+  ];
+  // 将 7 边形安全拆分为 5 个不重叠三角形（按顶点索引）
+  const tris = [
+    [0, 1, 2],
+    [0, 2, 5],
+    [0, 5, 6],
+    [2, 3, 4],
+    [2, 4, 5],
+  ];
+  const pos = [],
+    col = [],
+    hTop = 0.09,
+    hRim = 0.055,
+    cWhite = [1.32, 1.34, 1.38],
+    cInk = [0.09, 0.13, 0.22];
+  const addTri = (a, b, c, clr) => {
+    pos.push(...a, ...b, ...c);
+    col.push(...clr, ...clr, ...clr);
+  };
+  // 上下两面纯白核心区
+  for (const [i0, i1, i2] of tris) {
+    addTri([inn[i0][0], hTop, inn[i0][1]], [inn[i2][0], hTop, inn[i2][1]], [inn[i1][0], hTop, inn[i1][1]], cWhite);
+    addTri([inn[i0][0], -hTop, inn[i0][1]], [inn[i1][0], -hTop, inn[i1][1]], [inn[i2][0], -hTop, inn[i2][1]], cWhite);
+  }
+  // 周围深墨黑倒角包边 + 垂直侧壁（让纯白鼠标在任何亮色草地/石地上都无比清晰锐利）
+  const n = out.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ti0 = [inn[i][0], hTop, inn[i][1]],
+      ti1 = [inn[j][0], hTop, inn[j][1]],
+      to0 = [out[i][0], hRim, out[i][1]],
+      to1 = [out[j][0], hRim, out[j][1]],
+      bi0 = [inn[i][0], -hTop, inn[i][1]],
+      bi1 = [inn[j][0], -hTop, inn[j][1]],
+      bo0 = [out[i][0], -hRim, out[i][1]],
+      bo1 = [out[j][0], -hRim, out[j][1]];
+    // 上倒角描边
+    addTri(ti0, to1, to0, cInk);
+    addTri(ti0, ti1, to1, cInk);
+    // 下倒角描边
+    addTri(bi0, bo0, bo1, cInk);
+    addTri(bi0, bo1, bi1, cInk);
+    // 外立面厚度
+    addTri(to0, to1, bo1, cInk);
+    addTri(to0, bo1, bo0, cInk);
+  }
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.setAttribute("uv", new Ae(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setAttribute("color", new Ae(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function gPixelCube() {
+  // 转转光标专属 · 3D 像素方块 / 框选控点方块
+  const s = 0.5,
+    e = [],
+    v = (f) => [f & 1 ? s : -s, f & 2 ? s : -s, f & 4 ? s : -s];
+  for (const [a, b, c, d, sh] of [
+    [2, 3, 7, 6, 1.32],
+    [0, 4, 5, 1, 0.55],
+    [0, 1, 3, 2, 0.88],
+    [4, 6, 7, 5, 1.05],
+    [0, 2, 6, 4, 0.78],
+    [1, 5, 7, 3, 1.12],
+  ])
+    e.push([v(a), v(b), v(c), sh], [v(a), v(c), v(d), sh]);
+  return ZI(e);
+}
+
+function gTalisman() {
+  // 纸扎弟专属 · 3D 弯曲飘动黄表符纸（带朱砂印章双面立绘）
+  const pos = [],
+    col = [],
+    addTri = (a, b, c, clr) => {
+      pos.push(...a, ...b, ...c);
+      col.push(...clr, ...clr, ...clr);
+    },
+    addQuad = (a, b, c, d, clr) => {
+      addTri(a, b, c, clr);
+      addTri(a, c, d, clr);
+    };
+  const cPaper = [1.22, 1.12, 0.84],
+    cBack = [1.02, 0.92, 0.68],
+    cSeal = [1.38, 0.18, 0.15],
+    cEdge = [0.96, 0.72, 0.34];
+  const zs = [-0.58, -0.2, 0.2, 0.58],
+    ys = [0.06, -0.05, 0.05, -0.06],
+    hw = 0.23,
+    th = 0.018;
+  for (let i = 0; i < 3; i++) {
+    const z0 = zs[i],
+      z1 = zs[i + 1],
+      y0 = ys[i],
+      y1 = ys[i + 1];
+    addQuad([-hw, y0 + th, z0], [hw, y0 + th, z0], [hw, y1 + th, z1], [-hw, y1 + th, z1], cPaper);
+    addQuad([-hw, y0 - th, z0], [-hw, y1 - th, z1], [hw, y1 - th, z1], [hw, y0 - th, z0], cBack);
+    addQuad([-hw, y0 - th, z0], [-hw, y0 + th, z0], [-hw, y1 + th, z1], [-hw, y1 - th, z1], cEdge);
+    addQuad([hw, y0 + th, z0], [hw, y0 - th, z0], [hw, y1 - th, z1], [hw, y1 + th, z1], cEdge);
+  }
+  // 朱砂符印（正反双面凸起印记）
+  const sw = 0.11;
+  for (const [zA, zB, yA, yB] of [
+    [-0.36, -0.04, 0.01, -0.01],
+    [0.06, 0.36, 0.01, -0.01],
+  ]) {
+    const off = th + 0.008;
+    addQuad([-sw, yA + off, zA], [sw, yA + off, zA], [sw, yB + off, zB], [-sw, yB + off, zB], cSeal);
+    addQuad([-sw, yA - off, zA], [-sw, yB - off, zB], [sw, yB - off, zB], [sw, yA - off, zA], cSeal);
+  }
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.setAttribute("uv", new Ae(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setAttribute("color", new Ae(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function gOrigamiCrane() {
+  // 纸扎弟专属 · 3D 折纸千纸鹤（面向 +Z，白纸折面 + 朱砂翼尖）
+  const pos = [],
+    col = [],
+    addTri = (a, b, c, clr) => {
+      pos.push(...a, ...b, ...c);
+      col.push(...clr, ...clr, ...clr);
+    };
+  const cTop = [1.3, 1.28, 1.24],
+    cMid = [1.06, 1.06, 1.08],
+    cLow = [0.78, 0.8, 0.86],
+    cRed = [1.38, 0.18, 0.15];
+  // 菱形折纸躯干
+  const bF = [0, 0.05, 0.36],
+    bB = [0, 0.05, -0.34],
+    bT = [0, 0.24, 0.02],
+    bD = [0, -0.14, 0.02],
+    bL = [-0.18, 0.04, 0.02],
+    bR = [0.18, 0.04, 0.02];
+  addTri(bT, bF, bR, cTop);
+  addTri(bT, bL, bF, cTop);
+  addTri(bT, bR, bB, cMid);
+  addTri(bT, bB, bL, cMid);
+  addTri(bD, bR, bF, cLow);
+  addTri(bD, bF, bL, cLow);
+  addTri(bD, bB, bR, cLow);
+  addTri(bD, bL, bB, cLow);
+  // 双展翼（含中折与朱砂尖端）
+  for (const s of [-1, 1]) {
+    const r0 = [s * 0.14, 0.08, 0.22],
+      r1 = [s * 0.14, 0.08, -0.2],
+      m0 = [s * 0.56, 0.24, 0.1],
+      m1 = [s * 0.54, 0.22, -0.16],
+      tip = [s * 0.96, 0.34, -0.06],
+      rD = [s * 0.14, -0.02, 0.01];
+    if (s > 0) {
+      addTri(r0, m0, r1, cTop);
+      addTri(r1, m0, m1, cTop);
+      addTri(m0, tip, m1, cRed);
+      addTri(r1, m0, r0, cLow);
+      addTri(m1, m0, r1, cLow);
+      addTri(m1, tip, m0, cRed);
+      addTri(rD, r0, m0, cMid);
+    } else {
+      addTri(r0, r1, m0, cTop);
+      addTri(r1, m1, m0, cTop);
+      addTri(m0, m1, tip, cRed);
+      addTri(r1, r0, m0, cLow);
+      addTri(m1, r1, m0, cLow);
+      addTri(m1, m0, tip, cRed);
+      addTri(rD, m0, r0, cMid);
+    }
+  }
+  // 鹤颈与鹤喙（+Z 上翘前探）
+  const nL = [-0.055, 0.06, 0.28],
+    nR = [0.055, 0.06, 0.28],
+    nB = [0, 0.02, 0.4],
+    head = [0, 0.42, 0.56],
+    beak = [0, 0.32, 0.78];
+  addTri(nL, nB, head, cTop);
+  addTri(nB, nR, head, cTop);
+  addTri(nR, nL, head, cMid);
+  addTri(nL, head, beak, cRed);
+  addTri(head, nR, beak, cRed);
+  addTri(nL, beak, nR, cLow);
+  // 翘尾（-Z）
+  const tL = [-0.06, 0.06, -0.26],
+    tR = [0.06, 0.06, -0.26],
+    tB = [0, 0.02, -0.38],
+    tail = [0, 0.46, -0.68];
+  addTri(tL, tail, tB, cTop);
+  addTri(tB, tail, tR, cTop);
+  addTri(tR, tail, tL, cMid);
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.setAttribute("uv", new Ae(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setAttribute("color", new Ae(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function gPaperDoll() {
+  // 纸扎弟专属 · 3D 立体剪纸替身人偶（白袍、墨领、朱砂红腮与腰带，Y: 0..1.58）
+  const pos = [],
+    col = [],
+    addTri = (a, b, c, clr) => {
+      pos.push(...a, ...b, ...c);
+      col.push(...clr, ...clr, ...clr);
+    },
+    addBox = (cx, cy, cz, hx, hy, hz, clr, clrLow = clr) => {
+      const x0 = cx - hx,
+        x1 = cx + hx,
+        y0 = cy - hy,
+        y1 = cy + hy,
+        z0 = cz - hz,
+        z1 = cz + hz;
+      const q = (a, b, c, d, cl) => {
+        addTri(a, b, c, cl);
+        addTri(a, c, d, cl);
+      };
+      q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], clr);
+      q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], clrLow);
+      q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], clrLow);
+      q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], clrLow);
+      q([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], clr);
+      q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], clrLow);
+    };
+  const cWhite = [1.28, 1.25, 1.2],
+    cShade = [0.92, 0.9, 0.94],
+    cInk = [0.14, 0.12, 0.16],
+    cRed = [1.4, 0.16, 0.14];
+  // A 字折纸长袍（四面斜裙）
+  const bW = 0.42,
+    tW = 0.22,
+    bZ = 0.15,
+    tZ = 0.1,
+    y0 = 0.02,
+    y1 = 0.98;
+  const q = (a, b, c, d, cl) => {
+    addTri(a, b, c, cl);
+    addTri(a, c, d, cl);
+  };
+  q([-bW, y0, bZ], [bW, y0, bZ], [tW, y1, tZ], [-tW, y1, tZ], cWhite);
+  q([bW, y0, -bZ], [-bW, y0, -bZ], [-tW, y1, -tZ], [tW, y1, -tZ], cShade);
+  q([-bW, y0, -bZ], [-bW, y0, bZ], [-tW, y1, tZ], [-tW, y1, -tZ], cShade);
+  q([bW, y0, bZ], [bW, y0, -bZ], [tW, y1, -tZ], [tW, y1, tZ], cShade);
+  // 朱砂腰带 + 墨黑领口
+  addBox(0, 0.56, 0, 0.34, 0.055, 0.14, cRed, cRed);
+  addBox(0, 0.94, 0, 0.21, 0.05, 0.115, cInk, cInk);
+  // 僵直张开的左右纸袖
+  addBox(-0.46, 0.82, 0, 0.26, 0.11, 0.06, cWhite, cShade);
+  addBox(0.46, 0.82, 0, 0.26, 0.11, 0.06, cWhite, cShade);
+  // 纸扎圆头 + 红腮 + 墨眼 + 丧帽脊
+  addBox(0, 1.24, 0, 0.21, 0.22, 0.18, cWhite, cShade);
+  addBox(-0.11, 1.19, 0.185, 0.055, 0.05, 0.02, cRed, cRed);
+  addBox(0.11, 1.19, 0.185, 0.055, 0.05, 0.02, cRed, cRed);
+  addBox(-0.08, 1.29, 0.185, 0.032, 0.025, 0.02, cInk, cInk);
+  addBox(0.08, 1.29, 0.185, 0.032, 0.025, 0.02, cInk, cInk);
+  addBox(0, 1.5, 0, 0.24, 0.06, 0.19, cInk, cInk);
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.setAttribute("uv", new Ae(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setAttribute("color", new Ae(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function gAxeShard() {
+  // 牛伟专属 · 3D 崩裂寒钢刃片（冷银刃锋 + 锻铁脊 + 猩红断口）
+  const pos = [],
+    col = [],
+    addTri = (a, b, c, clr) => {
+      pos.push(...a, ...b, ...c);
+      col.push(...clr, ...clr, ...clr);
+    };
+  const cEdge = [1.42, 1.46, 1.54],
+    cSteel = [0.68, 0.76, 0.88],
+    cDark = [0.28, 0.32, 0.4],
+    cBlood = [1.36, 0.16, 0.22];
+  const tip = [0, 0.02, 0.68],
+    mT = [0, 0.14, 0.06],
+    mB = [0, -0.09, 0.02],
+    mL = [-0.26, 0.01, -0.04],
+    mR = [0.2, 0.03, 0.08],
+    tail = [-0.04, 0.0, -0.52];
+  addTri(tip, mT, mR, cEdge);
+  addTri(tip, mL, mT, cEdge);
+  addTri(tip, mR, mB, cSteel);
+  addTri(tip, mB, mL, cSteel);
+  addTri(tail, mR, mT, cDark);
+  addTri(tail, mT, mL, cBlood);
+  addTri(tail, mB, mR, cDark);
+  addTri(tail, mL, mB, cBlood);
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.setAttribute("uv", new Ae(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setAttribute("color", new Ae(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 class aP {
   group = new Ji();
   now = 0;
@@ -2075,6 +2894,14 @@ class aP {
         QI(),
         eP(),
         gGlob(),
+        gNeedle(),
+        gSnowHerb(),
+        gCursor(),
+        gPixelCube(),
+        gTalisman(),
+        gOrigamiCrane(),
+        gPaperDoll(),
+        gAxeShard(),
       ].forEach((i, a) => {
         const o = kb[a],
           r = Gg.has(a),

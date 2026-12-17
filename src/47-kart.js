@@ -99,16 +99,219 @@ const MAX_H = 3.15; // 别比普通英雄高
 const MAX_W = 2.8; // 也别比普通英雄宽太多（横向是这批模型最容易失控的轴）
 const MAX_K = 1.6;
 
-function playClip(R, clip, time, loop, N) {
-  if (!clip) return;
-  const span = clip.dur || 1;
-  const fpos = loop
-    ? ((time % span) / span) * (clip.frames - 1)
-    : Math.min(clip.frames - 1, (time / span) * (clip.frames - 1));
-  const f0 = Math.floor(fpos),
-    f1 = Math.min(clip.frames - 1, f0 + 1),
-    w = fpos - f0,
-    d = clip.data;
+// 自动循环闭环分析：
+//   ① 识别单向匀速旋转骨骼（主水晶光环、塔顶雷达、炮车/轮椅车轮、齿轮发条、粪球等），
+//      按真实角速度无限连续旋转，不再到片段末尾强行回弹；
+//   ② 在剩余周期骨骼中自动搜索姿态 + 速度方向最重合的完整步态周期 [start, end]，
+//      裁掉固定时长录制（1.5s/2.0s）截断的半步与起跑过渡段，并按原帧率保持步速不变；
+//   ③ 在接缝处预留 C1 smoothstep 前向重叠融合区，让任意循环动画首尾 0 跳变。
+function buildLoopInfo(clip, N) {
+  const F = clip.frames | 0;
+  const dur = clip.dur || 1;
+  const d = clip.data;
+  if (F < 6 || !d || N <= 0) {
+    return { start0: 0, span: Math.max(1, F - 1), blend: 0, loopDur: dur, spins: null };
+  }
+
+  // 1) 识别单向旋转骨骼（同时检查局部轴与父空间轴，兼容倾斜旋转环）
+  const spinMask = new Uint8Array(N);
+  const spins = [];
+  for (let j = 0; j < N; j++) {
+    let totalAng = 0,
+      minStep = 1e9,
+      maxStep = 0,
+      valid = 0;
+    let lax = 0,
+      lay = 0,
+      laz = 0;
+    let pax = 0,
+      pay = 0,
+      paz = 0;
+    for (let t = 0; t < F - 1; t++) {
+      const a = (t * N + j) * 10,
+        b = ((t + 1) * N + j) * 10;
+      const q0x = d[a + 3],
+        q0y = d[a + 4],
+        q0z = d[a + 5],
+        q0w = d[a + 6];
+      const q1x = d[b + 3],
+        q1y = d[b + 4],
+        q1z = d[b + 5],
+        q1w = d[b + 6];
+      // 局部增量：conj(q0) * q1
+      let lx = q0w * q1x - q0x * q1w - q0y * q1z + q0z * q1y;
+      let ly = q0w * q1y + q0x * q1z - q0y * q1w - q0z * q1x;
+      let lz = q0w * q1z - q0x * q1y + q0y * q1x - q0z * q1w;
+      let lw = q0w * q1w + q0x * q1x + q0y * q1y + q0z * q1z;
+      if (lw < 0) ((lx = -lx), (ly = -ly), (lz = -lz), (lw = -lw));
+      // 父空间增量：q1 * conj(q0)
+      let px = -q1w * q0x + q1x * q0w - q1y * q0z + q1z * q0y;
+      let py = -q1w * q0y + q1x * q0z + q1y * q0w - q1z * q0x;
+      let pz = -q1w * q0z - q1x * q0y + q1y * q0x + q1z * q0w;
+      let pw = q1w * q0w + q1x * q0x + q1y * q0y + q1z * q0z;
+      if (pw < 0) ((px = -px), (py = -py), (pz = -pz), (pw = -pw));
+      const sl = Math.hypot(lx, ly, lz);
+      const sp = Math.hypot(px, py, pz);
+      const ang = 2 * Math.atan2(sl, lw);
+      if (ang > 0.004) {
+        lax += lx / sl;
+        lay += ly / sl;
+        laz += lz / sl;
+        if (sp > 1e-6) {
+          pax += px / sp;
+          pay += py / sp;
+          paz += pz / sp;
+        }
+        valid++;
+      }
+      totalAng += ang;
+      if (ang < minStep) minStep = ang;
+      if (ang > maxStep) maxStep = ang;
+    }
+    if (valid < (F - 1) * 0.75 || totalAng < 0.5) continue;
+    const ll = Math.hypot(lax, lay, laz),
+      pl = Math.hypot(pax, pay, paz);
+    const al = ll / valid,
+      ap = pl / valid;
+    const bestA = Math.max(al, ap);
+    const pureSpin = bestA > 0.94 && minStep > maxStep * 0.25;
+    const gyroSpin = bestA > 0.8 && minStep > maxStep * 0.8 && totalAng > 1.5;
+    if (pureSpin || gyroSpin) {
+      const isLocal = al >= ap;
+      const o0 = j * 10;
+      const q0x = d[o0 + 3],
+        q0y = d[o0 + 4],
+        q0z = d[o0 + 5],
+        q0w = d[o0 + 6];
+      const ql = Math.hypot(q0x, q0y, q0z, q0w) || 1;
+      spinMask[j] = 1;
+      spins.push({
+        j,
+        local: isLocal,
+        ax: isLocal ? lax / ll : pax / pl,
+        ay: isLocal ? lay / ll : pay / pl,
+        az: isLocal ? laz / ll : paz / pl,
+        omega: totalAng / dur,
+        q0x: q0x / ql,
+        q0y: q0y / ql,
+        q0z: q0z / ql,
+        q0w: q0w / ql,
+      });
+    }
+  }
+
+  // 2) 筛出真正有动作的非旋转骨骼（加速周期匹配，不影响精度）
+  const active = [];
+  for (let j = 0; j < N; j++) {
+    if (spinMask[j]) continue;
+    const b0 = j * 10;
+    let moved = false;
+    for (let t = 1; t < F; t += 2) {
+      const bt = (t * N + j) * 10;
+      if (
+        Math.abs(d[bt] - d[b0]) > 0.002 ||
+        Math.abs(d[bt + 1] - d[b0 + 1]) > 0.002 ||
+        Math.abs(d[bt + 2] - d[b0 + 2]) > 0.002 ||
+        Math.abs(d[bt + 3] - d[b0 + 3]) > 0.004 ||
+        Math.abs(d[bt + 4] - d[b0 + 4]) > 0.004 ||
+        Math.abs(d[bt + 5] - d[b0 + 5]) > 0.004 ||
+        Math.abs(d[bt + 6] - d[b0 + 6]) > 0.004 ||
+        Math.abs(d[bt + 7] - d[b0 + 7]) > 0.004 ||
+        Math.abs(d[bt + 8] - d[b0 + 8]) > 0.004 ||
+        Math.abs(d[bt + 9] - d[b0 + 9]) > 0.004
+      ) {
+        moved = true;
+        break;
+      }
+    }
+    if (moved) active.push(j);
+  }
+
+  if (active.length === 0) {
+    return { start0: 0, span: F - 1, blend: 0, loopDur: dur, spins: spins.length ? spins : null };
+  }
+
+  const dist = (fA, fB) => {
+    let err = 0;
+    const baseA = fA * N,
+      baseB = fB * N;
+    for (let k = 0; k < active.length; k++) {
+      const j = active[k],
+        a = (baseA + j) * 10,
+        b = (baseB + j) * 10;
+      const dx = d[b] - d[a],
+        dy = d[b + 1] - d[a + 1],
+        dz = d[b + 2] - d[a + 2];
+      err += (dx * dx + dy * dy + dz * dz) * 4;
+      let dot = d[a + 3] * d[b + 3] + d[a + 4] * d[b + 4] + d[a + 5] * d[b + 5] + d[a + 6] * d[b + 6];
+      if (dot < 0) dot = -dot;
+      err += (1 - (dot > 1 ? 1 : dot)) * 6;
+      const sx = d[b + 7] - d[a + 7],
+        sy = d[b + 8] - d[a + 8],
+        sz = d[b + 9] - d[a + 9];
+      err += (sx * sx + sy * sy + sz * sz) * 2;
+    }
+    return err;
+  };
+
+  // 3) 寻找最优自然周期 [bestS, bestE]（同时对齐姿态与前后帧速度方向，防止半步反相）
+  const origRaw = Math.sqrt(dist(0, F - 1) + 0.5 * dist(1, F - 1) + 0.35 * dist(0, F - 2));
+  let bestS = 0,
+    bestE = F - 1,
+    bestScore = origRaw,
+    bestRaw = origRaw;
+  if (origRaw > 0.08) {
+    const minSpan = Math.max(10, Math.round(F * (F >= 45 ? 0.38 : 0.34)));
+    for (let s = 0; s <= F - minSpan - 2; s++) {
+      for (let e = s + minSpan; e <= F - 2; e++) {
+        const e0 = dist(s, e);
+        const e1 = dist(s + 1, e + 1);
+        const em = s > 0 ? dist(s - 1, e - 1) : e1;
+        const raw = Math.sqrt(e0 + 0.5 * e1 + 0.35 * em);
+        const score = raw * (1 - 0.06 * ((e - s) / (F - 1)));
+        if (score < bestScore) {
+          bestScore = score;
+          bestRaw = raw;
+          bestS = s;
+          bestE = e;
+        }
+      }
+    }
+    if (bestRaw >= origRaw * 0.85) {
+      bestS = 0;
+      bestE = F - 1;
+    }
+  }
+
+  // 4) 规划 C1 重叠融合区间：保证 start0 >= blend 且 start0 + span <= F - 1
+  const L = bestE - bestS;
+  const seamErr = Math.sqrt(dist(bestS, bestE));
+  let B =
+    seamErr < 0.02
+      ? Math.min(2, Math.floor(L * 0.1))
+      : seamErr < 0.35
+        ? Math.min(4, Math.max(2, Math.floor(L * 0.18)))
+        : Math.min(7, Math.max(3, Math.floor(L * 0.25)));
+  let start0 = bestS,
+    span = L;
+  if (start0 < B) {
+    const need = B - start0;
+    if (start0 + span + need <= F - 1) {
+      start0 += need;
+    } else {
+      start0 = Math.min(B, Math.floor((F - 1) * 0.25));
+      span = Math.max(start0 + 2, F - 1 - start0);
+    }
+  }
+  const blend = Math.max(0, Math.min(B, start0, Math.floor(span * 0.45)));
+  const loopDur = (span / Math.max(1, F - 1)) * dur;
+  return { start0, span, blend, loopDur, spins: spins.length ? spins : null };
+}
+
+function sampleKartFrame(R, d, N, fpos, maxF) {
+  const f0 = Math.max(0, Math.min(maxF, Math.floor(fpos))),
+    f1 = Math.min(maxF, f0 + 1),
+    w = fpos - f0;
   for (let j = 0; j < N; j++) {
     const o0 = (f0 * N + j) * 10,
       o1 = (f1 * N + j) * 10,
@@ -117,20 +320,158 @@ function playClip(R, clip, time, loop, N) {
     R.t[p3] = d[o0] + (d[o1] - d[o0]) * w;
     R.t[p3 + 1] = d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w;
     R.t[p3 + 2] = d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w;
-    const x = d[o0 + 3] + (d[o1 + 3] - d[o0 + 3]) * w,
-      y = d[o0 + 4] + (d[o1 + 4] - d[o0 + 4]) * w,
-      z = d[o0 + 5] + (d[o1 + 5] - d[o0 + 5]) * w,
-      ww = d[o0 + 6] + (d[o1 + 6] - d[o0 + 6]) * w,
+    const q0x = d[o0 + 3],
+      q0y = d[o0 + 4],
+      q0z = d[o0 + 5],
+      q0w = d[o0 + 6];
+    let q1x = d[o1 + 3],
+      q1y = d[o1 + 4],
+      q1z = d[o1 + 5],
+      q1w = d[o1 + 6];
+    if (q0x * q1x + q0y * q1y + q0z * q1z + q0w * q1w < 0) {
+      q1x = -q1x;
+      q1y = -q1y;
+      q1z = -q1z;
+      q1w = -q1w;
+    }
+    const x = q0x + (q1x - q0x) * w,
+      y = q0y + (q1y - q0y) * w,
+      z = q0z + (q1z - q0z) * w,
+      ww = q0w + (q1w - q0w) * w,
       l = Math.hypot(x, y, z, ww) || 1;
     R.q[p4] = x / l;
     R.q[p4 + 1] = y / l;
     R.q[p4 + 2] = z / l;
     R.q[p4 + 3] = ww / l;
-    // 原版动作的挤扁/拉长在节点 scale 上，而且是**三轴独立**的
-    //（压扁同时横向变宽，轴向差中位 1.26、最大 13 倍）——
-    // 只留一个标量会把这种形变抹成几何平均，动作就"不会形变"了。
-    for (let k = 0; k < 3; k++)
-      R.s[j * 3 + k] = d[o0 + 7 + k] + (d[o1 + 7 + k] - d[o0 + 7 + k]) * w;
+    R.s[p3] = d[o0 + 7] + (d[o1 + 7] - d[o0 + 7]) * w;
+    R.s[p3 + 1] = d[o0 + 8] + (d[o1 + 8] - d[o0 + 8]) * w;
+    R.s[p3 + 2] = d[o0 + 9] + (d[o1 + 9] - d[o0 + 9]) * w;
+  }
+}
+
+export function playClip(R, clip, time, loop, N) {
+  if (!clip) return;
+  const maxF = clip.frames - 1,
+    d = clip.data;
+  if (!loop) {
+    const span = clip.dur || 1;
+    const fpos = Math.max(0, Math.min(maxF, (time / span) * maxF));
+    sampleKartFrame(R, d, N, fpos, maxF);
+    return;
+  }
+  const info = clip._loop && clip._loopN === N ? clip._loop : ((clip._loopN = N), (clip._loop = buildLoopInfo(clip, N)));
+  const loopDur = info.loopDur || 1;
+  const tWrap = ((time % loopDur) + loopDur) % loopDur;
+  const u = (tWrap / loopDur) * info.span;
+  const fA = info.start0 + u;
+  sampleKartFrame(R, d, N, fA, maxF);
+
+  // 尾部重叠融合区：与下一周期起点前摇帧做 C1 smoothstep 混合，彻底抹平接缝
+  const blend = info.blend;
+  if (blend > 0 && u > info.span - blend) {
+    const k = (u - (info.span - blend)) / blend;
+    const a = k * k * (3 - 2 * k);
+    const fB = info.start0 + u - info.span;
+    const f0 = Math.max(0, Math.min(maxF, Math.floor(fB))),
+      f1 = Math.min(maxF, f0 + 1),
+      w = fB - f0;
+    for (let j = 0; j < N; j++) {
+      const o0 = (f0 * N + j) * 10,
+        o1 = (f1 * N + j) * 10,
+        p3 = j * 3,
+        p4 = j * 4;
+      const bt0 = d[o0] + (d[o1] - d[o0]) * w,
+        bt1 = d[o0 + 1] + (d[o1 + 1] - d[o0 + 1]) * w,
+        bt2 = d[o0 + 2] + (d[o1 + 2] - d[o0 + 2]) * w;
+      R.t[p3] += (bt0 - R.t[p3]) * a;
+      R.t[p3 + 1] += (bt1 - R.t[p3 + 1]) * a;
+      R.t[p3 + 2] += (bt2 - R.t[p3 + 2]) * a;
+
+      const q0x = d[o0 + 3],
+        q0y = d[o0 + 4],
+        q0z = d[o0 + 5],
+        q0w = d[o0 + 6];
+      let q1x = d[o1 + 3],
+        q1y = d[o1 + 4],
+        q1z = d[o1 + 5],
+        q1w = d[o1 + 6];
+      if (q0x * q1x + q0y * q1y + q0z * q1z + q0w * q1w < 0) {
+        q1x = -q1x;
+        q1y = -q1y;
+        q1z = -q1z;
+        q1w = -q1w;
+      }
+      let bx = q0x + (q1x - q0x) * w,
+        by = q0y + (q1y - q0y) * w,
+        bz = q0z + (q1z - q0z) * w,
+        bw = q0w + (q1w - q0w) * w;
+      const bl = Math.hypot(bx, by, bz, bw) || 1;
+      ((bx /= bl), (by /= bl), (bz /= bl), (bw /= bl));
+
+      const ax = R.q[p4],
+        ay = R.q[p4 + 1],
+        az = R.q[p4 + 2],
+        aw = R.q[p4 + 3];
+      if (ax * bx + ay * by + az * bz + aw * bw < 0) {
+        bx = -bx;
+        by = -by;
+        bz = -bz;
+        bw = -bw;
+      }
+      const rx = ax + (bx - ax) * a,
+        ry = ay + (by - ay) * a,
+        rz = az + (bz - az) * a,
+        rw = aw + (bw - aw) * a,
+        rl = Math.hypot(rx, ry, rz, rw) || 1;
+      R.q[p4] = rx / rl;
+      R.q[p4 + 1] = ry / rl;
+      R.q[p4 + 2] = rz / rl;
+      R.q[p4 + 3] = rw / rl;
+
+      const bs0 = d[o0 + 7] + (d[o1 + 7] - d[o0 + 7]) * w,
+        bs1 = d[o0 + 8] + (d[o1 + 8] - d[o0 + 8]) * w,
+        bs2 = d[o0 + 9] + (d[o1 + 9] - d[o0 + 9]) * w;
+      R.s[p3] += (bs0 - R.s[p3]) * a;
+      R.s[p3 + 1] += (bs1 - R.s[p3 + 1]) * a;
+      R.s[p3 + 2] += (bs2 - R.s[p3 + 2]) * a;
+    }
+  }
+
+  // 单向旋转骨骼按真实时间连续旋转（位移与缩放仍保留上面的平滑循环结果）
+  if (info.spins) {
+    const spins = info.spins;
+    for (let i = 0; i < spins.length; i++) {
+      const sp = spins[i],
+        half = sp.omega * time * 0.5,
+        sa = Math.sin(half),
+        ca = Math.cos(half),
+        sx = sp.ax * sa,
+        sy = sp.ay * sa,
+        sz = sp.az * sa,
+        sw = ca,
+        q0x = sp.q0x,
+        q0y = sp.q0y,
+        q0z = sp.q0z,
+        q0w = sp.q0w,
+        p4 = sp.j * 4;
+      let rx, ry, rz, rw;
+      if (sp.local) {
+        rx = q0w * sx + q0x * sw + q0y * sz - q0z * sy;
+        ry = q0w * sy - q0x * sz + q0y * sw + q0z * sx;
+        rz = q0w * sz + q0x * sy - q0y * sx + q0z * sw;
+        rw = q0w * sw - q0x * sx - q0y * sy - q0z * sz;
+      } else {
+        rx = sw * q0x + sx * q0w + sy * q0z - sz * q0y;
+        ry = sw * q0y - sx * q0z + sy * q0w + sz * q0x;
+        rz = sw * q0z + sx * q0y - sy * q0x + sz * q0w;
+        rw = sw * q0w - sx * q0x - sy * q0y - sz * q0z;
+      }
+      const rl = Math.hypot(rx, ry, rz, rw) || 1;
+      R.q[p4] = rx / rl;
+      R.q[p4 + 1] = ry / rl;
+      R.q[p4 + 2] = rz / rl;
+      R.q[p4 + 3] = rw / rl;
+    }
   }
 }
 
@@ -338,11 +679,24 @@ function kartDef(id, opts = {}) {
     shellGeometry = ts.build();
     shellAlpha = 0.34;
   } else {
+    // 轮椅大圣（monkey）原模型左右手各带一根铁棍（左棍 202~207，右棍 223~228），
+    // 游戏内大圣只有右手一根金箍棒：直接剔除左手铁棍三角面，彻底杜绝任何状态下双手长棍的穿帮。
+    let mainMesh = mesh;
+    if (id === 'monkey' && N > 207) {
+      const keptIdx = [],
+        srcIdx = mesh.idx;
+      for (let i = 0; i < srcIdx.length; i += 3) {
+        const b0 = mesh.skin[srcIdx[i] * 3];
+        if (b0 >= 202 && b0 <= 207) continue;
+        keptIdx.push(srcIdx[i], srcIdx[i + 1], srcIdx[i + 2]);
+      }
+      mainMesh = { ...mesh, idx: new Uint32Array(keptIdx) };
+    }
     // 顶点色只放 baseColorFactor，颜色细节由贴图图集给（.bin 同目录的 .webp）。
     // gloss 必须给 0：它是 aFx.x，片元里会乘上 uSpec.x 变成高光强度（默认 0.9），
     // 而材质类别 cloth 的 mp.x 是 0 → 走 `hard = 0.08` 的硬边高光。两者叠起来就是
     // 一块又圆又亮的白斑，整只模型看着像打了蜡 —— 原版是平涂，这里要哑光。
-    t.rawMesh(mesh, { mat: K.cloth, gloss: GLOSSY ? 0.34 : 0, ao: 1, line: 1 });
+    t.rawMesh(mainMesh, { mat: K.cloth, gloss: GLOSSY ? 0.34 : 0, ao: 1, line: 1 });
     // 电光独龙：在头-胸-腹-尾（2-2-3-3）四块躯干之间插入 3 组可弯曲扭动的软组织电脉接肢（每组 3 节）
     if (tdExtra > 0) {
       const cPos = [],
@@ -760,14 +1114,14 @@ function kartDef(id, opts = {}) {
     maggot: { head: 22, handL: 18, handR: 16, legL: 12, legR: 9 },
     magnet: { head: 70, handL: 86, handR: 91, legL: 14, legR: 18 },
     mannequin: { head: 12, handL: 24, handR: 17, legL: 61, legR: 40 },
-    monkey: { head: 99, handL: 127, handR: 144, legL: 32, legR: 48 },
+    monkey: { head: 141, handL: 193, handR: 214, legL: 32, legR: 48 },
     mushroom: { head: 9, handL: 34, handR: 37, legL: 39, legR: 44 },
     panda: { head: 49, handL: 55, handR: 68, legL: 159, legR: 157 },
-    paperboy: { head: 54, handL: 43, handR: 51, legL: 8, legR: 17 },
+    paperboy: { head: 77, handL: 51, handR: 67, legL: 10, legR: 20 },
     scallion: { head: 34, handL: 30, handR: 33, legL: 89, legR: 87 },
     skeleton: { head: 79, handL: 103, handR: 87, legL: 139, legR: 117 },
     slime: { head: 14, handL: 18, handR: 23, legL: 28, legR: 25 },
-    spincursor: { head: 27, handL: 64, handR: 71, legL: 81, legR: 99 },
+    spincursor: { head: 27, handL: 67, handR: 74, legL: 81, legR: 99 },
     stagbeetle: { head: 33, handL: 62, handR: 69, legL: 114, legR: 131 },
     stone: { head: 8, handL: 47, handR: 116, legL: 180, legR: 186 },
     thunderdragon: { head: 3, handL: 75, handR: 85, legL: 109, legR: 119 },
@@ -823,8 +1177,26 @@ function kartDef(id, opts = {}) {
       handL,
       legR,
       legL,
-      weapon: handR.joint !== rootJ ? { joint: handR.joint, x: 0, y: 0, z: 0.1 } : at(0.5, 0.28),
-      muzzle: handR.joint !== rootJ ? { joint: handR.joint, x: 0, y: 0, z: 0.16 } : at(0.5, 0.34),
+      weapon:
+        id === 'paperboy' && N > 133
+          ? { joint: 133, x: 0, y: 0, z: 0.24 }
+          : id === 'spincursor' && N > 32
+            ? { joint: 32, x: 0.14, y: 0, z: 0 }
+            : id === 'monkey' && N > 223
+              ? { joint: 223, x: 0, y: 0.56, z: 0 }
+              : handR.joint !== rootJ
+                ? { joint: handR.joint, x: 0, y: 0, z: 0.1 }
+                : at(0.5, 0.28),
+      muzzle:
+        id === 'paperboy' && N > 133
+          ? { joint: 133, x: 0, y: 0, z: 0.38 }
+          : id === 'spincursor' && N > 32
+            ? { joint: 32, x: 0.44, y: 0, z: 0 }
+            : id === 'monkey' && N > 223
+              ? { joint: 223, x: 0, y: 1.32, z: 0 }
+              : handR.joint !== rootJ
+                ? { joint: handR.joint, x: 0, y: 0, z: 0.16 }
+                : at(0.5, 0.34),
       // 蛤蟆背上那串毒包：二技能/大招期间在这些位置长出会鼓动的脓疱。
       // 全部挂在躯干骨（joint 2）上，跟身体一起晃，不会在蹦跳时飘走。
       ...(id === 'frog' && N > 2
@@ -840,7 +1212,22 @@ function kartDef(id, opts = {}) {
           }
         : null),
     },
-    blend: () => 0.14,
+    blend:
+      id === 'spincursor'
+        ? (from, to) =>
+            to === 'attack' || to === 'attack2' || to === 'cast_s1' || to === 'cast_ult' || to === 'channel'
+              ? 0.045
+              : from === 'attack' || from === 'attack2' || from === 'cast_s1' || from === 'cast_ult'
+                ? 0.08
+                : 0.13
+        : id === 'monkey'
+          ? (from, to) =>
+              to === 'attack' || to === 'attack2' || to === 'cast_s2' || to === 'cast_ult'
+                ? 0.05
+                : from === 'attack' || from === 'attack2' || from === 'cast_s2' || from === 'cast_ult'
+                  ? 0.06
+                  : 0.13
+          : () => 0.14,
     animate,
     // 某段动作的原始时长（秒）。表情按钮要按原速播完，得知道播多久。
     animDur: (name) => A[name]?.dur ?? 0,

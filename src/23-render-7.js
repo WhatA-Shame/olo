@@ -14,7 +14,7 @@ import { Ae, An, Bn, N0, Sn } from './07-three-3.js';
 import { ee } from './10-render-2.js';
 import { Yt, fs, ke, nn, un } from './14-three-7.js';
 import { aa, mf } from './15-render-4.js';
-import { Be, Bf, Cx, Er, Fn, Ht, Ir, Lx, Mn, Pt, Px, ci, gs, li, x8, xf, y8, yo, yt } from './21-core-4.js';
+import { Be, Bf, Cx, Er, Fn, Ht, Ir, Lx, Mn, Pt, Px, SHOP_BAY_R, ci, gs, li, mapHasShopBay, mapOuterBoundDist, x8, xf, y8, yo, yt } from './21-core-4.js';
 import { Ho, KN, O0, Ts, XN, Xo, YN, _8, ae, b8, d3, gn, h3, oh, op, p3, tl, u3, vr, w_, zx } from './22-render-6.js';
 
 function JN(n, t, e, s, i, a) {
@@ -530,12 +530,12 @@ function iF(n) {
   };
 }
 
-function aF(n, t) {
-  // 蓝方左下角 (-n, +n) 与红方右上角 (+n, -n) 加 45° 倒角后呈圆形墙体向外围住小店
+function aF(n, t, hasShopBay = !0) {
+  // 蓝方左下角 (-n, +n) 与红方右上角 (+n, -n) 以精确 45° 切线衔接圆形小店堡垒，形成 C1 平滑的胶囊凹湾
   const s = [],
     i = [],
-    ch = 7.2,
-    R = 5.35,
+    R = SHOP_BAY_R,
+    ch = R * Math.SQRT2,
     blCx = -n - 1.5,
     blCz = n + 1.5,
     trCx = n + 1.5,
@@ -553,28 +553,39 @@ function aF(n, t) {
         s.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
       }
     };
-  // Side 0: 西墙 (-n,-n) -> (-n, n-ch) -> 倒角 -> 蓝方圆形小店壁前半段 (-120° -> -225°)
+  if (!hasShopBay) {
+    i.push(s.length);
+    pushSeg(-n, -n, -n, n);
+    i.push(s.length);
+    pushSeg(-n, n, n, n);
+    i.push(s.length);
+    pushSeg(n, n, n, -n);
+    i.push(s.length);
+    pushSeg(n, -n, -n, -n);
+    return { pts: s, sideStart: i };
+  }
+  // Side 0: 西墙 (-n,-n) -> (-n, n-ch) -> 45°切线倒角 -> 蓝方圆形小店壁前半段 (-135° -> -225°)
   i.push(s.length);
-  const blA0 = (-Math.PI * 2) / 3,
-    blAmid = (-Math.PI * 5) / 4,
-    blA1 = (-Math.PI * 11) / 6;
+  const blA0 = -Math.PI * 0.75,
+    blAmid = -Math.PI * 1.25,
+    blA1 = -Math.PI * 1.75;
   pushSeg(-n, -n, -n, n - ch);
   pushSeg(-n, n - ch, blCx + Math.cos(blA0) * R, blCz + Math.sin(blA0) * R);
   pushArc(blCx, blCz, R, blA0, blAmid);
-  // Side 1: 蓝方圆形小店壁后半段 (-225° -> -330°) -> 倒角 -> 南墙 (-n+ch, n) -> (n, n)
+  // Side 1: 蓝方圆形小店壁后半段 (-225° -> -315°) -> 45°切线倒角 -> 南墙 (-n+ch, n) -> (n, n)
   i.push(s.length);
   pushArc(blCx, blCz, R, blAmid, blA1);
   pushSeg(blCx + Math.cos(blA1) * R, blCz + Math.sin(blA1) * R, -n + ch, n);
   pushSeg(-n + ch, n, n, n);
-  // Side 2: 东墙 (n, n) -> (n, -n+ch) -> 倒角 -> 红方圆形小店壁前半段 (+60° -> -45°)
+  // Side 2: 东墙 (n, n) -> (n, -n+ch) -> 45°切线倒角 -> 红方圆形小店壁前半段 (+45° -> -45°)
   i.push(s.length);
-  const trA0 = Math.PI / 3,
-    trAmid = -Math.PI / 4,
-    trA1 = (-Math.PI * 5) / 6;
+  const trA0 = Math.PI * 0.25,
+    trAmid = -Math.PI * 0.25,
+    trA1 = -Math.PI * 0.75;
   pushSeg(n, n, n, -n + ch);
   pushSeg(n, -n + ch, trCx + Math.cos(trA0) * R, trCz + Math.sin(trA0) * R);
   pushArc(trCx, trCz, R, trA0, trAmid);
-  // Side 3: 红方圆形小店壁后半段 (-45° -> -150°) -> 倒角 -> 北墙 (n-ch, -n) -> (-n, -n)
+  // Side 3: 红方圆形小店壁后半段 (-45° -> -135°) -> 45°切线倒角 -> 北墙 (n-ch, -n) -> (-n, -n)
   i.push(s.length);
   pushArc(trCx, trCz, R, trAmid, trA1);
   pushSeg(trCx + Math.cos(trA1) * R, trCz + Math.sin(trA1) * R, n - ch, -n);
@@ -590,7 +601,8 @@ const rh = 7,
 function lF(n, t, e, s) {
   const i = [],
     a = n.map.bound,
-    { pts: o, sideStart: r } = aF(a, 1.25),
+    hasBay = mapHasShopBay(n.map),
+    { pts: o, sideStart: r } = aF(a, 1.25, hasBay),
     l = Px(o),
     c = l.length,
     f = yt(Yt.blue.stone),
@@ -616,7 +628,7 @@ function lF(n, t, e, s) {
         S = nn(y, 77, 3) < 0.15 ? 1 : 0,
         dBayBL = Math.hypot(g.x + a + 1.5, g.z - a - 1.5),
         dBayTR = Math.hypot(g.x - a - 1.5, g.z + a + 1.5),
-        inShopBay = Math.min(dBayBL, dBayTR) < 9.5,
+        inShopBay = hasBay && Math.min(dBayBL, dBayTR) < 9.8,
         b = n.baseDist(g.x - g.nx * 0.5, g.z - g.nz * 0.5) < 0.4 || inShopBay,
         w = ci(0.6, -0.8, n.riverDist(g.x, g.z)),
         T = w * _,
@@ -666,10 +678,10 @@ function lF(n, t, e, s) {
             [1.12, Mn(-1.18, w8, 0.82) - T * 0.75],
           ];
         ((P = Mn(nt[v][0], st[v][0], _)), (F = Mn(nt[v][1], st[v][1], _)));
-        // 蓝方左下角圆形小店围墙：南缘压低为 1.18m 矮石城垛（绝不挡镜头），向西墙自然抬高衔接主城墙
-        const blBayM = ci(9.4, 6.2, dBayBL);
+        // 蓝方左下角圆形小店围墙：南缘压低为 1.18m 矮石城垛（绝不挡镜头），仅向西墙一侧自然抬高衔接主城墙
+        const blBayM = hasBay ? ci(9.8, 6.2, dBayBL) : 0;
         if (blBayM > 0) {
-          const westRise = ci(a + 3.2, a - 4.0, g.z),
+          const westRise = ci(a + 3.2, a - 4.0, g.z) * ci(-a + 1.0, -a - 1.5, g.x),
             blH = Mn(1.18, g1, westRise),
             blProf = [
               [0, -0.05],
@@ -1403,7 +1415,7 @@ function U_(n, t, e, s, i, a, o, r, l) {
     }));
 }
 
-function uF(n, t, e, s, i, a) {
+function uF(n, t, e, s, i, map) {
   // 野猪温泉澡堂池沿：粗粝厚重的双层石槽池沿 + 四向朝池心喷水的石雕野猪头出水口
   const o = n.at(t, e, !1),
     r = 36,
@@ -1423,7 +1435,7 @@ function uF(n, t, e, s, i, a) {
       y = Math.sin(m),
       v = Math.cos(x),
       _ = Math.sin(x);
-    if (Math.max(Math.abs(t + Math.cos(p) * c), Math.abs(e + Math.sin(p) * c)) > a - 0.05) continue;
+    if (mapOuterBoundDist(map, t + Math.cos(p) * c, e + Math.sin(p) * c) < 0.05) continue;
     const k = 0.88 + ((u * 7) % 5) * 0.045,
       fh = f + ((u * 13) % 3) * 0.025,
       M = Ht(d, k),
@@ -1481,7 +1493,7 @@ function uF(n, t, e, s, i, a) {
     const ang = (u / 4) * Math.PI * 2,
       px = t + Math.cos(ang) * (s * 0.94),
       pz = e + Math.sin(ang) * (s * 0.94);
-    if (Math.max(Math.abs(px), Math.abs(pz)) > a - 0.35) continue;
+    if (mapOuterBoundDist(map, px, pz) < 0.35) continue;
     n.add(builtHead, ae(px, 0.05, pz, vr(-Math.cos(ang), -Math.sin(ang)), 0.92), {});
   }
   builtHead.dispose();
@@ -1506,7 +1518,7 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
     const isBL = u.fountain.x < 0,
       shopX = isBL ? -d - 1.5 : d + 1.5,
       shopZ = isBL ? d + 1.5 : -d - 1.5,
-      nearShop = (px, pz) => Math.hypot(px - shopX, pz - shopZ) < 10.2;
+      nearShop = (px, pz) => Math.hypot(px - shopX, pz - shopZ) < 10.5;
     for (const A of g) {
       const C = (P, F) =>
           s.baseDist(P - A.nx * 0.6, F - A.nz * 0.6) < -0.5 && (u.team === 0 ? P - F < 0 : P - F > 0),
@@ -1549,35 +1561,14 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
             });
       }
     }
-    // 圆形围店堡垒的无缝石板地坪圆盘 + 沿弧形墙顶分布的连续城垛（让小店稳稳嵌在圆形城墙怀抱里）
+    // 沿圆形围店堡垒弧形墙顶及 45° 切线倒角段补齐连续城垛（地坪已由连续高地石板地形网格无缝覆盖）
     if (Math.abs(u.fountain.x) >= 40 && Math.abs(u.fountain.y) >= 40) {
-      const bayFloor = new Be(),
-        stHi = Pt(m.stone, [1, 0.97, 0.9], 0.08),
-        stMid = m.stone,
-        stLo = m.stoneDark,
-        segs = 28,
-        rBay = 5.62;
-      const cIdx = bayFloor.vertex(0, 0.014, 0, stHi, 0, 1, 0);
-      for (let k = 0; k < segs; k++) {
-        const a0 = (k / segs) * Math.PI * 2,
-          a1 = ((k + 1) / segs) * Math.PI * 2,
-          tone = 0.93 + ((k * 7) % 4) * 0.025,
-          col = Ht(k % 2 === 0 ? stHi : stMid, tone),
-          v0 = bayFloor.vertex(Math.cos(a0) * rBay, 0.012, Math.sin(a0) * rBay, col, 0, 1, 0),
-          v1 = bayFloor.vertex(Math.cos(a1) * rBay, 0.012, Math.sin(a1) * rBay, col, 0, 1, 0),
-          v2 = bayFloor.vertex(Math.cos(a1) * (rBay + 0.35), -0.04, Math.sin(a1) * (rBay + 0.35), stLo, 0, 1, 0),
-          v3 = bayFloor.vertex(Math.cos(a0) * (rBay + 0.35), -0.04, Math.sin(a0) * (rBay + 0.35), stLo, 0, 1, 0);
-        bayFloor.tri(cIdx, v1, v0);
-        bayFloor.quad(v0, v1, v2, v3);
-      }
-      const builtFloor = bayFloor.build();
-      n.add(builtFloor, ae(shopX, 0, shopZ, 0, 1), { shadow: !1 });
-      builtFloor.dispose();
-      // 沿红方圆形墙顶（完整城垛）及倒角段补齐城垛；蓝方西侧高段补齐城垛
-      const arcStart = isBL ? (-Math.PI * 2) / 3 : Math.PI / 3,
-        arcEnd = isBL ? (-Math.PI * 11) / 6 : (-Math.PI * 5) / 6,
-        mCount = 11,
-        rMerlon = 5.35 + _0 + 0.34;
+      const R = SHOP_BAY_R,
+        ch = R * Math.SQRT2,
+        arcStart = isBL ? -Math.PI * 0.75 : Math.PI * 0.25,
+        arcEnd = isBL ? -Math.PI * 1.75 : -Math.PI * 0.75,
+        mCount = 10,
+        rMerlon = R + _0 + 0.34;
       for (let k = 0; k <= mCount; k++) {
         const ang = arcStart + ((arcEnd - arcStart) * k) / mCount,
           mx = shopX + Math.cos(ang) * rMerlon,
@@ -1588,12 +1579,12 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
           tint: Ht([1, 1, 1], p.range(0.92, 1.04)),
         });
       }
-      // 倒角两翼补 2 块衔接城垛（仅北/东/西高墙侧）
+      // 45° 切线倒角段补齐衔接城垛（仅北/东/西高墙侧）
       const chPairs = isBL
-        ? [[[-d, d - 7.2], [shopX + Math.cos(arcStart) * 5.35, shopZ + Math.sin(arcStart) * 5.35]]]
+        ? [[[-d, d - ch], [shopX + Math.cos(arcStart) * R, shopZ + Math.sin(arcStart) * R]]]
         : [
-            [[d, -d + 7.2], [shopX + Math.cos(arcStart) * 5.35, shopZ + Math.sin(arcStart) * 5.35]],
-            [[shopX + Math.cos(arcEnd) * 5.35, shopZ + Math.sin(arcEnd) * 5.35], [d - 7.2, -d]],
+            [[d, -d + ch], [shopX + Math.cos(arcStart) * R, shopZ + Math.sin(arcStart) * R]],
+            [[shopX + Math.cos(arcEnd) * R, shopZ + Math.sin(arcEnd) * R], [d - ch, -d]],
           ];
       for (const [cp0, cp1] of chPairs) {
         const dxC = cp1[0] - cp0[0],
@@ -1601,9 +1592,9 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
           lenC = Math.hypot(dxC, dzC) || 1,
           nxC = -dzC / lenC,
           nzC = dxC / lenC;
-        for (const f of [0.28, 0.72]) {
-          const mx = Mn(cp0[0], cp1[0], f) + nxC * (_0 + 0.36),
-            mz = Mn(cp0[1], cp1[1], f) + nzC * (_0 + 0.36);
+        for (const frac of [0.22, 0.52, 0.82]) {
+          const mx = Mn(cp0[0], cp1[0], frac) + nxC * (_0 + 0.36),
+            mz = Mn(cp0[1], cp1[1], frac) + nzC * (_0 + 0.36);
           if (isBL && mz > d - 2.5) continue;
           n.add(x.merlon, ae(mx, g1 - 0.04, mz, vr(-nxC, -nzC) + Math.PI / 2, 1, p.range(0.94, 1.05)), {
             tint: Ht([1, 1, 1], p.range(0.92, 1.04)),
@@ -1614,12 +1605,12 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
     const y = u.fountain.x,
       v = u.fountain.y,
       _ = u.fountainRadius;
-    uF(n, y, v, _, m, d);
+    uF(n, y, v, _, m, f);
     for (let A = 0; A < 4; A++) {
       const C = Math.PI / 4 + (A / 4) * Math.PI * 2,
         R = y + Math.cos(C) * _ * 0.93,
         I = v + Math.sin(C) * _ * 0.93;
-      Math.max(Math.abs(R), Math.abs(I)) > d - 0.3 ||
+      mapOuterBoundDist(f, R, I) < 0.3 ||
         n.add(x.lowLamp, ae(R, 0.08, I, C, 1), { shadow: !1, glow: 0.35 });
     }
     // ── 1) 主水晶八角矮石围沿（和泉水池沿同一建筑语言，把水晶稳稳嵌进高地广场，不再叠双层砖贴图） ──
@@ -2110,163 +2101,6 @@ function pF(n, t, e, s, i, a, o, r, l, c) {
       }
       plinths[0].dispose();
       plinths[1].dispose();
-    })(),
-    // ── 5) 中路河道拱桥（横跨中路与河道交汇处，水流从桥拱下穿过，英雄与小兵从桥面通行） ──
-    (() => {
-      if (!s.hasMidBridge) return;
-      const bg = new Be(),
-        stLight = yt(0xb8ae9a),
-        stMid = yt(0x968c79),
-        stDark = yt(0x635b4f),
-        stWet = yt(0x464843),
-        capC = yt(0xc9bfa8),
-        trimWood = yt(0x6e4e34),
-        ironC = yt(0x2a2e34),
-        lanternC = yt(0xffcf70),
-        L = 8.8,
-        W = 4.22,
-        segs = 16,
-        archY = (al) => {
-          const u = Math.min(1, Math.abs(al) / L);
-          return 0.56 * Math.pow(Math.max(0, 1 - u * u), 1.15);
-        },
-        // 桥拱下缘轮廓：中间抬起让河水清晰穿过，两端向下扎进河岸
-        underY = (al) => {
-          const u = Math.min(1, Math.abs(al) / 6.2);
-          return Math.abs(al) < 6.2 ? -0.58 + 0.84 * (1 - u * u) : -0.64;
-        },
-        V = (al, ac, yy, col, nx, ny, nz) => bg.vertex(al, yy, ac, col, nx, ny, nz);
-
-      // 5a) 拱形切石桥面（横向分 4 条石板带，纵横错缝配色，与中路路面自然融合）
-      const lanes = [-W, -2.15, 0, 2.15, W];
-      for (let k = 0; k < segs; k++) {
-        const a0 = -L + (2 * L * k) / segs,
-          a1 = -L + (2 * L * (k + 1)) / segs,
-          y0 = archY(a0),
-          y1 = archY(a1),
-          ny = 0.99,
-          nx = (y0 - y1) / (a1 - a0);
-        for (let j = 0; j < 4; j++) {
-          const c0 = lanes[j],
-            c1 = lanes[j + 1],
-            tone = 0.91 + (((k * 5 + j * 11) % 5) * 0.036),
-            col = Ht((k + j) % 2 === 0 ? stLight : stMid, tone);
-          bg.quad(
-            V(a0, c0, y0, col, nx, ny, 0),
-            V(a0, c1, y0, col, nx, ny, 0),
-            V(a1, c1, y1, col, nx, ny, 0),
-            V(a1, c0, y1, col, nx, ny, 0),
-          );
-        }
-        // 桥面中线微凹暗木嵌条（增强桥面方向感）
-        bg.quad(
-          V(a0, -0.09, y0 + 0.008, trimWood, 0, 1, 0),
-          V(a0, 0.09, y0 + 0.008, trimWood, 0, 1, 0),
-          V(a1, 0.09, y1 + 0.008, trimWood, 0, 1, 0),
-          V(a1, -0.09, y1 + 0.008, trimWood, 0, 1, 0),
-        );
-        // 桥身两侧石拱立面 + 拱腹
-        const u0 = underY(a0),
-          u1 = underY(a1);
-        for (const side of [-1, 1]) {
-          const zOut = side * (W + 0.34),
-            sTone = 0.88 + ((k * 3) % 4) * 0.04,
-            wallTop = Ht(stMid, sTone),
-            wallBot = Math.abs((a0 + a1) * 0.5) < 5.6 ? stWet : stDark;
-          if (side > 0) {
-            bg.quad(
-              V(a0, zOut, y0 + 0.06, wallTop, 0, 0, 1),
-              V(a1, zOut, y1 + 0.06, wallTop, 0, 0, 1),
-              V(a1, zOut, u1, wallBot, 0, 0, 1),
-              V(a0, zOut, u0, wallBot, 0, 0, 1),
-            );
-          } else {
-            bg.quad(
-              V(a1, zOut, y1 + 0.06, wallTop, 0, 0, -1),
-              V(a0, zOut, y0 + 0.06, wallTop, 0, 0, -1),
-              V(a0, zOut, u0, wallBot, 0, 0, -1),
-              V(a1, zOut, u1, wallBot, 0, 0, -1),
-            );
-          }
-        }
-      }
-
-      // 5b) 两侧低矮石护栏 + 桥头四座方正石灯墩（宽敞留出 8.4m 净宽，绝不遮挡视野）
-      const railSegs = 12,
-        rL = 7.45;
-      for (const side of [-1, 1]) {
-        const zIn = side * W,
-          zOut = side * (W + 0.36);
-        for (let k = 0; k < railSegs; k++) {
-          const a0 = -rL + (2 * rL * k) / railSegs + 0.03,
-            a1 = -rL + (2 * rL * (k + 1)) / railSegs - 0.03,
-            y0 = archY(a0),
-            y1 = archY(a1),
-            hR = 0.36,
-            rCol = Ht(k % 2 === 0 ? capC : stLight, 0.94 + (k % 3) * 0.03),
-            zLo = Math.min(zIn, zOut),
-            zHi = Math.max(zIn, zOut);
-          // 栏顶
-          bg.quad(
-            V(a0, zLo, y0 + hR, rCol, 0, 1, 0),
-            V(a0, zHi, y0 + hR, rCol, 0, 1, 0),
-            V(a1, zHi, y1 + hR, rCol, 0, 1, 0),
-            V(a1, zLo, y1 + hR, rCol, 0, 1, 0),
-          );
-          // 栏外侧 (+z)
-          bg.quad(
-            V(a0, zHi, y0 + hR, stMid, 0, 0, 1),
-            V(a1, zHi, y1 + hR, stMid, 0, 0, 1),
-            V(a1, zHi, y1 - 0.02, stDark, 0, 0, 1),
-            V(a0, zHi, y0 - 0.02, stDark, 0, 0, 1),
-          );
-          // 栏内侧 (-z)
-          bg.quad(
-            V(a1, zLo, y1 + hR, stMid, 0, 0, -1),
-            V(a0, zLo, y0 + hR, stMid, 0, 0, -1),
-            V(a0, zLo, y0 - 0.02, stDark, 0, 0, -1),
-            V(a1, zLo, y1 - 0.02, stDark, 0, 0, -1),
-          );
-          // 栏端面
-          bg.quad(
-            V(a1, zLo, y1 + hR, stDark, 1, 0, 0),
-            V(a1, zHi, y1 + hR, stDark, 1, 0, 0),
-            V(a1, zHi, y1 - 0.02, stDark, 1, 0, 0),
-            V(a1, zLo, y1 - 0.02, stDark, 1, 0, 0),
-          );
-          bg.quad(
-            V(a0, zHi, y0 + hR, stDark, -1, 0, 0),
-            V(a0, zLo, y0 + hR, stDark, -1, 0, 0),
-            V(a0, zLo, y0 - 0.02, stDark, -1, 0, 0),
-            V(a0, zHi, y0 - 0.02, stDark, -1, 0, 0),
-          );
-        }
-        // 桥头两端方正石墩 + 暖色石灯帽
-        for (const endS of [-1, 1]) {
-          const px = endS * 7.85,
-            pz = side * (W + 0.24),
-            by = archY(px),
-            boxP = (x0, x1, y0, y1, z0, z1, cT, cS) => {
-              bg.quad(V(x0, z0, y1, cT, 0, 1, 0), V(x0, z1, y1, cT, 0, 1, 0), V(x1, z1, y1, cT, 0, 1, 0), V(x1, z0, y1, cT, 0, 1, 0));
-              bg.quad(V(x0, z1, y1, cS, 0, 0, 1), V(x1, z1, y1, cS, 0, 0, 1), V(x1, z1, y0, stDark, 0, 0, 1), V(x0, z1, y0, stDark, 0, 0, 1));
-              bg.quad(V(x1, z0, y1, cS, 0, 0, -1), V(x0, z0, y1, cS, 0, 0, -1), V(x0, z0, y0, stDark, 0, 0, -1), V(x1, z0, y0, stDark, 0, 0, -1));
-              bg.quad(V(x1, z1, y1, cS, 1, 0, 0), V(x1, z0, y1, cS, 1, 0, 0), V(x1, z0, y0, stDark, 1, 0, 0), V(x1, z1, y0, stDark, 1, 0, 0));
-              bg.quad(V(x0, z0, y1, cS, -1, 0, 0), V(x0, z1, y1, cS, -1, 0, 0), V(x0, z1, y0, stDark, -1, 0, 0), V(x0, z0, y0, stDark, -1, 0, 0));
-            };
-          boxP(px - 0.44, px + 0.44, -0.35, by + 0.72, pz - 0.44, pz + 0.44, capC, stMid);
-          boxP(px - 0.5, px + 0.5, by + 0.72, by + 0.86, pz - 0.5, pz + 0.5, capC, stLight);
-          boxP(px - 0.22, px + 0.22, by + 0.86, by + 1.12, pz - 0.22, pz + 0.22, lanternC, lanternC);
-          boxP(px - 0.3, px + 0.3, by + 1.12, by + 1.24, pz - 0.3, pz + 0.3, ironC, ironC);
-          // 世界坐标下放桥头接影
-          const wx = (px + pz) * 0.70710678,
-            wz = (-px + pz) * 0.70710678;
-          o.aoBlobs.push({ x: wx, y: 0.04, z: wz, r: 1.35, strength: 0.36 });
-        }
-      }
-      const builtBridge = bg.build();
-      // local +x 映射到世界 (+1, -1)/√2（中路方向），local +z 映射到 (+1, +1)/√2（河道方向）=> yaw = +PI/4
-      n.add(builtBridge, ae(0, 0, 0, Math.PI / 4, 1), {});
-      builtBridge.dispose();
     })(),
     h[0].dispose(),
     h[1].dispose());

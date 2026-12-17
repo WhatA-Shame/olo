@@ -17,10 +17,12 @@ import { ex, xm } from './08-three-4.js';
 import { ee } from './10-render-2.js';
 import { Yt, fs, ke, nn, un } from './14-three-7.js';
 import { Df, Ff, If, KL, Nf, Pf, Qc, Vl, aa, as, cL, hL, jM, mf } from './15-render-4.js';
-import { Ah, Be, Bf, Cx, Fn, H1, Ht, Kz, Pt, Yz, Zz, c_, mn, qz, xf, yo, yt } from './21-core-4.js';
+import { Ah, Be, Bf, Cx, Fn, H1, Ht, Kz, Pt, Yz, Zz, c_, mapHasShopBay, mn, qz, xf, yo, yt } from './21-core-4.js';
 import { $N, CN, QN, Ts, ZN, ae, cN, gn, sN, vr } from './22-render-6.js';
 import { JN, _F, cF, hF, iF, lF, pF, tF } from './23-render-7.js';
 import { GF, Oo, PF, S8, SF, T8, TF, XF, X_, YF, Y_, _f, bf, ef, jF, j_, q_, vf, x3, xs } from './24-render-8.js';
+import { addEnrichedMapDetails, createAmbientMapLife } from './61-map-details.js';
+import { createMidBridgeMesh } from './62-mid-bridge.js';
 
 function KF() {
   // 威严厚重的玄武岩雕刻野猪战神像（正面朝 +x）：深岩雕像质感、象牙长獠牙、锻造古铜王冠与胸徽
@@ -1308,11 +1310,10 @@ function* nw(n) {
     i("scatter"),
     yield 0.78,
     a(),
-    cF(I, C, r, E, P),
-    (e.scatter = I.triangleCount - q),
-    i("scatter"),
-    yield 0.84,
-    a());
+    cF(I, C, r, E, P));
+  const detailInfo = addEnrichedMapDetails(I, r, E, S, P, F, L, B);
+  const midBridge = createMidBridgeMesh(r, m, f, c, d, P, L, h);
+  ((e.scatter = I.triangleCount - q), i("scatter"), yield 0.84, a());
   const et = new Ji();
   ((et.name = "scenery"),
     d.add(et),
@@ -1364,7 +1365,7 @@ function* nw(n) {
       colorB: [0, 0, 0],
       w: j.strength,
     });
-  const mt = TF(G, o.bound);
+  const mt = TF(G, o.bound, mapHasShopBay(o));
   (d.add(mt.mesh), (e.decals = G.length), (e.aoBlobs = P.aoBlobs.length), (e.glows = 0));
   const nt = PF(r, h);
   (d.add(nt.group), i("bushes"), lU(n.lightTint, r, P));
@@ -1375,7 +1376,16 @@ function* nw(n) {
   const Q = oU();
   (d.add(Q), i("misc"));
   const mech3d = buildTerrainMechanics3D(r, d);
-  const $ = { heightAt: (j, at) => r.heightAt(j, at), waterLevel: Fn, inWater: (j, at) => r.inWater(j, at) };
+  const ambientLife = createAmbientMapLife(r, d, v, detailInfo);
+  ambientLife.setQuality(h);
+  const $ = {
+    heightAt: (j, at) => r.heightAt(j, at),
+    waterLevel: Fn,
+    inWater: (j, at) => r.inWater(j, at),
+    hasMidBridge: !!r.hasMidBridge,
+    hasElevation: !!r.hasElevation,
+    elevationAt: (j, at) => (r.hasElevation ? r.elevationAt(j, at) : 0),
+  };
   n.terrain = $;
   const ut = new Float32Array(vf * 4),
     N = new dt(),
@@ -1394,6 +1404,7 @@ function* nw(n) {
     counts: e,
     update(j) {
       mech3d?.update(j.dt);
+      ambientLife?.update(j.dt);
       (ew.multiplyMatrices(n.camera.projectionMatrix, n.camera.matrixWorldInverse),
         tw.setFromProjectionMatrix(ew));
       for (const O of w) O.mesh.visible = tw.intersectsBox(O.box);
@@ -1456,11 +1467,13 @@ function* nw(n) {
         nt.setQuality(j),
         it.setQuality(j),
         D.setQuality(j),
+        midBridge?.setQuality(j),
+        ambientLife?.setQuality(j),
         ct(j));
     },
     resize: J,
     dispose() {
-      (jM(d), d.clear(), c.a.dispose(), c.b.dispose(), f.dispose(), n.lightTint.clear());
+      (ambientLife?.dispose(), jM(d), d.clear(), c.a.dispose(), c.b.dispose(), f.dispose(), n.lightTint.clear());
     },
   };
 }
@@ -1711,7 +1724,7 @@ class bU {
   lastY = 0;
   lastZ = 0;
   phase;
-  solve(t, e, s, i, a, o) {
+  solve(t, e, s, i, a, o, pitch = 0, roll = 0, pivotY = 0) {
     const r = this.rig,
       l = r.count,
       c = this.wp,
@@ -1720,7 +1733,26 @@ class bU {
       h = r.local,
       u = r.parent,
       m = Math.sin(a * 0.5),
-      x = Math.cos(a * 0.5);
+      x = Math.cos(a * 0.5),
+      hasTumble = pitch !== 0 || roll !== 0;
+    let qx = 0,
+      qy = m,
+      qz = 0,
+      qw = x;
+    if (hasTumble) {
+      const sp = Math.sin(pitch * 0.5),
+        cp = Math.cos(pitch * 0.5),
+        sr = Math.sin(roll * 0.5),
+        cr = Math.cos(roll * 0.5),
+        px = sp * cr,
+        py = -sp * sr,
+        pz = cp * sr,
+        pw = cp * cr;
+      qx = x * px + m * pz;
+      qy = x * py + m * pw;
+      qz = x * pz - m * px;
+      qw = x * pw - m * py;
+    }
     t.r ? this.wr.set(t.r) : this.wr.fill(0);
     for (let p = 0; p < l; p++) {
       const g = u[p],
@@ -1728,13 +1760,13 @@ class bU {
         v = h[p * 3 + 1] + t.t[p * 3 + 1],
         _ = h[p * 3 + 2] + t.t[p * 3 + 2];
       if (g < 0)
-        ((no[0] = 0),
-          (no[1] = m),
-          (no[2] = 0),
-          (no[3] = x),
-          Da(no, 0, y * o, v * o, _ * o, c, p * 3),
+        ((no[0] = qx),
+          (no[1] = qy),
+          (no[2] = qz),
+          (no[3] = qw),
+          Da(no, 0, y * o, hasTumble ? v * o - pivotY : v * o, _ * o, c, p * 3),
           (c[p * 3] += e),
-          (c[p * 3 + 1] += s),
+          (c[p * 3 + 1] += hasTumble ? s + pivotY : s),
           (c[p * 3 + 2] += i),
           Ua(no, 0, t.q, p * 4, f, p * 4),
           (d[p * 3] = o * t.s[p * 3]),

@@ -626,41 +626,67 @@ registerSpecialPose('scallion', {
   },
 });
 
-// 纸札人专属骨骼常量（源自 dist/kart/paperboy.bin，102 根骨）
-// [22] 上身枢，[37] 左臂枢 -> [39] 左肘枢 -> [43] 左手枢（标准 -Y 轴双骨臂）
-// [45] 右臂枢 -> [47] 右肘枢 -> [51] 右手枢（标准 -Y 轴双骨臂）
-// [53] 颈枢 -> [54] 头枢 -> [82] 红唇嘴组
+// 纸札人专属骨骼常量（源自 dist/kart/paperboy.bin，152 根骨）
+// [24] 上身枢，[44] 左臂枢 -> [47] 左肘枢 -> [51] 左手枢
+// [60] 右臂枢 -> [63] 右肘枢 -> [67] 右手枢
+// [76] 颈枢 -> [77] 头枢 -> [105] 红唇嘴组 / [133] 纸札弟唢呐
 const PB = {
-  upper: 22,
-  chestChain: [0, 1, 2, 3, 22],
-  lShld: 37,
-  lMid: [38],
-  lElb: 39,
-  lFore: [40, 41, 42],
-  lPalm: 43,
-  rShld: 45,
-  rMid: [46],
-  rElb: 47,
-  rFore: [48, 49, 50],
-  rPalm: 51,
-  neck: 53,
-  head: 54,
+  upper: 24,
+  chestChain: [0, 1, 2, 3, 24],
+  mouthChain: [0, 1, 2, 3, 24, 76, 77, 105],
+  lShld: 44,
+  lMid: [45, 46],
+  lElb: 47,
+  lFore: [48, 49, 50],
+  lPalm: 51,
+  rShld: 60,
+  rMid: [61, 62],
+  rElb: 63,
+  rFore: [64, 65, 66],
+  rPalm: 67,
+  neck: 76,
+  head: 77,
+  mouth: 105,
+  suona: 133,
   L1: 0.34,
-  L2: 0.311,
+  L2: 0.3054,
 };
 
-// 纸札人一技能「唢呐齐响」专属动作：
-// 上身随节奏左右摇晃，仰头鼓腮，双手用两骨 IK 一前一后举到嘴前死死托着大唢呐吹响！
-function paperboySuonaOverlay(R, I, out, rig) {
-  const t = I.time,
-    sway = Math.sin(t * 7.5),
-    bob = Math.sin(t * 15) * 0.04;
-  // 上身微微后仰、左右大幅摇晃吹唢呐，下半身继续按原走路/待机动作跑
-  setEuler(R, PB.upper, -0.14 + bob, sway * 0.24, sway * 0.12);
-  setEuler(R, PB.neck, -0.12, 0, -sway * 0.06);
-  setEuler(R, PB.head, -0.18 + bob * 1.2, sway * 0.12, sway * 0.08);
+const _pbMP = new Float32Array(3),
+  _pbMQ = new Float32Array(4),
+  _pbMS = new Float32Array(3);
 
-  // 左手靠嘴托住唢呐吹口，右手伸前托住喇叭管身
+// 纸札人吹唢呐通用握持辅助：从实时嘴部骨骼出发定义唯一轴线，双手掌心(54/70)严格落在「嘴巴-双手心」连线上
+function applyPaperboySuonaHold(R, rig, pitchUp, sway, bob, puff, fingerWiggle = 0) {
+  setEuler(R, PB.upper, -0.05 - pitchUp * 0.14 + bob * 0.8, sway * 0.16, sway * 0.06);
+  setEuler(R, PB.neck, -0.04 - pitchUp * 0.08, 0, -sway * 0.03);
+  setEuler(R, PB.head, -0.06 - pitchUp * 0.16 + bob * 0.65, sway * 0.08, sway * 0.04);
+  // 吹奏期间隐藏原骨架自带的旧唢呐骨(133)，统一由渲染层按真实嘴部与双手心连线精确渲染干净的传统唢呐
+  if (R.s && PB.suona * 3 + 2 < R.s.length) {
+    R.s[PB.suona * 3] = 0;
+    R.s[PB.suona * 3 + 1] = 0;
+    R.s[PB.suona * 3 + 2] = 0;
+  }
+  // 先算当前姿态下嘴部骨骼(105)在模型空间的真实坐标
+  evalChainFK(rig, R, PB.mouthChain, _pbMP, _pbMQ, _pbMS);
+  const mx = _pbMP[0],
+    my = _pbMP[1],
+    mz = _pbMP[2],
+    elev = -0.34 + pitchUp * 0.28 + bob * 0.45,
+    yawD = sway * 0.14,
+    ce = Math.cos(elev),
+    dx = Math.sin(yawD) * ce,
+    dy = Math.sin(elev),
+    dz = Math.cos(yawD) * ce,
+    d1 = 0.175,
+    d2 = 0.295,
+    gx1 = mx + dx * d1,
+    gy1 = my + dy * d1,
+    gz1 = mz + dz * d1,
+    gx2 = mx + dx * d2,
+    gy2 = my + dy * d2,
+    gz2 = mz + dz * d2;
+  // 掌心骨(54/70)位于腕骨(51/67)沿前臂方向 -0.066 处，腕部回退半掌使双手手心正好握在管身轴线上
   solveArmIK(
     rig,
     R,
@@ -670,12 +696,12 @@ function paperboySuonaOverlay(R, I, out, rig) {
     PB.lElb,
     PB.lFore,
     PB.lPalm,
-    0.06 + sway * 0.06,
-    1.94 + bob * 0.4,
-    0.46,
-    0.9,
-    -0.25,
-    0.35,
+    gx1 + 0.036,
+    gy1 - 0.034 + fingerWiggle * 0.007,
+    gz1 - 0.026,
+    0.85,
+    -0.35,
+    0.25,
     PB.L1,
     PB.L2,
     false,
@@ -689,23 +715,54 @@ function paperboySuonaOverlay(R, I, out, rig) {
     PB.rElb,
     PB.rFore,
     PB.rPalm,
-    -0.05 + sway * 0.08,
-    1.88 + bob * 0.4,
-    0.64,
-    -0.9,
-    -0.25,
-    0.35,
+    gx2 - 0.036,
+    gy2 - 0.034 - fingerWiggle * 0.007,
+    gz2 - 0.026,
+    -0.85,
+    -0.35,
+    0.25,
     PB.L1,
     PB.L2,
     false,
   );
-  out.glow = Math.max(out.glow, 1.5 + 0.25 * Math.sin(t * 14));
+}
+
+// 纸札人一技能「唢呐齐响」专属持续吹奏动作：
+// 仰头鼓腮、上身随唢呐节拍左右晃动，双手手心紧握唢呐管身吹奏（下半身照常跑动）
+function paperboySuonaOverlay(R, I, out, rig) {
+  const t = I.time,
+    sway = Math.sin(t * 7.2),
+    bob = Math.sin(t * 14.4) * 0.038,
+    puff = 0.06 + 0.06 * Math.abs(Math.sin(t * 14.4)),
+    wig = Math.sin(t * 22);
+  applyPaperboySuonaHold(R, rig, 0.42, sway, bob, puff, wig);
+  out.glow = Math.max(out.glow, 1.35 + 0.2 * Math.sin(t * 14.4));
+}
+
+// 纸札人专属「吹唢呐」特殊攻击动作：
+// 0~0.32 吸气架唢呐对准目标 -> 0.32~0.58 仰头爆吹一记 -> 0.58~1.0 收势回弹
+function paperboySuonaAttackOverlay(R, I, out, rig) {
+  const p = Math.max(0, Math.min(1, I.p ?? 0)),
+    side = I.anim === 'attack2' ? -1 : 1;
+  const prep = Math.min(1, p / 0.3),
+    kick = p < 0.3 ? 0 : Math.sin(Math.min(1, (p - 0.3) / 0.36) * Math.PI),
+    rel = p < 0.66 ? 1 : Math.max(0, 1 - (p - 0.66) / 0.34);
+  const w = prep * rel;
+  if (w < 0.02) return;
+  const pitchUp = (0.15 + 0.78 * kick) * w,
+    sway = side * (0.24 * prep - 0.38 * kick) * rel,
+    bob = (-0.05 * prep + 0.08 * kick) * rel,
+    puff = 0.16 * kick;
+  applyPaperboySuonaHold(R, rig, pitchUp, sway, bob, puff, kick * side);
+  out.glow = Math.max(out.glow, 1.15 + 0.75 * kick);
 }
 
 registerSpecialPose('paperboy', {
   post(R, I, out, rig) {
-    if (I.mode & 512) {
+    if (I.mode & 512 || I.anim === 'cast_s1') {
       paperboySuonaOverlay(R, I, out, rig);
+    } else if (I.anim === 'attack' || I.anim === 'attack2') {
+      paperboySuonaAttackOverlay(R, I, out, rig);
     }
   },
 });
@@ -1295,33 +1352,34 @@ registerSpecialPose('cow', {
   },
 });
 
-// 轮椅大圣（monkey）：大招铁棍横扫、二技能甩棍插地、开大翘车头，以及击杀永久变长棍子的视觉缩放
+// 轮椅大圣（monkey）：229 骨精模映射 —— 修复身体/头部骨索引错位，仅在攻击/甩棍/开大时掏出右手一根金箍棒
 const MK_B = {
   chair: 1,
   wheelL: 32,
   wheelR: 48,
-  pelvis: 74,
-  tail0: 85,
-  tail1: 87,
-  tail2: 89,
-  tail3: 91,
-  torso: 93,
-  head: 99,
-  lSh: 123,
-  lElb: 125,
-  lHand: 127,
-  lStick: 134,
-  rSh: 140,
-  rElb: 142,
-  rHand: 144,
-  rStick: 151,
+  pelvis: 78,
+  tail0: 122,
+  tail1: 124,
+  tail2: 126,
+  tail3: 128,
+  tail4: 130,
+  torso: 133,
+  head: 141,
+  lSh: 187,
+  lElb: 190,
+  lHand: 193,
+  lStick: 202,
+  rSh: 208,
+  rElb: 211,
+  rHand: 214,
+  rStick: 223,
 };
 
 function monkeyHideBone(R, j) {
   const o = j * 3;
-  R.s[o] = 0.001;
-  R.s[o + 1] = 0.001;
-  R.s[o + 2] = 0.001;
+  R.s[o] = 0.0001;
+  R.s[o + 1] = 0.0001;
+  R.s[o + 2] = 0.0001;
 }
 
 function monkeyBasicAttackPose(R, I, out, rig, resetPose) {
@@ -1347,23 +1405,22 @@ function monkeyBasicAttackPose(R, I, out, rig, resetPose) {
   }
   const rest = Math.max(0, 1 - lift - chop),
     active = Math.sin(p * Math.PI);
-  // 轮椅顺势微仰再前压，身体前倾发力把金箍棒直直向前劈下去
+  // 轮椅顺势微仰再前压，身体前倾发力把右手金箍棒高举过顶直劈下去
   addEuler(R, MK_B.chair, -0.05 * lift + 0.08 * chop, 0, 0);
-  addEuler(R, MK_B.torso, -0.14 * lift + 0.28 * chop, -0.22 * lift + (alt ? 0.34 : 0.16) * chop, 0);
-  addEuler(R, MK_B.head, 0.08 * lift - 0.14 * chop, 0.12 * lift - 0.12 * chop, 0);
-  // 右手蓄力抬到前上方，紧接着向前下方狠劈，全程棍尖在身前绝不甩到天上
-  const shX = 0.62 * lift + 1.52 * chop + 1.38 * rest,
-    shY = -0.16 * lift + (alt ? 0.38 : 0.18) * chop,
+  addEuler(R, MK_B.torso, -0.14 * lift + 0.26 * chop, -0.22 * lift + (alt ? 0.32 : 0.18) * chop, 0);
+  addEuler(R, MK_B.head, 0.08 * lift - 0.12 * chop, 0.12 * lift - 0.1 * chop, 0);
+  // 新骨架手臂沿 +Y 伸展：rotX=0.35 为举高蓄力，rotX=1.52 为正前方狠劈
+  const shX = 0.35 * lift + 1.52 * chop + 1.32 * rest,
+    shY = -0.16 * lift + (alt ? 0.34 : 0.18) * chop,
     shZ = 0.18 * lift - 0.08 * chop;
   setEuler(R, MK_B.rSh, shX, shY, shZ);
-  setEuler(R, MK_B.rElb, 0.26 * lift + 0.08 * chop + 0.12 * rest, 0, 0);
+  setEuler(R, MK_B.rElb, 0.32 * lift + 0.08 * chop + 0.14 * rest, 0, 0);
   setEuler(R, MK_B.rHand, 0, 0, 0);
-  setEuler(R, MK_B.rStick, 0.18 * lift + 0.36 * chop + 0.25 * rest, 0, 0);
-  // 左手扶稳轮椅扶手压住重心
-  addEuler(R, MK_B.lSh, -0.22 * active, 0, 0.28 * active);
-  addEuler(R, MK_B.lElb, -0.35 * active, 0, 0);
+  setEuler(R, MK_B.rStick, 0.18 * lift + 0.38 * chop + 0.22 * rest, 0, 0);
+  // 左手稳扶左侧轮椅扶手压住重心
+  addEuler(R, MK_B.lSh, -0.16 * active, 0, 0.12 * active);
   addEuler(R, MK_B.tail0, 0.22 * chop - 0.12 * lift, 0, 0);
-  out.glow = Math.max(out.glow, 1 + 1.1 * active);
+  out.glow = Math.max(out.glow, 1 + 0.75 * active);
   I.clip = 'attack';
   return true;
 }
@@ -1395,18 +1452,17 @@ function monkeyUltSweepPose(R, I, out, rig, resetPose) {
   addEuler(R, MK_B.chair, 0.1 * Math.max(0, fwd), 0, 0);
   addEuler(R, MK_B.wheelL, 0.85 * p, 0, 0);
   addEuler(R, MK_B.wheelR, 0.85 * p, 0, 0);
-  addEuler(R, MK_B.torso, 0.2 * active + fwd * 0.3, yaw * 0.72, -dir * 0.08 * active);
-  addEuler(R, MK_B.head, -0.12 * active, -yaw * 0.3, 0);
+  addEuler(R, MK_B.torso, 0.2 * active + fwd * 0.28, yaw * 0.72, -dir * 0.08 * active);
+  addEuler(R, MK_B.head, -0.1 * active, -yaw * 0.3, 0);
   // 右手平举前伸，大开大合横向抡扫正前方扇面
   setEuler(R, MK_B.rSh, 1.48, yaw * 0.55, -0.15 * active);
   setEuler(R, MK_B.rElb, 0.12, 0, 0);
   setEuler(R, MK_B.rHand, 0, 0, 0);
   setEuler(R, MK_B.rStick, 0.15, 0, yaw * 0.22);
-  addEuler(R, MK_B.lSh, -0.35 * active, -yaw * 0.25, 0.42 * active);
-  addEuler(R, MK_B.lElb, -0.55 * active, 0, 0);
+  addEuler(R, MK_B.lSh, -0.18 * active, -yaw * 0.2, 0.15 * active);
   addEuler(R, MK_B.tail0, 0.25 * active, -yaw * 0.45, 0);
-  out.glow = Math.max(out.glow, 1.9 + 1.15 * active);
-  out.tint = Math.max(out.tint, 0.24 * active);
+  out.glow = Math.max(out.glow, 1.55 + 0.85 * active);
+  out.tint = Math.max(out.tint, 0.16 * active);
   out.tintColor = 0xffc638;
   I.clip = 'attack';
   return true;
@@ -1429,16 +1485,23 @@ function monkeyStickThrowPose(R, I, out, rig, resetPose) {
     const u = (p - 0.68) / 0.32;
     fling = 1 - u * u;
   }
-  // 蓄力后仰掏出金箍棒高举，再狠狠朝前甩出
-  addEuler(R, MK_B.chair, -0.14 * wind + 0.16 * fling, 0, 0);
-  addEuler(R, MK_B.torso, -0.24 * wind + 0.36 * fling, -0.52 * wind + 0.62 * fling, 0);
-  addEuler(R, MK_B.head, 0.12 * wind - 0.14 * fling, 0.28 * wind - 0.28 * fling, 0);
-  addEuler(R, MK_B.rSh, -2.15 * wind - 1.38 * fling, -0.25 * wind + 0.35 * fling, -0.35 * wind);
-  addEuler(R, MK_B.rElb, -0.95 * wind - 0.15 * fling, 0, 0);
-  addEuler(R, MK_B.rStick, -0.35 * wind + 0.95 * fling, 0, 0);
-  addEuler(R, MK_B.lSh, 0.25 * wind - 0.35 * fling, 0, 0.28);
-  addEuler(R, MK_B.lElb, -0.45, 0, 0);
-  out.glow = Math.max(out.glow, 1.55 + 0.95 * Math.sin(p * Math.PI));
+  const rest = Math.max(0, 1 - wind - fling);
+  // 蓄力后仰高举金箍棒如标枪，再狠狠朝前掷出
+  addEuler(R, MK_B.chair, -0.12 * wind + 0.14 * fling, 0, 0);
+  addEuler(R, MK_B.torso, -0.22 * wind + 0.32 * fling, -0.45 * wind + 0.52 * fling, 0);
+  addEuler(R, MK_B.head, 0.1 * wind - 0.12 * fling, 0.24 * wind - 0.24 * fling, 0);
+  setEuler(
+    R,
+    MK_B.rSh,
+    -0.28 * wind + 1.62 * fling + 1.35 * rest,
+    -0.18 * wind + 0.22 * fling,
+    0.22 * wind - 0.08 * fling,
+  );
+  setEuler(R, MK_B.rElb, -0.45 * wind + 0.1 * fling + 0.15 * rest, 0, 0);
+  setEuler(R, MK_B.rHand, 0, 0, 0);
+  setEuler(R, MK_B.rStick, -0.25 * wind + 0.48 * fling, 0, 0);
+  addEuler(R, MK_B.lSh, 0.18 * wind - 0.2 * fling, 0, 0.12);
+  out.glow = Math.max(out.glow, 1.35 + 0.75 * Math.sin(p * Math.PI));
   I.clip = 'attackR';
   return true;
 }
@@ -1448,21 +1511,22 @@ function monkeyUltWheeliePose(R, I, out, rig, resetPose) {
   resetPose(R);
   const p = Math.max(0, Math.min(1, I.p)),
     arc = Math.sin(p * Math.PI);
-  // 翘轮椅车头、轮子猛转、右手单举变长金箍棒冲天进入铁棍修行
-  R.t[MK_B.chair * 3 + 1] += 0.24 * arc;
-  addEuler(R, MK_B.chair, -0.42 * arc, 0, 0);
+  // 翘轮椅车头、轮子猛转、右手单举冒金光的金箍棒直指苍穹进入铁棍修行
+  R.t[MK_B.chair * 3 + 1] += 0.22 * arc;
+  addEuler(R, MK_B.chair, -0.36 * arc, 0, 0);
   addEuler(R, MK_B.wheelL, p * 5.2, 0, 0);
   addEuler(R, MK_B.wheelR, p * 5.2, 0, 0);
-  addEuler(R, MK_B.torso, -0.18 * arc, 0, 0);
-  addEuler(R, MK_B.head, -0.28 * arc, 0, 0);
-  addEuler(R, MK_B.lSh, -0.85 * arc, 0, 0.52 * arc);
-  addEuler(R, MK_B.lElb, -0.8 * arc, 0, 0);
-  addEuler(R, MK_B.rSh, -2.42 * arc, 0, -0.32 * arc);
-  addEuler(R, MK_B.rElb, -0.28 * arc, 0, 0);
-  addEuler(R, MK_B.tail0, 0.45 * arc, 0, 0);
-  addEuler(R, MK_B.tail1, 0.35 * arc, 0, 0);
-  out.glow = Math.max(out.glow, 2.1 + 0.9 * arc);
-  out.tint = Math.max(out.tint, 0.28 * arc);
+  addEuler(R, MK_B.torso, -0.14 * arc, 0, 0);
+  addEuler(R, MK_B.head, -0.24 * arc, 0, 0);
+  setEuler(R, MK_B.rSh, 0.12 * arc + 1.15 * (1 - arc), 0, 0.16 * arc);
+  setEuler(R, MK_B.rElb, 0.14 * arc + 0.25 * (1 - arc), 0, 0);
+  setEuler(R, MK_B.rHand, 0, 0, 0);
+  setEuler(R, MK_B.rStick, 0.05 * arc, 0, 0);
+  addEuler(R, MK_B.lSh, -0.22 * arc, 0, 0.25 * arc);
+  addEuler(R, MK_B.tail0, 0.4 * arc, 0, 0);
+  addEuler(R, MK_B.tail1, 0.32 * arc, 0, 0);
+  out.glow = Math.max(out.glow, 1.75 + 0.85 * arc);
+  out.tint = Math.max(out.tint, 0.22 * arc);
   out.tintColor = 0xffc638;
   I.clip = 'chant';
   return true;
@@ -1489,13 +1553,13 @@ registerSpecialPose('monkey', {
   },
   always(R, I, out, rig) {
     if (rig.count <= MK_B.rStick) return;
-    // 眩晕/滞空/死亡等非攻击状态一律收起金箍棒
+    // 眩晕/滞空/死亡/失控等非攻击状态一律完全收起金箍棒，绝不长在手上
     monkeyHideBone(R, MK_B.lStick);
     monkeyHideBone(R, MK_B.rStick);
   },
   post(R, I, out, rig) {
     if (rig.count <= MK_B.rStick) return;
-    // 只有一根金箍棒：左手棍子永远隐藏
+    // 只有一根金箍棒：左手棍骨永远隐藏
     monkeyHideBone(R, MK_B.lStick);
 
     const bonus = Math.max(0, I.stickBonus || 0),
@@ -1508,17 +1572,18 @@ registerSpecialPose('monkey', {
       showStick = isAttack || isThrow || isUltCast;
 
     if (showStick) {
-      // 攻击/甩棍/开大时才掏出这根金箍棒，动作头尾顺滑伸缩收放
-      const popIn = Math.min(1, p / 0.12),
-        popOut = isThrow ? 1 : p > 0.88 ? Math.max(0.001, (1 - p) / 0.12) : 1,
-        vis = Math.max(0.001, popIn * popOut),
-        yScale = (1 + bonus * 0.38 + (inUlt ? 0.36 : 0)) * vis,
-        xzScale = (1 + Math.min(0.55, bonus * 0.06) + (inUlt ? 0.16 : 0)) * vis,
+      // 仅攻击/甩棍/开大时才掏出右手这根金箍棒，动作头尾顺滑伸缩收放
+      const popIn = Math.min(1, p / 0.1),
+        popOut = isThrow ? 1 : p > 0.88 ? Math.max(0.0001, (1 - p) / 0.12) : 1,
+        vis = Math.max(0.0001, popIn * popOut),
+        yScale = (1 + bonus * 0.38 + (inUlt ? 0.38 : 0)) * vis,
+        xzScale = (1 + Math.min(0.55, bonus * 0.06) + (inUlt ? 0.18 : 0)) * vis,
         ro = MK_B.rStick * 3;
       R.s[ro] *= xzScale;
       R.s[ro + 1] *= yScale;
       R.s[ro + 2] *= xzScale;
     } else {
+      // 待机、移动推轮椅、丢香蕉皮等一切非攻击动作：彻底收起金箍棒
       monkeyHideBone(R, MK_B.rStick);
     }
 
@@ -1528,10 +1593,10 @@ registerSpecialPose('monkey', {
       if (u < 0.72) {
         const bIn = Math.min(1, u / 0.14),
           chomp = Math.sin(u * Math.PI * 10);
-        setEuler(R, MK_B.lSh, -1.62 * bIn + 0.16 * chomp, 0.36 * bIn, -0.3 * bIn);
-        setEuler(R, MK_B.lElb, -1.42 * bIn + 0.22 * chomp, 0, 0);
-        addEuler(R, MK_B.head, -0.2 * bIn + 0.2 * chomp, 0.15 * bIn, 0.05 * chomp);
-        addEuler(R, MK_B.torso, -0.1 * bIn, 0.08 * bIn, 0);
+        setEuler(R, MK_B.lSh, 1.38 * bIn + 0.12 * chomp, -0.15 * bIn, -0.18 * bIn);
+        setEuler(R, MK_B.lElb, -1.55 * bIn + 0.18 * chomp, 0, 1.05 * bIn);
+        addEuler(R, MK_B.head, -0.14 * bIn + 0.16 * chomp, 0.14 * bIn, 0.04 * chomp);
+        addEuler(R, MK_B.torso, -0.08 * bIn, 0.06 * bIn, 0);
       } else {
         const tu = (u - 0.72) / 0.28,
           toss = Math.sin(tu * Math.PI),
@@ -1539,19 +1604,19 @@ registerSpecialPose('monkey', {
         setEuler(
           R,
           MK_B.lSh,
-          (-1.62 * (1 - tu) + 0.58 * toss) * fade,
-          (0.36 - 0.88 * tu) * fade,
-          0.92 * toss * fade,
+          (1.38 * (1 - tu) + 0.65 * toss) * fade,
+          (-0.15 + 0.65 * tu) * fade,
+          (-0.18 - 0.75 * toss) * fade,
         );
-        setEuler(R, MK_B.lElb, (-1.42 * (1 - tu) - 0.15 * toss) * fade, 0, 0);
-        addEuler(R, MK_B.head, 0.22 * toss, 0.3 * toss, 0);
+        setEuler(R, MK_B.lElb, (-1.55 * (1 - tu) - 0.2 * toss) * fade, 0, 1.05 * (1 - tu) * fade);
+        addEuler(R, MK_B.head, 0.18 * toss, 0.24 * toss, 0);
       }
-      out.glow = Math.max(out.glow, 1.35 + 0.22 * Math.sin(u * Math.PI * 6));
+      out.glow = Math.max(out.glow, 1.25 + 0.18 * Math.sin(u * Math.PI * 6));
     }
 
     if (inUlt) {
-      out.glow = Math.max(out.glow, 1.85 + 0.28 * Math.sin(I.time * 8.5));
-      out.tint = Math.max(out.tint, 0.18);
+      out.glow = Math.max(out.glow, 1.48 + 0.22 * Math.sin(I.time * 8.5));
+      out.tint = Math.max(out.tint, 0.12);
       out.tintColor = 0xffb830;
     }
   },
@@ -2684,6 +2749,890 @@ registerSpecialPose('bighead', {
   always: applyBigheadPose,
 });
 
+// ── 肥石巨人 (monster_star_colossus) 单手抓人高抛大招动作 ──────────────────
+// 骨架索引（源自 kart/monster_star_colossus.bin，166 根骨）：
+//   3: 骨盆根骨, 4: 下腰骨, 5: 胸廓骨, 23: 头枢
+//   右手（-X 侧）: 50(肩) -> 53(上臂) -> 55(肘, -0.62) -> 59(腕, -0.56) -> 60(掌), 手指 64..83
+//   左手（+X 侧）: 84(肩) -> 87(上臂) -> 89(肘, -0.62) -> 93(腕, -0.56) -> 94(掌)
+const COL = {
+  pelvis: 3,
+  waist: 4,
+  chest: 5,
+  head: 23,
+  chestChain: [0, 1, 2, 3, 4, 5],
+  rShld: 50,
+  rMid: [51, 52, 53, 54],
+  rElb: 55,
+  rFore: [56, 57, 58, 59],
+  rPalm: 60,
+  rFingers: [64, 65, 66, 68, 69, 70, 72, 73, 74, 76, 77, 78],
+  rThumb: [80, 81],
+  lShld: 84,
+  lMid: [85, 86, 87, 88],
+  lElb: 89,
+  lFore: [90, 91, 92, 93],
+  lPalm: 94,
+  L1: 0.62,
+  L2: 0.56,
+};
+
+function colossusSmooth(x) {
+  const c = Math.max(0, Math.min(1, x));
+  return c * c * (3 - 2 * c);
+}
+
+function overrideColossusThrow(R, I, out, rig, resetPose) {
+  if (I.anim !== 'cast_ult') return false;
+  resetPose(R, 0);
+  const p = Math.max(0, Math.min(1, I.p || 0));
+
+  // 三段式单手抓扔：
+  //   0.00 ~ 0.23：前探猛伸右手抓住目标，五指死扣
+  //   0.23 ~ 0.56：拧腰后转，单手把目标高举到右肩后上方蓄力
+  //   0.56 ~ 0.70：暴喝扭腰甩臂全力向前高抛，0.68 瞬间张手甩出
+  //   0.70 ~ 1.00：投掷惯性跟随与收势
+  let waistPitch = 0,
+    waistYaw = 0,
+    chestPitch = 0,
+    chestYaw = 0,
+    chestRoll = 0,
+    headPitch = 0,
+    pelvisDip = 0;
+  let rTx = -0.35,
+    rTy = 1.15,
+    rTz = 1.45,
+    rPx = -1.2,
+    rPy = 1.4,
+    rPz = -0.5,
+    fingerCurl = 1.45;
+  let lTx = 1.05,
+    lTy = 1.35,
+    lTz = 0.55;
+
+  if (p < 0.23) {
+    const u = colossusSmooth(p / 0.23);
+    pelvisDip = -0.1 * u;
+    waistPitch = 0.22 * u;
+    waistYaw = 0.24 * u;
+    chestPitch = 0.2 * u;
+    chestYaw = 0.22 * u;
+    headPitch = -0.18 * u;
+    // 伸手直抓目标位置（若有实时目标则微调对准）
+    const gx = I.grabOn ? Math.max(-1.35, Math.min(0.65, I.grabX)) : -0.22,
+      gy = I.grabOn ? Math.max(0.55, Math.min(2.35, I.grabY)) : 1.05,
+      gz = I.grabOn ? Math.max(0.95, Math.min(2.05, I.grabZ)) : 1.52;
+    rTx = -1.15 + (gx + 1.15) * u;
+    rTy = 1.08 + (gy - 1.08) * u;
+    rTz = 0.12 + (gz - 0.12) * u;
+    rPx = -1.45;
+    rPy = 1.85;
+    rPz = 0.1;
+    fingerCurl = 0.25 + 1.25 * u;
+    lTx = 1.15;
+    lTy = 1.28 + 0.18 * u;
+    lTz = 0.1 - 0.35 * u;
+  } else if (p < 0.56) {
+    const u = colossusSmooth((p - 0.23) / 0.33);
+    pelvisDip = -0.1 + 0.06 * u;
+    waistPitch = 0.22 - 0.42 * u;
+    waistYaw = 0.24 - 0.88 * u;
+    chestPitch = 0.2 - 0.44 * u;
+    chestYaw = 0.22 - 0.78 * u;
+    chestRoll = -0.16 * u;
+    headPitch = -0.18 + 0.34 * u;
+    // 右手抓着英雄从身前一路高举甩向右肩后上方蓄力
+    const arc = Math.sin(u * Math.PI);
+    rTx = -0.22 - 1.08 * u - 0.22 * arc;
+    rTy = 1.05 + 1.98 * u + 0.28 * arc;
+    rTz = 1.52 - 2.02 * u;
+    rPx = -1.65;
+    rPy = 2.4;
+    rPz = -0.85;
+    fingerCurl = 1.5;
+    // 左臂向前下方平展平衡重心
+    lTx = 1.15 - 0.32 * u;
+    lTy = 1.46 + 0.36 * u;
+    lTz = -0.25 + 1.25 * u;
+  } else if (p < 0.7) {
+    // 爆发甩投阶段：极速拧腰把右手从后上方抡到正前上方猛抛
+    const u = colossusSmooth((p - 0.56) / 0.14);
+    pelvisDip = -0.04 - 0.08 * u;
+    waistPitch = -0.2 + 0.54 * u;
+    waistYaw = -0.64 + 1.22 * u;
+    chestPitch = -0.24 + 0.52 * u;
+    chestYaw = -0.56 + 1.1 * u;
+    chestRoll = -0.16 + 0.34 * u;
+    headPitch = 0.16 - 0.38 * u;
+    const whip = Math.sin(u * Math.PI);
+    rTx = -1.3 + 1.22 * u - 0.18 * whip;
+    rTy = 3.03 + 0.22 * whip + 0.06 * u;
+    rTz = -0.5 + 2.18 * u;
+    rPx = -1.2;
+    rPy = 3.3;
+    rPz = 0.2;
+    // 出手最后瞬间五指猛然张开甩脱目标
+    fingerCurl = u < 0.72 ? 1.5 : 1.5 * (1 - (u - 0.72) / 0.28);
+    lTx = 0.83 + 0.45 * u;
+    lTy = 1.82 - 0.65 * u;
+    lTz = 1.0 - 1.45 * u;
+  } else {
+    // 投掷收势与缓回
+    const u = colossusSmooth((p - 0.7) / 0.3);
+    pelvisDip = -0.12 * (1 - u);
+    waistPitch = 0.34 * (1 - u);
+    waistYaw = 0.58 * (1 - u);
+    chestPitch = 0.28 * (1 - u);
+    chestYaw = 0.54 * (1 - u);
+    chestRoll = 0.18 * (1 - u);
+    headPitch = -0.22 * (1 - u);
+    rTx = -0.08 - 1.08 * u;
+    rTy = 3.09 - 1.98 * u;
+    rTz = 1.68 - 1.55 * u;
+    rPx = -1.3;
+    rPy = 2.4 - 0.9 * u;
+    rPz = 0.1;
+    fingerCurl = 0.12 * u;
+    lTx = 1.28 - 0.12 * u;
+    lTy = 1.17 - 0.05 * u;
+    lTz = -0.45 + 0.55 * u;
+  }
+
+  R.t[COL.pelvis * 3 + 1] += pelvisDip;
+  setEuler(R, COL.waist, waistPitch, waistYaw, 0);
+  setEuler(R, COL.chest, chestPitch, chestYaw, chestRoll);
+  if (COL.head < rig.count) setEuler(R, COL.head, headPitch, -chestYaw * 0.45, 0);
+
+  solveArmIK(
+    rig,
+    R,
+    COL.chestChain,
+    COL.rShld,
+    COL.rMid,
+    COL.rElb,
+    COL.rFore,
+    COL.rPalm,
+    rTx,
+    rTy,
+    rTz,
+    rPx,
+    rPy,
+    rPz,
+    COL.L1,
+    COL.L2,
+    true,
+  );
+  setEuler(R, COL.rPalm, 0.25, 0, 0);
+  curlHand(R, COL.rFingers, COL.rThumb, fingerCurl, -1);
+
+  solveArmIK(
+    rig,
+    R,
+    COL.chestChain,
+    COL.lShld,
+    COL.lMid,
+    COL.lElb,
+    COL.lFore,
+    COL.lPalm,
+    lTx,
+    lTy,
+    lTz,
+    1.55,
+    1.95,
+    -0.3,
+    COL.L1,
+    COL.L2,
+    false,
+  );
+
+  out.glow = Math.max(out.glow, 1.15 + 1.25 * Math.sin(Math.min(1, p / 0.72) * Math.PI));
+  I.clip = 'colossus_throw';
+  return true;
+}
+
+registerSpecialPose('monster_star_colossus', {
+  override: overrideColossusThrow,
+});
+
+// 父坐标系左乘增量欧拉角（用于分段躯干在角色局部空间一致弯曲，避免被各段自带的样条朝向扭偏）
+function preEuler(R, j, rx, ry, rz) {
+  const o = j * 4;
+  ((_qA[0] = R.q[o]), (_qA[1] = R.q[o + 1]), (_qA[2] = R.q[o + 2]), (_qA[3] = R.q[o + 3]));
+  qFromEuler(rx, ry, rz, _qB);
+  qMul(_qB, _qA, _qC);
+  setQ(R, j, _qC);
+}
+
+// ── 粪海狂蛆 (monster_abyss_drake) 活体喷粪普攻 + 肉感呼吸 + 卡肉受击晃动 ──
+// 骨架结构（kart/monster_abyss_drake.bin，149 根骨）：
+//   直立上半身 10 节均为骨 3 的直系子骨，依次从泥坑上方盘起到头嘴：
+//   [4](口吻/大嘴圈6/左右螯30,35/口水27~29), [40](大眼节/右眼42/左眼49),
+//   [56](上颈), [60], [62], [65], [67], [70], [73], [76](泥坑上方基节)
+//   每节各自带一个环形蒙皮子骨 ringJ（5,41,57,61,63,66,68,71,74,77）用于控制蠕动鼓胀。
+//   注：完全不碰特殊攻击（channel / cast_ult），仅精修普攻、待机活体呼吸与受击卡肉晃动。
+const DRAKE_SPINE = [
+  { j: 4, ring: 5, bx: 0.0, by: 1.69, bz: 0.44, h: 1.0 },
+  { j: 40, ring: 41, bx: 0.0, by: 1.79, bz: 0.29, h: 0.94 },
+  { j: 56, ring: 57, bx: 0.01, by: 1.87, bz: 0.13, h: 0.86 },
+  { j: 60, ring: 61, bx: -0.01, by: 1.78, bz: 0.0, h: 0.76 },
+  { j: 62, ring: 63, bx: -0.04, by: 1.61, bz: -0.04, h: 0.65 },
+  { j: 65, ring: 66, bx: -0.06, by: 1.44, bz: -0.06, h: 0.54 },
+  { j: 67, ring: 68, bx: -0.1, by: 1.27, bz: -0.07, h: 0.43 },
+  { j: 70, ring: 71, bx: -0.15, by: 1.11, bz: -0.06, h: 0.32 },
+  { j: 73, ring: 74, bx: -0.21, by: 0.95, bz: -0.03, h: 0.21 },
+  { j: 76, ring: 77, bx: -0.28, by: 0.8, bz: 0.02, h: 0.1 },
+];
+
+// 协同弯曲整条直立蛆身：以泥坑上方 (0, 0.62, 0) 为根枢做连续弹性弧弯 + 沿身传递的蠕动鼓包
+function drakeBendSpine(R, rig, pitch, yaw, roll, crouchY, bulgeH, bulgeAmp, ripplePhase, rippleAmp) {
+  if (rig.count <= 77) return;
+  const pivY = 0.62,
+    pivZ = 0.02;
+  for (let idx = 0; idx < DRAKE_SPINE.length; idx++) {
+    const seg = DRAKE_SPINE[idx],
+      h = seg.h,
+      w = h * (0.42 + 0.58 * h),
+      rip = rippleAmp !== 0 ? Math.sin(ripplePhase - idx * 0.48) * rippleAmp * (0.28 + 0.72 * h) : 0,
+      angX = pitch * w + rip * 0.48,
+      angY = yaw * w,
+      angZ = roll * w + rip * 0.24,
+      dy = seg.by - pivY,
+      dz = seg.bz - pivZ,
+      ca = Math.cos(angX),
+      sa = Math.sin(angX),
+      ny = pivY + dy * ca - dz * sa + crouchY * h,
+      nz = pivZ + dy * sa + dz * ca,
+      sxOff = -Math.sin(angZ) * dy + Math.sin(angY) * dz * 0.65;
+    R.t[seg.j * 3] += sxOff;
+    R.t[seg.j * 3 + 1] += ny - seg.by;
+    R.t[seg.j * 3 + 2] += nz - seg.bz;
+    if (Math.abs(angX) > 1e-4 || Math.abs(angY) > 1e-4 || Math.abs(angZ) > 1e-4) {
+      preEuler(R, seg.j, angX, angY, angZ);
+    }
+    if (bulgeAmp !== 0) {
+      const dist = h - bulgeH,
+        g = Math.exp(-(dist * dist) / 0.055) * bulgeAmp;
+      if (Math.abs(g) > 1e-4) {
+        const ro = seg.ring * 3;
+        R.s[ro] *= 1 + g;
+        R.s[ro + 1] *= 1 + g;
+        R.s[ro + 2] *= 1 - g * 0.28;
+      }
+    }
+  }
+}
+
+function overrideAbyssDrakeAttack(R, I, out, rig, resetPose, poseH) {
+  if (I.anim !== 'attack' && I.anim !== 'attack2') return false;
+  const idleClip = poseH.pick('idle');
+  if (idleClip) poseH.loop(R, idleClip, I.time);
+  else resetPose(R, I.time);
+
+  const p = Math.max(0, Math.min(1, I.p || 0)),
+    alt = (I.variant & 1) ? 1 : -1;
+
+  // 三段活体直立喷吐：绝不躺倒拱地，始终盘踞直立但全身富有恶心肉感与张力
+  //   0.00~0.36：后仰缩颈憋一口，一团鼓包从肚皮一路蠕动顶到嗓子眼，大嘴收紧、双螯内夹
+  //   0.36~0.56：整段直立脖颈猛地前甩吐出，大嘴骤然撑开、双螯外张、口水甩出、大眼鼓突
+  //   0.56~1.00：肥厚肉身带弹性回弹摇晃，略微甩头收势衔接待机
+  let pitch = 0,
+    yaw = 0,
+    roll = 0,
+    crouchY = 0,
+    bulgeH = 0.5,
+    bulgeAmp = 0,
+    mouthScale = 1,
+    clawOpen = 0,
+    eyeScale = 1,
+    droolStretch = 1;
+
+  if (p < 0.36) {
+    const u = colossusSmooth(p / 0.36),
+      strain = Math.sin(p * 42) * 0.03 * u;
+    pitch = -0.38 * u;
+    yaw = alt * -0.14 * u + strain;
+    roll = alt * 0.1 * u;
+    crouchY = -0.16 * u;
+    bulgeH = 0.18 + 0.78 * u;
+    bulgeAmp = 0.32 * Math.sin(u * Math.PI * 0.85);
+    mouthScale = 1 - 0.2 * u;
+    clawOpen = -0.28 * u;
+    eyeScale = 1 - 0.1 * u + 0.05 * Math.sin(p * 36);
+    droolStretch = 0.82;
+  } else if (p < 0.58) {
+    const u = (p - 0.36) / 0.22,
+      whip = 1 - Math.pow(1 - u, 3),
+      peak = Math.sin(u * Math.PI);
+    pitch = -0.38 * (1 - whip) + 0.46 * whip;
+    yaw = alt * (-0.14 * (1 - whip) + 0.16 * whip);
+    roll = alt * (0.1 * (1 - whip) - 0.12 * whip);
+    crouchY = -0.16 * (1 - whip) + 0.08 * peak;
+    bulgeH = 0.96;
+    bulgeAmp = 0.24 * peak;
+    mouthScale = 0.8 + 0.66 * peak;
+    clawOpen = -0.28 * (1 - whip) + 0.52 * peak;
+    eyeScale = 1 + 0.24 * peak;
+    droolStretch = 1 + 0.55 * peak;
+  } else {
+    const u = (p - 0.58) / 0.42,
+      decay = Math.exp(-u * 3.1),
+      osc = Math.cos(u * Math.PI * 2.15) * decay,
+      fade = 1 - colossusSmooth(u);
+    pitch = 0.46 * osc * 0.65;
+    yaw = alt * (0.16 * fade + Math.sin(u * Math.PI * 2.6) * 0.11 * decay);
+    roll = alt * (-0.12 * osc);
+    crouchY = -0.05 * Math.sin(u * Math.PI * 2) * decay;
+    bulgeH = 0.82 - 0.35 * u;
+    bulgeAmp = 0.1 * decay;
+    mouthScale = 1 + 0.12 * Math.max(0, osc);
+    clawOpen = 0.15 * osc;
+    eyeScale = 1 + 0.08 * Math.max(0, osc);
+    droolStretch = 1 + 0.18 * decay;
+  }
+
+  drakeBendSpine(R, rig, pitch, yaw, roll, crouchY, bulgeH, bulgeAmp, 0, 0);
+
+  if (rig.count > 55) {
+    // 大嘴圈张合、口水甩动、左右螯钳张合与双大眼联动
+    R.s[6 * 3] *= mouthScale;
+    R.s[6 * 3 + 1] *= mouthScale;
+    R.s[6 * 3 + 2] *= 1 + (mouthScale - 1) * 0.65;
+    for (let d = 27; d <= 29; d++) {
+      R.s[d * 3 + 1] *= droolStretch;
+      addEuler(R, d, -pitch * 0.55, 0, 0);
+    }
+    addEuler(R, 30, 0.08 * clawOpen, -clawOpen, -0.22 * clawOpen);
+    addEuler(R, 35, 0.08 * clawOpen, clawOpen, 0.22 * clawOpen);
+    R.s[42 * 3] *= eyeScale;
+    R.s[42 * 3 + 1] *= eyeScale;
+    R.s[42 * 3 + 2] *= eyeScale;
+    R.s[49 * 3] *= eyeScale;
+    R.s[49 * 3 + 1] *= eyeScale;
+    R.s[49 * 3 + 2] *= eyeScale;
+  }
+
+  out.glow = Math.max(out.glow, 1 + 0.65 * Math.sin(p * Math.PI));
+  I.clip = 'drake_spit';
+  return true;
+}
+
+function applyAbyssDrakePolishAndHit(R, I, out, rig) {
+  if (I.anim === 'dead' || rig.count <= 77) return;
+  const t = I.time || 0;
+
+  // 非特殊攻击待机时叠加细微活体蠕动呼吸 + 眼珠/螯钳微动，彻底消除呆板站桩感
+  if (I.anim === 'idle') {
+    const breathH = (t * 0.42) % 1,
+      swayYaw = Math.sin(t * 1.45) * 0.14 + Math.sin(t * 0.72) * 0.08,
+      swayRoll = Math.cos(t * 1.15) * 0.07,
+      swayPitch = Math.sin(t * 2.3) * 0.06;
+    drakeBendSpine(R, rig, swayPitch, swayYaw, swayRoll, Math.sin(t * 2.3) * 0.03, breathH, 0.085, 0, 0);
+    const eyeDart = Math.sin(t * 2.9) * 0.12 + Math.sin(t * 6.4) * 0.04,
+      clawTwitch = Math.sin(t * 4.8) * 0.12;
+    addEuler(R, 42, Math.cos(t * 2.1) * 0.06, eyeDart, 0);
+    addEuler(R, 49, -Math.cos(t * 2.4) * 0.06, eyeDart * 0.9, 0);
+    addEuler(R, 30, 0, -clawTwitch, 0);
+    addEuler(R, 35, 0, clawTwitch, 0);
+  }
+
+  // 卡肉受击肉感晃动：击中瞬间顿挫挤压 + 肥厚肉身沿受击方向弹性甩颤，波浪一路抖到两颗大眼珠
+  const ht = I.hitT;
+  if (ht >= 0 && ht < 0.3) {
+    const pow = Math.max(0.7, Math.min(1.45, I.hitPow || 1)),
+      u = ht / 0.3,
+      env = Math.exp(-ht * 10.5) * (1 - u * u) * pow,
+      // 前 45ms 卡肉顿挫顶峰 + 随后高频阻尼肉弹震颤
+      impactSnap = ht < 0.048 ? 1 : Math.cos((ht - 0.048) * 46),
+      hx = I.hitLocalX || 0,
+      hz = I.hitLocalZ || -1,
+      flinchPitch = hz * 0.34 * env * (0.45 + 0.55 * impactSnap),
+      flinchRoll = -hx * 0.38 * env * (0.45 + 0.55 * impactSnap),
+      flinchYaw = (hx * 0.24 + Math.sin(ht * 58) * 0.14) * env,
+      squash = env * (0.6 + 0.4 * Math.cos(ht * 54));
+
+    drakeBendSpine(
+      R,
+      rig,
+      flinchPitch,
+      flinchYaw,
+      flinchRoll,
+      -0.14 * Math.abs(squash),
+      0.52,
+      0.22 * squash,
+      ht * 54,
+      0.24 * env,
+    );
+    // 大嘴受痛抽搐、两颗大眼珠错频狂颤
+    const wEye = Math.sin(ht * 68) * 0.28 * env,
+      wEye2 = Math.cos(ht * 61 + 0.9) * 0.28 * env;
+    R.s[6 * 3] *= 1 + 0.16 * env;
+    R.s[6 * 3 + 1] *= 1 - 0.14 * env;
+    addEuler(R, 30, 0, 0.28 * env, 0);
+    addEuler(R, 35, 0, -0.28 * env, 0);
+    addEuler(R, 42, wEye, -wEye2, wEye * 0.8);
+    addEuler(R, 49, -wEye2, wEye, -wEye2 * 0.8);
+    R.s[42 * 3] *= 1 + 0.14 * Math.abs(squash);
+    R.s[49 * 3] *= 1 + 0.14 * Math.abs(squash);
+  }
+}
+
+registerSpecialPose('monster_abyss_drake', {
+  override: overrideAbyssDrakeAttack,
+  post: applyAbyssDrakePolishAndHit,
+  always: applyAbyssDrakePolishAndHit,
+});
+
+// ── 金钱贝贝 (monster_gold_clam) 灵动游动 + 挨打惊慌流泪逃跑 + 卡肉震颤 ──────
+// 骨架索引（kart/monster_gold_clam.bin，44 根骨）：
+//   2: 下壳总枢（含下壳/肉身/金币/双目/上壳铰链）
+//   18..25: 壳内 8 枚堆叠金币
+//   26: 双眼组枢 -> 右眼(-X): 27眼白, 28瞳孔, 29高光, 30眼皮; 左眼(+X): 31眼白, 32瞳孔, 33高光, 34眼皮
+//   35: 上壳铰链（rx 越负张得越开: -0.45微张, -1.32大张, -0.15闭拢）
+//   41: 头顶大金币转轴
+function overrideGoldClam(R, I, out, rig, resetPose) {
+  if (rig.count <= 41) return false;
+  const st = I.anim;
+  if (st !== 'move' && st !== 'run' && st !== 'idle' && st !== 'stop') return false;
+  resetPose(R, 0);
+
+  const t = I.time || 0,
+    moving = st === 'move' || st === 'run' || (I.speed || 0) > 0.35,
+    panic = Math.max(0, Math.min(1, (I.clamFlee || 0) * 2.2));
+
+  // 平时轻快开合喷水蹦游；挨打惊慌态（panic > 0）切换成高频手忙脚乱狂蹦、壳盖惊叫乱拍、瞳孔缩小狂抖、挤眉哭眼
+  const freq = moving ? 4.8 + panic * 8.4 : 2.3 + panic * 7.5,
+    ph = t * freq,
+    s1 = Math.sin(ph),
+    c1 = Math.cos(ph),
+    hopNorm = moving ? Math.abs(Math.sin(ph * 0.5)) : 0.12 + 0.12 * s1;
+
+  // 1) 下壳主体：常规弹性喷水游动 vs 惊慌手忙脚乱狂扭蹦跳
+  const hopH = moving
+      ? (0.28 + 0.18 * panic) * Math.pow(hopNorm, 0.78)
+      : (0.04 + 0.16 * panic) * Math.max(0, s1),
+    waddleRoll = (moving ? 0.14 + 0.24 * panic : 0.04 + 0.2 * panic) * Math.sin(ph * 0.5 + 0.4),
+    waddleYaw = (moving ? 0.1 + 0.22 * panic : 0.05 + 0.18 * panic) * Math.cos(ph * 0.5),
+    pitchBase = moving
+      ? 0.06 + 0.12 * panic - (0.22 + 0.14 * panic) * Math.sin(ph * 0.5 * Math.PI > 0 ? hopNorm * Math.PI : 0)
+      : 0.04 * s1,
+    panicJitter = panic > 0.02 ? Math.sin(t * 44) * 0.055 * panic : 0;
+
+  R.t[2 * 3 + 1] += hopH;
+  R.t[2 * 3 + 2] += moving ? Math.cos(ph) * (0.06 + 0.06 * panic) : 0;
+  setEuler(R, 2, pitchBase + panicJitter * 0.6, waddleYaw, waddleRoll + panicJitter);
+
+  // 弹性果冻式起跳拉伸与落水压扁
+  const sq = moving ? Math.sin(hopNorm * Math.PI) * (0.09 + 0.11 * panic) - (0.05 + 0.06 * panic) : s1 * 0.025;
+  R.s[2 * 3] *= 1 - sq * 0.75;
+  R.s[2 * 3 + 1] *= 1 + sq * 1.15;
+  R.s[2 * 3 + 2] *= 1 - sq * 0.65;
+
+  // 2) 上壳铰链：常规优雅扇水推进 vs 惊慌时一边逃命一边吓到狂拍大叫
+  const calmLid = moving ? -0.44 - 0.78 * Math.pow(hopNorm, 0.85) : -0.48 - 0.14 * s1,
+    panicLid = -0.92 - 0.36 * Math.sin(t * 25) - 0.18 * Math.sin(t * 13.7),
+    lidX = calmLid * (1 - panic) + panicLid * panic;
+  setEuler(R, 35, lidX, 0, Math.sin(t * 29) * 0.07 * panic);
+
+  // 3) 眼神与哭泣表情：平时好奇左右张望自然眨眼；惊慌时眼白鼓大、瞳孔缩成小豆豆狂颤、眼皮八字哭泣紧皱
+  const blinkCycle = (t + (I.seed || 0) * 1.7) % 3.4,
+    blink = blinkCycle < 0.14 ? Math.sin((blinkCycle / 0.14) * Math.PI) : 0,
+    lookX = (1 - panic) * Math.sin(t * 1.9) * 0.032 + panic * Math.sin(t * 47) * 0.024,
+    lookY = panic * Math.cos(t * 41) * 0.018;
+
+  R.t[26 * 3] += lookX * 0.45;
+  R.t[26 * 3 + 1] += lookY * 0.45;
+
+  const scleraSc = 1 + 0.13 * panic,
+    pupilSc = 1 - 0.36 * panic;
+  for (const ej of [27, 31]) {
+    R.s[ej * 3] *= scleraSc;
+    R.s[ej * 3 + 1] *= scleraSc;
+    R.s[ej * 3 + 2] *= scleraSc;
+  }
+  for (const pj of [28, 32]) {
+    R.t[pj * 3] += lookX;
+    R.t[pj * 3 + 1] += lookY;
+    R.s[pj * 3] *= pupilSc;
+    R.s[pj * 3 + 1] *= pupilSc;
+    R.s[pj * 3 + 2] *= pupilSc;
+  }
+  for (const gj of [29, 33]) {
+    R.t[gj * 3] += lookX * 0.8;
+    R.t[gj * 3 + 1] += lookY * 0.8 + 0.01 * panic * Math.sin(t * 32);
+    // 惊慌流泪时眼眶高光放大闪烁，泪光盈盈
+    const glintSc = 1 + 0.55 * panic * (0.75 + 0.25 * Math.sin(t * 26));
+    R.s[gj * 3] *= glintSc;
+    R.s[gj * 3 + 1] *= glintSc;
+    R.s[gj * 3 + 2] *= glintSc;
+  }
+  // 眼皮：常规 -0.96 全睁、眨眼压到 +0.12；惊慌态压成八字哭眼（右眼+roll、左眼-roll）并高频哆嗦
+  const lidCalm = -0.96 + 1.08 * blink,
+    lidPanic = -0.34 + 0.16 * Math.sin(t * 23),
+    eyeLidRx = lidCalm * (1 - panic) + lidPanic * panic,
+    crySlant = 0.44 * panic;
+  setEuler(R, 30, eyeLidRx, 0, crySlant);
+  setEuler(R, 34, eyeLidRx, 0, -crySlant);
+
+  // 4) 壳内 8 枚金币随蹦跳和惊慌哗啦啦颠簸乱晃，头顶大金币加速狂转摇晃
+  const coinAmp = moving ? 0.025 + 0.075 * panic : 0.008 + 0.055 * panic;
+  for (let cj = 18; cj <= 25; cj++) {
+    const k = cj - 18,
+      bounce = Math.abs(Math.sin(t * (7 + panic * 17) + k * 0.85));
+    R.t[cj * 3 + 1] += bounce * coinAmp;
+    setEuler(R, cj, Math.sin(t * (9 + panic * 18) + k) * (0.08 + 0.22 * panic), 0, Math.cos(t * (8 + panic * 16) + k) * (0.08 + 0.2 * panic));
+  }
+  const coinSpin = t * (3.6 + panic * 9.5);
+  R.t[41 * 3 + 1] += 0.04 + hopH * 0.22 + Math.abs(c1) * 0.04 * panic;
+  setEuler(R, 41, Math.sin(t * 16) * 0.18 * panic, coinSpin, Math.cos(t * 14) * 0.2 * panic);
+
+  out.glow = Math.max(out.glow, 1.05 + 0.22 * panic * (0.5 + 0.5 * Math.sin(t * 18)));
+  I.clip = panic > 0.2 ? 'clam_panic' : moving ? 'clam_swim' : 'clam_idle';
+  return true;
+}
+
+function applyGoldClamHitRecoil(R, I, out, rig) {
+  if (I.anim === 'dead' || rig.count <= 41) return;
+  const ht = I.hitT;
+  if (ht >= 0 && ht < 0.26) {
+    const pow = Math.max(0.75, Math.min(1.45, I.hitPow || 1)),
+      u = ht / 0.26,
+      env = Math.exp(-ht * 12.5) * (1 - u * u) * pow,
+      // 前 45ms 卡肉扁压定格 + 随后高频清脆贝壳震颤
+      snap = ht < 0.045 ? 1 : Math.cos((ht - 0.045) * 56),
+      hx = I.hitLocalX || 0,
+      hz = I.hitLocalZ || -1,
+      jolt = env * (0.5 + 0.5 * snap);
+
+    // 整只贝壳瞬间压扁外扩 + 朝受击方向猛歪一下并高速发抖
+    R.s[2 * 3] *= 1 + 0.24 * Math.abs(jolt);
+    R.s[2 * 3 + 1] *= Math.max(0.68, 1 - 0.22 * Math.abs(jolt));
+    R.s[2 * 3 + 2] *= 1 + 0.22 * Math.abs(jolt);
+    R.t[2 * 3] += hx * 0.16 * jolt;
+    R.t[2 * 3 + 2] += hz * 0.16 * jolt;
+    addEuler(R, 2, hz * 0.34 * jolt, Math.sin(ht * 64) * 0.2 * env, -hx * 0.38 * jolt);
+
+    // 上壳受惊猛地弹开哆嗦、眼皮瞬间痛闭挤紧、金币吓得全跳起来
+    addEuler(R, 35, -0.42 * env * (0.6 + 0.4 * Math.sin(ht * 58)), 0, Math.sin(ht * 62) * 0.14 * env);
+    if (ht < 0.14) {
+      const wince = Math.sin((ht / 0.14) * Math.PI);
+      setEuler(R, 30, -0.1 + 0.28 * wince, 0, 0.52);
+      setEuler(R, 34, -0.1 + 0.28 * wince, 0, -0.52);
+    }
+    for (let cj = 18; cj <= 25; cj++) {
+      R.t[cj * 3 + 1] += 0.11 * env * (0.5 + 0.5 * Math.sin(ht * 48 + cj));
+    }
+    R.t[41 * 3 + 1] += 0.16 * env;
+  }
+}
+
+registerSpecialPose('monster_gold_clam', {
+  override: overrideGoldClam,
+  post: applyGoldClamHitRecoil,
+  always: applyGoldClamHitRecoil,
+});
+
+// ── 转转光标 (spincursor) 专属拉弓射箭与稳扎下盘动作 ─────────────────────────
+// 解决原版 .bin 攻击片段里「不拉弓、双腿原地狂跑」的问题：
+//   - 下盘：攻击/施法期间双脚稳扎弓箭步贴地（彻底覆盖原片段的跑步腿），带轻微发力与后坐力重心传导；
+//   - 上身与双臂：侧身开弓，前臂（+X 侧 68->71->74）笔直前伸扣住反曲弓握把（35），
+//     后臂（-X 侧 61->64->67）高肘拉弦至颊侧并在出箭点（I.windup）干脆撒放回弹；
+//   - 弓箭：箭筒（27+28..31）留在背后，把反曲弓（32）与指针箭（39）精准取到身前瞄准正前方（+Z），
+//     拉满时弓臂受力弯曲、弓弦拉紧，撒放瞬间指针箭弹出隐去、弓身弹性回震、随后顺滑搭下一支箭；
+//   - 技能分化：普攻（走A利落干脆）、一技能（深拉蓄力重箭+高张力微颤）、大招/引导（仰天 50° 高抛箭雨）。
+const SCU = {
+  trunk: 1,
+  upper: 2,
+  body: 3,
+  browL: 23,
+  browR: 25,
+  quiver: 27,
+  bow: 32,
+  bowString: 38,
+  arrow: 39,
+  bodyChain: [0, 1, 2, 3],
+  quiverChain: [0, 1, 2, 3, 27],
+  // +X 侧为前伸握弓臂，-X 侧为后拉弓弦臂
+  bowShld: 68,
+  bowElb: 71,
+  bowHand: 74,
+  drawShld: 61,
+  drawElb: 64,
+  drawHand: 67,
+  armMid: [],
+  armFore: [],
+  L1: 0.21,
+  L2: 0.2,
+  // +X 前脚（93->96->99），-X 后支撑脚（75->78->81）
+  frontHip: 93,
+  frontKnee: 96,
+  frontFoot: 99,
+  backHip: 75,
+  backKnee: 78,
+  backFoot: 81,
+};
+
+const _scuP = new Float32Array(3),
+  _scuQ = new Float32Array(4),
+  _scuS = new Float32Array(3),
+  _scuInv = new Float32Array(4),
+  _scuQ1 = new Float32Array(4),
+  _scuQ2 = new Float32Array(4),
+  _scuQ3 = new Float32Array(4),
+  _scuV1 = new Float32Array(3),
+  _scuV2 = new Float32Array(3);
+
+function scuPlaceUnderQuiver(rig, R, j, wx, wy, wz, worldQ) {
+  const L = rig.local,
+    o3 = j * 3;
+  qRot(_scuInv, wx - _scuP[0], wy - _scuP[1], wz - _scuP[2], _scuV1);
+  R.t[o3] = _scuV1[0] / (_scuS[0] || 1) - L[o3];
+  R.t[o3 + 1] = _scuV1[1] / (_scuS[1] || 1) - L[o3 + 1];
+  R.t[o3 + 2] = _scuV1[2] / (_scuS[2] || 1) - L[o3 + 2];
+  qMul(_scuInv, worldQ, _scuQ3);
+  setQ(R, j, _scuQ3);
+}
+
+function spincursorBowPose(R, I, out, rig, resetPose) {
+  if (rig.count <= SCU.frontFoot) return false;
+  const st = I.anim;
+  if (st !== 'attack' && st !== 'attack2' && st !== 'cast_s1' && st !== 'cast_ult' && st !== 'channel') {
+    return false;
+  }
+
+  // 以待机第 0 帧打底，清零一切跑步腿与多余摆动
+  resetPose(R, 0);
+
+  const isS1 = st === 'cast_s1',
+    isUlt = st === 'cast_ult' || st === 'channel',
+    isAlt = st === 'attack2',
+    p = st === 'channel' ? (I.time * 1.45) % 1 : Math.max(0, Math.min(1, I.p ?? 0)),
+    // 出箭时间点对齐角色实际前摇/发射帧（普攻用 I.windup≈0.28，技能对应重箭/箭雨发射点）
+    wu = isS1 ? 0.36 : isUlt ? 0.38 : Math.max(0.18, Math.min(0.45, I.windup || 0.28));
+
+  // 三段拉弓发力曲线：
+  //   [0 .. wu]        起手稳步拉满弓弦（含极短蓄力紧绷感）
+  //   [wu .. wu+0.055] 撒放瞬间箭矢疾射离弦、弓臂弹回、拉弦手向后外甩
+  //   [wu .. 1.0]      随动余震收势；若未走A打断，0.72 以后顺滑重新搭箭待发
+  let draw = 0,
+    release = 0,
+    recoil = 0,
+    twang = 0,
+    arrowFly = 0,
+    arrowScale = 1,
+    nockBlend = 0,
+    tremor = 0;
+
+  if (p < wu) {
+    const u = p / wu,
+      e = 1 - Math.pow(1 - u, 2.4);
+    // 普攻走A切入时直接从半开弓起步（0.34->1.0），在极短前摇内清晰呈现拉弓满弦动作
+    draw = isS1 ? 0.22 + 1.03 * e : isUlt ? 0.2 + 0.95 * e : 0.34 + 0.66 * e;
+    if ((isS1 || isUlt) && u > 0.68) {
+      tremor = Math.sin(I.time * 58) * 0.016 * ((u - 0.68) / 0.32);
+    }
+  } else {
+    const after = (p - wu) / Math.max(0.01, 1 - wu),
+      dt = p - wu;
+    // 撒放瞬间后坐力冲击 + 高频阻尼弓弦回震
+    release = Math.exp(-after * 4.2);
+    recoil = Math.sin(Math.min(1, after / 0.26) * Math.PI) * (isS1 ? 1.35 : isUlt ? 1.2 : 1.0);
+    twang = Math.sin(dt * 62) * Math.exp(-dt * 11.5) * (isS1 ? 1.35 : 1.0);
+    // 刚撒放的 0.055 进度内箭矢高速前窜并隐去，随后在 0.72~0.98 期间重新搭箭
+    if (dt < 0.055) {
+      const fu = dt / 0.055;
+      arrowFly = fu * 0.42;
+      arrowScale = Math.max(0.001, 1 - fu * fu);
+    } else if (p > 0.72 && !isUlt) {
+      nockBlend = Math.min(1, (p - 0.72) / 0.24);
+      arrowScale = Math.max(0.001, nockBlend);
+      draw = 0.16 * nockBlend;
+    } else if (isUlt && p > 0.68) {
+      // 大招期间末尾再迅速补拉一箭保持箭雨连射气势
+      nockBlend = Math.min(1, (p - 0.68) / 0.28);
+      arrowScale = Math.max(0.001, nockBlend);
+      draw = 0.55 * nockBlend;
+    } else {
+      arrowScale = 0.001;
+    }
+  }
+
+  const drawClamp = Math.min(1.25, draw),
+    aimPitch = isUlt ? -0.84 - 0.08 * drawClamp - 0.09 * recoil : -0.02 - 0.08 * recoil;
+
+  // 1) 下盘稳扎弓箭步：双脚牢牢踩平地面（y≈0.078），绝不原地踏步或跑步
+  const hipDrop = -0.01 - 0.014 * drawClamp - (isS1 ? 0.01 * drawClamp : 0) - 0.012 * recoil;
+  R.t[SCU.trunk * 3] = 0;
+  R.t[SCU.trunk * 3 + 1] = hipDrop;
+  R.t[SCU.trunk * 3 + 2] = -0.025 * drawClamp - 0.02 * recoil;
+  setEuler(R, SCU.trunk, 0.02 - 0.03 * recoil, -0.26 - 0.04 * drawClamp, 0);
+
+  // 前支撑脚（+X 侧，向前迈半步稳稳蹬地）
+  setEuler(R, SCU.frontHip, -0.26 - 0.05 * drawClamp - 0.04 * recoil, 0.16, 0.14);
+  setEuler(R, SCU.frontKnee, 0.34 + 0.08 * drawClamp + 0.07 * recoil, 0, 0);
+  setEuler(R, SCU.frontFoot, -0.1 - 0.03 * drawClamp - 0.03 * recoil, 0.1, -0.13);
+
+  // 后发力脚（-X 侧，向后外展稳固支撑）
+  setEuler(R, SCU.backHip, 0.22 + 0.04 * drawClamp, -0.22, -0.15);
+  setEuler(R, SCU.backKnee, 0.24 + 0.06 * drawClamp, 0, 0);
+  setEuler(R, SCU.backFoot, -0.48 - 0.1 * drawClamp, -0.14, 0.14);
+
+  // 2) 上身侧身开弓：随拉弦逐渐拧紧肩背，撒放时干脆弹性微震回正
+  const torsoYaw = -0.44 - 0.34 * drawClamp - 0.1 * release + 0.06 * recoil,
+    leanBack = aimPitch * 0.34 - 0.045 * drawClamp - 0.06 * recoil;
+  setEuler(R, SCU.upper, leanBack * 0.52, torsoYaw * 0.62, 0);
+  setEuler(R, SCU.body, leanBack * 0.48, torsoYaw * 0.38, -0.04 + 0.03 * recoil);
+
+  // 聚焦瞄准眼神：眉毛微压显露精准杀气
+  if (rig.count > SCU.browR) {
+    const focus = Math.max(drawClamp, release * 0.5);
+    setEuler(R, SCU.browL, 0, 0, -0.05 - 0.16 * focus);
+    setEuler(R, SCU.browR, 0, 0, 0.07 + 0.16 * focus);
+  }
+
+  // 3) 计算背负枢（27）在模型空间的当前变换，用来将弓(32)和箭(39)精确放到身前瞄准线
+  evalChainFK(rig, R, SCU.quiverChain, _scuP, _scuQ, _scuS);
+  _scuInv[0] = -_scuQ[0];
+  _scuInv[1] = -_scuQ[1];
+  _scuInv[2] = -_scuQ[2];
+  _scuInv[3] = _scuQ[3];
+
+  // 瞄准方向单位向量 aimFwd 与上向量 aimUp（绕 X 旋转 aimPitch：负值为仰天射箭）
+  const cp = Math.cos(aimPitch),
+    sp = Math.sin(aimPitch),
+    fwdY = -sp,
+    fwdZ = cp,
+    upY = cp,
+    upZ = sp;
+
+  // 握弓手世界坐标：从前肩沿瞄准轴笔直前伸，撒放时吃一记干脆的向后上方后坐
+  const reachDist = (isUlt ? 0.34 : 0.38) - 0.035 * recoil,
+    gripX = 0.055 + tremor * 0.5,
+    gripY = 1.06 + fwdY * reachDist + upY * (0.045 * recoil) + tremor,
+    gripZ = 0.21 + fwdZ * reachDist + upZ * (0.045 * recoil);
+
+  // 反曲弓（32）：局部 +X 朝前瞄准目标，带一点潇洒的斜持弓角（普攻/连射微区分角度）
+  const bowCant = (isAlt ? -0.24 : -0.15) - 0.05 * recoil;
+  qFromEuler(aimPitch, 0, bowCant, _scuQ1);
+  qFromEuler(0, -Math.PI * 0.5, 0, _scuQ2);
+  qMul(_scuQ1, _scuQ2, _scuQ3); // _scuQ3 = bowWorldQ
+
+  // 握把节点（35）位于弓局部 (+0.08, 0, 0)，反推出弓中心（32）的世界位置
+  qRot(_scuQ3, 0.08, 0, 0, _scuV2);
+  scuPlaceUnderQuiver(rig, R, SCU.bow, gripX - _scuV2[0], gripY - _scuV2[1], gripZ - _scuV2[2], _scuQ3);
+
+  // 拉满弓时弓身真实受压弯曲（局部 +X 弧深加大、局部 Y 弦距收紧），撒放瞬间高速弹震
+  const bowFlex = drawClamp * 0.18 + twang * 0.14;
+  R.s[SCU.bow * 3] = 1 + bowFlex;
+  R.s[SCU.bow * 3 + 1] = Math.max(0.84, 1 - drawClamp * 0.085 - twang * 0.06);
+  R.s[SCU.bow * 3 + 2] = 1;
+  // 弓弦（38）随拉弓微向后拉紧并在撒放后高频弹颤
+  R.t[SCU.bowString * 3] = -0.055 * drawClamp + twang * 0.07;
+
+  // 4) 指针箭（39）：局部 +Y 朝正前方（或仰天）沿箭台搭在弓背上方，拉弓时明显后拉、撒放时疾射离弦
+  qFromEuler(aimPitch, 0, bowCant * 0.35, _scuQ1);
+  qFromEuler(Math.PI * 0.5, 0, 0, _scuQ2);
+  qMul(_scuQ1, _scuQ2, _scuQ3); // _scuQ3 = arrowWorldQ
+
+  // 箭尾（局部 y=-0.46）距握把沿瞄准反方向的距离：搭箭 0.16 -> 满弓拉回 0.48
+  const nockBack = 0.16 + 0.32 * drawClamp - arrowFly,
+    arrowCenterFwd = 0.46 - nockBack,
+    arrowOffX = -0.042,
+    arrowOffUp = 0.052,
+    arrX = gripX + arrowOffX,
+    arrY = gripY + fwdY * arrowCenterFwd + upY * arrowOffUp,
+    arrZ = gripZ + fwdZ * arrowCenterFwd + upZ * arrowOffUp;
+
+  scuPlaceUnderQuiver(rig, R, SCU.arrow, arrX, arrY, arrZ, _scuQ3);
+  R.s[SCU.arrow * 3] = arrowScale;
+  R.s[SCU.arrow * 3 + 1] = arrowScale;
+  R.s[SCU.arrow * 3 + 2] = arrowScale;
+
+  // 5) 双臂精确 2-Bone IK：
+  //    前握弓臂（+X: 68->71->74）笔直前伸死死扣在弓把（gripX, gripY, gripZ）
+  solveArmIK(
+    rig,
+    R,
+    SCU.bodyChain,
+    SCU.bowShld,
+    SCU.armMid,
+    SCU.bowElb,
+    SCU.armFore,
+    SCU.bowHand,
+    gripX,
+    gripY,
+    gripZ,
+    0.85,
+    -0.25,
+    -0.18,
+    SCU.L1,
+    SCU.L2,
+    true,
+  );
+
+  //    后拉弦臂（-X: 61->64->67）：
+  //      拉弓阶段紧扣箭尾向颊侧高肘后拉；
+  //      撒放瞬间利落向后外侧甩开（教科书式弓手撒放随动），收尾阶段再回扣搭箭。
+  let dhX, dhY, dhZ;
+  if (p < wu) {
+    const pullZ = Math.max(0.04, gripZ - fwdZ * nockBack),
+      pullY = gripY - fwdY * nockBack + upY * arrowOffUp;
+    dhX = gripX + arrowOffX - 0.035 * drawClamp;
+    dhY = pullY + tremor * 1.1;
+    dhZ = pullZ;
+  } else {
+    // 撒放随动：手掌顺着拉弦反力猛地向后外侧甩出到肩侧，再随 nockBlend 回到弦边准备下一箭
+    const snap = Math.min(1, (p - wu) / 0.14),
+      eSnap = 1 - Math.pow(1 - snap, 3),
+      followX = -0.28 - 0.04 * (isS1 ? 1 : 0),
+      followY = isUlt ? 1.02 : 1.14 + 0.05 * release,
+      followZ = isUlt ? -0.18 : -0.22 - 0.06 * recoil,
+      readyX = gripX + arrowOffX - 0.02,
+      readyY = gripY - fwdY * 0.22 + upY * arrowOffUp,
+      readyZ = gripZ - fwdZ * 0.22,
+      startX = gripX + arrowOffX - 0.035,
+      startY = gripY - fwdY * 0.44 + upY * arrowOffUp,
+      startZ = Math.max(0.04, gripZ - fwdZ * 0.44);
+    const rx = startX + (followX - startX) * eSnap,
+      ry = startY + (followY - startY) * eSnap,
+      rz = startZ + (followZ - startZ) * eSnap;
+    dhX = rx + (readyX - rx) * nockBlend;
+    dhY = ry + (readyY - ry) * nockBlend;
+    dhZ = rz + (readyZ - rz) * nockBlend;
+  }
+
+  solveArmIK(
+    rig,
+    R,
+    SCU.bodyChain,
+    SCU.drawShld,
+    SCU.armMid,
+    SCU.drawElb,
+    SCU.armFore,
+    SCU.drawHand,
+    dhX,
+    dhY,
+    dhZ,
+    -0.92,
+    0.42,
+    -0.55,
+    SCU.L1,
+    SCU.L2,
+    true,
+  );
+
+  // 能量高光同步拉满与出箭瞬间
+  out.glow = Math.max(
+    out.glow,
+    1 + (isS1 ? 1.35 : isUlt ? 1.55 : 0.85) * Math.max(drawClamp * 0.55, recoil),
+  );
+  I.clip = isUlt ? 'bow_ult' : isS1 ? 'bow_s1' : 'bow_attack';
+  return true;
+}
+
+registerSpecialPose('spincursor', {
+  override: spincursorBowPose,
+});
 
 export { addEuler, evalChainFK, solveArmIK, setEuler, setQ, setId };
+
+
 

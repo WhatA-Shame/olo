@@ -15,6 +15,7 @@ import { Fp, Jn, Sf, T2, Zn, _e, z, zi } from './32-ui.js';
 import { E2, Ia, J8, OB, Pl, X1, Y1, _3, ln, p4, zB } from './33-data-2.js';
 import { Ar, Jx, Po, Vt, cH, ck, descHtml, ey, ks, lk, ty } from './34-ui-2.js';
 import { A3, Dl, Ef, F4, N2, N4, Na, Rl, br, d$, f$, h$, is, uo, vo, z2, z4 } from './36-ui-4.js';
+import { canUpgradeSkill } from './64-skill-quickbuy.js';
 
 function p$(n) {
   (Zn("sf-hud-skills", f$), Jx());
@@ -92,6 +93,25 @@ function p$(n) {
     M &&
       ((S = z("i", `sf-hud__sk-tag${p === "ult" ? " is-ult" : ""}`, M.text)),
       S.style.setProperty("--tag", lk(M.color)));
+    let upEl = null;
+    if (g) {
+      upEl = z("span", "sf-hud__sk-up", "+");
+      upEl.setAttribute("role", "button");
+      upEl.tabIndex = -1;
+      upEl.dataset.sfSnd = "confirm";
+      upEl.setAttribute("aria-label", `升级${z4[p]}`);
+      upEl.title = `点击升级${z4[p]} (Ctrl+${N2[p]})`;
+      upEl.addEventListener("pointerdown", (ev) => {
+        if (ev.pointerType === "mouse" && ev.button !== 0) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        n.actions.levelSkill?.(p);
+      });
+      upEl.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+      });
+    }
     const b = z(
       "button",
       `sf-hud__sk ${p === "ult" ? "is-ult" : g ? "" : "is-sum"}`,
@@ -104,6 +124,7 @@ function p$(n) {
       z("i", "sf-hud__sk-fx"),
       _,
       z("span", "sf-hud__key", N2[p]),
+      upEl,
       S,
       g ? null : z("i", "sf-hud__sk-name", ea[p].name),
     );
@@ -124,6 +145,7 @@ function p$(n) {
         setLocked: is(b, "is-locked"),
         setNoMana: is(b, "is-nomana"),
         setForbid: is(b, "is-forbid"),
+        setUp: g ? is(b, "is-up") : null,
         pips: k,
         tagEl: S,
         level: -1,
@@ -131,6 +153,7 @@ function p$(n) {
       }));
   }
   s.append(a.recall, a.flash, a.s1, a.s2, a.ult, a.minion, a.tower, l);
+
   const actBox = z("div", "sf-hud__actitems");
   s.appendChild(actBox);
   let actKey = "";
@@ -156,7 +179,7 @@ function p$(n) {
         b = Math.max(0, Math.min(M.maxLevel, Math.max(1, S)) - 1),
         w = S > 0 && g.cdMax > 0 && g.cd > 0 ? g.cdMax : M.cooldown[b] * (1 - n.me.stats.cdr),
         T = S > 0 ? g.cost : M.manaCost[b],
-        E = S > 0 ? `Lv.${S}/${M.maxLevel}` : `${d$(p)} 级解锁`,
+        E = S > 0 ? `Lv.${S}/${M.maxLevel}` : canUpgradeSkill(n.me, p) ? "点击 + 学习" : `${d$(p)} 级解锁`,
         A = S > 0 && n.me.mana < T ? '<span class="is-warn">法力不足</span>' : "",
         C =
           M.brief || M.tags?.length
@@ -289,6 +312,10 @@ function p$(n) {
           (S.level >= 0 && b.level > S.level && uo(S.el, "is-lvup"), (S.level = b.level));
         }
       }
+      // 同步手动加点方形 "+" 角标（直接顶掉对应技能键帽）
+      for (const slot of ["s1", "s2", "ult"]) {
+        i[slot].setUp?.(canUpgradeSkill(g, slot));
+      }
       // 同步触控端主动装备快捷圆键
       let nextKey = "";
       const nextActs = [];
@@ -405,14 +432,12 @@ function Cd(n, t) {
 }
 
 function m$(n) {
-  return n.type !== "self" || n.radius > 0;
+  return !!n && n.type !== "self";
 }
 
 function U4(n) {
-  return n.type === "self"
-    ? n.radius > 0
-      ? { kind: "self", radius: n.radius }
-      : null
+  return !n || n.type === "self"
+    ? null
     : n.type === "target"
       ? { kind: "target", targetId: -1, range: n.range }
       : { kind: "self", radius: n.range };
@@ -478,7 +503,8 @@ function bk(n, t, e, s, i) {
       return { indicator: { kind: "cone", dir: o, range: t.range, angle: t.angle }, dir: o };
     case "position": {
       const r = t.range * Math.max(0, Math.min(1, i)),
-        bd = n.state.map.bound,
+        mp = n.state.map,
+        bd = mp.bound + (mp.bases?.some((B) => B?.fountain && Math.abs(B.fountain.x) >= 40 && Math.abs(B.fountain.y) >= 40) ? 6 : 0),
         l = {
           x: Math.max(-bd, Math.min(bd, a.pos.x + e * r)),
           y: Math.max(-bd, Math.min(bd, a.pos.y + s * r)),
@@ -873,6 +899,7 @@ function A$(n, t) {
     const Y = a.buttons[O];
     (l(Y, "pointerdown", (ft) => {
       if (
+        ft.target?.closest?.(".sf-hud__sk-up") ||
         (ft.pointerType === "mouse" && ft.button !== 0) ||
         (ft.preventDefault(), !n.enabled || et.has(ft.pointerId))
       )
@@ -925,6 +952,11 @@ function A$(n, t) {
       }
       if (!n.inputBlocked() && !_t && activeChargeSlot() === O) {
         L(O, solveAimForSlot(O));
+        Dt.state = "void";
+        return;
+      }
+      if (!n.inputBlocked() && !_t && Cd(n.me, O)?.type === "self") {
+        L(O, null);
         Dt.state = "void";
         return;
       }
@@ -1053,7 +1085,8 @@ function A$(n, t) {
           aimPanY = n.me.pos.y;
           aimPanInit = !0;
         }
-        const bd = n.state.map.bound,
+        const mp = n.state.map,
+          bd = mp.bound + (mp.bases?.some((B) => B?.fountain && Math.abs(B.fountain.x) >= 40 && Math.abs(B.fountain.y) >= 40) ? 6 : 0),
           spd = 72;
         aimPanX = Math.max(-bd, Math.min(bd, aimPanX + vx * spd * dt));
         aimPanY = Math.max(-bd, Math.min(bd, aimPanY + vy * spd * dt));
@@ -1088,6 +1121,7 @@ function A$(n, t) {
   function $() {
     tt && (a.setDown(tt.slot, !1), (tt = null), F("key"));
   }
+  const selfKeyDown = new Map();
   function ut(O, Y) {
     if (!n.inputBlocked()) {
       if (n.me.skills[O].level <= 0) {
@@ -1103,6 +1137,12 @@ function A$(n, t) {
         mgPullKeyAt = performance.now();
         setMagnetPull(!0);
         a.setDown("s2", !0);
+        return;
+      }
+      if (!canHoldStart(O) && Cd(n.me, O)?.type === "self") {
+        selfKeyDown.set(Y, O);
+        a.setDown(O, !0);
+        L(O, null);
         return;
       }
       (R !== null && R !== "key") ||
@@ -1141,7 +1181,8 @@ function A$(n, t) {
     panOy = 0,
     panMoved = !1;
   const clampPan = (val) => {
-    const bd = n.state.map.bound;
+    const mp = n.state.map,
+      bd = mp.bound + (mp.bases?.some((B) => B?.fountain && Math.abs(B.fountain.x) >= 40 && Math.abs(B.fountain.y) >= 40) ? 6 : 0);
     return Math.max(-bd, Math.min(bd, val));
   };
   function endPan(O, commitTap) {
@@ -1368,6 +1409,11 @@ function A$(n, t) {
         (O.preventDefault(), n.actions.emote(et));
         return;
       }
+      const upSlot = k$[O.code];
+      if (upSlot && canUpgradeSkill(n.me, upSlot)) {
+        (O.preventDefault(), n.actions.levelSkill?.(upSlot));
+        return;
+      }
     }
     // 自由视角下按住 Ctrl 锁定英雄时，放行常用战斗键（Space / Q / E / F / J / B），拦截浏览器默认快捷键
     if (O.ctrlKey) {
@@ -1452,7 +1498,11 @@ function A$(n, t) {
       }
       if (Y === "Space" || Y === "KeyJ")
         (B.delete(Y), !B.has("Space") && !B.has("KeyJ") && a.setDown("attack", !1));
-      else if (mgPullKey && mgPullKey === Y) {
+      else if (selfKeyDown.has(Y)) {
+        const sSlot = selfKeyDown.get(Y);
+        selfKeyDown.delete(Y);
+        (!tt || tt.slot !== sSlot) && a.setDown(sSlot, !1);
+      } else if (mgPullKey && mgPullKey === Y) {
         ((mgPullKey = null), setMagnetPull(!1), a.setDown("s2", !1));
       } else if (tt && tt.code === Y) {
         const gt = tt.slot,
@@ -1464,6 +1514,8 @@ function A$(n, t) {
     u.up = u.down = u.left = u.right = !1;
     ((ctrlHold = !1), e.setCameraHoldCenter?.(!1), e.setCameraEdgePan?.(0, 0));
     ((mgPullKey = null), setMagnetPull(!1));
+    for (const sSlot of selfKeyDown.values()) a.setDown(sSlot, !1);
+    selfKeyDown.clear();
     for (const Y of Array.from(et.values())) H(Y, !1);
     (B.clear(), a.setDown("attack", !1), a.setDown("minion", !1), a.setDown("tower", !1), $(), F(R), (Z = null), endPan(null, !1));
     const O = m !== null;
@@ -1796,6 +1848,17 @@ function D$() {
         return { ...M, title: "团灭", sub: [y ? "敌方全员阵亡，趁现在推塔！" : "我方全员阵亡，守住水晶！"] };
       case "victory":
       case "defeat":
+        if (p.surrenderTeam === 0 || p.surrenderTeam === 1) {
+          const isSpec = !!g.state?.spectator;
+          const title = isSpec
+            ? p.surrenderTeam === 0
+              ? "蓝色方已投降"
+              : "红色方已投降"
+            : p.surrenderTeam === g.team
+              ? "我方已投降"
+              : "敌方已投降";
+          return { ...M, title, sub: [y ? "我方获胜" : "敌方获胜"] };
+        }
         return { ...M, title: y ? "敌方水晶已摧毁" : "我方水晶被摧毁", sub: [y ? "我方获胜" : "敌方获胜"] };
       default: {
         const E = E2[p.key];

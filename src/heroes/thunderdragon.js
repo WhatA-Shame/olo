@@ -1753,7 +1753,7 @@ registerHero({
         i = t.pos.y,
         rnd = n.rnd;
       // 头部入地：翻涌泥土坑洞 + 飞溅土块 + 棕色尘雾 + 电弧余光
-      n.decals.add(Xt.cracks, s, i, 1.55, 1.55).params(1, 0.26).color(TdMud, 1.0, 0.92).under(TdSoilDark, 0.85);
+      n.decals.add(Xt.burrowMound, s, i, 1.55, 1.55).params(1, 0.26).color(TdMud, 1.0, 0.92).under(TdSoilDark, 0.88);
       Lr(n, s, i, 1.35, 0.3, 0.24, TdDirt, 1.35, 0.78);
       const mud = n.particles.use(Mt.debris).tint(TdDirt, TdSoilDark);
       for (let k = 0; k < n.n(14); k++) {
@@ -1798,7 +1798,7 @@ registerHero({
         r = t.radius || 2.9,
         rnd = n.rnd;
       // 头部破土：炸裂泥土块 + 棕色尘浪 + 泥坑裂纹 + 暴击雷环
-      n.decals.add(Xt.cracks, s, i, r * 0.92, 2.1).params(1, 0.24).color(TdMud, 1.15, 0.95).under(TdSoilDark, 0.88);
+      n.decals.add(Xt.burrowMound, s, i, r * 0.92, 2.1).params(1, 0.24).color(TdMud, 1.15, 0.95).under(TdSoilDark, 0.9);
       Lr(n, s, i, 0.4, r * 1.1, 0.36, TdGold, 2.5, 0.92);
       const mud = n.particles.use(Mt.debris).tint(TdDirt, TdSoilDark);
       for (let k = 0; k < n.n(18); k++) {
@@ -1866,11 +1866,11 @@ registerHero({
           isOut = t.burst === 'emerge',
           segSc = t.segIdx === 3 ? 0.78 : t.segIdx === 2 ? 0.9 : 1.0;
         n.decals
-          .add(Xt.cracks, s, i, 1.15 * segSc, 1.15)
+          .add(Xt.burrowMound, s, i, 1.15 * segSc, 1.15)
           .rot(rnd.next() * oe)
           .params(1, 0.28)
           .color(TdMud, 1.0, 0.9)
-          .under(TdSoilDark, 0.82);
+          .under(TdSoilDark, 0.85);
         const mud = n.particles.use(Mt.debris).tint(TdDirt, TdSoilDark);
         const cnt = n.n(isOut ? 10 : 8);
         for (let k = 0; k < cnt; k++) {
@@ -1913,11 +1913,11 @@ registerHero({
         const segSc = sc * (pi === 3 ? 0.78 : pi === 2 ? 0.9 : 1.0);
         if (pi === 0 || rnd.next() < 0.65) {
           n.decals
-            .add(Xt.cracks, pt.x, pt.y, 0.92 * segSc, 0.62)
+            .add(Xt.burrowMound, pt.x, pt.y, 0.92 * segSc, 0.62)
             .rot(rnd.next() * oe)
             .params(1, 0.3)
-            .color(TdMud, 0.95, 0.78)
-            .under(TdSoilDark, 0.72);
+            .color(TdMud, 0.95, 0.8)
+            .under(TdSoilDark, 0.76);
         }
         const clods = n.n(t.mini ? 1 : 3);
         for (let k = 0; k < clods; k++) {
@@ -1977,10 +1977,10 @@ registerHero({
         Lr(n, pt.x, pt.y, 0.24, rad, 0.26, idx === 0 ? TdGold : TdCyan, mini ? 2.1 : 3.0, 0.94);
         if (!mini && (idx === 0 || idx === 2)) {
           n.decals
-            .add(Xt.cracks, pt.x, pt.y, rad * 0.85, 0.55)
+            .add(Xt.coilArc, pt.x, pt.y, rad * 0.88, 0.55)
             .rot(rnd.next() * oe)
             .params(1, 0.22)
-            .color(TdCyan, 2.2, 0.85)
+            .color(TdCyan, 2.2, 0.88)
             .under(TdDeep, 0.55);
         }
         // 高压电环跃起
@@ -2059,7 +2059,7 @@ registerHero({
         rnd = n.rnd;
       // 尾尖高压放电爆发：双层电磁环 + 裂空分叉电弧 + 炽白闪爆 + 爆溅火花
       Lr(n, s, i, 0.22, 2.15, 0.26, TdCyan, 2.9, 0.95);
-      n.decals.add(Xt.cracks, s, i, 1.35, 0.65).rot(Math.atan2(dz, dx)).params(1, 0.24).color(TdCyan, 2.1, 0.85).under(TdDeep, 0.55);
+      n.decals.add(Xt.coilArc, s, i, 1.4, 0.65).rot(Math.atan2(dz, dx)).params(1, 0.24).color(TdCyan, 2.1, 0.88).under(TdDeep, 0.55);
       n.particles.use(Mt.hitFlash).tint(W.white, TdCyan).spawn(s + dx * 0.35, 0.78, i + dz * 0.35, 0, 0, 0, 0.18, 1.65, 2.4);
       n.glow
         .spawn(qe.hoop, sn.hoop, 0.26)
@@ -2144,7 +2144,7 @@ registerHero({
         i = t.pos.y,
         rnd = n.rnd;
       Lr(n, s, i, 0.5, 4.6, 0.42, TdCyan, 2.8, 0.95);
-      n.decals.add(Xt.cracks, s, i, 3.8, 2.2).params(1, 0.22).color(TdCyan, 2.0, 0.9).under(TdDeep, 0.62);
+      n.decals.add(Xt.coilArc, s, i, 3.8, 2.0).params(1, 0.22).color(TdCyan, 2.0, 0.92).under(TdDeep, 0.62);
       U0(n, s, 0.8, i, 18, 4.2, 9.2, TdHot, TdViolet, 0.42);
       const sp = n.particles.use(Mt.bolt).tint(TdGold, TdCyan);
       for (let k = 0; k < n.n(10); k++) {

@@ -21,6 +21,7 @@ const MONSTERS = [
   ['glimwing', 1.9, 'monster_glimwing'],
   ['fly_egg', 1.1, 'monster_fly_egg'],
   ['red_mushroom', 1.35, 'monster_red_mushroom'],
+  ['gold_clam', 1.45, 'monster_gold_clam'],
   ['skull_buffalo', 2.25, 'monster_skull_buffalo'],
   ['ember_golem', 2.95, 'monster_ember_golem'],
   ['frost_golem', 3.95, 'monster_frost_golem'],

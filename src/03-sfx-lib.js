@@ -70,37 +70,109 @@ export const SFX_LIB = {
     '移动',
     '英雄跑动脚步',
     (n) => {
-      n.osc({ f: 118, f1: 58, ft: 0.045, a: 0.002, d: 0.055, g: 0.38 });
-      n.noise({ k: 'pink', flt: 'bandpass', fc: 1150, Q: 1.8, a: 0.002, d: 0.045, g: 0.26 });
+      n.osc({ w: 'triangle', f: 165, f1: 72, ft: 0.028, a: 0.001, d: 0.036, g: 0.34 });
+      n.noise({ k: 'white', flt: 'bandpass', fc: 1950, fc1: 1100, q: 2.2, a: 0.001, d: 0.032, g: 0.24 });
     },
-    { loud: -26, len: 0.08, gap: 0.16, prio: 0, jitter: 0.08, rev: 0.06 },
+    { loud: -27, len: 0.065, gap: 0.16, prio: 0, jitter: 0.1, rev: 0.05 },
   ),
 
-  // ── 装备触发全套音效 ───────────────────────────────────────────────
-  fx_item_smash_hit: mkBoom('装备', '大锤重砸震地', 210, 44, 1500, -10, 0.38, 2.5),
-  fx_item_cc_proc: mkChime('装备', '控场装备触发震鸣', 920, [1, 1.33, 1.78], -13, 0.26),
+  // ── 装备触发全套音效（全量重制）──────────────────────────────────
+  fx_item_smash_hit: At(
+    '装备',
+    '大锤重砸铁砧震地',
+    (n) => {
+      const d = n.drive(2.5);
+      n.osc({ w: 'sine', f: 145, f1: 38, ft: 0.18, a: 0.001, d: 0.3, g: 0.86, to: d });
+      n.osc({ w: 'triangle', f: 380, f1: 115, ft: 0.075, a: 0.001, d: 0.11, g: 0.46, to: d });
+      n.ring(740, [1, 1.47, 2.28], { a: 0.001, d: 0.24, g: 0.26 });
+      n.scatter(4, 0.015, 0.18, (s) =>
+        n.noise({ k: 'pink', flt: 'bandpass', fc: n.rr(900, 2600), q: 1.8, t: s, a: 0.001, d: 0.045, g: 0.3 }),
+      );
+    },
+    { loud: -11, len: 0.42, gap: 0.07, prio: 2, rev: 0.2 },
+  ),
+  fx_item_cc_proc: At(
+    '装备',
+    '控场装备锁扣定身',
+    (n) => {
+      n.noise({ k: 'white', flt: 'bandpass', fc: 3800, q: 2.4, a: 0.001, d: 0.025, g: 0.42 });
+      n.osc({ w: 'triangle', f: 660, f1: 1320, ft: 0.045, a: 0.001, d: 0.08, g: 0.38 });
+      n.ring(1568, [1, 1.25, 1.88], { t: 0.018, a: 0.001, d: 0.22, g: 0.28 });
+    },
+    { loud: -13, len: 0.28, gap: 0.06, prio: 2, rev: 0.16 },
+  ),
   fx_item_suona_burst: At(
     '装备',
-    '唢呐破阵高音',
+    '唢呐破阵甩腔高音',
     (n) => {
-      const t = n.drive(2.4);
-      n.osc({ w: 'sawtooth', f: 660, f1: 880, ft: 0.12, a: 0.006, d: 0.3, g: 0.56, to: t });
-      n.osc({ w: 'triangle', f: 1320, f1: 1760, ft: 0.14, a: 0.008, d: 0.24, g: 0.32, to: t });
+      const f = n.filt('bandpass', 1550, 2.4);
+      const d = n.drive(2.1, f);
+      // Crisp grace-note flick into piercing nasal vibrato high note
+      n.osc({ w: 'reed', f: 784, f1: 1046, ft: 0.045, a: 0.004, h: 0.04, d: 0.06, g: 0.58, to: d });
+      n.osc({ w: 'reed', f: 1046, f1: 1174, ft: 0.18, t: 0.055, a: 0.005, h: 0.14, d: 0.16, g: 0.66, vib: 28, vr: 9, vd: 0.03, to: d });
+      n.osc({ w: 'triangle', f: 2093, f1: 2349, ft: 0.18, t: 0.055, a: 0.006, d: 0.22, g: 0.22 });
     },
-    { loud: -12, len: 0.34, gap: 0.08, prio: 2, rev: 0.22 },
+    { loud: -12, len: 0.4, gap: 0.08, prio: 2, rev: 0.2 },
   ),
-  fx_item_brick_crit: mkHit('装备', '板砖拍头暴击', 480, 92, 1850, -10, 0.24, 2.6),
-  fx_item_baijiu_boom: mkBoom('装备', '二锅头烈酒爆燃', 260, 58, 2200, -10, 0.42, 2.4),
-  fx_item_gas_boom: mkBoom('装备', '煤气罐轰然炸裂', 180, 32, 1750, -8, 0.56, 3.0),
+  fx_item_brick_crit: At(
+    '装备',
+    '红砖拍头脆响暴击',
+    (n) => {
+      const d = n.drive(2.2);
+      // Hollow terracotta brick knock + comic bonk + crumbling grit
+      n.osc({ w: 'triangle', f: 640, f1: 245, ft: 0.042, a: 0.001, d: 0.075, g: 0.68, to: d });
+      n.osc({ w: 'sine', f: 185, f1: 88, ft: 0.065, a: 0.001, d: 0.1, g: 0.56, to: d });
+      n.ring(1120, [1, 1.56, 2.42], { a: 0.001, d: 0.09, g: 0.24 });
+      n.noise({ k: 'white', flt: 'bandpass', fc: 2800, q: 1.5, a: 0.001, d: 0.045, g: 0.52 });
+      n.scatter(3, 0.025, 0.13, (s) =>
+        n.noise({ k: 'pink', flt: 'bandpass', fc: n.rr(1400, 3200), q: 2.2, t: s, a: 0.001, d: 0.028, g: 0.24 }),
+      );
+    },
+    { loud: -11, len: 0.26, gap: 0.06, prio: 2, rev: 0.14 },
+  ),
+  fx_item_baijiu_boom: At(
+    '装备',
+    '二锅头碎瓶烈焰爆燃',
+    (n) => {
+      const d = n.drive(2.2);
+      // Glass bottle shatter first
+      n.scatter(4, 0, 0.055, (s) =>
+        n.ring(n.rr(2600, 5200), [1, 1.38], { t: s, a: 0.001, d: 0.07, g: 0.22 }),
+      );
+      // Alcohol ignition whoosh-pop
+      n.osc({ w: 'sine', f: 170, f1: 54, ft: 0.16, t: 0.025, a: 0.003, d: 0.26, g: 0.72, to: d });
+      n.noise({ k: 'pink', flt: 'bandpass', fc: 620, fc1: 2400, q: 1.0, t: 0.02, a: 0.014, d: 0.3, g: 0.76, to: d });
+    },
+    { loud: -10, len: 0.44, gap: 0.07, prio: 2, rev: 0.22 },
+  ),
+  fx_item_gas_boom: At(
+    '装备',
+    '煤气罐泄压轰裂',
+    (n) => {
+      const d = n.drive(2.8);
+      // Brief valve hiss before steel tank detonation
+      n.noise({ k: 'white', flt: 'highpass', fc: 3600, a: 0.002, d: 0.045, g: 0.36 });
+      n.osc({ w: 'sine', f: 128, f1: 28, ft: 0.28, t: 0.032, a: 0.001, d: 0.46, g: 0.94, to: d });
+      n.noise({ k: 'brown', flt: 'lowpass', fc: 2200, fc1: 190, t: 0.03, a: 0.002, d: 0.44, g: 0.86, to: d });
+      // Metallic steel cylinder clang
+      n.ring(520, [1, 1.62, 2.38], { t: 0.032, a: 0.001, d: 0.34, g: 0.26 });
+    },
+    { loud: -9, len: 0.58, gap: 0.08, prio: 2, rev: 0.26 },
+  ),
   fx_item_hydrant_splash: At(
     '装备',
-    '消防栓水柱喷溅',
+    '消防栓开阀高压水柱',
     (n) => {
-      const t = n.drive(1.5);
-      n.noise({ k: 'white', flt: 'bandpass', fc: 2100, Q: 0.9, a: 0.006, d: 0.34, g: 0.68, to: t });
-      n.osc({ f: 380, f1: 140, ft: 0.22, a: 0.004, d: 0.26, g: 0.45, to: t });
+      // Brass valve clank
+      n.ring(1280, [1, 1.52], { a: 0.001, d: 0.065, g: 0.22 });
+      // Pressurized foam jet surge
+      n.noise({ k: 'white', flt: 'bandpass', fc: 1200, fc1: 3600, q: 1.1, t: 0.012, a: 0.015, d: 0.3, g: 0.68 });
+      n.osc({ w: 'sine', f: 240, f1: 520, ft: 0.14, t: 0.01, a: 0.005, d: 0.18, g: 0.34 });
+      n.scatter(4, 0.06, 0.28, (s) =>
+        n.osc({ w: 'sine', f: n.rr(700, 1500), f1: n.rr(1100, 2100), t: s, a: 0.002, d: 0.04, g: 0.14 }),
+      );
     },
-    { loud: -11, len: 0.38, gap: 0.07, prio: 2, rev: 0.2 },
+    { loud: -11, len: 0.38, gap: 0.07, prio: 2, rev: 0.18 },
   ),
 
   // ── 轮椅大圣补全三技能施法 + 全部特效音效 ──────────────────────────
@@ -174,8 +246,26 @@ export const SFX_LIB = {
   fx_maggot_spray_tick: mkSquish('技能特效', '活蛆·喷毒飞溅', 520, 260, -16, 0.15),
   fx_maggot_vacuum: mkWhoosh('技能特效', '活蛆·大口吸粪回血', 180, 520, 1250, -12, 0.32),
   fx_maggot_ult_launch: mkSquish('技能特效', '活蛆·大招甩坨飞出', 260, 540, -11, 0.28),
-  fx_paperboy_curse_link: mkChime('技能特效', '纸札人·晦气牵线', 780, [1, 1.18, 1.62], -15, 0.22),
-  fx_paperboy_bind_tick: mkChime('技能特效', '纸札人·纸绳勒痛', 920, [1, 1.41], -16, 0.18),
+  fx_paperboy_curse_link: At(
+    '技能特效',
+    '纸扎弟·朱砂丝线牵魂',
+    (n) => {
+      n.osc({ w: 'string', f: 622, f1: 698, ft: 0.07, a: 0.002, d: 0.18, g: 0.48 });
+      n.osc({ w: 'string', f: 932, f1: 880, ft: 0.09, t: 0.025, a: 0.002, d: 0.16, g: 0.3 });
+      n.noise({ k: 'white', flt: 'bandpass', fc: 3800, q: 2.5, a: 0.001, d: 0.022, g: 0.34 });
+    },
+    { loud: -15, len: 0.24, gap: 0.07, prio: 1, rev: 0.16 },
+  ),
+  fx_paperboy_bind_tick: At(
+    '技能特效',
+    '纸扎弟·傀儡丝紧绷刺扣',
+    (n) => {
+      n.osc({ w: 'string', f: 988, f1: 740, ft: 0.06, a: 0.001, d: 0.12, g: 0.46 });
+      n.fm({ f: 1680, ratio: 1.72, idx: 2.1, idx1: 0.15, idt: 0.04, a: 0.001, d: 0.055, g: 0.28 });
+      n.noise({ k: 'white', flt: 'bandpass', fc: 4200, q: 2.8, a: 0.001, d: 0.016, g: 0.32 });
+    },
+    { loud: -16, len: 0.18, gap: 0.07, prio: 1, rev: 0.12 },
+  ),
   fx_niumo_s1_warn: mkHit('技能特效', '牛魔·举斧蓄力警示', 190, 96, 1100, -14, 0.22, 1.8),
   fx_scallion_basic_whip: mkWhoosh('普攻', '葱仔仔·甩葱鞭抽', 540, 210, 2400, -14, 0.18),
 
@@ -208,23 +298,23 @@ export const SFX_LIB = {
   // ── 弹簧鞋专属弹簧起跳与落地音效 ──────────────────────────────
   fx_spring_shoes_jump: At(
     '装备特效',
-    '弹簧鞋·嘎嘣弹跳起飞',
+    '弹簧鞋·金属卷簧弹射',
     (n) => {
-      const t = n.drive(1.5);
-      n.osc({ w: 'triangle', f: 165, f1: 590, ft: 0.19, a: 0.003, d: 0.25, g: 0.72, to: t });
-      n.osc({ w: 'sine', f: 310, f1: 760, ft: 0.16, a: 0.012, d: 0.22, g: 0.44, to: t });
-      n.ring(420, [1, 1.48, 2.02], { a: 0.004, d: 0.2, g: 0.28, to: t });
+      // Crisp sole snap + metallic coil boing with pitch wobble
+      n.noise({ k: 'white', flt: 'bandpass', fc: 2600, q: 2.0, a: 0.001, d: 0.025, g: 0.36 });
+      n.osc({ w: 'sine', f: 195, f1: 720, ft: 0.17, a: 0.002, d: 0.24, g: 0.68, vib: 52, vr: 24, vd: 0.01 });
+      n.osc({ w: 'triangle', f: 390, f1: 1120, ft: 0.14, t: 0.015, a: 0.003, d: 0.18, g: 0.3, vib: 38, vr: 26, vd: 0.01 });
+      n.ring(620, [1, 1.56, 2.34], { t: 0.004, a: 0.002, d: 0.16, g: 0.2 });
     },
     { loud: -11, len: 0.28, gap: 0.06, prio: 2, rev: 0.14 },
   ),
   fx_spring_shoes_land: At(
     '装备特效',
-    '弹簧鞋·回弹落地嗡响',
+    '弹簧鞋·压缩回弹落地',
     (n) => {
-      const t = n.drive(1.4);
-      n.osc({ w: 'triangle', f: 340, f1: 150, ft: 0.11, a: 0.002, d: 0.17, g: 0.56, to: t });
-      n.osc({ w: 'sine', f: 190, f1: 295, ft: 0.14, a: 0.05, d: 0.16, g: 0.34, to: t });
-      n.noise({ k: 'pink', flt: 'bandpass', fc: 920, Q: 1.5, a: 0.002, d: 0.09, g: 0.3, to: t });
+      n.osc({ w: 'sine', f: 280, f1: 115, ft: 0.075, a: 0.001, d: 0.11, g: 0.54 });
+      n.osc({ w: 'triangle', f: 165, f1: 310, ft: 0.11, t: 0.045, a: 0.004, d: 0.14, g: 0.36, vib: 36, vr: 22, vd: 0.01 });
+      n.noise({ k: 'pink', flt: 'bandpass', fc: 1350, q: 1.8, a: 0.001, d: 0.06, g: 0.28 });
     },
     { loud: -13, len: 0.22, gap: 0.06, prio: 1, rev: 0.12 },
   ),

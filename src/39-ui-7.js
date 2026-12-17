@@ -17,12 +17,15 @@ import { Ar, Po, Qx, Tf, Vt, kl } from './34-ui-2.js';
 import { D2, JH, Na, Vn, gk, is, vo } from './36-ui-4.js';
 import { W2, Y4, hG, j2, pG, uG } from './38-ui-6.js';
 import { kartSpec, lookId } from './47-kart.js';
+import { SHOP_BAY_R, mapHasShopBay } from './21-core-4.js';
+import { FFA_TEAMS, FFA_TEAM_META, isJungleFfa } from './65-minigames.js';
 
 function mG(n) {
   Zn("sf-hud-mini", hG);
   const { host: t } = n,
     e = n.state.map,
-    s = e.bound + 3,
+    hasBay = mapHasShopBay(e),
+    s = e.bound + (hasBay ? 7.5 : 3),
     i = document.createElement("canvas"),
     a = z("div", "sf-hud__mini", i);
   (a.setAttribute("data-hud-hit", ""),
@@ -83,8 +86,23 @@ function mG(n) {
       N.arcTo(Z + j, ot + j, Z, ot + j, at),
       N.arcTo(Z, ot + j, Z, ot, at),
       N.arcTo(Z, ot, Z + j, ot, at),
-      N.closePath(),
-      N.clip());
+      N.closePath());
+    if (hasBay) {
+      for (const V of e.bases) {
+        if (!V?.fountain || Math.abs(V.fountain.x) < 40 || Math.abs(V.fountain.y) < 40) continue;
+        const isBL = V.fountain.x < 0,
+          sx = isBL ? -J - 1.5 : J + 1.5,
+          sy = isBL ? J + 1.5 : -J - 1.5,
+          rad = SHOP_BAY_R * f,
+          ang0 = isBL ? Math.PI * 0.25 : -Math.PI * 0.75,
+          ang1 = isBL ? Math.PI * 1.25 : Math.PI * 0.25;
+        N.moveTo(b(sx) + Math.cos(ang0) * rad, w(sy) + Math.sin(ang0) * rad);
+        N.arc(b(sx), w(sy), rad, ang0, ang1, !1);
+        N.arc(b(V.fountain.x), w(V.fountain.y), rad, ang1, ang0 + Math.PI * 2, !1);
+        N.closePath();
+      }
+    }
+    N.clip();
     const Rt = N.createRadialGradient(c / 2, c / 2, c * 0.05, c / 2, c / 2, c * 0.72);
     (Rt.addColorStop(0, "#2c6a50"),
       Rt.addColorStop(1, "#1b4238"),
@@ -117,11 +135,36 @@ function mG(n) {
         N.fill(),
         (N.strokeStyle = `rgba(${U}, 0.75)`),
         (N.lineWidth = Math.max(1, 1.2 * d)),
-        N.stroke(),
-        N.beginPath(),
+        N.stroke());
+      if (hasBay && Math.abs(V.fountain.x) >= 40 && Math.abs(V.fountain.y) >= 40) {
+        const isBL = V.fountain.x < 0,
+          sx = isBL ? -J - 1.5 : J + 1.5,
+          sy = isBL ? J + 1.5 : -J - 1.5;
+        (N.beginPath(),
+          N.moveTo(b(V.fountain.x), w(V.fountain.y)),
+          N.lineTo(b(sx), w(sy)),
+          (N.strokeStyle = `rgba(${U}, 0.34)`),
+          (N.lineWidth = SHOP_BAY_R * 2 * f),
+          (N.lineCap = "round"),
+          N.stroke());
+      }
+      (N.beginPath(),
         N.arc(b(V.fountain.x), w(V.fountain.y), V.fountainRadius * f, 0, Math.PI * 2),
         (N.fillStyle = `rgba(${U}, 0.55)`),
         N.fill());
+    }
+    if (isJungleFfa(n.state) && e.ffaBases?.length) {
+      for (const fb of e.ffaBases) {
+        const meta = FFA_TEAM_META[fb.team];
+        const rgb = meta ? meta.rgb : "245, 184, 61";
+        (N.beginPath(),
+          N.arc(b(fb.fountain.x), w(fb.fountain.y), (fb.fountainRadius || 5) * f, 0, Math.PI * 2),
+          (N.fillStyle = `rgba(${rgb}, 0.42)`),
+          N.fill(),
+          (N.strokeStyle = `rgba(${rgb}, 0.9)`),
+          (N.lineWidth = Math.max(1, 1.3 * d)),
+          N.stroke());
+      }
     }
     N.fillStyle = "rgba(132, 178, 74, 0.9)";
     for (const V of e.bushes) (T(N, V), N.fill());
@@ -259,7 +302,7 @@ function mG(n) {
         U.restore(),
         U.beginPath(),
         U.arc(V, V, at, 0, Math.PI * 2),
-        (U.strokeStyle = J ? Qe.me : W2[vt]),
+        (U.strokeStyle = J ? Qe.me : (W2[vt] || FFA_TEAM_META[vt]?.hex || "#f5b83d")),
         (U.lineWidth = Math.max(1.2, 1.7 * d)),
         U.stroke(),
         p.set(Z, ot),
@@ -350,6 +393,7 @@ function mG(n) {
                 (L(N, at, V, U, kt + 4.6 * d), (N.globalAlpha = 0.7), N.stroke(), (N.globalAlpha = 1))));
         continue;
       }
+      if (isJungleFfa(n.state) && ot && !ot.alive && (ot.respawnIn || 0) > 9000) continue;
       (L(N, at, V, U, kt),
         (N.fillStyle = "rgba(6, 10, 22, 0.6)"),
         N.fill(),
@@ -410,7 +454,7 @@ function mG(n) {
       at = J.id === n.state.playerId,
       Rt = (at ? 7.4 : 6.2) * d,
       vt = (!n.state.spectator && n.team === 1 && (J.team === 0 || J.team === 1)) ? 1 - J.team : J.team,
-      kt = at ? Qe.me : W2[vt];
+      kt = at ? Qe.me : (W2[vt] || FFA_TEAM_META[vt]?.hex || "#f5b83d");
     if (at) {
       const U = 0.5 + 0.5 * Math.sin(Z * 4);
       (N.beginPath(),
@@ -555,6 +599,13 @@ function mG(n) {
       (N.strokeStyle = `rgb(${j2})`),
       N.stroke());
   }
+  const fowLut = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const alpha = Math.round((1 - i / 255) * 168);
+    fowLut[i] = ((alpha << 24) | (24 << 16) | (11 << 8) | 5) >>> 0;
+  }
+  let fowPx32 = null,
+    fowLastAt = -1;
   function drawFow(N, teamIdx) {
     const fog = n.state.fog;
     if (!fog || !fowCtx) return;
@@ -562,22 +613,20 @@ function mG(n) {
       fowCv.width = fog.size;
       fowCv.height = fog.size;
       fowImg = fowCtx.createImageData(fog.size, fog.size);
+      fowPx32 = new Uint32Array(fowImg.data.buffer);
       fowVer = -1;
     }
-    if (fog.version !== fowVer || teamIdx !== fowTeam) {
+    const nowT = n.now ?? 0;
+    const fowDue = !isTouchDev || fowVer < 0 || teamIdx !== fowTeam || nowT - fowLastAt >= 0.12;
+    if ((fog.version !== fowVer || teamIdx !== fowTeam) && fowDue) {
       const raw = fog.gridFor(teamIdx),
-        px = fowImg.data,
+        px32 = fowPx32,
         len = raw.length;
-      for (let idx = 0; idx < len; idx++) {
-        const o4 = idx * 4;
-        px[o4] = 5;
-        px[o4 + 1] = 11;
-        px[o4 + 2] = 24;
-        px[o4 + 3] = Math.round((1 - raw[idx] / 255) * 168);
-      }
+      for (let idx = 0; idx < len; idx++) px32[idx] = fowLut[raw[idx]];
       fowCtx.putImageData(fowImg, 0, 0);
       fowVer = fog.version;
       fowTeam = teamIdx;
+      fowLastAt = nowT;
     }
     const J = e.bound,
       bx = b(-J),
@@ -592,6 +641,21 @@ function mG(n) {
     N.arcTo(bx, by + bw, bx, by, br);
     N.arcTo(bx, by, bx + bw, by, br);
     N.closePath();
+    if (hasBay) {
+      for (const V of e.bases) {
+        if (!V?.fountain || Math.abs(V.fountain.x) < 40 || Math.abs(V.fountain.y) < 40) continue;
+        const isBL = V.fountain.x < 0,
+          sx = isBL ? -J - 1.5 : J + 1.5,
+          sy = isBL ? J + 1.5 : -J - 1.5,
+          rad = SHOP_BAY_R * f,
+          ang0 = isBL ? Math.PI * 0.25 : -Math.PI * 0.75,
+          ang1 = isBL ? Math.PI * 1.25 : Math.PI * 0.25;
+        N.moveTo(b(sx) + Math.cos(ang0) * rad, w(sy) + Math.sin(ang0) * rad);
+        N.arc(b(sx), w(sy), rad, ang0, ang1, !1);
+        N.arc(b(V.fountain.x), w(V.fountain.y), rad, ang1, ang0 + Math.PI * 2, !1);
+        N.closePath();
+      }
+    }
     N.clip();
     N.imageSmoothingEnabled = !0;
     N.drawImage(fowCv, b(-fog.half), w(-fog.half), 2 * fog.half * f, 2 * fog.half * f);
@@ -744,7 +808,7 @@ function mG(n) {
       const J = i.getBoundingClientRect();
       if (J.width <= 0 || J.height <= 0) return null;
       if (cx < J.left || cx > J.right || cy < J.top || cy > J.bottom) return null;
-      const Z = e.bound;
+      const Z = e.bound + (hasBay ? 6 : 0);
       return {
         x: D2(((cx - J.left) / Math.max(1, J.width)) * 2 * s - s, -Z, Z),
         y: D2(((cy - J.top) / Math.max(1, J.height)) * 2 * s - s, -Z, Z),
@@ -752,7 +816,7 @@ function mG(n) {
     },
     st = (N) => {
       const J = i.getBoundingClientRect(),
-        Z = e.bound;
+        Z = e.bound + (hasBay ? 6 : 0);
       return {
         x: D2(((N.clientX - J.left) / Math.max(1, J.width)) * 2 * s - s, -Z, Z),
         y: D2(((N.clientY - J.top) / Math.max(1, J.height)) * 2 * s - s, -Z, Z),
@@ -825,7 +889,7 @@ function mG(n) {
       update(N) {
         const J = N.now;
         (h || (!ut && J - u > 1)) && ((u = J), C());
-        const Z = H !== null || aim ? 1 / 30 : y.length > 0 || v.on ? (isTouchDev ? 1 / 15 : 1 / 24) : isTouchDev ? 1 / 10 : 1 / 12;
+        const Z = H !== null || aim ? (isTouchDev ? 1 / 20 : 1 / 30) : y.length > 0 || v.on ? (isTouchDev ? 1 / 12 : 1 / 20) : isTouchDev ? 1 / 8 : 1 / 12;
         J - m >= Z && ((m = J), mt(J));
       },
       handleEvent(N, J) {
@@ -914,20 +978,86 @@ function isItemBanned(unit, itemId) {
   return !!(unit && unit.bannedItems && unit.bannedItems.has(itemId));
 }
 
+// 判断 childId 是否位于 parentId 的合成树内（用于识别过渡散件，避免升级后反复重买）
+function isItemInRecipe(childId, parentId, depth = 0) {
+  if (!childId || !parentId || depth > 5) return !1;
+  const p = ln[parentId];
+  if (!p || !p.from || !p.from.length) return !1;
+  for (const c of p.from) {
+    if (c === childId) return !0;
+    if (isItemInRecipe(childId, c, depth + 1)) return !0;
+  }
+  return !1;
+}
+
+// 统计出装方案里最终成品装的格数（进阶鞋计 1 格 + T3 成品 + 乞讨碗）
+function countFinalPlanGear(plan) {
+  let count = 0,
+    hasBoot = !1;
+  for (const id of plan) {
+    const it = ln[id];
+    if (!it || isConsItem(it)) continue;
+    if (it.category === "boots") {
+      if ((it.tier || 1) >= 2 && !hasBoot) {
+        hasBoot = !0;
+        count++;
+      }
+      continue;
+    }
+    if ((it.tier || 1) >= 3 || id === "begging_bowl") count++;
+  }
+  return count;
+}
+
+// 判断方案中第 idx 件是否为前期过渡件（非鞋/非消耗品/非乞讨碗的 T1/T2，且会被后续大件合成，或方案本身已有 ≥6 件最终神装）
+function isPlanItemTransitional(plan, idx) {
+  const id = plan[idx],
+    it = ln[id];
+  if (!it || isConsItem(it) || it.category === "boots" || id === "begging_bowl") return !1;
+  if ((it.tier || 1) >= 3) return !1;
+  for (let j = idx + 1; j < plan.length; j++) {
+    if (isItemInRecipe(id, plan[j])) return !0;
+  }
+  return (it.tier || 1) === 1 && countFinalPlanGear(plan) >= CONSUMABLE_SLOT;
+}
+
+// 判断前期过渡件是否已经走过阶段（已有任意 T3 大件 / 已合成出它的上位装 / 装备栏已占 ≥5 格）
+function isStarterSuperseded(unit, plan, idx) {
+  const id = plan[idx],
+    inv = unit.items,
+    lim = Math.min(CONSUMABLE_SLOT, inv.length);
+  let filled = 0;
+  for (let i = 0; i < lim; i++) {
+    const cur = inv[i];
+    if (!cur || !ln[cur]) continue;
+    filled++;
+    if ((ln[cur].tier || 1) >= 3) return !0;
+    if (cur !== id && isItemInRecipe(id, cur)) return !0;
+  }
+  if (filled >= CONSUMABLE_SLOT - 1) return !0;
+  return !1;
+}
+
 // 寻找当前推荐出装里下一个尚未完成的成品目标（同时返回已完成的格子集合，防止把成品当组件扣掉）
 function findNextBuildTarget(unit) {
   const plan = getHeroBuild(unit),
     inv = unit.items,
+    lim = Math.min(CONSUMABLE_SLOT, inv.length),
     wornBoots = Dm(inv),
     doneMask = inv.map(() => !1),
     canBuyCons = unit.inFountain !== !1 || !unit.alive;
-  for (const id of plan) {
-    const it = ln[id];
+  let doneGearCount = 0;
+  for (let pIdx = 0; pIdx < plan.length; pIdx++) {
+    const id = plan[pIdx],
+      it = ln[id];
     if (!it || isItemBanned(unit, id)) continue;
     if (it.category === "boots") {
       if (wornBoots && (ln[wornBoots].tier >= 2 || it.tier === 1)) {
         const bi = inv.indexOf(wornBoots);
-        if (bi >= 0) doneMask[bi] = !0;
+        if (bi >= 0 && bi < lim && !doneMask[bi]) {
+          doneMask[bi] = !0;
+          doneGearCount++;
+        }
         continue;
       }
       return { targetId: id, doneMask };
@@ -940,17 +1070,34 @@ function findNextBuildTarget(unit) {
       }
       if (unit.boughtConsumables?.[id]) continue;
       if (!canBuyCons) continue;
+      if (inv[CONSUMABLE_SLOT] != null) continue;
+      return { targetId: id, doneMask };
+    }
+    // 过渡小件/中件：已拥有时不锁进 doneMask（以便后续直接合成吃掉），已升级或出到 T3 后永久跳过不再重买
+    if (isPlanItemTransitional(plan, pIdx)) {
+      let ownIdx = -1;
+      for (let i = 0; i < lim; i++) {
+        if (!doneMask[i] && inv[i] === id) {
+          ownIdx = i;
+          break;
+        }
+      }
+      if (ownIdx >= 0 || isStarterSuperseded(unit, plan, pIdx)) continue;
       return { targetId: id, doneMask };
     }
     let found = !1;
-    for (let i = 0; i < inv.length; i++) {
+    for (let i = 0; i < lim; i++) {
       if (!doneMask[i] && inv[i] === id) {
         doneMask[i] = !0;
+        doneGearCount++;
         found = !0;
         break;
       }
     }
-    if (!found) return { targetId: id, doneMask };
+    if (!found) {
+      if (doneGearCount >= CONSUMABLE_SLOT) break;
+      return { targetId: id, doneMask };
+    }
   }
   // 若 AI 的推荐装被禁掉导致装备栏仍有空位，自动从同定位未禁成品装里挑替代品
   if (!unit.isPlayer && hasGearSpace(inv)) {
@@ -977,8 +1124,58 @@ function findNextBuildTarget(unit) {
   return { targetId: null, doneMask };
 }
 
+// 当 6 个装备格已满但仍未六神（例如残留前期过渡小件或切方案遗留的散件），找出可替换升级的过时低阶槽位
+function findAutoTradeIn(unit) {
+  const { targetId, doneMask } = findNextBuildTarget(unit);
+  if (!targetId || isItemBanned(unit, targetId)) return null;
+  const target = ln[targetId];
+  if (!target || isConsItem(target)) return null;
+  if (zm(unit, targetId) || hasGearSpace(unit.items)) return null;
+
+  const inv = unit.items,
+    lim = Math.min(CONSUMABLE_SLOT, inv.length);
+  let repSlot = -1,
+    repTier = 99,
+    repCost = Infinity;
+  for (let i = 0; i < lim; i++) {
+    if (doneMask[i]) continue;
+    const id = inv[i],
+      it = id ? ln[id] : null;
+    if (!it || it.category === "boots" || (it.tier || 1) >= 3) continue;
+    const tr = it.tier || 1;
+    if (tr < repTier || (tr === repTier && it.cost < repCost)) {
+      repSlot = i;
+      repTier = tr;
+      repCost = it.cost;
+    }
+  }
+  if (repSlot < 0) return null;
+
+  const oldIt = ln[inv[repSlot]],
+    refund = Math.floor(getHeroItemCost(unit, oldIt) * Yh),
+    targetCost = getHeroItemCost(unit, target),
+    needTarget = Math.max(0, targetCost - refund);
+  if (unit.gold >= needTarget) {
+    return { slot: repSlot, buyId: targetId, canAfford: !0, needGold: needTarget };
+  }
+  // 若待替换的是 T1 散件而目标是 T3 大件，钱够时先一步替换为目标的 T2 中件（不降战力、直接走上合成路线）
+  if ((oldIt.tier || 1) === 1 && (target.tier || 1) >= 3 && target.from?.length) {
+    const mids = target.from
+      .map((cid) => ln[cid])
+      .filter((ci) => ci && (ci.tier || 1) >= 2 && !isItemBanned(unit, ci.id))
+      .sort((a, b) => b.cost - a.cost);
+    for (const mid of mids) {
+      const needMid = Math.max(0, getHeroItemCost(unit, mid) - refund);
+      if (unit.gold >= needMid) {
+        return { slot: repSlot, buyId: mid.id, canAfford: !0, needGold: needMid };
+      }
+    }
+  }
+  return { slot: repSlot, buyId: targetId, canAfford: !1, needGold: needTarget };
+}
+
 // 智能自动出装 / 快捷购买目标：
-// 先锁定当前推荐方案里下一件未完成的目标装；钱够直接买成品，钱不够就递归拆合成树买小件/中件！
+// 先锁定当前推荐方案里下一件未完成的目标装；钱够直接买成品，钱不够就递归拆合成树，优先合中件消化已有小件！
 function $f(n) {
   const { targetId, doneMask } = findNextBuildTarget(n);
   if (!targetId || isItemBanned(n, targetId)) return null;
@@ -989,6 +1186,7 @@ function $f(n) {
     // 用副本标记已匹配的子组件，避免重复把背包里同一件小件抵扣两次
     const used = new Set();
     for (let i = 0; i < doneMask.length; i++) if (doneMask[i]) used.add(i);
+    const lim = Math.min(CONSUMABLE_SLOT, n.items.length);
     const missing = [];
 
     function collectMissing(parentId, depth) {
@@ -999,7 +1197,7 @@ function $f(n) {
         if (!cItem || isItemBanned(n, cid)) continue;
         // 已有同款组件（且未被占用）直接跳过
         let ownedIdx = -1;
-        for (let i = 0; i < n.items.length; i++) {
+        for (let i = 0; i < lim; i++) {
           if (!used.has(i) && n.items[i] === cid) {
             ownedIdx = i;
             break;
@@ -1009,16 +1207,18 @@ function $f(n) {
           used.add(ownedIdx);
           continue;
         }
-        // 鞋类组件特判：已穿进阶鞋时不再买基础鞋
+        // 鞋类组件特判：已穿任意鞋时不再买基础鞋
         if (cItem.category === "boots" && Dm(n.items) && cItem.tier === 1) continue;
         const fits = zm(n, cid);
         const cost = Gf(n, cid);
+        const combines = Sk(n, cid) ? 1 : 0;
         missing.push({
           id: cid,
           depth,
           tier: cItem.tier || 1,
           cost,
           fits,
+          combines,
           canBuy: fits && n.gold >= cost,
         });
         if (cItem.from && cItem.from.length) collectMissing(cid, depth + 1);
@@ -1027,16 +1227,16 @@ function $f(n) {
 
     collectMissing(targetId, 1);
 
-    // 1. 钱够买的组件里，优先买高阶/更贵的（比如直接出中件，省得逐一买小件）
+    // 1. 钱够买的组件里：先优先吃掉背包已有小件做升级合成（避免塞满散件），其次买高阶/更贵的
     const affordable = missing.filter((m) => m.canBuy);
     if (affordable.length) {
-      affordable.sort((a, b) => b.tier - a.tier || b.cost - a.cost || a.depth - b.depth);
+      affordable.sort((a, b) => b.combines - a.combines || b.tier - a.tier || b.cost - a.cost || a.depth - b.depth);
       return affordable[0].id;
     }
-    // 2. 还没攒够任何小件：选最便宜的放得下的叶/中组件作为下一个攒钱目标
+    // 2. 还没攒够任何小件：优先能消化现有散件的中件，否则选最便宜的放得下的组件作为攒钱目标
     const fittable = missing.filter((m) => m.fits);
     if (fittable.length) {
-      fittable.sort((a, b) => a.cost - b.cost || b.depth - a.depth);
+      fittable.sort((a, b) => b.combines - a.combines || a.cost - b.cost || b.depth - a.depth);
       return fittable[0].id;
     }
   }
@@ -1195,15 +1395,19 @@ function Yd(n) {
     });
   }
   const l = e.map(() => !1);
-  for (const c of t) {
+  for (let idx = 0; idx < t.length; idx++) {
+    const c = t[idx];
     if (!ln[c] || ln[c].category === "boots") continue;
+    const isTrans = isPlanItemTransitional(t, idx);
     let f = !1;
     for (let d = 0; d < e.length; d++)
       if (!l[d] && e[d] === c) {
-        ((l[d] = !0), (f = !0));
+        if (!isTrans) l[d] = !0;
+        f = !0;
         break;
       }
-    if (!f && isConsItem(ln[c]) && n.boughtConsumables?.[c]) f = !0;
+    if (!f && isTrans && isStarterSuperseded(n, t, idx)) f = !0;
+    if (!f && isConsItem(ln[c]) && (n.boughtConsumables?.[c] || e[CONSUMABLE_SLOT] != null)) f = !0;
     a.push({
       finalId: c,
       baseId: null,
@@ -1231,7 +1435,10 @@ function gG(n) {
 
 function q2(n) {
   const t = $f(n);
-  return !t || !zm(n, t) ? (gG(n) ? "done" : "paused") : n.gold >= Gf(n, t) ? "ready" : "saving";
+  if (t && zm(n, t)) return n.gold >= Gf(n, t) ? "ready" : "saving";
+  const tr = findAutoTradeIn(n);
+  if (tr) return tr.canAfford ? "ready" : "saving";
+  return gG(n) ? "done" : "paused";
 }
 
 // AI 触发购买的最低金币门槛：取最便宜小件价格，这样 AI 也能一早买小件
@@ -1277,9 +1484,13 @@ function X2(n) {
 
 function yG(n) {
   const t = $f(n);
-  if (!t || !zm(n, t)) return -1;
-  const e = Gf(n, t);
-  return e <= 0 ? 1 : Math.max(0, Math.min(1, n.gold / e));
+  if (t && zm(n, t)) {
+    const e = Gf(n, t);
+    return e <= 0 ? 1 : Math.max(0, Math.min(1, n.gold / e));
+  }
+  const tr = findAutoTradeIn(n);
+  if (tr) return tr.needGold <= 0 ? 1 : Math.max(0, Math.min(1, n.gold / tr.needGold));
+  return -1;
 }
 
 // 渲染交互式可视装备合成树（商店详情与装备图鉴共用）
@@ -1351,7 +1562,7 @@ const vG = Jn(`
 .sf-hud__sb-close { display: none; }
 .sf-hud__sb.is-pinned .sf-hud__sb-close { display: inline-grid; }
 .sf-hud__sb.is-pinned .sf-hud__sb-hint { display: none; }
-.sf-hud__sb-body { flex: 1; min-height: 0; padding: 6u 12u 10u; --cols: minmax(0, 1.5fr) minmax(64u, 0.8fr) minmax(40u, 0.5fr) minmax(52u, 0.6fr) auto; }
+.sf-hud__sb-body { flex: 1; min-height: 0; padding: 6u 12u 10u; --cols: minmax(0, 1.6fr) minmax(64u, 0.76fr) minmax(38u, 0.46fr) minmax(52u, 0.58fr) auto; }
 .sf-hud__sb-cols, .sf-hud__sb-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 10u; padding: 0 8u 0 6u; }
 .sf-hud__sb-cols { height: 20u; font-size: var(--sf-fs-xs); color: var(--sf-c-text-3); letter-spacing: 0.08em; }
 .sf-hud__sb-cols span { white-space: nowrap; }
@@ -1365,12 +1576,16 @@ const vG = Jn(`
 .sf-hud__sb-row { height: 36u; background: rgba(20, 34, 72, 0.4); box-shadow: inset 0 -1px 0 var(--sf-c-line); font-size: var(--sf-fs-md); font-weight: 700; }
 .sf-hud__sb-row:nth-child(odd) { background: rgba(20, 34, 72, 0.22); }
 .sf-hud__sb-row.is-me { background: linear-gradient(90deg, rgba(183, 243, 107, 0.2), rgba(183, 243, 107, 0.04)); box-shadow: inset 0 0 0 1px rgba(183, 243, 107, 0.5); }
-.sf-hud__sb-hero { display: flex; align-items: center; gap: 9u; min-width: 0; }
+.sf-hud__sb-hero { display: flex; align-items: center; gap: 7u; min-width: 0; }
 .sf-hud__sb-hero .sf-hud__face { --sz: 28u; }
 .sf-hud__sb-facebox { position: relative; flex: none; }
 .sf-hud__sb-lv { position: absolute; right: -5u; bottom: -4u; display: grid; place-items: center; min-width: max(14px, 15u); height: max(14px, 15u); padding: 0 2u; border-radius: 99px; font-size: max(10px, 10.5u); font-weight: 800; line-height: 1; color: #2b1a04; background: var(--sf-grad-gold); box-shadow: 0 0 0 1.5px #0a1128; }
 .sf-hud__sb-name { display: inline-flex; align-items: center; gap: 3u; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-hud__sb-rolei { display: none; flex: none; width: 1.15em; height: 1.15em; vertical-align: 0; color: var(--role); }
+.sf-hud__sb-mvp { display: none; align-items: center; gap: 3u; flex: none; }
+.sf-hud__sb-mvp.is-on { display: inline-flex; }
+.sf-hud__sb-mvpi { display: inline-flex; align-items: center; justify-content: center; width: max(15px, 16u); height: max(15px, 16u); flex: none; }
+.sf-hud__sb-mvpi svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.75)); }
 .sf-hud__sb-respawn { display: none; align-items: center; gap: 3u; flex: none; font-size: var(--sf-fs-xs); color: #ff9c9c; }
 .sf-hud__sb-respawn .sf-i { width: 1.1em; height: 1.1em; vertical-align: 0; }
 .sf-hud__sb-row.is-dead .sf-hud__sb-respawn { display: inline-flex; }
@@ -1380,6 +1595,11 @@ const vG = Jn(`
 .sf-hud__sb-kda .is-d { color: #ff8d8d; }
 .sf-hud__sb-kda .is-a { color: var(--sf-c-text-2); }
 .sf-hud__sb-gold { color: var(--sf-c-gold-200); }
+.sf-hud__sb-bounty {
+  display: none; margin-left: auto; flex: none; font-size: max(12px, 12.5u); font-weight: 900; line-height: 1; white-space: nowrap;
+  color: #ffe24a; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 1px rgba(0, 0, 0, 0.95);
+}
+.sf-hud__sb-bounty.is-on { display: inline-flex; align-items: center; }
 .sf-hud__sb-items { display: flex; gap: 3u; }
 .sf-hud__sb-items .sf-slot { --sf-slot: 23u; border-radius: 4u; box-shadow: 0 0 0 1px rgba(224, 177, 96, 0.5); }
 .sf-hud__sb-items .sf-slot--empty { box-shadow: inset 0 0 0 1px var(--sf-c-line); }
@@ -1405,7 +1625,7 @@ const vG = Jn(`
 }
 /* 竖屏：装备换到第二行，其余列收窄 */
 @media (orientation: portrait) {
-  .sf-hud__sb-body { padding: 6u 8u 10u; --cols: minmax(0, 1.5fr) minmax(70u, 0.9fr) minmax(34u, 0.4fr) minmax(46u, 0.5fr); }
+  .sf-hud__sb-body { padding: 6u 8u 10u; --cols: minmax(0, 1.55fr) minmax(68u, 0.88fr) minmax(34u, 0.4fr) minmax(46u, 0.5fr); }
   .sf-hud__sb-cols > :last-child { display: none; }
   .sf-hud__sb-long { display: none; }
   .sf-hud__sb-short { display: inline; }
@@ -1417,6 +1637,15 @@ const vG = Jn(`
   .sf-hud__sb-rolei { display: inline-block; }
 }
 `);
+
+const MVP_BADGE_SVG = {
+  crown:
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.2 15.2L1.5 6.4L6.2 10L10 3.2L13.8 10L18.5 6.4L17.8 15.2Z" fill="#ffd84a" stroke="#3b1d00" stroke-width="1.5" stroke-linejoin="round"/><rect x="2.8" y="14.6" width="14.4" height="2.4" rx="1" fill="#e09010" stroke="#3b1d00" stroke-width="1.2"/><circle cx="10" cy="12" r="1.6" fill="#ff3b4a"/></svg>',
+  shield:
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8L17 4.8V10.1C17 14.3 13.8 17.2 10 18.6C6.2 17.2 3 14.3 3 10.1V4.8Z" fill="#3daeff" stroke="#081a36" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 3.2L15.4 5.5V10C15.4 13.3 12.9 15.7 10 17V3.2Z" fill="#9ae8ff" opacity="0.62"/></svg>',
+  sword:
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.8 2.4L12.1 3.6L5.9 9.8L9.6 13.5L15.8 7.3Z" fill="#f2f7ff" stroke="#240b0e" stroke-width="1.4" stroke-linejoin="round"/><path d="M14.8 4.4L7.8 11.4" stroke="#ff4238" stroke-width="1.5" stroke-linecap="round"/><path d="M4.2 8.4L11 15.2" stroke="#ffd447" stroke-width="2.4" stroke-linecap="round"/><path d="M4.2 8.4L11 15.2" stroke="#3b1b00" stroke-width="0.9" stroke-linecap="round"/><path d="M6.4 13L3.1 16.3" stroke="#b82424" stroke-width="2.2" stroke-linecap="round"/><circle cx="2.9" cy="16.5" r="1.5" fill="#ffd84a" stroke="#3b1b00" stroke-width="1"/></svg>',
+};
 
 function bG(n) {
   Zn("sf-hud-sb", vG);
@@ -1486,6 +1715,8 @@ function bG(n) {
       M = z("b", "sf-num is-a"),
       S = z("span", "sf-num"),
       b = z("span", "sf-hud__sb-gold sf-num"),
+      bountyEl = z("span", "sf-hud__sb-bounty sf-num"),
+      mvpEl = z("span", "sf-hud__sb-mvp"),
       w = z("span", "sf-hud__sb-items"),
       T = [];
     for (let A = 0; A < g.items.length; A++) {
@@ -1501,8 +1732,10 @@ function bG(n) {
         "sf-hud__sb-hero",
         z("span", "sf-hud__sb-facebox", Na(n.host, g, n.team, "", isMeRow), y),
         d(g),
+        mvpEl,
         isMeRow ? z("span", "sf-badge sf-badge--me", "你") : g.isPlayer ? z("span", "sf-badge", "玩家") : null,
         z("span", "sf-hud__sb-respawn", _e(Vt("hourglass")), v),
+        bountyEl,
       ),
       z("span", "sf-hud__sb-kda", _, z("i", null, "/"), k, z("i", null, "/"), M),
       S,
@@ -1517,34 +1750,44 @@ function bG(n) {
       setA: Vn(M),
       setCs: Vn(S),
       setGold: Vn(b, kl),
+      bountyEl,
+      bountyKey: 0,
+      mvpEl,
+      mvpKey: "",
       setRespawn: Vn(v, (A) => `${A}秒`),
       setDead: is(E, "is-dead"),
       slots: T,
       items: g.items.map(() => null),
     };
   }
-  const u = n.state.spectator ? [0, 1] : n.team === 0 ? [0, 1] : [1, 0];
+  const isFfa = isJungleFfa(n.state),
+    u = isFfa ? FFA_TEAMS : n.state.spectator ? [0, 1] : n.team === 0 ? [0, 1] : [1, 0];
   for (const g of u) {
     const y = g === n.team,
-      teamLabel = n.state.spectator
-        ? g === 0
-          ? "蓝色方"
-          : "红色方"
-        : `${g === 0 ? "蓝色方" : "红色方"} · ${y ? "我方" : "敌方"}`,
+      meta = FFA_TEAM_META[g],
+      teamLabel = isFfa
+        ? `${meta?.name || "阵营"}${!n.state.spectator && y ? " · 你" : ""}`
+        : n.state.spectator
+          ? g === 0
+            ? "蓝色方"
+            : "红色方"
+          : `${g === 0 ? "蓝色方" : "红色方"} · ${y ? "我方" : "敌方"}`,
       v = z("b", "sf-num"),
       _ = z("b", "sf-num"),
-      k = z("b", "sf-num");
-    (l.appendChild(
-      z(
+      k = z("b", "sf-num"),
+      teamRow = z(
         "div",
-        `sf-hud__sb-team ${(!n.state.spectator && n.team === 1 ? g === 1 : g === 0) ? "is-blue" : "is-red"}`,
+        `sf-hud__sb-team ${!isFfa && (!n.state.spectator && n.team === 1 ? g === 1 : g === 0) ? "is-blue" : isFfa && g === 0 ? "is-blue" : "is-red"}`,
         teamLabel,
         z("span", null, _e(Vt("kill")), v),
-        z("span", null, _e(Vt("tower")), _),
+        z("span", null, isFfa ? "积分 " : _e(Vt("tower")), _),
         z("span", null, _e(Vt("gold")), k),
-      ),
-    ),
-      (f[g] = { kills: Vn(v), towers: Vn(_), gold: vo(k) }));
+      );
+    if (isFfa && meta) {
+      teamRow.style.borderLeft = `3px solid ${meta.hex}`;
+      teamRow.style.color = meta.hex;
+    }
+    (l.appendChild(teamRow), (f[g] = { kills: Vn(v), towers: Vn(_), gold: vo(k) }));
     const M = z("div");
     for (const S of n.state.heroes) {
       if (S.team !== g) continue;
@@ -1578,8 +1821,9 @@ function bG(n) {
       pingEl.className = `sf-hud__sb-stat sf-num${ms >= 160 ? " is-low" : ms >= 80 ? " is-mid" : ""}`;
     }
     for (const y of u) {
-      const v = g.teams[y];
-      (f[y].kills(v.kills), f[y].towers(v.towersDestroyed));
+      const v = g.teams[y] || { kills: 0, towersDestroyed: 0 };
+      const scPts = isFfa ? (g.minigame?.scores?.[y]?.points ?? 0) : v.towersDestroyed;
+      (f[y].kills(v.kills), f[y].towers(scPts));
       let _ = 0;
       for (const k of g.heroes) k.team === y && (_ += k.goldEarned);
       f[y].gold(kl(_));
@@ -1595,6 +1839,37 @@ function bG(n) {
           v.setGold(Math.floor(y.goldEarned)),
           v.setDead(!y.alive),
           y.alive || v.setRespawn(Math.ceil(y.respawnIn)));
+        const bAmt = Math.round(y.bounty || 0);
+        const showB = bAmt >= 150 ? bAmt : 0;
+        if (showB !== v.bountyKey) {
+          v.bountyKey = showB;
+          if (showB > 0) {
+            v.bountyEl.textContent = `+${showB}g`;
+            v.bountyEl.title = `终结赏金 +${showB}g`;
+            v.bountyEl.classList.add("is-on");
+          } else {
+            v.bountyEl.textContent = "";
+            v.bountyEl.classList.remove("is-on");
+          }
+        }
+        const mvpList = y.mvpBadges && y.mvpBadges.length ? y.mvpBadges : null;
+        const mKey = mvpList ? mvpList.join(",") : "";
+        if (mKey !== v.mvpKey) {
+          v.mvpKey = mKey;
+          v.mvpEl.innerHTML = "";
+          if (mvpList) {
+            for (const mk of mvpList) {
+              const ttl = mk === "crown" ? "全局经济最高" : mk === "shield" ? "全局承伤最多" : "全局击杀最多";
+              const chip = z("span", "sf-hud__sb-mvpi");
+              chip.innerHTML = MVP_BADGE_SVG[mk] || "";
+              chip.title = ttl;
+              v.mvpEl.appendChild(chip);
+            }
+            v.mvpEl.classList.add("is-on");
+          } else {
+            v.mvpEl.classList.remove("is-on");
+          }
+        }
         for (let _ = 0; _ < v.slots.length; _++) {
           const k = y.items[_] ?? null;
           k !== v.items[_] &&
@@ -1643,8 +1918,10 @@ const K4 = `
   .sf-hud__dt-tip { display: none; }
 `,
   _G = Jn(`
-/* ── 商店按钮 + 快捷购买气泡 / 自动出装提示条（小地图下方） ── */
-.sf-hud__shopbar { position: absolute; left: calc(var(--hud-l) + 4u); top: calc(var(--hud-t) + var(--hud-mini) + 12u); z-index: 3; display: flex; align-items: center; gap: 14u; }
+/* ── 商店按钮 + 左侧快捷推荐出装栏（1~3 件待选，点一下即买） / 自动出装提示条（小地图下方） ── */
+.sf-hud__shopbar { position: absolute; left: calc(var(--hud-l) + 4u); top: calc(var(--hud-t) + var(--hud-mini) + 10u); z-index: 3; display: flex; align-items: flex-start; gap: 10u; pointer-events: none; }
+.sf-hud__shopbar > * { pointer-events: auto; }
+.sf-hud__shopcol { display: flex; flex-direction: column; align-items: center; gap: 5u; flex: none; }
 /* 商店按钮：金色圆钮。金币数在右上角与状态栏里已经有了，这里不再重复 */
 .sf-hud__shopbtn {
   --p: 0; position: relative; display: grid; place-items: center; flex: none; width: max(40px, 46u); height: max(40px, 46u); padding: 0; margin: 0; border: 0; border-radius: 50%; cursor: pointer;
@@ -1667,23 +1944,63 @@ const K4 = `
   mask: radial-gradient(farthest-side, rgba(0, 0, 0, 0) calc(100% - max(3px, 3.5u)), #000 calc(100% - max(3px, 3.5u) + 0.6px));
   filter: drop-shadow(0 0 3u rgba(2, 4, 12, 0.8));
 }
-
-.sf-hud__quick {
-  position: relative; display: none; align-items: center; gap: 7u; height: max(40px, 46u); padding: 0 12u 0 4u; margin: 0; border: 0; border-radius: 9u; cursor: pointer;
-  background: linear-gradient(180deg, rgba(64, 48, 14, 0.94), rgba(22, 16, 6, 0.95)); color: var(--sf-c-gold-100); text-align: left;
-  box-shadow: inset 0 0 0 1px #f3cf85, 0 0 0 1px rgba(8, 13, 31, 0.9), 0 0 16u rgba(255, 214, 130, 0.55), 0 4u 12u rgba(2, 4, 12, 0.5);
-  animation: sf-hud-quick-in 0.35s var(--sf-ease-spring) both;
+/* 商店圆钮下方的出装模式切换钮（快捷 / 自动 / 手动） */
+.sf-hud__buymode {
+  height: max(22px, 23u); padding: 0 8u; border: 0; border-radius: 7u; cursor: pointer;
+  font-size: max(11px, 11.5u); font-weight: 800; line-height: 1; white-space: nowrap;
+  color: #161d36; background: linear-gradient(180deg, #ffffff 0%, #eef2fb 100%);
+  box-shadow: 0 2u 0 #b8c3dc, 0 3u 8u rgba(24, 34, 72, 0.18), inset 0 0 0 1px rgba(30, 44, 96, 0.18);
+  transition: background 0.12s ease, transform 0.08s ease;
 }
-.sf-hud__quick.is-on { display: inline-flex; }
-.sf-hud__quick:active { transform: scale(0.95); }
-.sf-hud__quick::before { content: ''; position: absolute; inset: -3u; border-radius: 12u; pointer-events: none; box-shadow: 0 0 0 1.5px rgba(255, 231, 173, 0.8); animation: sf-hud-quick-pulse 1.4s ease-out infinite; }
-.sf-hud__quick .sf-slot, .sf-hud__autobuy .sf-slot { --sf-slot: max(32px, 38u); border-radius: 7u; }
-.sf-hud__quick-text { display: flex; flex-direction: column; gap: 2u; }
-.sf-hud__quick-tag, .sf-hud__autobuy-tag { font-size: max(10px, 11u); font-weight: 800; letter-spacing: 0.08em; color: #2b1a04; background: var(--sf-grad-gold); border-radius: 3u; padding: 0 5u; align-self: flex-start; line-height: 1.5; white-space: nowrap; }
-.sf-hud__quick-price { display: inline-flex; align-items: center; gap: 3u; font-size: var(--sf-fs-sm); font-weight: 800; line-height: 1; white-space: nowrap; }
-.sf-hud__quick-price .sf-i { width: 1.1em; height: 1.1em; vertical-align: 0; }
-.sf-hud__quick-name { margin-right: 2u; }
-@keyframes sf-hud-quick-in { from { opacity: 0; transform: translateX(-16u) scale(0.8); } to { opacity: 1; transform: none; } }
+.sf-hud__buymode.is-quick { color: #5b21b6; box-shadow: 0 2u 0 #b8c3dc, 0 3u 8u rgba(24, 34, 72, 0.18), inset 0 0 0 1.5px rgba(109, 40, 217, 0.42); }
+.sf-hud__buymode.is-auto { color: #1d4ed8; box-shadow: 0 2u 0 #b8c3dc, 0 3u 8u rgba(24, 34, 72, 0.18), inset 0 0 0 1.5px rgba(37, 99, 235, 0.42); }
+.sf-hud__buymode:active { transform: translateY(1px); }
+
+/* 左侧快捷推荐装备列表（1~3 张卡片，干净白瓷高对比，点一下直接买） */
+.sf-hud__quickwrap { display: none; flex-direction: column; gap: 5u; min-width: 0; pointer-events: none; }
+.sf-hud__quickwrap.is-on { display: flex; }
+.sf-hud__quick-hd {
+  display: none; align-items: center; align-self: flex-start; padding: 2u 8u; border-radius: 6u;
+  font-size: max(11px, 11u); font-weight: 800; letter-spacing: 0.02em; color: #1e3a8a;
+  background: rgba(255, 255, 255, 0.94); box-shadow: 0 2u 6u rgba(24, 34, 72, 0.14), inset 0 0 0 1px rgba(37, 99, 235, 0.25);
+}
+.sf-hud__quickwrap.is-base .sf-hud__quick-hd { display: inline-flex; }
+.sf-hud__quicklist { display: flex; flex-direction: column; gap: 6u; }
+.sf-hud__qcard {
+  position: relative; display: none; align-items: center; gap: 8u; min-width: max(180px, 198u); max-width: max(238px, 258u);
+  height: max(46px, 50u); padding: 0 10u 0 6u; margin: 0; border: 0; border-radius: 9u; cursor: pointer; pointer-events: auto;
+  text-align: left; color: #161d36;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f4fc 100%);
+  box-shadow: inset 3px 0 0 #6d28d9, inset 0 0 0 1px rgba(30, 44, 96, 0.16), 0 2.5u 0 #b8c3dc, 0 5u 12u rgba(24, 34, 72, 0.18);
+  transition: transform 0.08s ease, background 0.1s ease;
+}
+.sf-hud__qcard.is-on { display: inline-flex; animation: sf-hud-quick-in 0.2s var(--sf-ease-out) both; }
+.sf-hud__qcard:active { transform: translateY(2px); box-shadow: inset 3px 0 0 #6d28d9, inset 0 0 0 1px rgba(30, 44, 96, 0.2), 0 1u 0 #b8c3dc; }
+@media (hover: hover) { .sf-hud__qcard:hover { background: #ffffff; } }
+.sf-hud__qcard.is-boots {
+  box-shadow: inset 3px 0 0 #2563eb, inset 0 0 0 1px rgba(37, 99, 235, 0.28), 0 2.5u 0 #b8c3dc, 0 5u 12u rgba(24, 34, 72, 0.18);
+}
+.sf-hud__qcard.is-wait {
+  color: #475569;
+  background: rgba(244, 246, 252, 0.88);
+  box-shadow: inset 3px 0 0 #94a3b8, inset 0 0 0 1px rgba(30, 44, 96, 0.14), 0 2u 8u rgba(24, 34, 72, 0.12);
+}
+.sf-hud__qcard.is-wait .sf-slot { opacity: 0.72; }
+.sf-hud__qcard .sf-slot, .sf-hud__autobuy .sf-slot { --sf-slot: max(34px, 38u); border-radius: 7u; flex: none; }
+.sf-hud__qcard-info { display: flex; flex-direction: column; justify-content: center; gap: 3u; min-width: 0; flex: 1; }
+.sf-hud__qcard-top { display: flex; align-items: center; justify-content: space-between; gap: 6u; min-width: 0; }
+.sf-hud__qcard-name { font-size: max(12.5px, 13u); font-weight: 800; line-height: 1.15; color: #161d36; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-hud__qcard.is-wait .sf-hud__qcard-name { color: #334155; }
+.sf-hud__qcard-price { display: inline-flex; align-items: center; flex: none; gap: 2.5u; font-size: max(11.5px, 12u); font-weight: 800; line-height: 1; color: #b45309; }
+.sf-hud__qcard.is-wait .sf-hud__qcard-price { color: #64748b; }
+.sf-hud__qcard-price .sf-i { width: 1.05em; height: 1.05em; vertical-align: 0; color: #d97706; }
+.sf-hud__qcard.is-wait .sf-hud__qcard-price .sf-i { color: #94a3b8; }
+.sf-hud__qcard-stats {
+  font-size: max(10.5px, 11u); font-weight: 700; line-height: 1.2; color: #475569;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sf-hud__qcard.is-wait .sf-hud__qcard-stats { color: #64748b; }
+@keyframes sf-hud-quick-in { from { opacity: 0; transform: translateX(-8u); } to { opacity: 1; transform: none; } }
 @keyframes sf-hud-quick-pulse { 0% { opacity: 0.9; transform: scale(0.96); } 100% { opacity: 0; transform: scale(1.12); } }
 
 /* 自动出装提示条：沿用气泡的金色底板与位置，但不可点、没有呼吸光圈，停一会儿自己淡出 */
@@ -1697,6 +2014,7 @@ const K4 = `
 .sf-hud__autobuy-ico { display: grid; place-items: center; flex: none; width: max(32px, 38u); height: max(32px, 38u); border-radius: 7u; color: var(--sf-c-gold-200); background: rgba(255, 214, 130, 0.1); box-shadow: inset 0 0 0 1px rgba(243, 207, 133, 0.4); }
 .sf-hud__autobuy-ico > .sf-i { width: 60%; height: 60%; }
 .sf-hud__autobuy-text { display: flex; flex-direction: column; gap: 3u; }
+.sf-hud__autobuy-tag { font-size: max(10px, 11u); font-weight: 800; letter-spacing: 0.08em; color: #2b1a04; background: var(--sf-grad-gold); border-radius: 3u; padding: 0 5u; align-self: flex-start; line-height: 1.5; white-space: nowrap; }
 .sf-hud__autobuy-name { font-size: var(--sf-fs-sm); font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .sf-hud__autobuy.is-warn { color: #ffe2b0; box-shadow: inset 0 0 0 1px rgba(255, 184, 77, 0.8), 0 0 0 1px rgba(8, 13, 31, 0.9), 0 4u 12u rgba(2, 4, 12, 0.5); }
 .sf-hud__autobuy.is-warn .sf-hud__autobuy-tag { background: linear-gradient(180deg, #ffe0ae, #ffb454); }
@@ -2007,4 +2325,4 @@ const K4 = `
     return st;
   },
   K2 = (n) => ln[n].name.slice(-2);
-export { mG, $f, Gf, zm, Sk, Tk, Yd, q2, xG, Ek, Ak, M1, Rk, X2, yG, bG, _G, wG, MG, kG, Y2, SG, TG, EG, Z4, K2, getHeroBuilds, getHeroBuild, getBuildsInto, renderCraftingTree, registerHeroPriceMod, getHeroItemCost };
+export { mG, $f, Gf, zm, Sk, Tk, Yd, q2, xG, Ek, Ak, Dm, M1, Rk, X2, yG, bG, _G, wG, MG, kG, Y2, SG, TG, EG, Z4, K2, findNextBuildTarget, findAutoTradeIn, isItemInRecipe, isPlanItemTransitional, isConsItem, isItemBanned, getHeroBuilds, getHeroBuild, getBuildsInto, renderCraftingTree, registerHeroPriceMod, getHeroItemCost };

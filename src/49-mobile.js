@@ -49,8 +49,7 @@ const MOBILE_CSS = Jn(`
 /* ── 竖屏转横屏引导浮层（不锁死，可一键全屏或继续竖屏） ── */
 .sf-orient {
   position: fixed; inset: 0; z-index: 950; display: none; place-items: center; padding: 20px;
-  background: radial-gradient(circle at 50% 35%, rgba(18, 32, 72, 0.94), rgba(5, 8, 20, 0.96));
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  background: radial-gradient(circle at 50% 35%, rgba(18, 32, 72, 0.96), rgba(5, 8, 20, 0.98));
   color: var(--sf-c-text, #eaf0ff); font-family: var(--sf-font, system-ui, sans-serif);
 }
 .sf-orient.is-on { display: grid; }
