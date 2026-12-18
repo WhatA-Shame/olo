@@ -15,7 +15,16 @@ import { xo } from './18-core.js';
 import { $f, Gf, xG } from './39-ui-7.js';
 import { $G, GG, HG, Nm, Oa, Pk, S1, getHeroDpsMod, getUnitAiState, isLethalBlocked } from './40-ui-8.js';
 import { getJungleFfaMonsterPoints, isJungleFfa } from './65-minigames.js';
+import { doesMonsterMatchPandaRule, getEnemyLockedPandaRules } from './panda-rules.js';
 
+function aiIsCampPandaBanned(state, team, monsterType, me) {
+  if (!state?.pandaRules?.length || !me || me.buffs?.some((b) => b.id === "panda_wanted")) return !1;
+  const rules = getEnemyLockedPandaRules(state, team);
+  for (let i = 0; i < rules.length; i++) {
+    if (doesMonsterMatchPandaRule(monsterType, rules[i].attackRule)) return !0;
+  }
+  return !1;
+}
 class VG {
   v;
   goalX = 1e9;
@@ -3037,6 +3046,7 @@ function cV(n) {
       l.monsterType === "frost_golem" && !r6(e, "frost_insight") && (h -= 10);
       l.monsterType === "ember_golem" && !r6(e, "ember_might") && (h -= 12);
     }
+    aiIsCampPandaBanned(t.state, n.team, l.monsterType, e) && (h += 95);
     // 避开敌方玩家刚刚出没的象限（防止像傻子一样一头撞进反野陷阱）
     const q = posQuadrant(campPos),
       qSeen = brain.enemyQuadSeen?.[q] ?? -99;
@@ -3049,8 +3059,7 @@ function cV(n) {
       // 常规发育优先清干净自家野区，再顺路反偷
       h += hasOwnAlive ? 22 : 4;
     }
-    if (h < o) ((o = h), (a = l));
-  }
+    if (h < o) ((o = h), (a = l));  }
   return ((n.campId = a ? a.id : -1), a);
 }
 
@@ -3075,10 +3084,10 @@ function fV(n) {
       d !== t && d.hp > d.stats.maxHp * 0.4 && ye(d.pos, a.pos) < 14 && (l = !0);
     if (!l) continue;
     const c = n.advantageAt(a.pos.x, a.pos.y);
-    if (c < (e.isHuman?.(a) ? 1.2 : 1.38) / n.prof.aggression) continue;
+    const pdWanted = n.heroId === "panda" && e5(a, "panda_wanted");
+    if (c < (pdWanted ? 1.05 : e.isHuman?.(a) ? 1.2 : 1.38) / n.prof.aggression) continue;
     const humanHate = e.isHuman?.(a) ? 0.55 : 0;
-    const f = c * (1.4 - a.hp / a.stats.maxHp) + humanHate - o / 60;
-    f > i && ((i = f), (s = a));
+    const f = c * (1.4 - a.hp / a.stats.maxHp) + humanHate - o / 60 + (pdWanted ? 0.85 : 0);    f > i && ((i = f), (s = a));
   }
   return s;
 }
@@ -3824,7 +3833,7 @@ function tryPlaceWard(n) {
   return !1;
 }
 
-const HIGH_BURST_CLEAR = new Set(["yeque", "skeleton", "fengling", "chijin", "horseman"]);
+const HIGH_BURST_CLEAR = new Set(["yeque", "skeleton", "fengling", "chijin", "horseman", "panda"]);
 
 function tryOpportunisticJungle(n) {
   // 全输出/战士/法师/射手英雄中前期兵线空档均懂得顺路吃野与抢金钱贝贝发育（不再仅限 5 个英雄）
@@ -3872,7 +3881,7 @@ function tryOpportunisticJungle(n) {
       if (!c || rn[c.monsterType]?.epic || !cState[c.id]?.alive) continue;
       const isClam = c.monsterType === "gold_clam";
       if (isClam && (!clam || clam.campId !== c.id || clam.coins < 3)) continue;
-      // 暴走骷髅刚丢过手的野怪不再原地回头盯着看，真正做到“丢个手就走”
+      if (aiIsCampPandaBanned(v.state, n.team, c.monsterType, me)) continue;      // 暴走骷髅刚丢过手的野怪不再原地回头盯着看，真正做到“丢个手就走”
       if (n.heroId === "skeleton" && now - (n._skelDroppedAt?.get(c.id) ?? -99) < 8.0) continue;
       const pos = isClam ? clam.pos : c.pos,
         d = ye(me.pos, pos),
@@ -4005,6 +4014,7 @@ const HERO_LANE_FIT = {
   thunderdragon: { jungle: 100, mid: 88, top: 64, bot: 42, sup: 18 },
   frog: { sup: 100, top: 86, jungle: 48, mid: 42, bot: 26 },
   girlhead: { sup: 100, mid: 86, bot: 48, top: 32, jungle: 4 },
+  panda: { top: 100, jungle: 88, mid: 56, bot: 36, sup: 30 },
 };
 
 function heroLaneScore(heroId, slot) {

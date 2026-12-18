@@ -142,9 +142,9 @@ class Ny {
     this.useReverb &&
       s.rev > 0 &&
       ((p = f.createGain()), (p.gain.value = s.rev), u.connect(p), p.connect(this.sfxRev));
-    const g = new L1(this.kit, h, i);
-    ((g.pm = (e.pitch ?? 1) * (1 + (this.kit.rnd() * 2 - 1) * s.jitter)),
-      (g.dur = e.dur ?? s.len),
+    const basePitch = e.pitch ?? 1,
+      g = new L1(this.kit, h, i);
+    ((g.pm = basePitch * (1 + (this.kit.rnd() * 2 - 1) * s.jitter)),      (g.dur = e.dur ?? s.len),
       s.fn(g, e.v ?? 0),
       g.finish());
     const y = {
@@ -175,6 +175,12 @@ class Ny {
         set: (v, _) => {
           const k = this.now();
           (h.gain.setTargetAtTime(v * d, k, 0.06), x && x.pan.setTargetAtTime(_, k, 0.06));
+        },
+        setPitch: (p) => {
+          if (!(p > 0) || !g.oscs?.length) return;
+          const k = this.now(),
+            shift = 1200 * Math.log2(p / Math.max(0.05, basePitch));
+          for (const item of g.oscs) item.osc.detune?.setTargetAtTime(item.det + shift, k, 0.08);
         },
       }
     );
@@ -1235,6 +1241,13 @@ class DT {
   recallVoice = null;
   tdBurrowVoice = null;
   tdBurrowTimer = 0;
+  pandaS2SirenVoice = null;
+  pandaS2SirenTimer = 0;
+  pandaS2EngineVoice = null;
+  pandaS2EngineTimer = 0;
+  pandaS2EnemySiren = null;
+  pandaS2EnemyTimer = 0;
+  pandaS2EnemyId = -1;
   frame = 0;
   debug = {
     play: (t, e) => {
@@ -1344,6 +1357,18 @@ class DT {
   setMusic(t) {
     ((this.wantTrack = t), t !== "battle" && this.leaveBattle(), this.music?.setTrack(t));
   }
+  stopPandaS2Beds(t = 0.14) {
+    this.pandaS2SirenVoice?.stop(t);
+    this.pandaS2SirenVoice = null;
+    this.pandaS2SirenTimer = 0;
+    this.pandaS2EngineVoice?.stop(t);
+    this.pandaS2EngineVoice = null;
+    this.pandaS2EngineTimer = 0;
+    this.pandaS2EnemySiren?.stop(t);
+    this.pandaS2EnemySiren = null;
+    this.pandaS2EnemyTimer = 0;
+    this.pandaS2EnemyId = -1;
+  }
   leaveBattle() {
     (this.toneDead && ((this.toneDead = !1), this.mixer?.setMusicTone(2e4)),
       this.areaVoices.forEach((t) => t.h.stop(0.2)),
@@ -1355,6 +1380,7 @@ class DT {
       this.tdBurrowVoice?.stop(0.14),
       (this.tdBurrowVoice = null),
       (this.tdBurrowTimer = 0),
+      this.stopPandaS2Beds(0.14),
       (this.hbTimer = 0),
       (this.heat = 0),
       (this.shadowLeft = 0));
@@ -1406,6 +1432,7 @@ class DT {
       this.tdBurrowVoice?.stop(0.14),
       (this.tdBurrowVoice = null),
       (this.tdBurrowTimer = 0),
+      this.stopPandaS2Beds(0.14),
       (this.heat = 0),
       (this.annFreeAt = 0),
       (this.hbTimer = 0),
@@ -1557,8 +1584,10 @@ class DT {
             ? (this.at(ET[f.heroId], f.pos, d ? 1 : 0.6, { prio: d ? 2 : 1 }),
               this.triggerUnitVoice(f, "attack", e))
             : f.kind === "minion"
-              ? (f.minionType === "melee" || f.minionType === "super") &&
-                this.at("minion_swing", f.pos, h ? 0.8 : 0.45, { pitch: f.minionType === "super" ? 0.7 : 1 })
+              ? f.summon?.atkHeroId && ET[f.summon.atkHeroId]
+                ? this.at(ET[f.summon.atkHeroId], f.pos, 0.72, { prio: 1 })
+                : (f.minionType === "melee" || f.minionType === "super") &&
+                  this.at("minion_swing", f.pos, h ? 0.8 : 0.45, { pitch: f.minionType === "super" ? 0.7 : 1 })
               : f.kind === "tower" || f.kind === "core"
                 ? this.at("tower_charge", f.pos, h ? 1 : 0.6, {
                     pitch: f.kind === "core" ? 0.8 : 1,
@@ -1596,9 +1625,11 @@ class DT {
             p && c.dtype === "physical" && this.at(p, c.pos, d ? 1 : f ? 0.9 : 0.6, { prio: d || f ? 2 : 1 });
           } else
             h.kind === "minion"
-              ? h.minionType === "melee"
-                ? this.at("minion_melee_hit", c.pos, f ? 0.75 : x ? 0.5 : 0.3)
-                : h.minionType === "super" && this.at("super_hit", c.pos, f ? 0.85 : x ? 0.6 : 0.4)
+              ? h.summon?.atkHeroId && AT[h.summon.atkHeroId]
+                ? this.at(AT[h.summon.atkHeroId], c.pos, f ? 0.92 : 0.65, { prio: f ? 2 : 1 })
+                : h.minionType === "melee"
+                  ? this.at("minion_melee_hit", c.pos, f ? 0.75 : x ? 0.5 : 0.3)
+                  : h.minionType === "super" && this.at("super_hit", c.pos, f ? 0.85 : x ? 0.6 : 0.4)
               : h.kind === "monster" &&
                 rn[h.monsterType].projectileSpeed === 0 &&
                 (rn[h.monsterType].epic
@@ -1749,6 +1780,7 @@ class DT {
                 this.tdBurrowVoice?.stop(0.12),
                 (this.tdBurrowVoice = null),
                 (this.tdBurrowTimer = 0),
+                this.stopPandaS2Beds(0.12),
                 this.triggerUnitVoice(deadUnit, "death", e, { pos: c.pos, allowPosSeen: !0 }));
             } else if (c.team === pt) {
               (this.at("death_hero_ally", c.pos, 0.9),
@@ -1861,6 +1893,7 @@ class DT {
             this.tdBurrowVoice?.stop(0.12),
             (this.tdBurrowVoice = null),
             (this.tdBurrowTimer = 0),
+            this.stopPandaS2Beds(0.14),
             c.winner === (a?.team ?? 0) &&
               a &&
               window.setTimeout(() => this.triggerUnitVoice(a, "win", e, { force: !0 }), 500),
@@ -2011,7 +2044,8 @@ class DT {
             f.inCombat && (o = Math.max(o, 0.85)),
             t.time - f.lastHitTime < 2.5 && (o = Math.max(o, 0.45)),
             (o = Math.max(o, this.heat)),
-            this.tickPlayerBeds(s, f, a, t.config?.skin || f.heroId));
+            this.tickPlayerBeds(s, f, a, t.config?.skin || f.heroId),
+            this.tickPandaS2Spatial(s, t, f, a));
         } else {
           ((l = !0), (o = 0.1));
           if (this.tdBurrowVoice) {
@@ -2019,6 +2053,7 @@ class DT {
             this.tdBurrowVoice = null;
             this.tdBurrowTimer = 0;
           }
+          this.stopPandaS2Beds(0.12);
         }
       r = Math.max(0, Math.min(0.5, (t.time - 420) / 400));
       for (const d of this.cores) {
@@ -2043,6 +2078,8 @@ class DT {
           this.triggerUnitVoice(pick, "move", t);
         }
       }
+    } else if (t?.over) {
+      this.stopPandaS2Beds(0.14);
     }
     this.heat *= Math.exp(-a / 3);
     const c = o > this.intensity ? 0.7 : 4;
@@ -2051,6 +2088,55 @@ class DT {
       i.setMood(this.ovI ?? this.intensity, this.ovT ?? this.tension),
       l !== this.toneDead && ((this.toneDead = l), s.setMusicTone(l ? 700 : 2e4)),
       i.tick());
+  }
+  tickPandaS2Spatial(t, e, f, s) {
+    if (this.pandaS2SirenVoice) {
+      if (this.pandaS2EnemySiren) {
+        this.pandaS2EnemySiren.stop(0.12);
+        this.pandaS2EnemySiren = null;
+        this.pandaS2EnemyTimer = 0;
+        this.pandaS2EnemyId = -1;
+      }
+      return;
+    }
+    let best = null,
+      bestDist = 26,
+      bestBuff = null;
+    for (const h of e.heroes || []) {
+      if (!h.alive || h.id === f.id || h.heroId !== "panda" || !this.seen(h)) continue;
+      const bf = h.buffs?.find((b) => b.id === "panda_s2");
+      if (!bf) continue;
+      const d = Math.hypot(h.pos.x - this.lx, h.pos.y - this.ly);
+      if (d < bestDist) {
+        bestDist = d;
+        best = h;
+        bestBuff = bf;
+      }
+    }
+    if (best && bestBuff && this.locate(best.pos, 26, 0)) {
+      const spdNorm = Math.min(1, Math.max(0, (bestBuff.value || 0) / 0.95));
+      const wantGain = (0.22 + 0.08 * spdNorm) * this.spGain;
+      this.pandaS2EnemyTimer -= s;
+      if (!this.pandaS2EnemySiren || this.pandaS2EnemyTimer <= 0 || this.pandaS2EnemyId !== best.id) {
+        this.pandaS2EnemySiren?.stop(0.1);
+        this.pandaS2EnemySiren = t.play("fx_panda_s2_siren", {
+          dur: 2.76,
+          gain: wantGain,
+          pan: this.spPan,
+          lp: this.spLp,
+          prio: 2,
+        });
+        this.pandaS2EnemyTimer = 2.66;
+        this.pandaS2EnemyId = best.id;
+      } else {
+        this.pandaS2EnemySiren.set(wantGain, this.spPan);
+      }
+    } else if (this.pandaS2EnemySiren) {
+      this.pandaS2EnemySiren.stop(0.14);
+      this.pandaS2EnemySiren = null;
+      this.pandaS2EnemyTimer = 0;
+      this.pandaS2EnemyId = -1;
+    }
   }
   tickPlayerBeds(t, e, s, pv) {
     const i = e.hp / Math.max(1, e.stats.maxHp);
@@ -2062,17 +2148,20 @@ class DT {
     } else this.hbTimer = 0;
     let a = 0,
       o = 0,
-      tdBurrowed = !1;
+      tdBurrowed = !1,
+      pandaS2Buff = null;
     for (const r of e.buffs) {
       if (r.id === "recall") a = r.timeLeft;
       else if (r.id === "yeque_shadow") o = r.timeLeft;
       else if (r.id === "thunderdragon_burrow" || r.id === "thunderdragon_diving") tdBurrowed = !0;
+      else if (r.id === "panda_s2") pandaS2Buff = r;
     }
+    const isPandaMoto = pv === "panda" || e.heroId === "panda";
     const stepD = Math.hypot(e.pos.x - e.prevPos.x, e.pos.y - e.prevPos.y);
     if (!tdBurrowed && stepD > 0.09 && e.anim !== "dash" && e.anim !== "leap" && e.anim !== "airborne") {
       this.stepTimer -= s;
       if (this.stepTimer <= 0) {
-        t.play("hero_footstep", { gain: 0.34 });
+        if (!isPandaMoto) t.play("hero_footstep", { gain: 0.34 });
         this.stepTimer = Math.max(0.24, Math.min(0.42, 0.38 - stepD * 0.12));
         if (pv && !e.inCombat)
           this.playHeroVoice(pv, "move", {
@@ -2100,6 +2189,52 @@ class DT {
       this.tdBurrowVoice.stop(0.14);
       this.tdBurrowVoice = null;
       this.tdBurrowTimer = 0;
+    }
+    // 熊猫警官二技能光速出警：持续低鸣警笛；只有真正骑车移动时才轰响引擎，停下即熄火收声
+    if (pandaS2Buff && e.alive) {
+      const spdNorm = Math.min(1, Math.max(0, (pandaS2Buff.value || 0) / 0.95));
+      const sirenGain = 0.32 + 0.1 * spdNorm;
+      this.pandaS2SirenTimer -= s;
+      if (!this.pandaS2SirenVoice || this.pandaS2SirenTimer <= 0) {
+        this.pandaS2SirenVoice = t.play("fx_panda_s2_siren", { dur: 2.76, gain: sirenGain, prio: 3 });
+        this.pandaS2SirenTimer = 2.66;
+      } else {
+        this.pandaS2SirenVoice.set(sirenGain, 0);
+      }
+      const isMotoMoving = !e.rt?.stunned && (stepD > 0.03 || e.anim === "move" || e.anim === "run" || e.anim === "dash" || e.anim === "leap");
+      if (isMotoMoving) {
+        const engineGain = 0.28 + 0.72 * spdNorm;
+        const enginePitch = 0.86 + 0.66 * spdNorm;
+        this.pandaS2EngineTimer -= s;
+        if (!this.pandaS2EngineVoice || this.pandaS2EngineTimer <= 0) {
+          this.pandaS2EngineVoice = t.play("fx_panda_s2_engine", {
+            dur: 1.55,
+            gain: engineGain,
+            pitch: enginePitch,
+            v: spdNorm,
+            prio: 2,
+          });
+          this.pandaS2EngineTimer = 1.25;
+        } else {
+          this.pandaS2EngineVoice.set(engineGain, 0);
+          this.pandaS2EngineVoice.setPitch?.(enginePitch);
+        }
+      } else if (this.pandaS2EngineVoice) {
+        this.pandaS2EngineVoice.stop(0.1);
+        this.pandaS2EngineVoice = null;
+        this.pandaS2EngineTimer = 0;
+      }
+    } else {
+      if (this.pandaS2SirenVoice) {
+        this.pandaS2SirenVoice.stop(0.12);
+        this.pandaS2SirenVoice = null;
+        this.pandaS2SirenTimer = 0;
+      }
+      if (this.pandaS2EngineVoice) {
+        this.pandaS2EngineVoice.stop(0.16);
+        this.pandaS2EngineVoice = null;
+        this.pandaS2EngineTimer = 0;
+      }
     }
     (o > this.shadowLeft + 0.2 && t.play("yeque_refresh"),
       (this.shadowLeft = o),

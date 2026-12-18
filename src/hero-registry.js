@@ -12,7 +12,7 @@ import { $n, Lr, Mt, U0, xo } from './18-core.js';
 import { $D, Bb, Ks, To, oi, registerBuffVfx } from './20-core-3.js';
 import { EXTRA_FX_LIB, HERO_RUN_FX } from './20-fx-lib.js';
 import { registerHeroRenderSync } from './31-render-10.js';
-import { B0, Hn, Ia, Ln, Rs, We, XB, dn, ek, fn, hn, je, ln, xe } from './33-data-2.js';
+import { B0, FB, Hn, Ia, Ln, Rs, We, XB, dn, fn, hn, je, ln, xe } from './33-data-2.js';
 import { T3, hH, rH } from './34-ui-2.js';
 import { registerHeroHud } from './37-ui-5.js';
 import { registerHeroPriceMod } from './39-ui-7.js';
@@ -61,10 +61,13 @@ import {
   x0,
   ye,
 } from './41-ai.js';
-import { Hl, Oi, Ss, Xk, Zo, createSummonUnit, eu, iu, tu } from './42-ai-2.js';
+import { Hl, Oi, Ss, Ui, Xk, Zo, createSummonUnit, dy, eu, hy, iu, py, tu } from './42-ai-2.js';
 import {
+  $m,
   Aj,
   Ba,
+  Bo,
+  Gm,
   Hm,
   Cj,
   Cs,
@@ -112,6 +115,8 @@ import {
   xS,
   yS,
   zh,
+  lockPandaList,
+  triggerPandaWanted,
 } from './43-data-3.js';
 import { registerKartHero } from './47-kart.js';
 import { addEuler, evalChainFK, registerSpecialPose, setEuler, setId, setQ, solveArmIK } from './47-kart-poses.js';
@@ -247,10 +252,10 @@ export function registerHero(spec) {
         T3[bid] = { name: bDef.name, kind: bDef.kind || 'buff' };
       }
       if (typeof bDef.tip === 'function') {
-        ek[bid] = bDef.tip;
+        FB[bid] = bDef.tip;
       } else if (typeof bDef.tip === 'string') {
         const text = bDef.tip;
-        ek[bid] = () => text;
+        FB[bid] = () => text;
       }
       if (typeof bDef.icon === 'function') {
         rH[bid] = bDef.icon;
@@ -411,6 +416,7 @@ export const simKit = {
   Hm,
   wo,
   zh,
+  Bo,
   oa,
   ds,
   my,
@@ -428,6 +434,7 @@ export const simKit = {
   ia,
   Cs,
   Ss,
+  Ui,
   Zo,
   Xk,
   Hl,
@@ -462,6 +469,13 @@ export const simKit = {
   Lj,
   Fj,
   Uj,
+  lockPandaList,
+  triggerPandaWanted,
+  $m,
+  Gm,
+  py,
+  dy,
+  hy,
 };
 export const aiKit = {
   se,
@@ -493,4 +507,4 @@ export const aiKit = {
   tryLethalSkill,
   tryLeadSkill,
 };
-export const poseKit = { evalChainFK, solveArmIK, setEuler, addEuler, setQ, setId };
+export const poseKit = { evalChainFK, solveArmIK, setEuler, addEuler, setQ, setId, registerSpecialPose };

@@ -1382,6 +1382,8 @@ function oB(n) {
       ? 8
     : n === "hero:thunderdragon"
       ? 14
+    : n === "hero:bear"
+      ? 4
     : n.startsWith("hero:")
       ? 2
     : n === "minion:melee" || n === "mob:minion:melee:0" || n === "mob:minion:melee:1"
@@ -1957,8 +1959,7 @@ function lB(n) {
         radius: Math.max(D.radius, ut.radius * ut.scale * Z),
         height: ut.height * ut.scale * Z,
         hp: 1,
-        ring: -1,
-        tintAmount: 0,
+        ring: -1,        tintAmount: 0,
         tintColor: new Ut(1, 1, 1),
         pulseColor: new Ut(1, 1, 1),
         pulseAmount: 0,
@@ -2240,6 +2241,29 @@ function lB(n) {
       D.stasisGold = Q.alive && hasStasis;
       D.pbGhost = Q.alive && hasPbGhost;
       const V = ut.time - (1 - N) * xo;
+      let pandaEnterLift = 0,
+        pandaEnterP = -1;
+      if (Q.summon?.enterDur > 0 && Q.summon?.enterFrom) {
+        const enterAge = V - (Q.summon.bornAt ?? V);
+        const ep = Math.max(0, Math.min(1, enterAge / Q.summon.enterDur));
+        if (ep < 1) {
+          pandaEnterP = ep;
+          const ef = Q.summon.enterFrom,
+            moveT = Math.min(1, ep / 0.92),
+            easeMove = 1 - Math.pow(1 - moveT, 1.45);
+          D.x = ef.x + (J - ef.x) * easeMove;
+          D.z = ef.y + (Z - ef.y) * easeMove;
+          D.y = wadeY(n.terrain.heightAt(D.x, D.z));
+          pandaEnterLift = Math.pow(1 - ep, 1.35) * 14.5 + Math.sin(ep * Math.PI) * 2.4;
+          D.yaw = Math.PI / 2 - Math.atan2(Z - ef.y, J - ef.x);
+          D.hasYaw = !0;
+          D.pop = !0;
+          kt = Rt ? 1 : 0;
+          D.opacity = kt;
+        } else if (enterAge < Q.summon.enterDur + 0.28) {
+          pandaEnterP = 1 + (enterAge - Q.summon.enterDur) / 0.28;
+        }
+      }
       if (Q.kind === "hero" && !Q.alive) {
         const ft = V - Q.animStart,
           mgChase = Q.heroId === "magnet" && !!Q.h?._mgCorpse?.active;
@@ -2609,7 +2633,15 @@ function lB(n) {
           D.scaleMul == null && sm.isWard
             ? wardGrowthMul
             : (D.scaleMul ?? 1) + (targetMul - (D.scaleMul ?? 1)) * Math.min(1, dtPole * 10);
+        O.pandaEnterP = pandaEnterP;
+        D.simSummon = sm;
+        if (sm.renderHeroId) {
+          const _srs = HERO_RENDER_SYNC.get(sm.renderHeroId);
+          if (_srs) _srs(Q, D, O, dtPole);
+        }
       } else {
+        D.simSummon = null;
+        O.pandaEnterP = -1;
         O.skelRemnant = null;
         O.dbInMatch = !0;
         O.dbBallOnly = !1;
@@ -2799,9 +2831,10 @@ function lB(n) {
       } else {
         D.pbGhostFly = !1;
       }
-      pbGhostLift > 0.001
-        ? (D.lift = pbGhostLift)
-        : mgLift > 0.001
+      pandaEnterLift > 0.001
+        ? (D.lift = pandaEnterLift)
+        : pbGhostLift > 0.001
+          ? (D.lift = pbGhostLift)        : mgLift > 0.001
           ? (D.lift = mgLift)
           : D.poleT > 0.001
             ? (D.lift = 2.65 * poleEase)
@@ -2816,6 +2849,14 @@ function lB(n) {
                     : (D.lift = 0);
     },
     st = (D) => {
+      if (D.simSummon?._expiredExit) {
+        D.pandaDriveExit = !0;
+        D.deathDur = 0.72;
+        D.ring = -1;
+        D.targetOpacity = 1;
+      } else {
+        D.pandaDriveExit = !1;
+      }
       ((D.dying = 0), (D.alive = !1), D.kind === "tower" && D.team !== 2 && et(D.x, D.z, D.team, 0));
     },
     tt = (D, Q) => {
@@ -2899,13 +2940,41 @@ function lB(n) {
         (ot.stride = D.stride),
         (ot.speed = D.speed),
         D.dying >= 0 &&
-          ((ot.anim = "dead"),
-          (ot.t = D.dying),
-          (ot.p = Number.isFinite(D.deathDur) ? Math.min(1, D.dying / D.deathDur) : Math.min(1, D.dying / 3)),
-          (ot.deathT = D.dying),
-          (ot.hp = 0),
-          (ot.spawnT = -1),
-          (ot.hitT = 99)),
+          (D.pandaDriveExit
+            ? (() => {
+                const vExit = 15 + 26 * Math.min(1, D.dying / 0.35);
+                D.x += Math.sin(D.yaw) * vExit * $;
+                D.z += Math.cos(D.yaw) * vExit * $;
+                D.y = wadeY(n.terrain.heightAt(D.x, D.z));
+                D.lift = 0;
+                D._pdWheelAng = ((D._pdWheelAng ?? 0) + vExit * 2.85 * $) % (Math.PI * 200);
+                ot.anim = "move";
+                ot.t = g;
+                ot.p = 0;
+                ot.hp = 1;
+                ot.spawnT = -1;
+                ot.hitT = 99;
+                ot.pandaEnterP = -1;
+                ot.pandaS2 = !1;
+                ot.pandaDual = !1;
+                ot.pandaAtkDual = !1;
+                ot.pandaS1 = !1;
+                ot.pandaAtkS1 = !1;
+                ot.pandaWhistleP = 0;
+                ot.pandaMoveMix = 1;
+                ot.pandaWheelAng = D._pdWheelAng;
+                ot.pandaSteer = 0;
+                ot.pandaWheelie = Math.min(1, D.dying / 0.16) * 0.92;
+                ot.pandaS1Mix = 0;
+                ot.pandaDualMix = 0;
+              })()
+            : ((ot.anim = "dead"),
+              (ot.t = D.dying),
+              (ot.p = Number.isFinite(D.deathDur) ? Math.min(1, D.dying / D.deathDur) : Math.min(1, D.dying / 3)),
+              (ot.deathT = D.dying),
+              (ot.hp = 0),
+              (ot.spawnT = -1),
+              (ot.hitT = 99))),
         (D.culled || D.fresh) && D.puppet.snap(),
         (D.culled = !1),
         (D.fresh = !1),
@@ -3132,7 +3201,8 @@ function lB(n) {
         D.dying >= 0 && Number.isFinite(D.deathDur))
       ) {
         const lt = D.deathDur - D.dying;
-        lt < 0.4 && (j.opacity = Math.max(0, D.opacity * (lt / 0.4)));
+        const fadeSpan = D.pandaDriveExit ? 0.24 : 0.4;
+        lt < fadeSpan && (j.opacity = Math.max(0, D.opacity * (lt / fadeSpan)));
       }
       const loadK = Q.loadScale ?? 1,
         lowTier = m === "low" || m === "eco" || m === "potato";

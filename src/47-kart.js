@@ -39,8 +39,8 @@ export const KART_SPECS = [
   { id: 'skeleton', name: '暴走骷髅', kit: 'skeleton', native: true },
   { id: 'coconut', name: '椰子保龄球', kit: 'panyue' },
   { id: 'paperboy', name: '纸札人', kit: 'paperboy', native: true },
-  { id: 'panda', name: '熊猫警察', kit: 'niumo' },
-  { id: 'bear', name: '狗熊警官', kit: 'niumo' },
+  { id: 'panda', name: '熊猫警官', kit: 'panda', native: true },
+  { id: 'bear', name: '狗熊警官', kit: 'panda', summonOnly: true },
   // 编辑器第二批新增（模型/头像由同一个 glbExporter + kartportrait 流程产出）
   { id: 'doll', name: '娃娃组装员', kit: 'doll', native: true },
   { id: 'blackcat', name: '心狠手辣喵', kit: 'yeque', native: true },
@@ -1279,6 +1279,7 @@ export async function preloadKart(id) {
   if (!id || !BY_ID.has(id)) return false;
   if (DATA.has(id) && Zw(`hero:${id}`)) {
     if (id === 'doll' && !(DATA.has('wooddoll') && Zw('hero:wooddoll'))) await preloadKart('wooddoll');
+    if (id === 'panda' && !(DATA.has('bear') && Zw('hero:bear'))) await preloadKart('bear');
     return true;
   }
   if (PRELOAD_INFLIGHT.has(id)) return PRELOAD_INFLIGHT.get(id);
@@ -1291,6 +1292,8 @@ export async function preloadKart(id) {
     registerModel(`hero:${id}`, () => kartDef(id));
     // 娃娃组装员的召唤物使用木娃娃模型，进对局/预览时同步预加载木娃娃
     if (id === 'doll' && !(DATA.has('wooddoll') && Zw('hero:wooddoll'))) await preloadKart('wooddoll');
+    // 熊猫警官大招召唤狗熊警官，进对局/预览时同步预加载狗熊模型
+    if (id === 'panda' && !(DATA.has('bear') && Zw('hero:bear'))) await preloadKart('bear');
     return true;
   })().finally(() => {
     PRELOAD_INFLIGHT.delete(id);

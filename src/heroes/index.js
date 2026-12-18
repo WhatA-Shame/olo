@@ -6,5 +6,6 @@
 // 在这里追加新英雄模块：
 import './bighead.js';
 import './thunderdragon.js';
+import './panda.js';
 import './frog.js';
 import './girlhead.js';

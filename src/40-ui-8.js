@@ -24,9 +24,14 @@ import { ICON_EXIT_FULLSCREEN, ICON_FULLSCREEN, TOUCH_SCALE_MAP, canFullscreen, 
 import { getRequiredYes } from './60-surrender.js';
 import { SKILL_MODE_LABEL, canUpgradeSkill, formatSkillPriority, getBuyMode, getQuickBuyCandidates, normalizeSkillMode, normalizeSkillPriority } from './64-skill-quickbuy.js';
 import { FFA_TEAM_META, computeJungleFfaRankings, isJungleFfa } from './65-minigames.js';
+import { PANDA_ATTACK_OPTIONS, PANDA_BUY_OPTIONS, doesItemMatchPandaRule, getEnemyLockedPandaRules, getPandaBushOptions, getPandaRuleFor } from './panda-rules.js';
 
 function AG(n) {
   Zn("sf-hud-shop", _G);
+  Zn("sf-hud-shop-panda", `
+.sf-hud__card.is-panda-warn { box-shadow: inset 0 0 0 max(1.5px, 2u) #ff4b5c, 0 0 10u rgba(255, 66, 82, 0.28); }
+.sf-hud__card-tag.is-panda-warn { color: #fff4f5; background: linear-gradient(180deg, #ff5f6e, #c82032); }
+`);
   const { host: t } = n,
     e = (Tt) => ln[Tt];
   let s = !1,
@@ -706,6 +711,9 @@ function AG(n) {
                 : Ze.block === "boots_same"
                   ? (be.classList.add("is-warn"), be.append("已经穿着这双鞋了"))
                   : Ze.block === "banned" && (be.classList.add("is-warn"), be.append("本局自定义规则已禁用该装备")),
+      getEnemyLockedPandaRules(n.state, Tt.team).some((pr) => doesItemMatchPandaRule(Zt.id, pr.buyRule)) &&
+        (be.classList.add("is-warn"),
+        be.append(be.textContent ? " 对面熊猫警官还在严查这类东西，买了就挂通缉" : "对面熊猫警官严查这类东西，买了就会立刻挂通缉")),
       Kt && (Kt.textContent = String(Ze.cost)),
       Jt && ue)
     ) {
@@ -784,6 +792,7 @@ function AG(n) {
     ((Wt = be), a?.kind === "inv" && !Tt.items[a.index] && (a = _t(Tt)));
     const Ze = new Map();
     for (const Re of Tt.items) Re && Ze.set(Re, (Ze.get(Re) ?? 0) + 1);
+    const enemyPandaRules = getEnemyLockedPandaRules(n.state, Tt.team);
     let hs = 0;
     for (const Re of r) {
       const Oe = ce ? ce[Re.order - 1] : null;
@@ -816,14 +825,16 @@ function AG(n) {
           a?.kind === "card"
             ? a.order === Re.order && Re.order > 0
             : a?.kind === "shop" && Re.order === 0 && a.id === Re.id,
-        Gt = Re.el.classList;
+        Gt = Re.el.classList,
+        pandaWarn = !!X && enemyPandaRules.some((pr) => doesItemMatchPandaRule(X, pr.buyRule));
       Gt.toggle("is-afford", !!vt && vt.ok);
       const fe = !!Oe && Oe.stage === "base" && !Oe.next;
       (Gt.toggle("is-poor", !!vt && vt.block === "gold" && !fe),
         Gt.toggle("is-blocked", Et),
         Gt.toggle("is-done", St),
         Gt.toggle("is-next", !!Oe && Oe.next),
-        Gt.toggle("is-sel", wt));
+        Gt.toggle("is-sel", wt),
+        Gt.toggle("is-panda-warn", pandaWarn));
       const we = vt ? String(vt.cost) : "";
       Re.price.textContent !== we && (Re.price.textContent = we);
       let re = "",
@@ -837,18 +848,22 @@ function AG(n) {
           : Oe
             ? St
               ? ([re, Te] = ["✓ 已买", "is-done"])
-              : Oe.next
-                ? ([re, Te, De] = ["下一件", "is-next", Oe.stage === "base" ? " · 升级" : ""])
-                : Oe.stage === "base" && Oe.baseId
-                  ? ([re, Te, De] = [`已有${K2(Oe.baseId)}`, "is-have", " · 稍后升级"])
-                  : Et && vt
-                    ? ([re, Te] = [Rk[vt.block] || "栏位已满", "is-step"])
-                    : ([re, Te] = [`第 ${Oe.order} 件`, "is-step"])
-            : Et && vt && vt.block === "fountain"
-              ? ([re, Te] = [Rk.fountain, "is-step"])
-              : Ce > 0
-                ? ([re, Te] = [Ce > 1 ? `已有 ×${Ce}` : "已有", "is-own"])
-                : Et && vt && ([re, Te] = [Rk[vt.block], "is-step"]),
+              : pandaWarn
+                ? ([re, Te] = ["严查买了通缉", "is-panda-warn"])
+                : Oe.next
+                  ? ([re, Te, De] = ["下一件", "is-next", Oe.stage === "base" ? " · 升级" : ""])
+                  : Oe.stage === "base" && Oe.baseId
+                    ? ([re, Te, De] = [`已有${K2(Oe.baseId)}`, "is-have", " · 稍后升级"])
+                    : Et && vt
+                      ? ([re, Te] = [Rk[vt.block] || "栏位已满", "is-step"])
+                      : ([re, Te] = [`第 ${Oe.order} 件`, "is-step"])
+            : pandaWarn
+              ? ([re, Te] = ["严查买了通缉", "is-panda-warn"])
+              : Et && vt && vt.block === "fountain"
+                ? ([re, Te] = [Rk.fountain, "is-step"])
+                : Ce > 0
+                  ? ([re, Te] = [Ce > 1 ? `已有 ×${Ce}` : "已有", "is-own"])
+                  : Et && vt && ([re, Te] = [Rk[vt.block], "is-step"]),
         Re.tag.textContent !== re + De &&
           ((Re.tag.textContent = re), De && Re.tag.appendChild(z("span", "sf-hud__card-tag-more", De))));
       const cn = `sf-hud__card-tag ${Te}`;
@@ -2423,12 +2438,15 @@ function DG(n) {
           : `<span style="color:#ff8d8d">阵亡 · 剩余 <b class="sf-num">${Math.ceil(cur.respawnIn)}</b> 秒复活</span>`;
         const ult = cur.skills?.ult;
         const learned = !!(ult && ult.level > 0);
+        const pandaUltOut = cur.heroId === "panda" && !!cur.buffs?.some((bf) => bf.id === "panda_ult_active");
         const cd = learned ? Math.max(0, ult.cd || 0) : 0;
         const ultLine = !learned
           ? `<span style="color:#9aa4b8">大招：未习得</span>`
-          : cd <= 0.05
-            ? `<span style="color:#5ce8ff;font-weight:700">大招：已就绪</span>`
-            : `<span style="color:#7fc4ff">大招冷却中 · 剩余 <b class="sf-num">${cd >= 10 ? Math.ceil(cd) : cd.toFixed(1)}</b> 秒</span>`;
+          : pandaUltOut
+            ? `<span style="color:#ffd866;font-weight:700">大招：狗熊出战中</span>`
+            : cd <= 0.05
+              ? `<span style="color:#5ce8ff;font-weight:700">大招：已就绪</span>`
+              : `<span style="color:#7fc4ff">大招冷却中 · 剩余 <b class="sf-num">${cd >= 10 ? Math.ceil(cd) : cd.toFixed(1)}</b> 秒</span>`;
         return `<div class="sf-tip__title"><span>${ks(nm)}</span><span class="sf-tip__meta sf-num">Lv.${cur.level}</span></div><div>${hpLine}</div><div style="margin-top:2px">${ultLine}</div><div style="margin-top:3px;font-size:0.9em;color:var(--sf-c-text-3)">按住可观察队友位置</div>`;
       });
 
@@ -2534,11 +2552,12 @@ function DG(n) {
 
         const ult = hh.skills?.ult;
         const learned = !!(ult && ult.level > 0);
+        const pandaUltOut = hh.heroId === "panda" && !!hh.buffs?.some((bf) => bf.id === "panda_ult_active");
         const cd = learned ? Math.max(0, ult.cd || 0) : 0;
         const cdFallback = Se[hh.heroId]?.skills?.ult?.cooldown?.[Math.max(0, (ult?.level || 1) - 1)] || 45;
         const cdMax = learned ? Math.max(cd, ult.cdMax || cdFallback || 45) : 1;
-        const ready = learned && cd <= 0.05;
-        const ratio = !learned ? 0 : ready ? 1 : Ef(1 - cd / Math.max(1, cdMax));
+        const ready = learned && !pandaUltOut && cd <= 0.05;
+        const ratio = !learned || pandaUltOut ? 0 : ready ? 1 : Ef(1 - cd / Math.max(1, cdMax));
 
         if (sl.lastReady !== ready || Math.abs(ratio - sl.lastUlt) > 0.008) {
           sl.lastReady = ready;
@@ -2915,6 +2934,1070 @@ function createSpectatorBar(l) {
   };
 }
 
+function createPandaRulePanel(n) {
+  Zn(
+    "sf-hud-panda-list",
+    `
+.sf-panda-list {
+  --pd-hand: "Long Cang", "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "FangSong", "STFangsong", cursive;
+  --pd-ink: #1e283b;
+  --pd-ink-soft: #4e5668;
+  --pd-red: #c62828;
+  --pd-blue: #1d4ed8;
+  position: absolute;
+  z-index: 18;
+  top: max(46px, 48u);
+  left: 50%;
+  transform: translateX(-50%) rotate(-0.45deg);
+  width: min(496px, calc(100vw - 30px));
+  padding: 7px 9px 10px 8px;
+  border-radius: 9px 12px 12px 8px;
+  background: linear-gradient(155deg, #4b3428 0%, #2a1d17 65%, #1d1410 100%);
+  border: 1px solid #6b4b38;
+  box-shadow: 0 18px 40px rgba(4, 6, 14, 0.72), 0 3px 0 #170f0b, inset 0 1px 0 rgba(255, 224, 185, 0.2);
+  color: var(--pd-ink);
+  pointer-events: auto;
+  user-select: none;
+  font-family: var(--pd-hand);
+}
+.sf-panda-list.is-mini {
+  width: auto;
+  min-width: 214px;
+  padding: 4px 6px;
+  transform: translateX(-50%) rotate(0deg);
+}
+.sf-panda-list.is-mini .sf-pd-paper {
+  padding: 6px 12px 6px 26px;
+  max-height: none;
+  overflow: visible;
+}
+.sf-panda-list.is-mini .sf-panda-list__body,
+.sf-panda-list.is-mini .sf-panda-list__sub,
+.sf-panda-list.is-mini .sf-pd-pen {
+  display: none;
+}
+.sf-pd-paper {
+  position: relative;
+  border-radius: 4px 8px 8px 4px;
+  padding: 12px 18px 13px 38px;
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 96, 68, 0.35) transparent;
+  background-color: #faf1da;
+  background-image:
+    linear-gradient(90deg, transparent 27px, rgba(198, 54, 54, 0.34) 27px, rgba(198, 54, 54, 0.34) 28px, transparent 28px, transparent 30px, rgba(198, 54, 54, 0.24) 30px, rgba(198, 54, 54, 0.24) 31px, transparent 31px),
+    repeating-linear-gradient(to bottom, transparent 0 25px, rgba(78, 118, 172, 0.2) 25px 26px),
+    radial-gradient(ellipse at 18% 12%, rgba(255, 252, 240, 0.72), transparent 58%),
+    linear-gradient(172deg, #fcf5e3 0%, #f5e8cb 68%, #eedcb6 100%);
+  box-shadow: inset 6px 0 12px rgba(96, 68, 36, 0.14), inset 0 0 0 1px rgba(158, 130, 88, 0.45), 1px 2px 6px rgba(12, 8, 4, 0.38);
+}
+.sf-pd-rings {
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: -4px;
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 2;
+}
+.sf-pd-ring {
+  width: 22px;
+  height: 11px;
+  border-radius: 99px;
+  border: 2px solid #8a95a6;
+  border-right-color: #cbd5e1;
+  background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(40,48,64,0.35));
+  box-shadow: 2px 2px 3px rgba(15, 10, 6, 0.45);
+}
+.sf-panda-list.is-mini .sf-pd-rings {
+  top: 8px;
+  bottom: 8px;
+  justify-content: space-around;
+}
+.sf-panda-list.is-mini .sf-pd-ring:nth-child(n+3) { display: none; }
+.sf-pd-pen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 210px;
+  pointer-events: none;
+  z-index: 6;
+  transform-origin: 50% 95.83%;
+  will-change: transform, filter;
+  filter: drop-shadow(6px 10px 7px rgba(12, 10, 6, 0.44));
+  transition: filter 0.14s ease;
+}
+.sf-pd-pen.is-standing {
+  filter: drop-shadow(2px 4px 2px rgba(12, 10, 6, 0.56));
+}
+@media (max-width: 560px) {
+  .sf-pd-pen { width: 52px; height: 162px; opacity: 0.95; }
+}
+.sf-panda-list__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1.5px dashed rgba(120, 92, 58, 0.34);
+}
+.sf-panda-list__title {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--pd-ink);
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-decoration: underline;
+  text-decoration-color: rgba(198, 40, 40, 0.45);
+  text-underline-offset: 4px;
+}
+.sf-panda-list__cnt {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pd-red);
+  line-height: 1.1;
+}
+.sf-panda-list__cnt.is-ready {
+  color: #166534;
+}
+.sf-panda-list__fold {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 2px 6px 2px 4px;
+  border: 1px solid rgba(176, 134, 48, 0.52);
+  background: linear-gradient(180deg, #fef0a6, #f5da72);
+  box-shadow: 1px 2px 3px rgba(60, 42, 16, 0.22);
+  color: #3e2806;
+  font-family: var(--pd-hand);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transform: rotate(1.4deg);
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sf-panda-list__fold:hover { transform: rotate(0deg) translateY(-1px); }
+.sf-panda-list__sub {
+  margin: 5px 0 8px;
+  font-size: 16px;
+  color: var(--pd-ink-soft);
+  line-height: 1.4;
+}
+.sf-panda-list__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sf-panda-list__sec {
+  padding: 4px 4px 6px;
+  border-bottom: 1px dashed rgba(94, 114, 146, 0.26);
+}
+.sf-panda-list__sec:last-of-type { border-bottom: 0; }
+.sf-panda-list__sec-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--pd-ink);
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sf-panda-list__sec.is-on .sf-panda-list__sec-title {
+  color: var(--pd-red);
+}
+.sf-panda-list__opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.sf-panda-list__opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 120px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-bottom: 1.5px solid rgba(56, 72, 102, 0.26);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--pd-ink);
+  font-family: var(--pd-hand);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.25;
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.14s;
+}
+.sf-panda-list__opt:hover {
+  background-color: rgba(29, 78, 216, 0.07);
+  transform: translateY(-1px);
+}
+.sf-panda-list__opt.is-on {
+  background: linear-gradient(104deg, rgba(254, 240, 138, 0.15) 0%, rgba(253, 224, 71, 0.56) 22%, rgba(253, 224, 71, 0.44) 85%, rgba(254, 240, 138, 0.12) 100%);
+  border-bottom-color: rgba(198, 40, 40, 0.65);
+  color: #111827;
+}
+.sf-pd-chk {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  overflow: visible;
+}
+.sf-pd-chk__box {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sf-pd-chk__tick {
+  fill: none;
+  stroke: var(--pd-red);
+  stroke-width: 2.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 34;
+  stroke-dashoffset: 34;
+  transition: stroke-dashoffset 0.22s 0.08s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sf-panda-list__opt.is-on .sf-pd-chk__tick {
+  stroke-dashoffset: 0;
+}
+.sf-panda-list__bush-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sf-pd-mapframe {
+  position: relative;
+  flex: none;
+  padding: 5px;
+  background: #fdf8eb;
+  border: 1.5px solid rgba(51, 65, 85, 0.52);
+  border-radius: 3px;
+  box-shadow: 2px 3px 7px rgba(68, 48, 22, 0.22);
+  transform: rotate(-1.1deg);
+}
+.sf-pd-mapframe::before,
+.sf-pd-mapframe::after {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 10px;
+  background: rgba(235, 214, 152, 0.72);
+  border: 1px solid rgba(176, 146, 84, 0.32);
+  pointer-events: none;
+}
+.sf-pd-mapframe::before { top: -5px; left: 8px; transform: rotate(-16deg); }
+.sf-pd-mapframe::after { top: -5px; right: 8px; transform: rotate(14deg); }
+.sf-panda-list__map {
+  width: 150px;
+  height: 150px;
+  flex: none;
+  border-radius: 2px;
+  cursor: crosshair;
+  background: #fcf5e3;
+  display: block;
+}
+.sf-panda-list__bush-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 16px;
+  color: var(--pd-ink-soft);
+  line-height: 1.4;
+}
+.sf-panda-list__bush-picked {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--pd-ink);
+}
+.sf-panda-list__bush-picked.is-picked {
+  color: var(--pd-red);
+}
+.sf-panda-list__clr {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px dashed rgba(198, 40, 40, 0.6);
+  background: rgba(254, 226, 226, 0.45);
+  color: #991b1b;
+  font-family: var(--pd-hand);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sf-panda-list__clr:hover { background: rgba(254, 202, 202, 0.7); }
+.sf-panda-list__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1.5px solid rgba(56, 72, 102, 0.28);
+}
+.sf-panda-list__sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--pd-blue);
+  line-height: 1.35;
+}
+.sf-panda-list__go {
+  flex: none;
+  padding: 6px 18px;
+  border-radius: 4px;
+  border: 2px solid #991b1b;
+  background: linear-gradient(180deg, #dc2626, #b91c1c);
+  color: #fffaf0;
+  font-family: var(--pd-hand);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(127, 29, 29, 0.45);
+  transform: rotate(-1deg);
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s;
+}
+.sf-panda-list__go:hover:not(:disabled) { transform: rotate(0deg) translateY(-1px); }
+.sf-panda-list__go:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: #64748b;
+  background: #94a3b8;
+  box-shadow: none;
+}
+.sf-panda-list__opt:focus-visible,
+.sf-panda-list__fold:focus-visible,
+.sf-panda-list__clr:focus-visible,
+.sf-panda-list__go:focus-visible {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-pd-pen,
+  .sf-pd-chk__tick,
+  .sf-panda-list__opt,
+  .sf-panda-list__fold,
+  .sf-panda-list__go {
+    transition: none;
+    animation: none;
+  }
+}
+`,
+  );
+  const map = n.state.map;
+  const bushOpts = getPandaBushOptions(map);
+  let atk = null,
+    bush = null,
+    buy = null,
+    hoverBush = null,
+    folded = !1;
+
+  const NS = "http://www.w3.org/2000/svg";
+  const makeChkSvg = () => {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "sf-pd-chk");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const box = document.createElementNS(NS, "path");
+    box.setAttribute("class", "sf-pd-chk__box");
+    box.setAttribute("d", "M4.5 5.2 L18.8 4.6 L19.2 19.1 L4.8 18.6 Z");
+    const tick = document.createElementNS(NS, "path");
+    tick.setAttribute("class", "sf-pd-chk__tick");
+    tick.setAttribute("d", "M4.8 12.2 L10.2 17.4 L20.6 5.4");
+    svg.append(box, tick);
+    return svg;
+  };
+
+  const makePenEl = () => {
+    const pen = document.createElement("div");
+    pen.className = "sf-pd-pen";
+    pen.setAttribute("aria-hidden", "true");
+    pen.innerHTML = `<svg viewBox="0 0 80 240" width="100%" height="100%">
+      <defs>
+        <linearGradient id="pdPenBody" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#141b29"/>
+          <stop offset="35%" stop-color="#2c3954"/>
+          <stop offset="70%" stop-color="#192133"/>
+          <stop offset="100%" stop-color="#0d121c"/>
+        </linearGradient>
+        <linearGradient id="pdPenMetal" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#7c8798"/>
+          <stop offset="42%" stop-color="#f1f5f9"/>
+          <stop offset="100%" stop-color="#64748b"/>
+        </linearGradient>
+      </defs>
+      <g transform="translate(40 120)">
+        <rect x="-5" y="-108" width="10" height="12" rx="3" fill="#c62828"/>
+        <rect x="-7" y="-98" width="14" height="124" rx="4" fill="url(#pdPenBody)"/>
+        <rect x="6" y="-88" width="4" height="58" rx="2" fill="url(#pdPenMetal)"/>
+        <rect x="-7.5" y="24" width="15" height="6" rx="1.5" fill="url(#pdPenMetal)"/>
+        <rect x="-7.2" y="30" width="14.4" height="44" rx="2.5" fill="#111827"/>
+        <path d="M-7 37H7M-7 44H7M-7 51H7M-7 58H7M-7 65H7" stroke="#334155" stroke-width="1.6"/>
+        <path d="M-7 74 L7 74 L2.4 98 L-2.4 98 Z" fill="url(#pdPenMetal)"/>
+        <path d="M-1.5 98 L1.5 98 L0.4 109 L-0.4 109 Z" fill="#1e293b"/>
+        <circle cx="0" cy="110" r="1.4" fill="#c62828"/>
+      </g>
+    </svg>`;
+    return pen;
+  };
+
+  const ringsEl = z("div", "sf-pd-rings");
+  for (let ri = 0; ri < 6; ri++) ringsEl.appendChild(z("span", "sf-pd-ring"));
+  const penEl = makePenEl();
+  let bushDrawProg = 1;
+  let signingUntil = 0;
+  let penRaf = 0;
+  let penState = { x: 430, y: 240, rot: 22, sx: 1, sy: 1 };
+  let penAnim = null;
+
+  const getRestPenPose = () => {
+    const w = el.clientWidth || 460;
+    const h = el.clientHeight || 420;
+    return { x: w - 10, y: Math.min(h - 32, 275), rot: 22, sx: 1, sy: 1 };
+  };
+
+  const applyPenPose = (p, standing = !1) => {
+    penState = p;
+    if (!penEl) return;
+    const pw = penEl.offsetWidth || 68;
+    const ph = penEl.offsetHeight || 210;
+    const tx = pw * 0.5;
+    const ty = ph * (230 / 240);
+    penEl.classList.toggle("is-standing", standing);
+    penEl.style.transform = `translate3d(${(p.x - tx).toFixed(1)}px, ${(p.y - ty).toFixed(1)}px, 0) rotate(${p.rot.toFixed(1)}deg) scale(${p.sx.toFixed(3)}, ${p.sy.toFixed(3)})`;
+  };
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+  const samplePathPts = (pts, u) => {
+    if (!pts || !pts.length) return { x: penState.x, y: penState.y };
+    if (pts.length === 1 || u <= 0) return pts[0];
+    if (u >= 1) return pts[pts.length - 1];
+    const segs = pts.length - 1;
+    const f = u * segs;
+    const idx = Math.min(segs - 1, Math.floor(f));
+    const lt = f - idx;
+    return {
+      x: lerp(pts[idx].x, pts[idx + 1].x, lt),
+      y: lerp(pts[idx].y, pts[idx + 1].y, lt),
+    };
+  };
+
+  const stepPenAnim = (now) => {
+    penRaf = 0;
+    if (!penAnim || folded) return;
+    const elapsed = now - penAnim.start;
+    const t = Math.min(1, elapsed / penAnim.dur);
+    const { from, target, pts, mode, onProgress } = penAnim;
+    let pose;
+    let standing = !0;
+
+    if (t < 0.2) {
+      const k = easeOut(t / 0.2);
+      const p0 = pts[0];
+      pose = {
+        x: lerp(from.x, p0.x, k),
+        y: lerp(from.y, p0.y, k),
+        rot: lerp(from.rot, 6, k),
+        sx: lerp(from.sx, 0.96, k),
+        sy: lerp(from.sy, 0.87, k),
+      };
+    } else if (t < 0.62) {
+      const k = (t - 0.2) / 0.42;
+      const pt = samplePathPts(pts, k);
+      const tilt = mode === "sign" ? 5 + Math.sin(k * Math.PI * 3) * 4 : mode === "erase" ? 4 - k * 5 : lerp(6, 13, k);
+      const press = 0.87 - Math.sin(k * Math.PI) * 0.03;
+      pose = { x: pt.x, y: pt.y, rot: tilt, sx: 0.96, sy: press };
+      if (onProgress) onProgress(k);
+    } else if (t < 0.72) {
+      const k = (t - 0.62) / 0.1;
+      const endPt = pts[pts.length - 1];
+      pose = {
+        x: endPt.x,
+        y: endPt.y - k * 4,
+        rot: lerp(13, 16, k),
+        sx: lerp(0.96, 0.98, k),
+        sy: lerp(0.87, 0.92, k),
+      };
+      if (onProgress) onProgress(1);
+    } else if (mode === "sign") {
+      const endPt = pts[pts.length - 1];
+      pose = { x: endPt.x, y: endPt.y - 4, rot: 14, sx: 0.98, sy: 0.92 };
+      if (onProgress) onProgress(1);
+    } else {
+      const k = easeInOut((t - 0.72) / 0.28);
+      const rest = getRestPenPose();
+      const endPt = pts[pts.length - 1];
+      pose = {
+        x: lerp(endPt.x, rest.x, k),
+        y: lerp(endPt.y - 4, rest.y, k),
+        rot: lerp(16, rest.rot, k),
+        sx: lerp(0.98, rest.sx, k),
+        sy: lerp(0.92, rest.sy, k),
+      };
+      standing = k < 0.55;
+    }
+
+    applyPenPose(pose, standing);
+    if (t < 1) {
+      penRaf = requestAnimationFrame(stepPenAnim);
+    } else {
+      penAnim = null;
+      if (mode !== "sign") applyPenPose(getRestPenPose(), !1);
+    }
+  };
+
+  const getLocalTipPoint = (targetEl, customPt = null) => {
+    const er = el.getBoundingClientRect();
+    if (er.width <= 0 || er.height <= 0) return null;
+    if (customPt) {
+      return { x: customPt.x - er.left, y: customPt.y - er.top };
+    }
+    if (!targetEl) return null;
+    const chk = targetEl.querySelector?.(".sf-pd-chk") || targetEl;
+    const tr = chk.getBoundingClientRect();
+    if (tr.width <= 0 || tr.height <= 0) return null;
+    return { x: tr.left + tr.width * 0.5 - er.left, y: tr.top + tr.height * 0.52 - er.top };
+  };
+
+  const animatePenAction = (mode, targetEl, customPt = null, onProgress = null) => {
+    if (!penEl || folded) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      if (onProgress) onProgress(1);
+      return;
+    }
+    const target = getLocalTipPoint(targetEl, customPt);
+    if (!target) {
+      if (onProgress) onProgress(1);
+      return;
+    }
+    let pts;
+    let dur = 640;
+    if (mode === "uncheck" || mode === "erase") {
+      pts = [
+        { x: target.x - 7, y: target.y + 1 },
+        { x: target.x + 7, y: target.y - 2 },
+        { x: target.x - 5, y: target.y + 2 },
+      ];
+      dur = 520;
+    } else if (mode === "sign") {
+      pts = [
+        { x: target.x - 28, y: target.y + 2 },
+        { x: target.x - 14, y: target.y - 7 },
+        { x: target.x - 3, y: target.y + 5 },
+        { x: target.x + 12, y: target.y - 6 },
+        { x: target.x + 26, y: target.y + 1 },
+      ];
+      dur = 540;
+    } else {
+      pts = [
+        { x: target.x - 6, y: target.y - 1 },
+        { x: target.x - 1, y: target.y + 5 },
+        { x: target.x + 9, y: target.y - 8 },
+      ];
+    }
+    const from = penAnim ? { ...penState } : getRestPenPose();
+    penAnim = { start: performance.now(), dur, from, target, pts, mode, onProgress };
+    if (penRaf) cancelAnimationFrame(penRaf);
+    penRaf = requestAnimationFrame(stepPenAnim);
+  };
+
+  requestAnimationFrame(() => applyPenPose(getRestPenPose(), !1));
+
+  const cntEl = z("span", "sf-panda-list__cnt", "还差两条"),
+    foldBtn = z("button", "sf-panda-list__fold", "收起"),
+    head = z(
+      "div",
+      "sf-panda-list__head",
+      z("span", "sf-panda-list__title", "巡逻小本本"),
+      cntEl,
+      foldBtn,
+    ),
+    sub = z("div", "sf-panda-list__sub", "三条里面挑两条画勾，画完对面全队都能看见红叉，犯规或者袭警就通缉"),
+    atkBtns = new Map(),
+    atkRow = z("div", "sf-panda-list__opts"),
+    atkSec = z("div", "sf-panda-list__sec", z("div", "sf-panda-list__sec-title", "一、不许打这些野怪"), atkRow),
+    cv = document.createElement("canvas"),
+    ctx = cv.getContext("2d"),
+    mapFrame = z("div", "sf-pd-mapframe", cv),
+    bushPicked = z("div", "sf-panda-list__bush-picked", "点左边画好的图，挑草丛画勾"),
+    bushClr = z("button", "sf-panda-list__clr", "擦掉重画"),
+    bushSec = z(
+      "div",
+      "sf-panda-list__sec",
+      z("div", "sf-panda-list__sec-title", "二、不许进这片草丛"),
+      z(
+        "div",
+        "sf-panda-list__bush-wrap",
+        mapFrame,
+        z(
+          "div",
+          "sf-panda-list__bush-info",
+          bushPicked,
+          z("span", null, "蓝绿是蓝家草丛，黄绿是红家草丛，点一下就用红笔画勾"),
+          bushClr,
+        ),
+      ),
+    ),
+    buyBtns = new Map(),
+    buyRow = z("div", "sf-panda-list__opts"),
+    buySec = z("div", "sf-panda-list__sec", z("div", "sf-panda-list__sec-title", "三、不许买这些东西"), buyRow),
+    sumEl = z("div", "sf-panda-list__sum", "先在上面三条里勾两条"),
+    goBtn = z("button", "sf-panda-list__go", "签字定好"),
+    body = z("div", "sf-panda-list__body", atkSec, bushSec, buySec, z("div", "sf-panda-list__foot", sumEl, goBtn)),
+    paperEl = z("div", "sf-pd-paper", head, sub, body),
+    el = z("section", "sf-panda-list", ringsEl, paperEl, penEl);
+
+  el.setAttribute("data-hud-hit", "");
+  foldBtn.type = "button";
+  bushClr.type = "button";
+  goBtn.type = "button";
+  cv.className = "sf-panda-list__map";
+  cv.width = 300;
+  cv.height = 300;
+  bushClr.hidden = !0;
+
+  const pickedCount = () => (atk ? 1 : 0) + (bush !== null ? 1 : 0) + (buy ? 1 : 0);
+  const warnLimit = () => {
+    n.host.audio.ui("error");
+    n.toast("只能勾两条，先点掉一条再选", "warn");
+  };
+
+  for (const opt of PANDA_ATTACK_OPTIONS) {
+    const b = z("button", "sf-panda-list__opt", makeChkSvg(), z("span", null, opt.label));
+    b.type = "button";
+    b.addEventListener("click", () => {
+      let mode = "check";
+      if (atk === opt.id) {
+        atk = null;
+        mode = "uncheck";
+      } else if (atk === null && pickedCount() >= 2) return warnLimit();
+      else atk = opt.id;
+      animatePenAction(mode, b);
+      n.host.audio.ui("select");
+      sync();
+    });
+    atkBtns.set(opt.id, b);
+    atkRow.appendChild(b);
+  }
+
+  for (const opt of PANDA_BUY_OPTIONS) {
+    const hint = opt.id === "potion" ? "药剂类 大力丸 康体丸 花露水" : "烟酒类 槟榔 香烟 雪茄 酒水";
+    const b = z("button", "sf-panda-list__opt", makeChkSvg(), z("span", null, hint));
+    b.type = "button";
+    b.addEventListener("click", () => {
+      let mode = "check";
+      if (buy === opt.id) {
+        buy = null;
+        mode = "uncheck";
+      } else if (buy === null && pickedCount() >= 2) return warnLimit();
+      else buy = opt.id;
+      animatePenAction(mode, b);
+      n.host.audio.ui("select");
+      sync();
+    });
+    buyBtns.set(opt.id, b);
+    buyRow.appendChild(b);
+  }
+
+  bushClr.addEventListener("click", () => {
+    const prevBush = bush;
+    bush = null;
+    let customPt = null;
+    if (prevBush !== null) {
+      const bOpt = bushOpts.find((o) => o.id === prevBush);
+      const cr = cv.getBoundingClientRect();
+      if (bOpt && cr.width > 0) {
+        customPt = { x: cr.left + (px(bOpt.cx) / cv.width) * cr.width, y: cr.top + (py(bOpt.cy) / cv.height) * cr.height };
+      }
+    }
+    animatePenAction("erase", bushClr, customPt);
+    n.host.audio.ui("select");
+    sync();
+  });
+
+  foldBtn.addEventListener("click", () => {
+    folded = !folded;
+    el.classList.toggle("is-mini", folded);
+    foldBtn.textContent = folded ? "打开" : "收起";
+    if (!folded) requestAnimationFrame(() => applyPenPose(getRestPenPose(), !1));
+    n.host.audio.ui("click");
+  });
+
+  goBtn.addEventListener("click", () => {
+    if (pickedCount() !== 2 || signingUntil > performance.now()) return;
+    signingUntil = performance.now() + 440;
+    el.style.pointerEvents = "none";
+    goBtn.textContent = "签字中...";
+    animatePenAction("sign", goBtn);
+    n.host.command({ type: "pandaList", attackRule: atk, bushRule: bush, buyRule: buy });
+    n.host.audio.ui("confirm");
+    setTimeout(() => {
+      el.hidden = !0;
+      el.style.pointerEvents = "";
+      goBtn.textContent = "签字定好";
+    }, 430);
+  });
+
+  const s = (map?.bound || 95) + 3;
+  const px = (x) => ((x + s) / (2 * s)) * cv.width;
+  const py = (y) => ((y + s) / (2 * s)) * cv.height;
+
+  function pointInPoly(wx, wy, poly) {
+    let inside = !1;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].x,
+        yi = poly[i].y,
+        xj = poly[j].x,
+        yj = poly[j].y;
+      if (yi > wy !== yj > wy && wx < ((xj - xi) * (wy - yi)) / (yj - yi || 1e-6) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  function pickBushAt(ev) {
+    const rect = cv.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const wx = ((ev.clientX - rect.left) / rect.width) * (2 * s) - s;
+    const wy = ((ev.clientY - rect.top) / rect.height) * (2 * s) - s;
+    for (const opt of bushOpts) {
+      const poly = map.bushes[opt.id];
+      if (poly && pointInPoly(wx, wy, poly)) return opt;
+    }
+    let best = null,
+      bestD = 15;
+    for (const opt of bushOpts) {
+      const d = Math.hypot(wx - opt.cx, wy - opt.cy);
+      if (d < bestD) {
+        bestD = d;
+        best = opt;
+      }
+    }
+    return best;
+  }
+
+  cv.addEventListener("pointermove", (ev) => {
+    const hit = pickBushAt(ev);
+    const next = hit ? hit.id : null;
+    if (next !== hoverBush) {
+      hoverBush = next;
+      drawMap();
+    }
+  });
+  cv.addEventListener("pointerleave", () => {
+    if (hoverBush !== null) {
+      hoverBush = null;
+      drawMap();
+    }
+  });
+  cv.addEventListener("click", (ev) => {
+    const hit = pickBushAt(ev);
+    if (!hit) return;
+    let mode = "check";
+    if (bush === hit.id) {
+      bush = null;
+      mode = "uncheck";
+    } else if (bush === null && pickedCount() >= 2) return warnLimit();
+    else {
+      bush = hit.id;
+      bushDrawProg = 0;
+    }
+    const cr = cv.getBoundingClientRect();
+    const customPt =
+      cr.width > 0
+        ? { x: cr.left + (px(hit.cx) / cv.width) * cr.width, y: cr.top + (py(hit.cy) / cv.height) * cr.height }
+        : { x: ev.clientX, y: ev.clientY };
+    animatePenAction(mode, cv, customPt, (prog) => {
+      if (bush === hit.id) {
+        bushDrawProg = prog;
+        drawMap();
+      }
+    });
+    n.host.audio.ui("select");
+    sync();
+  });
+
+  const jitter = (seed, amp) => Math.sin(seed * 12.9898 + 78.233) * amp;
+
+  function sketchPoly(poly, close, seedBase, amp) {
+    ctx.beginPath();
+    for (let i = 0; i < poly.length; i++) {
+      const x = px(poly[i].x) + jitter(seedBase + i * 3.1, amp);
+      const y = py(poly[i].y) + jitter(seedBase + i * 5.7, amp);
+      if (i === 0) ctx.moveTo(x, y);
+      else {
+        const px0 = px(poly[i - 1].x);
+        const py0 = py(poly[i - 1].y);
+        const mx = (px0 + x) * 0.5 + jitter(seedBase + i * 7.3, amp * 1.25);
+        const my = (py0 + y) * 0.5 + jitter(seedBase + i * 9.1, amp * 1.25);
+        ctx.quadraticCurveTo(mx, my, x, y);
+      }
+    }
+    if (close) ctx.closePath();
+  }
+
+  function drawMap() {
+    if (!ctx || !map) return;
+    const w = cv.width,
+      h = cv.height,
+      f = w / (2 * s);
+
+    // 暖黄笔记本纸面底色 + 淡淡铅笔方格
+    ctx.fillStyle = "#fcf4e1";
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.strokeStyle = "rgba(116, 136, 168, 0.16)";
+    ctx.lineWidth = 1;
+    for (let g = 24; g < w; g += 24) {
+      ctx.beginPath();
+      ctx.moveTo(g + jitter(g, 0.8), 2);
+      ctx.lineTo(g + jitter(g + 9, 0.8), h - 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(2, g + jitter(g + 3, 0.8));
+      ctx.lineTo(w - 2, g + jitter(g + 17, 0.8));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 手绘水彩河道 + 蓝墨水波纹
+    const drawHandLane = (pts, fillCol, inkCol, width, seed, dashed) => {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const x = px(pts[i].x) + jitter(seed + i * 2.3, 1.4);
+        const y = py(pts[i].y) + jitter(seed + i * 4.1, 1.4);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = fillCol;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const x = px(pts[i].x) + jitter(seed + i * 3.7 + 11, 1.8);
+        const y = py(pts[i].y) + jitter(seed + i * 5.9 + 13, 1.8);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      if (dashed) ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawHandLane(map.river, "rgba(74, 144, 214, 0.28)", "rgba(37, 99, 195, 0.56)", map.riverWidth * f, 10, false);
+    for (const lane of [map.lanes.top, map.lanes.mid, map.lanes.bot]) {
+      drawHandLane(lane, "rgba(182, 146, 92, 0.24)", "rgba(76, 58, 36, 0.36)", map.laneWidth * f * 0.62, 31, true);
+    }
+
+    // 基地圈与手写标注
+    for (const base of map.bases) {
+      sketchPoly(base.area, true, base.team === 0 ? 55 : 77, 1.5);
+      ctx.fillStyle = base.team === 0 ? "rgba(59, 130, 246, 0.18)" : "rgba(220, 38, 38, 0.18)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = base.team === 0 ? "rgba(29, 78, 216, 0.72)" : "rgba(185, 28, 28, 0.72)";
+      ctx.stroke();
+
+      ctx.save();
+      ctx.font = '700 22px "Long Cang", "Ma Shan Zheng", "STKaiti", "KaiTi", cursive';
+      ctx.fillStyle = base.team === 0 ? "#1d4ed8" : "#b91c1c";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (base.team === 0) ctx.fillText("蓝家", 36, h - 26);
+      else ctx.fillText("红家", w - 36, 28);
+      ctx.restore();
+    }
+
+    // 手绘地形墙体：淡灰底 + 签字笔斜线阴影
+    for (let wi = 0; wi < map.walls.length; wi++) {
+      const wall = map.walls[wi];
+      sketchPoly(wall, true, 120 + wi * 7, 1.35);
+      ctx.save();
+      ctx.fillStyle = "rgba(86, 76, 62, 0.13)";
+      ctx.fill();
+      ctx.clip();
+      ctx.beginPath();
+      for (let d = -w; d < w * 2; d += 7) {
+        ctx.moveTo(d, 0);
+        ctx.lineTo(d - h * 0.85, h);
+      }
+      ctx.strokeStyle = "rgba(42, 48, 62, 0.34)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      sketchPoly(wall, true, 120 + wi * 7, 1.35);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "rgba(30, 41, 59, 0.78)";
+      ctx.stroke();
+    }
+
+    // 手绘草丛（彩色铅笔晕染 + 钢笔勾边 + 小草笔触）
+    const optById = new Map(bushOpts.map((o) => [o.id, o]));
+    for (let i = 0; i < map.bushes.length; i++) {
+      const poly = map.bushes[i];
+      const opt = optById.get(i);
+      sketchPoly(poly, true, 300 + i * 13, 1.4);
+      if (!opt) {
+        ctx.fillStyle = "rgba(116, 148, 86, 0.25)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(62, 86, 48, 0.45)";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        continue;
+      }
+      const isSel = bush === opt.id;
+      const isHover = hoverBush === opt.id;
+      ctx.fillStyle = isSel
+        ? "rgba(254, 215, 102, 0.72)"
+        : isHover
+          ? "rgba(163, 230, 125, 0.7)"
+          : opt.team === 0
+            ? "rgba(86, 178, 128, 0.48)"
+            : "rgba(164, 188, 72, 0.48)";
+      ctx.fill();
+      ctx.lineWidth = isSel ? 2.4 : isHover ? 2 : 1.5;
+      ctx.strokeStyle = isSel ? "#c62828" : opt.team === 0 ? "#1f5f47" : "#6b6516";
+      ctx.stroke();
+
+      const cx = px(opt.cx),
+        cy = py(opt.cy);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy + 2);
+      ctx.lineTo(cx - 6, cy - 3);
+      ctx.moveTo(cx, cy + 2);
+      ctx.lineTo(cx, cy - 4);
+      ctx.moveTo(cx + 4, cy + 2);
+      ctx.lineTo(cx + 6, cy - 3);
+      ctx.strokeStyle = opt.team === 0 ? "rgba(21, 74, 54, 0.65)" : "rgba(88, 76, 16, 0.65)";
+      ctx.lineWidth = 1.25;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.restore();
+
+      if (isHover && !isSel) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(198, 40, 40, 0.72)";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (isSel) {
+        ctx.save();
+        const prog = Math.max(0.05, Math.min(1, bushDrawProg));
+        // 红笔手绘圆圈（随笔尖进度描出）
+        const ringU = Math.min(1, prog / 0.55);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 15, 13, -0.25, 0.2, 0.2 + (Math.PI * 2.0 - 0.05) * ringU);
+        ctx.strokeStyle = "rgba(198, 40, 40, 0.85)";
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.stroke();
+        // 红笔手写大勾（随笔尖落笔画出）
+        if (prog > 0.25) {
+          const tickU = Math.min(1, (prog - 0.25) / 0.75);
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, cy + 1);
+          if (tickU <= 0.42) {
+            const k = tickU / 0.42;
+            ctx.lineTo(lerp(cx - 8, cx - 1, k), lerp(cy + 1, cy + 8, k));
+          } else {
+            const k = (tickU - 0.42) / 0.58;
+            ctx.lineTo(cx - 1, cy + 8);
+            ctx.lineTo(lerp(cx - 1, cx + 11, k), lerp(cy + 8, cy - 9, k));
+          }
+          ctx.strokeStyle = "#b91c1c";
+          ctx.lineWidth = 3.8;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 手绘黑墨外边框
+    ctx.save();
+    ctx.strokeStyle = "rgba(30, 41, 59, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.restore();
+  }
+
+  function sync() {
+    const cnt = pickedCount();
+    cntEl.textContent = cnt === 0 ? "还差两条" : cnt === 1 ? "还差一条" : "勾好了两条";
+    cntEl.classList.toggle("is-ready", cnt === 2);
+    atkSec.classList.toggle("is-on", !!atk);
+    bushSec.classList.toggle("is-on", bush !== null);
+    buySec.classList.toggle("is-on", !!buy);
+    for (const [id, b] of atkBtns) b.classList.toggle("is-on", atk === id);
+    for (const [id, b] of buyBtns) b.classList.toggle("is-on", buy === id);
+
+    const bOpt = bush !== null ? bushOpts.find((o) => o.id === bush) : null;
+    bushPicked.textContent = bOpt ? `已勾 ${bOpt.label}` : "点左边画好的图，挑草丛画勾";
+    bushPicked.classList.toggle("is-picked", !!bOpt);
+    bushClr.hidden = !bOpt;
+
+    const parts = [];
+    if (atk) {
+      const o = PANDA_ATTACK_OPTIONS.find((x) => x.id === atk);
+      if (o) parts.push(`不许打${o.label}`);
+    }
+    if (bOpt) parts.push(`不许进${bOpt.label}`);
+    if (buy) {
+      const o = PANDA_BUY_OPTIONS.find((x) => x.id === buy);
+      if (o) parts.push(`不许买${o.label}`);
+    }
+    sumEl.textContent = parts.length ? `已记下：${parts.join("，")}` : "先在上面三条里勾两条";
+    goBtn.disabled = cnt !== 2;
+    drawMap();
+  }
+
+  sync();
+  return {
+    el,
+    update(l) {
+      if (performance.now() < signingUntil) return;
+      const rule = getPandaRuleFor(l.state, l.me.id);
+      const show = !l.state.over && l.me.heroId === "panda" && !(rule && rule.locked);
+      const wasHidden = el.hidden;
+      if (!show && !wasHidden && penRaf) {
+        cancelAnimationFrame(penRaf);
+        penRaf = 0;
+        penAnim = null;
+      }
+      el.hidden = !show;
+      if (show && wasHidden && !penAnim) {
+        requestAnimationFrame(() => {
+          if (!penAnim && !el.hidden) applyPenPose(getRestPenPose(), !1);
+        });
+      }
+    },
+  };
+}
+
 function Z2(n) {
   for (const t of n.heroes) if (t.id === n.playerId) return t;
   return n.heroes[0];
@@ -2967,7 +4050,8 @@ function FG(n, t, e, s = {}) {
     M = oG(l, { banner: u, minimap: f }),
     S = l$(l, isSpec || M.replacesTips ? 0 : (s.tipsSeconds ?? 8)),
     ffBox = createSurrenderBox(l),
-    specBar = isSpec ? createSpectatorBar(l) : null;
+    specBar = isSpec ? createSpectatorBar(l) : null,
+    pandaPanel = !isSpec && l.me.heroId === "panda" ? createPandaRulePanel(l) : null;
   function b(tt) {
     if (!(tt === l.mode && a.classList.contains(`sf-hud--${tt}`))) {
       ((l.mode = tt),
@@ -3233,6 +4317,7 @@ function FG(n, t, e, s = {}) {
     y.els[2],
     g.el,
     p.els[1],
+    ...(pandaPanel ? [pandaPanel.el] : []),
     ...(specBar ? [specBar.el] : []),
   );
   const E = [
@@ -3242,6 +4327,7 @@ function FG(n, t, e, s = {}) {
       ["banner", u],
       ["surrender", ffBox],
       ...(!isSpec ? [["coach", M], ["status", m], ["skills", x], ["shop", p], ["death", y], ["channel", _], ["tips", S]] : []),
+      ...(pandaPanel ? [["pandaList", pandaPanel]] : []),
       ...(specBar ? [["spec", specBar]] : []),
       ["scoreboard", g],
       ["toasts", v],

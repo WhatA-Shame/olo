@@ -23,6 +23,7 @@ import { castSurrenderVote, onSurrenderHeroKill, startSurrenderVote } from './60
 import { computeHeroKillGold, recomputeAllBounties } from './63-bounty-mvp.js';
 import { onHeroLevelUpSkill, setHeroSkillMode, upgradeHeroSkill } from './64-skill-quickbuy.js';
 import { getTeamBase, isJungleFfa, onMinigameHeroKill, onMinigameMonsterDamage, onMinigameMonsterKill, triggerAiEmote } from './65-minigames.js';
+import { doesItemMatchPandaRule, doesMonsterMatchPandaRule, getAttackOption, getBuyOption, getEnemyLockedPandaRules, getPandaBushOption, upsertPandaRule } from './panda-rules.js';
 
 function Hm(n, t, e) {
   if (!t.alive) return !1;
@@ -364,6 +365,10 @@ function wW(n, t, e, s) {
     _ && _.kind === "hero" && _ !== e && _.team !== t.team && l.push(_);
   }
   t.h.damagers.clear();
+  t.h._pandaWantedRules = null;
+  t.h._pandaWantedReason = null;
+  t.h._pandaWantedStacks = 0;
+  t.h._pandaWantedBy = -1;
   if (e) {
     const isFb = !n.firstBlood;
     const kg = computeHeroKillGold(n, t, e, isFb);
@@ -1372,8 +1377,126 @@ function monsterPreferSummon(n, mon, campPos, leash, curTarget) {
   return curTarget;
 }
 
+function triggerPandaWanted(sim, pandaUnit, foe, reasonType, reasonLabel, opts) {
+  if (!foe || foe.kind !== "hero" || !pandaUnit || foe.team === pandaUnit.team) return !1;
+  const forceStack = !!(opts && opts.forceStack);
+  if (!foe.alive) {
+    if (foe.h) {
+      const q = (foe.h._pandaPendingWantedList ??= []);
+      if (forceStack || !q.some((x) => !x.forceStack && x.reasonType === reasonType)) {
+        q.push({ pandaId: pandaUnit.id, reasonType, reasonLabel, forceStack });
+      }
+    }
+    return !1;
+  }
+  const ruleKey = !forceStack && reasonType ? String(reasonType) : null;
+  if (ruleKey) {
+    const hitMap = (foe.h._pandaWantedRules ??= {});
+    if (Ba(foe, "panda_wanted") && hitMap[ruleKey]) return !1;
+    hitMap[ruleKey] = !0;
+  }
+  const bf = Wn(sim, foe, "panda_wanted", {
+    duration: 1 / 0,
+    sourceId: pandaUnit.id,
+    key: "panda_wanted",
+    stacks: 1,
+    maxStacks: 99,
+  });
+  const stacks = bf ? bf.stacks : Math.max(1, am(foe, "panda_wanted"));
+  if (bf) {
+    bf._reason = reasonLabel;
+    bf._reasonType = reasonType;
+  }
+  if (foe.h) {
+    foe.h._pandaWantedBy = pandaUnit.id;
+    foe.h._pandaWantedType = reasonType;
+    foe.h._pandaWantedReason = reasonLabel;
+    foe.h._pandaWantedStacks = stacks;
+  }
+  sim.fx("panda_wanted_mark", foe.pos, pandaUnit.team, { unitId: foe.id, stacks });
+  sim.emit({
+    type: "pandaWanted",
+    pandaId: pandaUnit.id,
+    targetId: foe.id,
+    team: pandaUnit.team,
+    reasonType,
+    reason: reasonLabel,
+    stacks,
+  });
+  sim.emit({
+    type: "announce",
+    key: "panda_wanted",
+    team: pandaUnit.team,
+    unitId: pandaUnit.id,
+    victimId: foe.id,
+    reasonType,
+    reason: reasonLabel,
+    stacks,
+  });
+  return !0;
+}
+
+function checkPandaAttackViolation(sim, monster, attacker) {
+  if (!attacker || !sim?.state?.pandaRules?.length) return;
+  const hero = attacker.kind === "hero" ? attacker : attacker.summon ? sim.byId.get(attacker.summon.ownerId) : null;
+  if (!hero || hero.kind !== "hero" || hero.team === 2) return;
+  const rules = getEnemyLockedPandaRules(sim.state, hero.team);
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (doesMonsterMatchPandaRule(monster.monsterType, rule.attackRule)) {
+      const panda = sim.byId.get(rule.pandaId);
+      const opt = getAttackOption(rule.attackRule);
+      panda && triggerPandaWanted(sim, panda, hero, "attack", opt ? `偷打${opt.label}` : "偷打名单上的野怪");
+    }
+  }
+}
+
+function checkPandaBuyViolation(sim, buyer, itemId) {
+  if (!buyer || buyer.kind !== "hero" || !sim?.state?.pandaRules?.length) return;
+  const rules = getEnemyLockedPandaRules(sim.state, buyer.team);
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (doesItemMatchPandaRule(itemId, rule.buyRule)) {
+      const panda = sim.byId.get(rule.pandaId);
+      const opt = getBuyOption(rule.buyRule);
+      panda && triggerPandaWanted(sim, panda, buyer, "buy", opt ? `偷买${opt.label}` : "偷买名单上的东西");
+    }
+  }
+}
+
+function lockPandaList(sim, pandaUnit, payload) {
+  if (!pandaUnit || pandaUnit.heroId !== "panda" || !payload) return !1;
+  const rule = upsertPandaRule(sim.state, pandaUnit.id, pandaUnit.team);
+  if (rule.locked) return !1;
+  const atk =
+    payload.attackRule === "fungus_fly" || payload.attackRule === "gold_clam" || payload.attackRule === "bull_pangolin"
+      ? payload.attackRule
+      : null;
+  const buy = payload.buyRule === "potion" || payload.buyRule === "smoke_alcohol" ? payload.buyRule : null;
+  const bushOpt = Number.isInteger(payload.bushRule) ? getPandaBushOption(sim.map, payload.bushRule) : null;
+  const bush = bushOpt ? bushOpt.id : null;
+  const cnt = (atk ? 1 : 0) + (bush !== null ? 1 : 0) + (buy ? 1 : 0);
+  if (cnt !== 2) return !1;
+  rule.attackRule = atk;
+  rule.bushRule = bush;
+  rule.buyRule = buy;
+  rule.locked = !0;
+  rule.lockedAt = sim.state.time;
+  sim.emit({
+    type: "pandaListLocked",
+    pandaId: pandaUnit.id,
+    team: pandaUnit.team,
+    attackRule: atk,
+    bushRule: bush,
+    buyRule: buy,
+  });
+  sim.emit({ type: "announce", key: "panda_list", team: pandaUnit.team, unitId: pandaUnit.id });
+  return !0;
+}
+
 function DW(sim, n, t) {
   if (!(t.team === 2 || !t.alive)) {
+    checkPandaAttackViolation(sim, n, t);
     // 金钱贝贝无法攻击，受击立即加速转向远离攻击英雄
     if (n.monsterType === "gold_clam") {
       n.mon.clamFleeLeft = 2.6;
@@ -2114,7 +2237,7 @@ function WW(n, t) {
     if (!tp) continue;
     const p = tp.dist;
     if ((x.kind === "minion" && p <= E6 && (i = !0), !(tp.edgeDist > e || !Ui(t, x)))) {
-      if (x.kind === "hero")
+      if (x.kind === "hero" || x.isHeroClone)
         (x.rt.hitHeroTime >= s && p < o && ((a = x), (o = p)), p < f && ((c = x), (f = p)));
       else if (x.kind === "minion") {
         const g = p + (x.minionType === "siege" || x.minionType === "super" ? 0 : 1e3);
@@ -2534,10 +2657,22 @@ function Bo(n, t, e, s, i, a = "skill", o = null, r = !1) {
               (t.h.lastCombatTime = c),
               (e.h.lastCombatTime = c),
               e.h.damagers.set(t.id, c))
-            : Ss(t) && (e.h.lastCombatTime = c))
-        : t.kind === "hero" && Ss(e)
-          ? (t.dmgTower += p)
-          : e.kind === "monster" && (onMinigameMonsterDamage(n, e, t), DW(n, e, t))),
+            : t.summon && t.team !== e.team
+              ? ((e.h.lastCombatTime = c),
+                (() => {
+                  const hs = n.byId.get(t.summon.ownerId);
+                  hs && hs.kind === "hero" && hs.team !== e.team && e.h.damagers.set(hs.id, c);
+                })())
+              : Ss(t) && (e.h.lastCombatTime = c))
+        : (e.summon &&
+            u > 0 &&
+            (() => {
+              const hs = t.kind === "hero" ? t : t.summon ? n.byId.get(t.summon.ownerId) : null;
+              hs && hs.kind === "hero" && hs.team !== e.team && (e.summon._heroDamagers ??= new Map()).set(hs.id, c);
+            })(),
+          t.kind === "hero" && Ss(e)
+            ? (t.dmgTower += p)
+            : e.kind === "monster" && (onMinigameMonsterDamage(n, e, t), DW(n, e, t)))),
     n.emit({
       type: "damage",
       targetId: e.id,
@@ -2927,6 +3062,10 @@ function sS(n, t, e, s, i, a, o) {
     if (e.tdSegs[idx]) hitPos = { x: e.tdSegs[idx].x, y: e.tdSegs[idx].y };
   }
   if (t && t.summon) {
+    if (t.summon.customBasicAttack) {
+      t.summon.customBasicAttack(n, t, e);
+      return;
+    }
     const owner = n.byId.get(t.summon.ownerId) ?? t;
     const nonHeroMult = t.summon.vsNonHero ?? 1;
     const mainDmg = e.kind !== "hero" ? r * nonHeroMult : r;
@@ -3636,6 +3775,7 @@ function cS(n, t, e, s = !1) {
       pushShopUndo(n, t, snap, { itemId: e, slot, count: 1, spent: consCost, auto: !!s, autoCons: !1 }),
       lS(n, t),
       n.emit(s ? { type: "itemBought", unitId: t.id, itemId: e, auto: !0 } : { type: "itemBought", unitId: t.id, itemId: e }),
+      checkPandaBuyViolation(n, t, e),
       !0
     );
   }
@@ -3685,6 +3825,7 @@ function cS(n, t, e, s = !1) {
           s
             ? n.emit({ type: "itemBought", unitId: t.id, itemId: e, auto: !0 })
             : n.emit({ type: "itemBought", unitId: t.id, itemId: e }),
+          checkPandaBuyViolation(n, t, e),
           !0)
   );
 }
@@ -4061,7 +4202,23 @@ function useItemActive(n, t, e) {
 }
 
 function _j(n, t) {
-  const e = $f(t);
+  let e = $f(t);
+  if (e && !t.isPlayer && ln[e]?.category === "consumable" && !Ba(t, "panda_wanted") && n.state.pandaRules?.length) {
+    const enemyRules = getEnemyLockedPandaRules(n.state, t.team);
+    let banned = !1;
+    for (let i = 0; i < enemyRules.length; i++) {
+      if (doesItemMatchPandaRule(e, enemyRules[i].buyRule)) {
+        banned = !0;
+        break;
+      }
+    }
+    if (banned) {
+      const safe = !t.boughtConsumables?.milk_tea ? "milk_tea" : !t.boughtConsumables?.spicy_strips ? "spicy_strips" : null;
+      if (safe && zm(t, safe) && t.gold >= Gf(t, safe)) e = safe;
+      else return !1;
+    }
+  }
+  if (e && zm(t, e) && t.gold >= Gf(t, e)) return cS(n, t, e, !0);
   if (e && zm(t, e) && t.gold >= Gf(t, e)) return cS(n, t, e, !0);
   const tr = findAutoTradeIn(t);
   if (tr && tr.canAfford) {
@@ -4108,6 +4265,7 @@ function tryAutoBuyConsumable(n, t) {
   });
   lS(n, t);
   n.emit({ type: "itemBought", unitId: t.id, itemId: t.lastConsId, auto: !0, autoCons: !0, count });
+  checkPandaBuyViolation(n, t, t.lastConsId);
   return !0;
 }
 
@@ -4366,16 +4524,31 @@ function Ej(n, t, e, s, i) {
         if (!f && e.selfFallback) f = t;
         return f ? { dir: Zd(t, f.pos.x, f.pos.y, o), pos: { x: f.pos.x, y: f.pos.y }, target: f } : null;
       }
-      const any = !!e.anyUnit;
+      const any = !!e.anyUnit,
+        wantedOnly = !!e.pandaWantedOnly;
       let f = r;
-      return (
+      if (
         f &&
-          ((any ? f.kind === "tower" || f.kind === "core" : f.kind !== "hero") ||
-            Math.hypot(f.pos.x - a.x, f.pos.y - a.y) - f.radius > c) &&
-          (f = null),
-        f || (f = a5(n, t, c, !any)),
-        f ? { dir: Zd(t, f.pos.x, f.pos.y, o), pos: { x: f.pos.x, y: f.pos.y }, target: f } : null
-      );
+        ((any ? f.kind === "tower" || f.kind === "core" : f.kind !== "hero" && !f.isHeroClone) ||
+          (wantedOnly && !Ba(f, "panda_wanted")) ||
+          Math.hypot(f.pos.x - a.x, f.pos.y - a.y) - f.radius > c)
+      ) {
+        f = null;
+      }
+      if (!f) {
+        if (wantedOnly) {
+          let bestDist = 1 / 0;
+          for (let hi = 0; hi < n.heroes.length; hi++) {
+            const h = n.heroes[hi];
+            if (!Ui(t, h) || !Ba(h, "panda_wanted")) continue;
+            const d = Math.hypot(h.pos.x - a.x, h.pos.y - a.y) - h.radius;
+            d <= c && d < bestDist && ((bestDist = d), (f = h));
+          }
+        } else {
+          f = a5(n, t, c, !any);
+        }
+      }
+      return f ? { dir: Zd(t, f.pos.x, f.pos.y, o), pos: { x: f.pos.x, y: f.pos.y }, target: f } : null;
     }
     case "direction":
     case "cone": {
@@ -4421,8 +4594,9 @@ function hS(n, t, e, s = !1) {
   if (a.level <= 0) return Do(n, t, "disabled", s);
   const isWallBounce = t.heroId === "slime" && i === "s2" && Ba(t, "slime_wall_bounce"),
     // 蛤蟆一技能是「甩舌 + 二段收舌」：二段不该再吃一次冷却，否则勾中了却拉不动
-    isFrogHookRecast = t.heroId === "frog" && i === "s1" && Ba(t, "frog_s1_recast");
-  if (a.cd > 0 && !isWallBounce && !isFrogHookRecast) return Do(n, t, "cooldown", s);
+    isFrogHookRecast = t.heroId === "frog" && i === "s1" && Ba(t, "frog_s1_recast"),
+    isPandaS2Recast = t.heroId === "panda" && i === "s2" && Ba(t, "panda_s2_recast");
+  if (a.cd > 0 && !isWallBounce && !isFrogHookRecast && !isPandaS2Recast) return Do(n, t, "cooldown", s);
   const l = em(i),
     c = Wk(t.heroId, i),
     h = l ? null : t.h.def.skills[i],
@@ -4599,6 +4773,10 @@ function Aj(n, t, e) {
     castSurrenderVote(n, t, e.agree === !0);
     return;
   }
+  if (e.type === "pandaList") {
+    lockPandaList(n, t, e);
+    return;
+  }
   if (!t.alive) return;
   const s = t.rt;
   // 被魅惑（漂浮女脑袋大招）：玩家的一切指令都被吞掉，单位由魅惑逻辑带着走向施法者
@@ -4763,6 +4941,20 @@ function Rj(n, t) {
     n.emit({ type: "respawn", unitId: t.id, pos: { x: t.pos.x, y: t.pos.y } }),
     n.fx("respawn", t.pos, t.team, { unitId: t.id }));
   for (const i of e.hooks) i.onSpawn && i.onSpawn(n, t);
+  if (e._pandaPendingWanted) {
+    const pw = e._pandaPendingWanted;
+    e._pandaPendingWanted = null;
+    const pu = n.byId.get(pw.pandaId);
+    pu && triggerPandaWanted(n, pu, t, pw.reasonType, pw.reasonLabel, { forceStack: !!pw.forceStack });
+  }
+  if (e._pandaPendingWantedList && e._pandaPendingWantedList.length > 0) {
+    const list = e._pandaPendingWantedList.splice(0);
+    for (let k = 0; k < list.length; k++) {
+      const pw = list[k];
+      const pu = n.byId.get(pw.pandaId);
+      pu && triggerPandaWanted(n, pu, t, pw.reasonType, pw.reasonLabel, { forceStack: !!pw.forceStack });
+    }
+  }
   if (t.isPlayer && t.autoBuyCons) {
     if (t.autoBuy) for (let tries = 0; tries < 6 && _j(n, t); tries++);
     tryAutoBuyConsumable(n, t);
@@ -4820,6 +5012,16 @@ function Cj(n, t, e) {
   }
   const l = s.teams[t.team].blessingLeft;
   l > 0.05 && !Ba(t, "star_blessing") && Wn(n, t, "star_blessing", { duration: l, key: "team" });
+  if (s.pandaRules?.length && t.bushId >= 0) {
+    const enemyRules = getEnemyLockedPandaRules(s, t.team);
+    for (let ri = 0; ri < enemyRules.length; ri++) {
+      const rule = enemyRules[ri];
+      if (rule.bushRule === t.bushId) {
+        const pu = n.byId.get(rule.pandaId);
+        pu && triggerPandaWanted(n, pu, t, "bush", "偷钻画叉的草丛");
+      }
+    }
+  }
   const c = a.hooks;
   for (let f = 0; f < c.length; f++) {
     const d = c[f];
@@ -5606,4 +5808,4 @@ function registerBuffStat(buffId, fn) {
   Vm.add(buffId);
   HERO_BUFF_STATS.set(buffId, fn);
 }
-export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack, MGP, MG_TIER_W, maggotPoopList, maggotRemovePoop, maggotSetObs, maggotTryStartMerges, maggotUpdatePoops, maggotSpawnPoop };
+export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack, MGP, MG_TIER_W, maggotPoopList, maggotRemovePoop, maggotSetObs, maggotTryStartMerges, maggotUpdatePoops, maggotSpawnPoop, lockPandaList, triggerPandaWanted };

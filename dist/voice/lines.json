@@ -368,6 +368,21 @@
    "fx": [],
    "fxAmt": 0.8,
    "hero": "girlhead"
+  },
+  {
+   "id": "h_panda",
+   "name": "熊猫警官",
+   "bank": "zh-onyx",
+   "preset": "jock",
+   "baseHz": 172,
+   "speed": 10.5,
+   "textRate": 12,
+   "volume": 0.9,
+   "tone": true,
+   "toneAmt": 0.85,
+   "fx": [],
+   "fxAmt": 0.8,
+   "hero": "panda"
   }
  ],
  "lines": {
@@ -2149,6 +2164,133 @@
    {
     "id": "h_girlhead_16",
     "text": "好耶好耶！全场最吵小天才登场，掌声在哪里呀！",
+    "slot": "cheer"
+   }
+  ],
+  "h_panda": [
+   {
+    "id": "h_panda_0",
+    "text": "警棍带够没？今天路边严查，谁犯规就敲谁脑壳！",
+    "slot": "select"
+   },
+   {
+    "id": "h_panda_1",
+    "text": "罚单揣兜里了，两条规矩打完勾，谁敢偷鸡直接带走！",
+    "slot": "start"
+   },
+   {
+    "id": "h_panda_2",
+    "text": "晃悠过去巡逻",
+    "slot": "move"
+   },
+   {
+    "id": "h_panda_3",
+    "text": "车头稳稳的",
+    "slot": "move"
+   },
+   {
+    "id": "h_panda_4",
+    "text": "敲你脑壳！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_panda_5",
+    "text": "吃我一棍！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_panda_6",
+    "text": "警棍抽起来！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_panda_7",
+    "text": "两根一起敲！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_panda_8",
+    "text": "闪开出警啦！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_panda_9",
+    "text": "别跑抓你了！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_panda_10",
+    "text": "大狗熊出来干！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_panda_11",
+    "text": "老伙计快砸他！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_panda_12",
+    "text": "抓去蹲局子！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_panda_13",
+    "text": "老实趴着吧！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_panda_14",
+    "text": "敢打警官啊！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_panda_15",
+    "text": "别抓我耳朵！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_panda_16",
+    "text": "这下真歇菜了",
+    "slot": "death"
+   },
+   {
+    "id": "h_panda_17",
+    "text": "狗熊快救我啊",
+    "slot": "death"
+   },
+   {
+    "id": "h_panda_18",
+    "text": "别乱钻那片草丛啊，我手里罚单可不长眼睛！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_panda_19",
+    "text": "站住！兜里揣着药水烟酒是不是？赶紧交出来！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_panda_20",
+    "text": "大伙老问我黑眼圈咋来的，还不是天天蹲河道抓人熬出来的！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_panda_21",
+    "text": "别看我骑个小摩托平时慢悠悠的，鸣起哨子连狗熊都得翘着车头跟过来！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_panda_22",
+    "text": "收工回局里喝茶！今天这帮家伙乖乖把野怪和药钱全交咯！",
+    "slot": "win"
+   },
+   {
+    "id": "h_panda_23",
+    "text": "左手一根棍，右手一根棍，巡逻完跳个操松松腰！",
+    "slot": "dance"
+   },
+   {
+    "id": "h_panda_24",
+    "text": "抓单大成功！狗熊老弟今晚加两个大鸡腿！",
     "slot": "cheer"
    }
   ]

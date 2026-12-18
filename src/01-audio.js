@@ -775,6 +775,7 @@ class L1 {
   end;
   pm = 1;
   dur = 1;
+  oscs = [];
   constructor(t, e, s) {
     ((this.kit = t), (this.ctx = t.ctx), (this.out = e), (this.t0 = s), (this.end = s));
   }
@@ -838,6 +839,7 @@ class L1 {
       a.connect(t.to ?? this.out),
       i.start(s),
       i.stop(o),
+      this.oscs.push({ osc: i, det: t.det ?? 0 }),
       o > this.end && (this.end = o),
       i
     );
@@ -861,6 +863,7 @@ class L1 {
       l.connect(i.frequency),
       r.start(s),
       r.stop(s + a + 0.02),
+      this.oscs.push({ osc: r, det: 0 }),
       i
     );
   }

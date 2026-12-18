@@ -19,7 +19,7 @@ import { W2, Y4, hG, j2, pG, uG } from './38-ui-6.js';
 import { kartSpec, lookId } from './47-kart.js';
 import { SHOP_BAY_R, mapHasShopBay } from './21-core-4.js';
 import { FFA_TEAMS, FFA_TEAM_META, isJungleFfa } from './65-minigames.js';
-
+import { doesMonsterMatchPandaRule, getAllLockedPandaRules, getBushCentroid } from './panda-rules.js';
 function mG(n) {
   Zn("sf-hud-mini", hG);
   const { host: t } = n,
@@ -419,6 +419,63 @@ function mG(n) {
       }
     }
   }
+  function drawPandaCross(N, px, py, arm) {
+    N.save();
+    N.lineCap = "round";
+    N.beginPath();
+    N.moveTo(px - arm, py - arm);
+    N.lineTo(px + arm, py + arm);
+    N.moveTo(px + arm, py - arm);
+    N.lineTo(px - arm, py + arm);
+    N.lineWidth = Math.max(3.0, 3.6 * d);
+    N.strokeStyle = "rgba(8, 12, 24, 0.92)";
+    N.stroke();
+    N.lineWidth = Math.max(1.6, 2.0 * d);
+    N.strokeStyle = "#ff4252";
+    N.stroke();
+    N.restore();
+  }
+  function drawPandaMarks(N) {
+    const rules = getAllLockedPandaRules(n.state);
+    if (!rules.length) return;
+    const spec = !!n.state.spectator,
+      vTeam = spec ? (n.state.spectateTeam ?? 2) : (n.team === 1 ? 1 : 0);
+    for (const rule of rules) {
+      if (rule.attackRule) {
+        for (const camp of e.camps) {
+          if (!doesMonsterMatchPandaRule(camp.monsterType, rule.attackRule)) continue;
+          if (camp.monsterType === "gold_clam") {
+            const live = n.state.units.find(
+              (u) =>
+                u.kind === "monster" &&
+                u.monsterType === "gold_clam" &&
+                u.alive &&
+                (vTeam === 2 || u.visible[vTeam === 1 ? 1 : 0]),
+            );
+            const pt = live && (live.monDive || 0) < 0.65 ? live.pos : camp.pos;
+            drawPandaCross(N, b(pt.x), w(pt.y), 4.8 * d);
+          } else {
+            drawPandaCross(N, b(camp.pos.x), w(camp.pos.y), 4.6 * d);
+          }
+        }
+      }
+      if (rule.bushRule !== null && rule.bushRule !== void 0) {
+        const poly = e.bushes?.[rule.bushRule];
+        if (poly && poly.length) {
+          N.save();
+          T(N, poly);
+          N.fillStyle = "rgba(255, 56, 72, 0.34)";
+          N.fill();
+          N.lineWidth = Math.max(1.2, 1.5 * d);
+          N.strokeStyle = "#ff4252";
+          N.stroke();
+          N.restore();
+          const cPt = getBushCentroid(poly);
+          drawPandaCross(N, b(cPt.x), w(cPt.y), 5.0 * d);
+        }
+      }
+    }
+  }
   function G(N) {
     const flip = !n.state.spectator && n.team === 1;
     for (const J of S) {
@@ -474,6 +531,14 @@ function mG(n) {
         N.closePath(),
         (N.fillStyle = Qe.me),
         N.fill());
+    }
+    if (J.buffs?.some((bf) => bf.id === "panda_wanted")) {
+      const pu = 0.5 + 0.5 * Math.sin(Z * 7);
+      N.beginPath();
+      N.arc(ot, j, Rt + (2.0 + pu * 1.4) * d, 0, Math.PI * 2);
+      N.strokeStyle = `rgba(255, 56, 72, ${0.75 + pu * 0.25})`;
+      N.lineWidth = Math.max(1.4, 1.8 * d);
+      N.stroke();
     }
     const V = I(J, at);
     if (V) {
@@ -791,10 +856,24 @@ function mG(n) {
                     o.fill();
                     o.restore();
                   })()
-                : ((o.fillStyle = ((!n.state.spectator && n.team === 1) ? at.team === 1 : at.team === 0) ? "#7fc0ff" : "#ff8a8a"),
-                  o.fillRect(b(at.pos.x) - ot / 2, w(at.pos.y) - ot / 2, ot, ot))));
+                : at.isHeroClone
+                  ? (() => {
+                      const cx = b(at.pos.x),
+                        cy = w(at.pos.y),
+                        cr = Math.max(2.6, 3.2 * d),
+                        isAlly = vTeam === 2 ? at.team === 0 : at.team === vTeam;
+                      o.beginPath();
+                      o.arc(cx, cy, cr, 0, Math.PI * 2);
+                      o.fillStyle = isAlly ? "#7fc0ff" : "#ff6b6b";
+                      o.fill();
+                      o.lineWidth = Math.max(1, 1.2 * d);
+                      o.strokeStyle = "#f2b632";
+                      o.stroke();
+                    })()
+                  : ((o.fillStyle = ((!n.state.spectator && n.team === 1) ? at.team === 1 : at.team === 0) ? "#7fc0ff" : "#ff8a8a"),
+                    o.fillRect(b(at.pos.x) - ot / 2, w(at.pos.y) - ot / 2, ot, ot))));
       }
-    (G(o), et(o));
+    (drawPandaMarks(o), G(o), et(o));
     let j = null;
     for (const at of M) at.team !== Z && q(o, at, N);
     for (const at of M) at.team === Z && (at.id === J.playerId ? (j = at) : q(o, at, N));

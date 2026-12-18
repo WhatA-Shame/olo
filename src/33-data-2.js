@@ -1833,6 +1833,7 @@ const ln = {
     fountain: "回泉水才能买消耗品",
     no_stacks: "碗里还没攒够钱",
     combat: "打架的时候用不了",
+    summon_active: "召唤物还在场上",
   },
   Ps = (n) => `${Math.round(n * 100)}%`,
   v1 = { top: "上路", mid: "中路", bot: "下路" },
@@ -2138,6 +2139,8 @@ const w3 = {
     ace: 4,
     tower_destroyed: 2,
     epic_slain: 3,
+    panda_list: 3,
+    panda_wanted: 3,
     victory: 4,
     defeat: 4,
   },
@@ -3623,4 +3626,4 @@ function C2(n, t, e, s) {
       s,
   );
 }
-export { ln, IB, Yh, PB, v1, Pl, _3, zB, NB, UB, OB, X1, Y1, J8, ek, XB, Rs, BB, w3, u4, p4, E2, B0, Hn, Ln, fn, Vo, Kh, dn, hn, Mr, Wo, je, We, xe, Ia, K1, Mi, sk, ik, ak, _4, KB, w4, ok, Pe, C2 };
+export { ln, IB, Yh, PB, v1, Pl, _3, zB, NB, UB, OB, X1, Y1, J8, ek, FB, XB, Rs, BB, w3, u4, p4, E2, B0, Hn, Ln, fn, Vo, Kh, dn, hn, Mr, Wo, je, We, xe, Ia, K1, Mi, sk, ik, ak, _4, KB, w4, ok, Pe, C2 };

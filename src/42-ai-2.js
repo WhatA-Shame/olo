@@ -1362,7 +1362,8 @@ class TV {
   pickTarget() {
     const t = this.me,
       e = this.v,
-      s = t.stats.attackRange;
+      s = t.stats.attackRange,
+      _ai = getHeroAi(this.heroId);
     let i = null,
       a = -1 / 0;
     for (const o of this.foes) {
@@ -1397,6 +1398,7 @@ class TV {
           const h = Se[d.heroId].role;
           (h === "mage" || h === "marksman") && ye(d.pos, o.pos) < 4.5 && (c += 1.2);
         }
+      if (_ai?.targetScore) c += _ai.targetScore(this, o, seg) || 0;
       (e.enemyStructureCovering(o.heroId === "thunderdragon" && o.tdSegs ? { x: seg.x, y: seg.y } : o.pos, -0.5) && (c -= 1.5),
         this.killable(o) && (c += 2));
       // 通用战术语义仇恨修正（纸札人带替身复活最低仇恨、无敌/金身/复活甲/反伤及未来一切新机制自动生效）

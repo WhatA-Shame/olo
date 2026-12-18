@@ -1339,6 +1339,19 @@ class yz {
             if (p.summon) {
               const sm = p.summon;
               if (sm.noHpBar) break;
+              if (sm.heroHpBar || (p.isHeroClone && !sm.skelPart)) {
+                const b =
+                  this.slotPool[m.length] ??
+                  (this.slotPool[m.length] = { u: p, bs: g, x: 0, y: 0, fade: 1, self: !1 });
+                ((b.u = p),
+                  (b.bs = g),
+                  (b.x = k),
+                  (b.y = M),
+                  (b.fade = S * headFade),
+                  (b.self = !1),
+                  m.push(b));
+                break;
+              }
               if (sm.isWard) {
                 // 侦查眼：斜切钻石格血条 + 倒计时条
                 const ally = p.team === e.playerTeam,

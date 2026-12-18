@@ -16,7 +16,7 @@ import { E2, Ia, J8, OB, Pl, X1, Y1, _3, ln, p4, zB } from './33-data-2.js';
 import { Ar, Jx, Po, Vt, cH, ck, descHtml, ey, ks, lk, ty } from './34-ui-2.js';
 import { A3, Dl, Ef, F4, N2, N4, Na, Rl, br, d$, f$, h$, is, uo, vo, z2, z4 } from './36-ui-4.js';
 import { canUpgradeSkill } from './64-skill-quickbuy.js';
-
+import { describePandaRuleSummary, getPandaRuleFor } from './panda-rules.js';
 function p$(n) {
   (Zn("sf-hud-skills", f$), Jx());
   const t = n.me.heroId,
@@ -238,13 +238,15 @@ function p$(n) {
       for (const M of A3) {
         const S = i[M],
           b = g.skills[M],
-          hasWallBounce = g.heroId === "slime" && M === "s2" && g.buffs.some((bf) => bf.id === "slime_wall_bounce"),
-          hasMagnetSticks = g.heroId === "magnet" && M === "s2" && g.buffs.some((bf) => bf.id === "magnet_sticks_out"),
-          w = b.cd > 0.03 && !hasWallBounce && !hasMagnetSticks,
-          T = b.level <= 0,
           skDef = M === "s1" || M === "s2" || M === "ult" ? e.skills[M] : null,
           isRecast = !!(skDef?.recastBuff && g.buffs.some((bf) => bf.id === skDef.recastBuff)),
-          isActive = g.alive && !T && (hasMagnetSticks || isRecast || hasWallBounce);
+          hasWallBounce = g.heroId === "slime" && M === "s2" && g.buffs.some((bf) => bf.id === "slime_wall_bounce"),
+          hasMagnetSticks = g.heroId === "magnet" && M === "s2" && g.buffs.some((bf) => bf.id === "magnet_sticks_out"),
+          hasPandaS2 = g.heroId === "panda" && M === "s2" && g.buffs.some((bf) => bf.id === "panda_s2"),
+          hasPandaUlt = g.heroId === "panda" && M === "ult" && g.buffs.some((bf) => bf.id === "panda_ult_active"),
+          w = b.cd > 0.03 && !hasWallBounce && !hasMagnetSticks && !hasPandaS2 && !hasPandaUlt,
+          T = b.level <= 0,
+          isActive = g.alive && !T && (hasMagnetSticks || isRecast || hasWallBounce || hasPandaS2 || hasPandaUlt);
         if (
           (S.setOnCd(w),
           S.setActive(isActive),
@@ -254,7 +256,7 @@ function p$(n) {
             : (S.setSec(""), S.wasCd && g.alive && uo(S.el, "is-ready")),
           (S.wasCd = w),
           S.setLocked(T),
-          S.setNoMana(!T && !isRecast && !hasWallBounce && !hasMagnetSticks && b.cost > 0 && g.mana < b.cost),
+          S.setNoMana(!T && !isRecast && !hasWallBounce && !hasMagnetSticks && !hasPandaS2 && !hasPandaUlt && b.cost > 0 && g.mana < b.cost),
           S.setForbid(g.alive && !T && (y || v)),
           g.heroId === "skeleton" &&
             M === "s1" &&
@@ -445,9 +447,9 @@ function U4(n) {
 
 const yk = 1;
 
-function C3(n, t, e, s, i, a, o = 0, anyUnit = !1, ally = !1) {
+function C3(n, t, e, s, i, a, o = 0, anyUnit = !1, ally = !1, wantedOnly = !1) {
   const r = n.me,
-    pool = anyUnit && !ally ? n.state.units : n.state.heroes;
+    pool = ally ? n.state.heroes : n.state.units;
   let l = -1,
     c = 1 / 0;
   for (const f of pool) {
@@ -455,7 +457,8 @@ function C3(n, t, e, s, i, a, o = 0, anyUnit = !1, ally = !1) {
       if (f.team !== n.team || f.id === r.id || !f.alive) continue;
     } else {
       if (f.team === n.team || !f.alive || (f.visible && !f.visible[n.team])) continue;
-      if (anyUnit && (f.kind === "tower" || f.kind === "core")) continue;
+      if (anyUnit ? (f.kind === "tower" || f.kind === "core") : (f.kind !== "hero" && !f.isHeroClone)) continue;
+      if (wantedOnly && (!f.buffs || !f.buffs.some((b) => b.id === "panda_wanted"))) continue;
     }
     const d = f.pos.x - r.pos.x,
       h = f.pos.y - r.pos.y,
@@ -475,7 +478,7 @@ function C3(n, t, e, s, i, a, o = 0, anyUnit = !1, ally = !1) {
       if (g > i) continue;
       x = g * 12 + u;
     }
-    anyUnit && !ally && f.kind !== "hero" && (x += 6);
+    anyUnit && !ally && f.kind !== "hero" && !f.isHeroClone && (x += 6);
     x < c && ((c = x), (l = f.id));
   }
   return l;
@@ -512,7 +515,7 @@ function bk(n, t, e, s, i) {
       return { indicator: { kind: "position", pos: l, range: t.range, radius: t.radius }, pos: l };
     }
     case "target": {
-      const r = C3(n, e, s, t.range, 50 * vk, void 0, 0, !!t.anyUnit, !!t.ally);
+      const r = C3(n, e, s, t.range, 50 * vk, void 0, 0, !!t.anyUnit, !!t.ally, !!t.pandaWantedOnly);
       return r >= 0
         ? { indicator: { kind: "target", targetId: r, range: t.range }, targetId: r }
         : { indicator: { kind: "target", targetId: -1, range: t.range } };
@@ -541,17 +544,19 @@ function g$(n, t, e, s) {
     let l = -1;
     const any = !!t.anyUnit,
       ally = !!t.ally,
-      c = s >= 0 ? (any && !ally ? n.unit(s) : n.hero(s)) : void 0;
+      wantedOnly = !!t.pandaWantedOnly,
+      c = s >= 0 ? (ally ? n.hero(s) : n.unit(s)) : void 0;
     return (
       c &&
         (ally
           ? c.team === n.team && c.id !== i.id
-          : (!any || (c.kind !== "tower" && c.kind !== "core")) && c.team !== n.team) &&
+          : (any ? (c.kind !== "tower" && c.kind !== "core") : (c.kind === "hero" || !!c.isHeroClone)) && c.team !== n.team) &&
+        (!wantedOnly || (c.buffs && c.buffs.some((b) => b.id === "panda_wanted"))) &&
         c.alive &&
         Math.hypot(c.pos.x - i.pos.x, c.pos.y - i.pos.y) <= t.range + c.radius + yk &&
         (l = c.id),
-      l < 0 && (l = C3(n, a, o, t.range, 0, e, 3.5, any, ally)),
-      l < 0 && (l = C3(n, a, o, t.range, 22 * vk, void 0, 0, any, ally)),
+      l < 0 && (l = C3(n, a, o, t.range, 0, e, 3.5, any, ally, wantedOnly)),
+      l < 0 && (l = C3(n, a, o, t.range, 22 * vk, void 0, 0, any, ally, wantedOnly)),
       l >= 0
         ? { indicator: { kind: "target", targetId: l, range: t.range }, targetId: l }
         : { indicator: { kind: "target", targetId: -1, range: t.range } }
@@ -1704,6 +1709,8 @@ function D$() {
     a = null,
     o = null;
   const r = new Map(),
+    wantedReasons = new Map(),
+    wantedTypes = new Map(),
     l = (p) => {
       (p.type === "announce" && r.set(p, { epic: i, epicPos: a, tower: o }), s.push(p));
     },
@@ -1846,6 +1853,41 @@ function D$() {
       }
       case "ace":
         return { ...M, title: "团灭", sub: [y ? "敌方全员阵亡，趁现在推塔！" : "我方全员阵亡，守住水晶！"] };
+      case "panda_list": {
+        const rRule = k ? getPandaRuleFor(g.state, k.id) : null;
+        const sum = rRule ? describePandaRuleSummary(rRule, g.state.map) : "严查名单已经定好了";
+        return {
+          ...M,
+          title: "严查名单定好了",
+          sub: [sum],
+          left: k ? Na(g.host, k, g.team) : null,
+          hold: H4,
+          wide: !0,
+        };
+      }
+      case "panda_wanted": {
+        const A = p.victimId !== void 0 ? g.hero(p.victimId) : void 0;
+        const rType = p.reasonType || wantedTypes.get(p.victimId) || A?.h?._pandaWantedType;
+        const reason = p.reason || wantedReasons.get(p.victimId) || A?.h?._pandaWantedReason;
+        const stk = p.stacks || 1;
+        const isAssault = rType === "kill_panda" || rType === "kill_bear";
+        const title = isAssault
+          ? stk > 1
+            ? `袭警加罚 第${stk}层通缉`
+            : "袭警罪 挂上通缉"
+          : stk > 1
+            ? `又犯规了 第${stk}层通缉`
+            : "犯规了 挂上通缉";
+        return {
+          ...M,
+          title,
+          sub: A ? [h(A, g), reason ? ` ${reason}` : " 被熊猫警官挂上通缉了"] : ["有人犯事被挂上通缉了"],
+          left: k ? Na(g.host, k, g.team) : null,
+          right: A ? Na(g.host, A, g.team) : null,
+          slain: !1,
+          hold: H4,
+        };
+      }
       case "victory":
       case "defeat":
         if (p.surrenderTeam === 0 || p.surrenderTeam === 1) {
@@ -1910,11 +1952,15 @@ function D$() {
     handleEvent(p) {
       p.type === "heroKill" || p.type === "announce"
         ? l(p)
-        : p.type === "monsterSpawn"
-          ? rn[p.monsterType].epic && ((i = p.monsterType), (a = p.pos))
-          : p.type === "epicSlain"
-            ? (i = p.monsterType)
-            : p.type === "towerDestroyed" && (o = p);
+        : p.type === "pandaWanted"
+          ? p.targetId !== void 0 &&
+            (p.reason && wantedReasons.set(p.targetId, p.reason),
+            p.reasonType && wantedTypes.set(p.targetId, p.reasonType))
+          : p.type === "monsterSpawn"
+            ? rn[p.monsterType].epic && ((i = p.monsterType), (a = p.pos))
+            : p.type === "epicSlain"
+              ? (i = p.monsterType)
+              : p.type === "towerDestroyed" && (o = p);
     },
     afterEvents(p) {
       x(p);
