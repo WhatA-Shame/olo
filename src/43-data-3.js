@@ -3283,6 +3283,23 @@ function Vf(n) {
         i = !0;
         a = !0;
         break;
+      case "kangaroo_ult_fly":
+        a = !0;
+        r = !0;
+        o = !0;
+        l = !0;
+        s = !0;
+        i = !0;
+        noAtk = !0;
+        break;
+      case "kangaroo_fly_passenger":
+        a = !0;
+        r = !0;
+        o = !0;
+        l = !0;
+        i = !0;
+        noAtk = !0;
+        break;
       case "niumo_march":
         o = !0;
         noAtk = !0;
@@ -3365,6 +3382,22 @@ function Vf(n) {
     (t.charmedBy = charmedBy),
     (n.shield = f),
     n.kind === "hero" && (n.invulnerable = r));
+}
+
+function isKangarooSuppressed(u) {
+  if (!u || !u.alive) return !0;
+  for (let i = 0; i < u.buffs.length; i++) {
+    const bid = u.buffs[i].id;
+    if (
+      bid === "stasis" ||
+      bid === "xuesong_lifted" ||
+      bid === "magnet_ult_victim" ||
+      bid === "dungbeetle_swallowed" ||
+      bid === "colossus_thrown"
+    )
+      return !0;
+  }
+  return !1;
 }
 
 function A6(n, t, e) {
@@ -3774,6 +3807,7 @@ function cS(n, t, e, s = !1) {
       (t.lastConsId = e),
       pushShopUndo(n, t, snap, { itemId: e, slot, count: 1, spent: consCost, auto: !!s, autoCons: !1 }),
       lS(n, t),
+      notifyAllyConsumable(n, t, e, !1),
       n.emit(s ? { type: "itemBought", unitId: t.id, itemId: e, auto: !0 } : { type: "itemBought", unitId: t.id, itemId: e }),
       checkPandaBuyViolation(n, t, e),
       !0
@@ -3871,7 +3905,179 @@ function undoShop(n, t) {
   lS(n, t);
   t.hp = Math.min(t.hp, t.stats.maxHp);
   t.mana = Math.min(t.mana, t.stats.maxMana);
+  u.itemId && ln[u.itemId]?.category === "consumable" && notifyAllyConsumable(n, t, u.itemId, !0);
   n.emit({ type: "itemUndone", unitId: t.id, itemId: u.itemId, spent: u.spent, count: u.count || 1 });
+  return !0;
+}
+
+function notifyAllyConsumable(n, buyer, itemId, isUndo = !1) {
+  for (let hi = 0; hi < n.heroes.length; hi++) {
+    const h = n.heroes[hi];
+    if (h.team !== buyer.team || !h.h?.hooks) continue;
+    for (let ki = 0; ki < h.h.hooks.length; ki++) {
+      const hk = h.h.hooks[ki];
+      if (isUndo) hk.onAllyConsumableUndo && hk.onAllyConsumableUndo(n, h, buyer, itemId);
+      else hk.onAllyConsumableBuy && hk.onAllyConsumableBuy(n, h, buyer, itemId);
+    }
+  }
+}
+
+function applyConsumableEffect(n, t, source, id, mult = 1, castPos = null) {
+  if (!t || !t.alive) return !1;
+  const act = id && ln[id] ? ln[id].active : null;
+  if (!act) return !1;
+  const m = Math.max(1, Number(mult) || 1),
+    src = source || t,
+    here = { x: t.pos.x, y: t.pos.y },
+    bKey = m > 1 ? `item_${id}_x${Math.round(m * 100)}` : `item_${id}`;
+  switch (act.kind) {
+    case "consume": {
+      if (act.costHpPct > 0) {
+        const pct = Math.min(0.95, act.costHpPct);
+        t.hp = Math.max(1, t.hp - t.hp * pct);
+      }
+      if (act.instantHealPct > 0) xS(n, src, t, t.stats.maxHp * act.instantHealPct * m, !0);
+      for (const b of act.buffs ?? []) {
+        const val = b.id === "slow" ? b.value : b.value * m;
+        Wn(n, t, b.id, { duration: b.duration, value: val, sourceId: src.id, key: bKey });
+      }
+      if (act.screenFx) {
+        if (act.screenFx.type === "warp_dose") {
+          const totalTicks = Math.max(1, act.screenFx.ticks || 15),
+            interval = Math.max(0.1, act.screenFx.interval || 1),
+            startDeaths = t.deaths || 0;
+          let leftTicks = totalTicks;
+          const doseStep = () => {
+            if (!t.alive || (t.deaths || 0) !== startDeaths) return;
+            addPsychedelicStack(n, t, src, Math.round(m));
+            leftTicks--;
+            if (leftTicks > 0) Kj(n, interval, doseStep);
+          };
+          Kj(n, interval, doseStep);
+        } else if (t.id === n.state.playerId) {
+          screenFx.add(act.screenFx.type, { dur: act.screenFx.dur, intensity: (act.screenFx.intensity ?? 1) * (m > 1 ? Math.min(2, 1 + 0.35 * (m - 1)) : 1) });
+        }
+      }
+      n.fx("buff_gain", here, t.team, { unitId: t.id });
+      break;
+    }
+    case "ward_enoki": {
+      for (const b of act.buffs ?? [])
+        Wn(n, t, b.id, { duration: b.duration, value: b.value * m, sourceId: src.id, key: bKey, merge: "replace" });
+      const growSec = Math.max(0.5, act.growSec ?? 3),
+        wardDur = Math.max(5, (act.wardDur ?? 150) * m),
+        fullSight = act.sight ?? 12.5,
+        initSight = 6.5,
+        wardCnt = Math.min(4, Math.max(1, Math.round(m)));
+      for (let wi = 0; wi < wardCnt; wi++) {
+        const ang = (wi / Math.max(1, wardCnt)) * Math.PI * 2,
+          wPos = wi === 0 ? here : { x: here.x + Math.cos(ang) * 0.9, y: here.y + Math.sin(ang) * 0.9 };
+        n.fx("ward_enoki_plant", wPos, t.team, { unitId: t.id, growSec });
+        const ward = createSummonUnit(n, t, wPos, {
+          minionType: "enoki_ward",
+          maxHp: 3,
+          ad: 0,
+          armor: 0,
+          mr: 0,
+          attackSpeed: 0.1,
+          attackRange: 0,
+          moveSpeed: 0,
+          radius: 0.52,
+          weight: 0,
+          sight: initSight,
+          facing: t.facing,
+          summon: {
+            ownerId: t.id,
+            modelId: "npc_enoki",
+            isWard: !0,
+            wardGrowDur: growSec,
+            wardAge: 0,
+            maxLife: wardDur,
+            expiresAt: n.state.time + wardDur,
+            fullSight,
+            initSight,
+            bounty: 15,
+            step(sim, u, dt) {
+              const sm = u.summon;
+              sm.wardAge = (sm.wardAge || 0) + dt;
+              const p = Math.min(1, sm.wardAge / Math.max(0.1, sm.wardGrowDur || 3));
+              u.rt.sight = (sm.initSight ?? 6.5) + ((sm.fullSight ?? 12.5) - (sm.initSight ?? 6.5)) * p;
+              if (sim.state.time >= sm.expiresAt) {
+                u.hp = 0;
+                nj(sim, u, null);
+              }
+            },
+            onDeath(sim, u) {
+              sim.fx("ward_enoki_die", u.pos, u.team, { unitId: u.id });
+            },
+          },
+        });
+        n.addUnit(ward);
+      }
+      break;
+    }
+    case "flash_egg": {
+      const maxRange = act.range ?? 13.5,
+        blastR = (act.radius ?? 5.4) * (m > 1 ? Math.min(1.75, 1 + 0.25 * (m - 1)) : 1),
+        revealR = (act.revealRadius ?? 9) * (m > 1 ? Math.min(1.6, 1 + 0.2 * (m - 1)) : 1),
+        revealDur = (act.revealDur ?? 5) * m,
+        blindDur = (act.blindDur ?? 1.5) * (m > 1 ? Math.min(2.2, 1 + 0.25 * (m - 1)) : 1),
+        lim = Math.max(10, (n.map?.bound ?? 100) - 1.5);
+      let tx = here.x + Math.cos(t.facing) * Math.min(9.5, maxRange),
+        ty = here.y + Math.sin(t.facing) * Math.min(9.5, maxRange);
+      if (castPos && Number.isFinite(castPos.x) && Number.isFinite(castPos.y)) {
+        const vx = castPos.x - here.x,
+          vy = castPos.y - here.y,
+          d = Math.hypot(vx, vy);
+        if (d > 0.05) {
+          const useD = Math.min(d, maxRange);
+          tx = here.x + (vx / d) * useD;
+          ty = here.y + (vy / d) * useD;
+          t.facing = Math.atan2(vy, vx);
+        }
+      }
+      tx = Math.max(-lim, Math.min(lim, tx));
+      ty = Math.max(-lim, Math.min(lim, ty));
+      const dst = { x: tx, y: ty },
+        dist = Math.hypot(tx - here.x, ty - here.y),
+        flight = Math.max(0.16, Math.min(0.34, dist / 40));
+      n.fx("flash_egg_throw", here, t.team, { unitId: t.id, from: here, to: dst, duration: flight });
+      Kj(n, flight, () => {
+        if (n.state.over) return;
+        (n._visionZones ??= []).push({
+          team: t.team,
+          x: dst.x,
+          y: dst.y,
+          radius: revealR,
+          expiresAt: n.state.time + revealDur,
+          highSight: !0,
+        });
+        Zo(n, {
+          visual: "flash_egg_light",
+          owner: t,
+          pos: dst,
+          radius: revealR,
+          duration: revealDur,
+        });
+        n.fx("flash_egg_burst", dst, t.team, { unitId: t.id, radius: blastR, revealRadius: revealR });
+        for (const u of Pr(n, dst, blastR, ia(t.team, { heroesOnly: !0 }))) {
+          Wn(n, u, "flash_blind", { duration: blindDur, sourceId: src.id, key: `item_flash_egg_${src.id}`, merge: "replace" });
+          if (u.id === n.state.playerId) {
+            screenFx.add("flash", { dur: blindDur, intensity: 1 });
+          }
+        }
+      });
+      break;
+    }
+    default:
+      return !1;
+  }
+  if (t.kind === "hero") {
+    for (let hi = 0; hi < t.h.hooks.length; hi++) {
+      const hk = t.h.hooks[hi];
+      hk.onConsumeItem && hk.onConsumeItem(n, t, id, m);
+    }
+  }
   return !0;
 }
 
@@ -4264,6 +4470,7 @@ function tryAutoBuyConsumable(n, t) {
     autoCons: !0,
   });
   lS(n, t);
+  notifyAllyConsumable(n, t, t.lastConsId, !1);
   n.emit({ type: "itemBought", unitId: t.id, itemId: t.lastConsId, auto: !0, autoCons: !0, count });
   checkPandaBuyViolation(n, t, t.lastConsId);
   return !0;
@@ -4595,8 +4802,9 @@ function hS(n, t, e, s = !1) {
   const isWallBounce = t.heroId === "slime" && i === "s2" && Ba(t, "slime_wall_bounce"),
     // 蛤蟆一技能是「甩舌 + 二段收舌」：二段不该再吃一次冷却，否则勾中了却拉不动
     isFrogHookRecast = t.heroId === "frog" && i === "s1" && Ba(t, "frog_s1_recast"),
-    isPandaS2Recast = t.heroId === "panda" && i === "s2" && Ba(t, "panda_s2_recast");
-  if (a.cd > 0 && !isWallBounce && !isFrogHookRecast && !isPandaS2Recast) return Do(n, t, "cooldown", s);
+    isPandaS2Recast = t.heroId === "panda" && i === "s2" && Ba(t, "panda_s2_recast"),
+    isKangarooUltRecast = t.heroId === "kangaroo" && i === "ult" && Ba(t, "kangaroo_ult_recast");
+  if (a.cd > 0 && !isWallBounce && !isFrogHookRecast && !isPandaS2Recast && !isKangarooUltRecast) return Do(n, t, "cooldown", s);
   const l = em(i),
     c = Wk(t.heroId, i),
     h = l ? null : t.h.def.skills[i],
@@ -4609,25 +4817,26 @@ function hS(n, t, e, s = !1) {
     canBypassSilence = isRecast && Ba(t, "scallion_beam");
   if (o.stunned || o.charmed || (o.silenced && !l && !canBypassSilence) || (c.movement && o.rooted && !canBypassRoot)) return Do(n, t, "disabled", s);
   if (o.noSteerUntil > r && i !== "ult") return Do(n, t, "disabled", s);
-  if (!isRecast && !isWallBounce && t.mana < a.cost) return Do(n, t, "mana", s);
+  if (!isRecast && !isWallBounce && !isKangarooUltRecast && t.mana < a.cost) return Do(n, t, "mana", s);
   const canBypassForcedDash = (isRecast && Ba(t, "slime_ball_charge")) || isWallBounce,
     canBypassRollDash = isRecast && Ba(t, "mushroom_s1_roll");
   if (r < o.lockUntil || (o.dash !== null && !canBypassRollDash && !(canBypassForcedDash && o.dash.mode === "forced")))
     return ((t.h.pendingCast = e), (t.h.pendingUntil = r + mj), !1);
   if (c.canCast) {
-    const v = c.canCast(n, t);
+    const v = c.canCast(n, t, e);
     if (v) return Do(n, t, v, s);
   }
   const f = Sj(t, i),
     d = Ej(n, t, f, c, e);
   if (!d) return Do(n, t, "no_target", s);
   const u = a.level,
-    manaCost = isRecast || isWallBounce ? 0 : a.cost;
+    manaCost = isRecast || isWallBounce || isKangarooUltRecast ? 0 : a.cost;
   ((t.mana -= manaCost),
-    (a.cdMax = h
-      ? h.cooldown[u - 1] * (1 - t.stats.cdr) * (i === "ult" ? 1 - (t.stats.ultCdr ?? 0) : 1)
-      : ea[i].cooldown),
-    (a.cd = isWallBounce ? Math.max(a.cd, 0.2) : a.cdMax),
+    !isKangarooUltRecast &&
+      ((a.cdMax = h
+        ? h.cooldown[u - 1] * (1 - t.stats.cdr) * (i === "ult" ? 1 - (t.stats.ultCdr ?? 0) : 1)
+        : ea[i].cooldown),
+      (a.cd = isWallBounce ? Math.max(a.cd, 0.2) : a.cdMax)),
     Ga(t),
     i !== "recall" && (vy(n, t), clearShopUndo(t)),
     Ba(t, "skate_rush") && Va(n, t, "skate_rush"),
@@ -4651,7 +4860,7 @@ function hS(n, t, e, s = !1) {
     pos: p,
     dir: { x: d.dir.x, y: d.dir.y },
     targetPos: { x: d.pos.x, y: d.pos.y },
-    targetId: d.target ? d.target.id : -1,
+    targetId: d.target ? d.target.id : (e.targetId ?? -1),
   });
   const g = {
       sim: n,
@@ -4660,6 +4869,7 @@ function hS(n, t, e, s = !1) {
       level: u,
       def: h,
       isRecast,
+      targetId: e.targetId !== void 0 ? e.targetId : -1,
       origin: { x: p.x, y: p.y },
       dir: d.dir,
       targetPos: d.pos,
@@ -4778,6 +4988,27 @@ function Aj(n, t, e) {
     return;
   }
   if (!t.alive) return;
+  if (e.type === "kangarooMount") {
+    if (isKangarooSuppressed(t)) return;
+    for (let hi = 0; hi < n.heroes.length; hi++) {
+      const carrier = n.heroes[hi];
+      if (carrier.team !== t.team || !carrier.h?.hooks) continue;
+      for (let ki = 0; ki < carrier.h.hooks.length; ki++) {
+        const hk = carrier.h.hooks[ki];
+        if (hk.onMountCmd && hk.onMountCmd(n, carrier, t)) return;
+      }
+    }
+    return;
+  }
+  if (e.type === "kangarooSteal") {
+    if (t.h?.hooks) {
+      for (let ki = 0; ki < t.h.hooks.length; ki++) {
+        const hk = t.h.hooks[ki];
+        if (hk.onStealCmd && hk.onStealCmd(n, t, e.slotIdx)) return;
+      }
+    }
+    return;
+  }
   const s = t.rt;
   // 被魅惑（漂浮女脑袋大招）：玩家的一切指令都被吞掉，单位由魅惑逻辑带着走向施法者
   if (s.charmed && (e.type === "move" || e.type === "moveTo" || e.type === "attack" || e.type === "stop" || e.type === "aim")) return;
@@ -5005,8 +5236,10 @@ function Cj(n, t, e) {
       : (t.hp = Math.min(r.maxHp, t.hp + r.hpRegen * e))),
     t.mana < r.maxMana && (t.mana = Math.min(r.maxMana, t.mana + r.manaRegen * e)));
   if (Ba(t, "jungle_floral") && isHeroInJungle(n, t)) {
-    const jHp = r.maxHp * 0.024 * e,
-      jMp = r.maxMana * 0.018 * e;
+    const jf = Dh(t, "jungle_floral"),
+      jScale = Math.max(1, (jf?.value || 0.35) / 0.35),
+      jHp = r.maxHp * 0.024 * jScale * e,
+      jMp = r.maxMana * 0.018 * jScale * e;
     t.hp < r.maxHp && gy(n, t, t, jHp, !1);
     t.mana < r.maxMana && (t.mana = Math.min(r.maxMana, t.mana + jMp));
   }
@@ -5051,7 +5284,7 @@ function Cj(n, t, e) {
       }
       return;
     }
-    if (!(o.stunned || i < o.lockUntil)) {
+    if (!(o.stunned || i < o.lockUntil || Ba(t, "kangaroo_riding"))) {
       // 被魅惑：不受玩家输入控制，只会朝魅惑者走过去（贴到 0.85 码内就停）
       if (o.charmed) {
         const src = o.charmedBy >= 0 ? n.byId.get(o.charmedBy) : null;
@@ -5808,4 +6041,4 @@ function registerBuffStat(buffId, fn) {
   Vm.add(buffId);
   HERO_BUFF_STATS.set(buffId, fn);
 }
-export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack, MGP, MG_TIER_W, maggotPoopList, maggotRemovePoop, maggotSetObs, maggotTryStartMerges, maggotUpdatePoops, maggotSpawnPoop, lockPandaList, triggerPandaWanted };
+export { Bo, Hm, dW, fW, _o, AW, CW, zW, FW, my, HW, nS, jW, YW, Dh, Ba, am, Wn, fj, Va, hj, Aj, Cj, Lj, Fj, Uj, om, Oj, ia, Pr, $j, zh, gS, xS, oa, Gj, yS, tr, Vj, Wj, jj, qj, Xj, Yj, Kj, Wm, ds, vS, Zj, Qj, Jj, tq, O6, eq, Cs, wo, by, sq, iq, aq, $m, Gm, nj, gy, Vf, registerBuffStat, addPsychedelicStack, isHeroInFountain, applyConsumableEffect, isKangarooSuppressed, MGP, MG_TIER_W, maggotPoopList, maggotRemovePoop, maggotSetObs, maggotTryStartMerges, maggotUpdatePoops, maggotSpawnPoop, lockPandaList, triggerPandaWanted };

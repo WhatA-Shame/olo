@@ -9,3 +9,4 @@ import './thunderdragon.js';
 import './panda.js';
 import './frog.js';
 import './girlhead.js';
+import './kangaroo.js';

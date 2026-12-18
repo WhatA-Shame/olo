@@ -10,7 +10,7 @@
 //
 // 由 tools/split.mjs 自动生成；手改后若重新生成会被覆盖。
 import { rn } from './01-audio.js';
-import { Nh, Se, lm, z0 } from './02-data.js';
+import { Nh, Se, US, lm, z0 } from './02-data.js';
 import { getActiveMapId, getMapById } from './21-core-4.js';
 import { AB, H8, Hf, Jn, Kx, M0, Sf, Wx, Xx, Zn, _e, po, qx, ro, z, za, zi } from './32-ui.js';
 import { NB, PB, ln } from './33-data-2.js';
@@ -1404,6 +1404,7 @@ const A3 = ["s1", "s2", "ult", "recall", "flash"],
 .sf-hud__sk.is-ult .sf-hud__sk-face { box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2px, calc(var(--d) * 0.045)) #ffe7ad, 0 0 0 max(3px, calc(var(--d) * 0.07)) rgba(8, 13, 31, 0.9), 0 0 0 max(4px, calc(var(--d) * 0.09)) rgba(92, 214, 247, 0.75), 0 0 calc(var(--d) * 0.3) rgba(92, 214, 247, 0.4); }
 .sf-hud__sk.is-down .sf-hud__sk-face, .sf-hud__sk.is-aim .sf-hud__sk-face { box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2px, calc(var(--d) * 0.055)) #fff4d6, 0 0 calc(var(--d) * 0.36) rgba(255, 214, 130, 0.95); }
 .sf-hud__sk.is-active .sf-hud__sk-face { box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2px, calc(var(--d) * 0.055)) var(--sf-c-cyan-300), 0 0 calc(var(--d) * 0.4) rgba(92, 214, 247, 0.9); }
+.sf-hud__sk.is-deliver-ready .sf-hud__sk-face { box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(2.5px, calc(var(--d) * 0.06)) #36e690, 0 0 0 max(4px, calc(var(--d) * 0.09)) rgba(255, 225, 120, 0.78), 0 0 calc(var(--d) * 0.42) rgba(54, 230, 144, 0.95); }
 
 /* 冷却：暗色扇形从 12 点方向顺时针退去，边界带一道亮线 */
 .sf-hud__sk-cd {
@@ -1635,12 +1636,19 @@ function h$(n, t) {
   );
 }
 
-function u$(n) {
+function u$(n, unit) {
   const t = n.passive;
+  const lv = Math.max(1, unit?.level || 1);
+  const rawDesc =
+    typeof t.resolveDesc === "function"
+      ? t.resolveDesc(lv)
+      : t.values
+        ? US(t)
+        : t.desc;
   return (
     `<div class="sf-tip__title"><span>${ks(t.name)}</span><span class="sf-tip__meta">被动</span></div><div class="sf-hud-tiptags">${ty("passive", t.tags)}</div>` +
     (t.brief ? `<div class="sf-hud-tipbrief">${descHtml(t.brief)}</div>` : "") +
-    `<div class="sf-hud-tipdesc">${descHtml(t.desc)}</div>`
+    `<div class="sf-hud-tipdesc">${descHtml(rawDesc)}</div>`
   );
 }
 export { XH, QH, D2, Ef, vo, Vn, br, is, uo, gk, JH, Dl, Na, Rl, e$, i$, a$, o$, l$, z2, c$, A3, N2, z4, N4, F4, f$, d$, h$, u$ };

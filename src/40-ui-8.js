@@ -1295,6 +1295,10 @@ const RG = Jn(`
 
 /* ── 状态图标行 ── */
 .sf-hud__buffs { position: absolute; left: 80u; right: 6u; bottom: calc(100% + 5u); display: flex; flex-wrap: wrap-reverse; gap: 4u; pointer-events: none; }
+.sf-hud__status.has-kgbox .sf-hud__buffs { right: 234u; }
+@media (orientation: landscape) and (max-width: 760px) {
+  .sf-hud__status.has-kgbox .sf-hud__buffs { right: 200u; }
+}
 .sf-hud__buff {
   --t: 1; position: relative; flex: none; width: max(22px, 25u); height: max(22px, 25u); border-radius: 5u; overflow: hidden; pointer-events: auto;
   box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 0 max(1.5px, 2u) rgba(111, 227, 161, 0.75), 0 2u 6u rgba(0, 0, 0, 0.5);
@@ -1325,6 +1329,7 @@ const RG = Jn(`
   .sf-hud__st-name .sf-i { display: none; }
   /* 状态图标只排到技能区左缘为止，多了向上换行 */
   .sf-hud__buffs { left: max(68u, 66px); right: calc(var(--hud-sk) * 2.9 + var(--hud-r)); }
+  .sf-hud__status.has-kgbox .sf-hud__buffs { right: calc(var(--hud-sk) * 2.9 + var(--hud-r)); bottom: calc(100% + 48u); }
 }
 `),
   CG = 0.4,
@@ -1344,7 +1349,7 @@ function IG(n) {
     a = z("span", "sf-hud__st-respawn sf-num"),
     o = z("span", "sf-hud__st-lv sf-num", "1"),
     r = ro(Ia(base, "passive"), { round: !0, cls: "sf-hud__st-passive", label: `被动：${s.passive.name}` });
-  (r.setAttribute("data-hud-hit", ""), i.push(M0(r, () => u$(s))));
+  (r.setAttribute("data-hud-hit", ""), i.push(M0(r, () => u$(s, n.me))));
   const l = z("span", "sf-hud__st-name", _e(Ar(s.role)), sp?.name ?? s.name);
   (l.style.setProperty("--role", Tf[s.role]), l.setAttribute("aria-label", z0(s)));
   const c = z("div", "sf-hud__st-por", Zh(t, e), a, l, o, r),
@@ -1645,7 +1650,8 @@ function IG(n) {
         J && Number.isFinite(J.timeLeft)
           ? `${J.timeLeft >= 10 ? Math.ceil(J.timeLeft) : J.timeLeft.toFixed(1)} 秒`
           : "持续",
-      j = J && J.stacks > 1 ? ` ×${J.stacks}` : "";
+      showCnt = !!J && (J.id === "kangaroo_medal" ? J.stacks >= 1 : J.stacks > 1),
+      j = showCnt ? ` ×${J.stacks}` : "";
     return `<div class="sf-tip__title"><span>${ks(Z.name)}${j}</span><span class="sf-tip__meta sf-num">${ot}</span></div><div>${J ? descHtml(UB(J)) : ""}</div>`;
   }
   function ut(N) {
@@ -1690,7 +1696,7 @@ function IG(n) {
           ? Ef(Z.timeLeft / Z.duration)
           : 1,
       ),
-        ot.setN(Z.stacks > 1 ? String(Z.stacks) : ""));
+        ot.setN((Z.id === "kangaroo_medal" ? Z.stacks >= 1 : Z.stacks > 1) ? String(Z.stacks) : ""));
     }
   }
   return {
@@ -2820,6 +2826,114 @@ const zG = 2,
 }
 .sf-hud__spec-pill:hover { border-color: #6d28d9; color: #5b21b6; background: #f5f0ff; }
 .sf-hud__spec-pill.is-on { color: #ffffff; background: linear-gradient(180deg, #8b5cf6, #6d28d9); border-color: #5b21b6; box-shadow: 0 2u 0 #4c1d95; }
+
+/* 袋鼠单王：5 格合一外卖柜（贴合装备栏与金币正上方）& 队友独立上车/下车按钮 */
+.sf-hud.is-over .sf-hud__kgbox, .sf-hud.is-over .sf-hud__kgmount,
+.sf-hud.is-spectator .sf-hud__kgbox, .sf-hud.is-spectator .sf-hud__kgmount { display: none !important; }
+.sf-hud__kgbox {
+  position: absolute; right: 6u; bottom: calc(100% + 4u); z-index: 4;
+  display: flex; align-items: center; gap: 4u; padding: 5u 6u; border-radius: 8u;
+  background: rgba(10, 15, 32, 0.9);
+  border: 1px solid rgba(224, 177, 96, 0.42);
+  box-shadow: 0 4u 16u rgba(2, 4, 12, 0.58), inset 0 1px 0 rgba(255, 244, 214, 0.14);
+  pointer-events: auto;
+}
+.sf-hud__kgbox.is-pick {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72), 0 6u 22u rgba(245, 158, 11, 0.42);
+}
+.sf-hud__kgslot {
+  --t: 0;
+  position: relative; width: 38u; height: 38u; padding: 0; border-radius: 6u; overflow: hidden;
+  border: 1.5px solid rgba(150, 178, 235, 0.28);
+  background: rgba(15, 23, 46, 0.92); cursor: default; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.1s var(--sf-ease-out), border-color 0.14s, box-shadow 0.14s, filter 0.14s;
+}
+.sf-hud__kgslot.is-self { margin-left: 2u; }
+.sf-hud__kgslot.is-self::before {
+  content: ''; position: absolute; left: -4u; top: 4u; bottom: 4u; width: 1px;
+  background: rgba(255, 231, 173, 0.24); pointer-events: none;
+}
+.sf-hud__kgslot.is-empty {
+  border-color: rgba(150, 178, 235, 0.24); background: rgba(12, 18, 36, 0.78);
+}
+.sf-hud__kgslot.is-empty .sf-hud__kgbg { opacity: 0.48; filter: grayscale(0.45); }
+.sf-hud__kgslot.is-empty.is-locked .sf-hud__kgbg { opacity: 0.28; filter: grayscale(0.85); }
+.sf-hud__kgslot.is-cd {
+  border-color: rgba(148, 163, 184, 0.55); background: #0c1224;
+}
+.sf-hud__kgslot.is-cd .sf-hud__kgico { filter: brightness(0.55) grayscale(0.45); }
+.sf-hud__kgslot.is-ready {
+  border: 2px solid #ff3b30;
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 10u rgba(255, 59, 48, 0.85);
+}
+.sf-hud__kgslot.is-carrying {
+  border: 2px solid #fbbf24;
+  box-shadow: 0 0 0 1px rgba(8, 13, 31, 0.95), 0 0 11u rgba(251, 191, 36, 0.88);
+}
+.sf-hud__kgslot.is-stealable, .sf-hud__kgslot.is-pickable { cursor: pointer; }
+.sf-hud__kgslot.is-stealable:hover, .sf-hud__kgslot.is-pickable:hover { transform: translateY(-2u); filter: brightness(1.14); }
+.sf-hud__kgbox.is-pick .sf-hud__kgslot.is-pickable {
+  box-shadow: 0 0 0 2px #fde68a, 0 0 14u rgba(251, 191, 36, 0.95);
+}
+.sf-hud__kgbg, .sf-hud__kgico {
+  position: relative; width: 100%; height: 100%; display: block; pointer-events: none;
+}
+.sf-hud__kgbg .sf-portrait, .sf-hud__kgico svg { width: 100%; height: 100%; display: block; border-radius: 0; }
+.sf-hud__kgcd {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: conic-gradient(rgba(3, 6, 16, 0.14) calc((1 - var(--t, 0)) * 360deg), rgba(2, 4, 14, 0.82) 0);
+}
+.sf-hud__kgslot.is-cd .sf-hud__kgcd { opacity: 1; }
+.sf-hud__kgslot.is-empty:not(.is-noowner) .sf-hud__kgcd {
+  opacity: 1;
+  background: conic-gradient(rgba(8, 13, 28, 0.14) calc((1 - var(--t, 0)) * 360deg), rgba(3, 6, 18, 0.78) 0);
+}
+.sf-hud__kgsec {
+  position: absolute; inset: 0; z-index: 2; display: none; place-items: center;
+  font-size: max(11px, 12u); font-weight: 900; line-height: 1; color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 4u #000; pointer-events: none;
+}
+.sf-hud__kgslot.is-cd .sf-hud__kgsec { display: grid; }
+.sf-hud__kgslot.is-empty:not(.is-noowner) .sf-hud__kgsec {
+  display: grid; font-size: max(9px, 10.5u); color: #fde68a;
+}
+.sf-hud__kgslot.is-empty.is-locked:not(.is-noowner) .sf-hud__kgsec {
+  color: #cbd5e1;
+}
+.sf-hud__kgbadge {
+  position: absolute; right: 0; bottom: 0; z-index: 3; width: 15u; height: 15u;
+  border-radius: 4u 0 0 0; overflow: hidden; pointer-events: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.72); border-top: 1px solid rgba(255, 255, 255, 0.72);
+  background: #1a1208; display: grid; place-items: center; color: #ffe178; font-size: 9u; font-weight: 900;
+}
+.sf-hud__kgbadge .sf-portrait { width: 100%; height: 100%; border-radius: 0; }
+@media (orientation: landscape) and (max-width: 760px) {
+  .sf-hud__kgbox { gap: 3u; padding: 4u 5u; }
+  .sf-hud__kgslot { width: 33u; height: 33u; }
+  .sf-hud__kgbadge { width: 13u; height: 13u; font-size: 8u; }
+}
+@media (orientation: portrait) {
+  .sf-hud__kgbox { right: calc(var(--hud-sk) * 2.9 + var(--hud-r)); bottom: calc(100% + 4u); gap: 3.5u; padding: 4u 5u; }
+  .sf-hud__kgslot { width: 31u; height: 31u; }
+  .sf-hud__kgbadge { width: 12u; height: 12u; font-size: 7.5u; }
+}
+.sf-hud__kgmount {
+  position: absolute; left: 50%; bottom: calc(max(166u, var(--sf-safe-b) + 154u)); transform: translateX(-50%); z-index: 5;
+  display: inline-flex; align-items: center; gap: 8u; height: 44u; padding: 0 18u; border-radius: 12u;
+  border: 2px solid #0284c7; background: linear-gradient(180deg, #38bdf8, #0369a1); color: #ffffff;
+  font: inherit; font-size: 15u; font-weight: 900; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 6u 20u rgba(2, 132, 199, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.1s, filter 0.12s;
+}
+.sf-hud__kgmount:hover { transform: translateX(-50%) translateY(-2u); }
+.sf-hud__kgmount.is-riding { border-color: #d97706; background: linear-gradient(180deg, #fbbf24, #d97706); color: #2a180a; box-shadow: 0 6u 20u rgba(217, 119, 6, 0.45); }
+.sf-hud__kgmount.is-forbid { opacity: 0.55; filter: grayscale(0.75); cursor: not-allowed; }
+.sf-hud__kgmount-key {
+  padding: 2u 6u; border-radius: 5u; background: rgba(15, 23, 42, 0.34); color: #ffffff; font-size: 11u; font-weight: 900;
+}
+.sf-hud--touch .sf-hud__kgmount-key { display: none; }
 `);
 
 function createSpectatorBar(l) {
@@ -3997,6 +4111,240 @@ function createPandaRulePanel(n) {
     },
   };
 }
+function createKangarooHud(l, statusEl) {
+  const host = l.host;
+  const boxEl = z("div", "sf-hud__kgbox");
+  boxEl.setAttribute("data-hud-hit", "");
+  boxEl.hidden = !0;
+  statusEl && statusEl.appendChild(boxEl);
+
+  const slotStates = [null, null, null, null, null];
+  let curUnlockLeft = 60;
+  let curLevel = 1;
+  let curMedals = 0;
+  let curPickOn = !1;
+  const slotMeta = [0, 1, 2, 3, 4].map((idx) => {
+    const btn = z("button", `sf-hud__kgslot is-empty${idx === 4 ? " is-self" : ""}`);
+    btn.type = "button";
+    btn.tabIndex = -1;
+    btn.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      ev.stopPropagation();
+    });
+    const tipOff = M0(btn, () => {
+      const sl = slotStates[idx];
+      if (!sl) return "";
+      const unlockSec = Math.ceil(curUnlockLeft || 0);
+      const lvFb = Math.round(140 - (60 * (Math.min(15, Math.max(1, curLevel || 1)) - 1)) / 14);
+      const fbCap = Math.round(sl.fallbackTotal || lvFb);
+      const phfDesc = ln.pinhaofan?.active?.desc || "";
+      const baseMult = Se.kangaroo?.passive?.values?.consumableMult ?? 2.0;
+      const perMedal = Se.kangaroo?.skills?.s1?.values?.consumablePerMedal ?? 0.1;
+      const curPct = Math.round((baseMult + curMedals * perMedal) * 100);
+      if (sl.isSelfFallback) {
+        if (sl.state === "empty" || !sl.itemId) {
+          const head =
+            unlockSec > 0
+              ? `<div class="sf-tip__title"><span>袋鼠单王</span><span class="sf-tip__meta sf-num">解锁 ${unlockSec}s</span></div><div>开局 1 分钟后开启；格位空置 ${fbCap} 秒未补消耗品时刷新「拼好饭」。</div>`
+              : `<div class="sf-tip__title"><span>袋鼠单王</span><span class="sf-tip__meta sf-num">拼好饭 ${Math.max(1, Math.ceil(sl.fallbackLeft ?? fbCap))}s</span></div><div>格位空置 ${fbCap} 秒未补充消耗品时刷新「拼好饭」。</div>`;
+          return phfDesc ? `${head}<div class="sf-hud-tipdesc" style="margin-top:4px">拼好饭：${descHtml(phfDesc)}</div>` : head;
+        }
+        const selfName = ln[sl.itemId]?.name || "拼好饭";
+        const selfDesc = ln[sl.itemId]?.active?.desc || phfDesc;
+        const effLine = selfDesc ? `<div>原效果：${descHtml(selfDesc)}</div>` : "";
+        if (sl.state === "cd") {
+          const sec = Math.max(1, Math.ceil(sl.cdLeft || 0));
+          return `<div class="sf-tip__title"><span>${ks(selfName)}</span><span class="sf-tip__meta sf-num">制作中 ${sec}s</span></div>${effLine}`;
+        }
+        if (sl.state === "ready") {
+          return `<div class="sf-tip__title"><span>${ks(selfName)}</span><span class="sf-tip__meta" style="color:#ff7a70">待取货</span></div>${effLine}<div class="sf-hud-tipdesc" style="margin-top:4px">回泉水后自动装袋，点击可偷吃（当前 ${curPct}% 效果）。</div>`;
+        }
+        return `<div class="sf-tip__title"><span>${ks(selfName)}</span><span class="sf-tip__meta" style="color:#ffd866">点击偷吃 ${curPct}%</span></div>${effLine}<div class="sf-hud-tipdesc" style="margin-top:4px">点击立即食用，获得当前 ${curPct}% 效果（基础 200%，受外卖勋章层数加成，不叠勋章）。</div>`;
+      }
+      if (sl.ownerId < 0) return `<div class="sf-tip__title"><span>空余外卖格</span></div><div>暂无绑定队友。</div>`;
+      const ownerName = sl.ownerHeroId ? z0(Se[sl.ownerHeroId]) : `队友 ${idx + 1}`;
+      if (sl.state === "empty" || !sl.itemId) {
+        const head =
+          unlockSec > 0
+            ? `<div class="sf-tip__title"><span>${ks(ownerName)}</span><span class="sf-tip__meta sf-num">解锁 ${unlockSec}s</span></div><div>开局 1 分钟后开启；空置 ${fbCap} 秒未补消耗品时刷新「拼好饭」。</div>`
+            : `<div class="sf-tip__title"><span>${ks(ownerName)}</span><span class="sf-tip__meta sf-num">拼好饭 ${Math.max(1, Math.ceil(sl.fallbackLeft ?? fbCap))}s</span></div><div>队友购买消耗品时入柜；空置 ${fbCap} 秒未补充消耗品时刷新「拼好饭」。</div>`;
+        return phfDesc ? `${head}<div class="sf-hud-tipdesc" style="margin-top:4px">拼好饭：${descHtml(phfDesc)}</div>` : head;
+      }
+      const itemName = ln[sl.itemId]?.name || sl.itemId;
+      const itemDesc = ln[sl.itemId]?.active?.desc || "";
+      const effLine = itemDesc ? `<div>原效果：${descHtml(itemDesc)}</div>` : "";
+      if (sl.state === "cd") {
+        const sec = Math.max(1, Math.ceil(sl.cdLeft || 0));
+        return `<div class="sf-tip__title"><span>${ks(ownerName)} · ${ks(itemName)}</span><span class="sf-tip__meta sf-num">制作中 ${sec}s</span></div>${effLine}`;
+      }
+      if (sl.state === "ready") {
+        return `<div class="sf-tip__title"><span>${ks(ownerName)} · ${ks(itemName)}</span><span class="sf-tip__meta" style="color:#ff7a70">待取货</span></div>${effLine}<div class="sf-hud-tipdesc" style="margin-top:4px">回泉水后自动装袋，发给队友享当前 ${curPct}% 效果。</div>`;
+      }
+      if (curPickOn) {
+        return `<div class="sf-tip__title"><span>${ks(ownerName)} · ${ks(itemName)}</span><span class="sf-tip__meta" style="color:#7dd3fc">空投目标</span></div>${effLine}<div class="sf-hud-tipdesc" style="margin-top:4px">点击立即飞往该队友身边，落地震飞敌军并自动发货（当前 ${curPct}% 效果）。</div>`;
+      }
+      return `<div class="sf-tip__title"><span>${ks(ownerName)} · ${ks(itemName)}</span><span class="sf-tip__meta" style="color:#ffd866">随身携带</span></div>${effLine}<div class="sf-hud-tipdesc" style="margin-top:4px">靠近队友按 Q 发货并叠勋章（当前 ${curPct}% 效果）；点击此格可偷吃（同享 ${curPct}% 效果，不叠勋章）。</div>`;
+    });
+    boxEl.appendChild(btn);
+    return { idx, btn, cdEl: null, secEl: null, lastCdKey: "", tipOff };
+  });
+
+  const mountLbl = z("span", null, "上车");
+  const mountKey = z("span", "sf-hud__kgmount-key", "T");
+  const mountBtn = z("button", "sf-hud__kgmount", mountLbl, mountKey);
+  mountBtn.type = "button";
+  mountBtn.tabIndex = -1;
+  mountBtn.setAttribute("data-hud-hit", "");
+  mountBtn.hidden = !0;
+  mountBtn.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (l.inputBlocked()) return;
+    host.audio.ui("click");
+    host.command({ type: "kangarooMount" });
+  });
+
+  let lastBoxKey = "";
+  let lastMountKey = "";
+
+  function update(ctx) {
+    const me = ctx.me;
+    const isKg = !ctx.state.over && me && me.heroId === "kangaroo";
+    boxEl.hidden = !isKg;
+    statusEl && statusEl.classList.toggle("has-kgbox", !!isKg);
+    if (isKg) {
+      const slots = me.kgSlots || [];
+      const unlockLeft = Math.max(0, me.kgUnlockLeft ?? Math.max(0, 60 - (ctx.state?.time || 0)));
+      const locked = unlockLeft > 0;
+      curUnlockLeft = unlockLeft;
+      curLevel = Math.max(1, Math.min(15, me.level || 1));
+      curMedals = Math.max(0, Math.floor(me.kgMedals || 0));
+      const ultSk = me.skills?.ult;
+      const canUlt = !!me.alive && !me.kgUltChanneling && !!ultSk && ultSk.level > 0 && (!!me.kgUltRecast || (ultSk.cd <= 0.03 && me.mana >= ultSk.cost));
+      const hasPickTarget = slots.some((s) => !s.isSelfFallback && s.state === "carrying" && s.ownerId >= 0 && (ctx.hero(s.ownerId)?.alive ?? !0));
+      if (ctx.kgUltPick && (!canUlt || !hasPickTarget)) ctx.kgUltPick = !1;
+      const pickOn = !!ctx.kgUltPick && canUlt && hasPickTarget;
+      curPickOn = pickOn;
+      boxEl.classList.toggle("is-pick", pickOn);
+
+      const boxKey = `${locked ? 1 : 0}:${pickOn ? 1 : 0}:${canUlt ? 1 : 0}:${slots
+        .map((s) => `${s.isSelfFallback ? 1 : 0}:${s.ownerId}:${s.ownerHeroId || ""}:${s.itemId || ""}:${s.state}:${s.ownerId >= 0 && ctx.hero(s.ownerId)?.alive ? 1 : 0}`)
+        .join("|")}`;
+
+      const structDirty = boxKey !== lastBoxKey;
+      if (structDirty) lastBoxKey = boxKey;
+
+      for (let i = 0; i < 5; i++) {
+        const sl = slots[i] || null;
+        slotStates[i] = sl;
+        const sm = slotMeta[i];
+        const btn = sm.btn;
+        if (structDirty) {
+          btn.replaceChildren();
+          sm.cdEl = null;
+          sm.secEl = null;
+          sm.lastCdKey = "";
+          if (!sl || (sl.ownerId < 0 && !sl.isSelfFallback)) {
+            btn.className = `sf-hud__kgslot is-empty is-noowner${i === 4 ? " is-self" : ""}`;
+            btn.onclick = null;
+            continue;
+          }
+          const st = sl.state || "empty";
+          const ownerAlive = sl.ownerId >= 0 ? (ctx.hero(sl.ownerId)?.alive ?? !0) : !1;
+          const pickable = pickOn && !sl.isSelfFallback && st === "carrying" && ownerAlive;
+          const stealable = !pickOn && !locked && st === "carrying" && !!sl.itemId;
+          btn.className = `sf-hud__kgslot is-${st}${i === 4 ? " is-self" : ""}${locked && st === "empty" ? " is-locked" : ""}${pickable ? " is-pickable" : ""}${stealable ? " is-stealable" : ""}`;
+
+          if (st === "empty" || !sl.itemId) {
+            const bg = z("span", "sf-hud__kgbg");
+            const heroId = sl.ownerHeroId || (sl.isSelfFallback ? me.heroId : null);
+            if (heroId) bg.appendChild(Zh(host, lookId(heroId, !1)));
+            const cdEl = z("span", "sf-hud__kgcd");
+            const secEl = z("span", "sf-hud__kgsec sf-num");
+            btn.append(bg, cdEl, secEl);
+            sm.cdEl = cdEl;
+            sm.secEl = secEl;
+            btn.onclick = null;
+          } else {
+            const ico = z("span", "sf-hud__kgico");
+            ico.innerHTML = Po(sl.itemId);
+            const cdEl = z("span", "sf-hud__kgcd");
+            const secEl = z("span", "sf-hud__kgsec sf-num");
+            const badge = z("span", "sf-hud__kgbadge");
+            const badgeHero = sl.isSelfFallback ? me.heroId : sl.ownerHeroId;
+            if (badgeHero) badge.appendChild(Zh(host, lookId(badgeHero, !1)));
+            btn.append(ico, cdEl, secEl, badge);
+            sm.cdEl = cdEl;
+            sm.secEl = secEl;
+            btn.onclick = pickable
+              ? (ev) => {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  if (l.inputBlocked()) return;
+                  ctx.kgUltPick = !1;
+                  host.audio.ui("select");
+                  host.command({ type: "cast", slot: "ult", targetId: sl.ownerId });
+                }
+              : stealable
+                ? (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    if (l.inputBlocked()) return;
+                    host.audio.ui("click");
+                    host.command({ type: "kangarooSteal", slotIdx: i });
+                  }
+                : null;
+          }
+        }
+        if (sl && sm.cdEl && sm.secEl && (sl.ownerId >= 0 || sl.isSelfFallback)) {
+          if (sl.state === "cd") {
+            const total = Math.max(0.1, sl.cdTotal || 1);
+            const left = Math.max(0, sl.cdLeft || 0);
+            const ratio = Math.min(1, left / total);
+            const secStr = left > 0 ? String(Math.ceil(left)) : "";
+            const ck = `cd:${Math.round(ratio * 100)}:${secStr}`;
+            if (ck !== sm.lastCdKey) {
+              sm.lastCdKey = ck;
+              btn.style.setProperty("--t", ratio.toFixed(3));
+              sm.secEl.textContent = secStr;
+            }
+          } else if (sl.state === "empty" || !sl.itemId) {
+            const ratio = locked ? Math.min(1, unlockLeft / 60) : Math.min(1, Math.max(0, sl.fallbackLeft ?? 140) / Math.max(1, sl.fallbackTotal || 140));
+            const leftVal = locked ? unlockLeft : Math.max(0, sl.fallbackLeft ?? 140);
+            const secStr = leftVal > 0 ? String(Math.ceil(leftVal)) : "";
+            const ck = `${locked ? "lk" : "fb"}:${Math.round(ratio * 100)}:${secStr}`;
+            if (ck !== sm.lastCdKey) {
+              sm.lastCdKey = ck;
+              btn.style.setProperty("--t", ratio.toFixed(3));
+              sm.secEl.textContent = secStr;
+            }
+          }
+        }
+      }
+    }
+
+    const showMount = !ctx.state.over && me && me.alive && (!!me.kgCanMount || !!me.kgRiding);
+    mountBtn.hidden = !showMount;
+    if (showMount) {
+      const riding = !!me.kgRiding;
+      const forbid = !riding && !!me.kgMountSuppressed;
+      const mk = `${riding ? 1 : 0}:${forbid ? 1 : 0}`;
+      if (mk !== lastMountKey) {
+        lastMountKey = mk;
+        mountBtn.classList.toggle("is-riding", riding);
+        mountBtn.classList.toggle("is-forbid", forbid);
+        mountLbl.textContent = riding ? "下车" : forbid ? "压制中" : "上车";
+      }
+    }
+  }
+
+  return {
+    boxEl,
+    els: statusEl ? [mountBtn] : [boxEl, mountBtn],
+    update,
+  };
+}
 
 function Z2(n) {
   for (const t of n.heroes) if (t.id === n.playerId) return t;
@@ -4050,6 +4398,7 @@ function FG(n, t, e, s = {}) {
     M = oG(l, { banner: u, minimap: f }),
     S = l$(l, isSpec || M.replacesTips ? 0 : (s.tipsSeconds ?? 8)),
     ffBox = createSurrenderBox(l),
+    kgHud = !isSpec ? createKangarooHud(l, m.el) : null,
     specBar = isSpec ? createSpectatorBar(l) : null,
     pandaPanel = !isSpec && l.me.heroId === "panda" ? createPandaRulePanel(l) : null;
   function b(tt) {
@@ -4318,6 +4667,7 @@ function FG(n, t, e, s = {}) {
     g.el,
     p.els[1],
     ...(pandaPanel ? [pandaPanel.el] : []),
+    ...(kgHud ? kgHud.els : []),
     ...(specBar ? [specBar.el] : []),
   );
   const E = [
@@ -4326,7 +4676,7 @@ function FG(n, t, e, s = {}) {
       ["feed", h],
       ["banner", u],
       ["surrender", ffBox],
-      ...(!isSpec ? [["coach", M], ["status", m], ["skills", x], ["shop", p], ["death", y], ["channel", _], ["tips", S]] : []),
+      ...(!isSpec ? [["coach", M], ["status", m], ["skills", x], ["kangaroo", kgHud], ["shop", p], ["death", y], ["channel", _], ["tips", S]] : []),
       ...(pandaPanel ? [["pandaList", pandaPanel]] : []),
       ...(specBar ? [["spec", specBar]] : []),
       ["scoreboard", g],

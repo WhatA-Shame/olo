@@ -52,7 +52,7 @@ export const SLOT_META = [
   { key: 'win', label: '胜利', prio: 5, bypassGlobal: true },
 ];
 
-const COMBAT_SLOTS = new Set(['attack', 'skill1', 'skill2', 'ult', 'kill', 'hurt', 'death']);
+const COMBAT_SLOTS = new Set(['attack', 'skill1', 'skill2', 'ult', 'kill', 'hurt', 'death', 'medal']);
 const EMOTE_SLOTS = new Set(['taunt', 'joke']);
 const COMBAT_MAX_CHARS = 8;
 
@@ -922,7 +922,7 @@ class HeroVoiceEngine {
     const wantAudio = !this.muted && this.volume > 0.01 && gainVal > 0.02 && opts.speechOnly !== true;
     if (!wantAudio && !hasUnit) return false;
 
-    const meta = SLOT_META_MAP.get(slot) || { prio: 2, bypassGlobal: false };
+    const meta = SLOT_META_MAP.get(slot) || { prio: slot === 'medal' ? 3 : 2, bypassGlobal: false };
     const cfg = this.getSlotRule(slot);
     const force = Boolean(opts.force);
     const now = performance.now();
@@ -994,7 +994,7 @@ class HeroVoiceEngine {
       const line = this.pickLine(c, slot, isCombatShort);
       if (!line || !line.text.trim()) return false;
       const text = isCombatShort ? clampCombatText(line.text) : line.text.trim();
-      const tailKind = this.resolveTail(line, slot);
+      const tailKind = opts.tailKind || this.resolveTail(line, slot);
 
       // 只要在局内触发台词（无论玩家/队友/敌人），立即通知头顶逐字气泡层显示
       if (hasUnit) {

@@ -244,9 +244,11 @@ function p$(n) {
           hasMagnetSticks = g.heroId === "magnet" && M === "s2" && g.buffs.some((bf) => bf.id === "magnet_sticks_out"),
           hasPandaS2 = g.heroId === "panda" && M === "s2" && g.buffs.some((bf) => bf.id === "panda_s2"),
           hasPandaUlt = g.heroId === "panda" && M === "ult" && g.buffs.some((bf) => bf.id === "panda_ult_active"),
-          w = b.cd > 0.03 && !hasWallBounce && !hasMagnetSticks && !hasPandaS2 && !hasPandaUlt,
+          hasKangarooUltRecast = g.heroId === "kangaroo" && M === "ult" && g.buffs.some((bf) => bf.id === "kangaroo_ult_recast"),
+          hasKangarooOverload = g.heroId === "kangaroo" && M === "s2" && g.buffs.some((bf) => bf.id === "kangaroo_overload"),
+          w = b.cd > 0.03 && !hasWallBounce && !hasMagnetSticks && !hasPandaS2 && !hasPandaUlt && !hasKangarooUltRecast,
           T = b.level <= 0,
-          isActive = g.alive && !T && (hasMagnetSticks || isRecast || hasWallBounce || hasPandaS2 || hasPandaUlt);
+          isActive = g.alive && !T && (hasMagnetSticks || isRecast || hasWallBounce || hasPandaS2 || hasPandaUlt || hasKangarooUltRecast || hasKangarooOverload || (g.heroId === "kangaroo" && !!p.kgUltPick && M === "ult"));
         if (
           (S.setOnCd(w),
           S.setActive(isActive),
@@ -256,7 +258,7 @@ function p$(n) {
             : (S.setSec(""), S.wasCd && g.alive && uo(S.el, "is-ready")),
           (S.wasCd = w),
           S.setLocked(T),
-          S.setNoMana(!T && !isRecast && !hasWallBounce && !hasMagnetSticks && !hasPandaS2 && !hasPandaUlt && b.cost > 0 && g.mana < b.cost),
+          S.setNoMana(!T && !isRecast && !hasWallBounce && !hasMagnetSticks && !hasPandaS2 && !hasPandaUlt && !hasKangarooUltRecast && !hasKangarooOverload && b.cost > 0 && g.mana < b.cost),
           S.setForbid(g.alive && !T && (y || v)),
           g.heroId === "skeleton" &&
             M === "s1" &&
@@ -304,7 +306,11 @@ function p$(n) {
               const _hh = HERO_HUD_HOOKS.get(g.heroId);
               if (!_hh?.skillButton) return;
               const res = _hh.skillButton(g, M, b);
-              if (!res) return;
+              if (!res) {
+                S.el.classList.remove("is-deliver-ready");
+                return;
+              }
+              S.el.classList.toggle("is-deliver-ready", Boolean(res.deliverReady));
               res.iconKey && S.iconKey !== res.iconKey && ((S.iconKey = res.iconKey), (S.faceEl.innerHTML = Ia(g.heroId, res.iconKey)));
               res.tag != null && S.tagEl && S.tagEl.textContent !== res.tag && (S.tagEl.textContent = res.tag);
             })(),
@@ -622,6 +628,7 @@ const y$ = Jn(`
     "KeyB",
     "KeyP",
     "KeyY",
+    "KeyT",
     "Tab",
   ]),
   B2 = (n, t) => Math.abs(n.x - t.x) < 1e-4 && Math.abs(n.y - t.y) < 1e-4;
@@ -780,11 +787,28 @@ function A$(n, t) {
       (n.toast("技能尚未学会", "warn"), e.audio.ui("error"));
       return;
     }
+    if (O === "ult" && n.me.heroId === "kangaroo" && !(Y && Y.targetId >= 0)) {
+      const hasAllyOrder = (n.me.kgSlots || []).some((sl) => !sl.isSelfFallback && sl.state === "carrying" && sl.ownerId >= 0 && (n.hero(sl.ownerId)?.alive ?? !0));
+      if (hasAllyOrder && !n.me.kgUltChanneling) {
+        const ultSk = n.me.skills.ult,
+          canUlt = n.me.kgUltRecast || (ultSk.cd <= 0.03 && n.me.mana >= ultSk.cost);
+        if (!canUlt) {
+          f({ type: "cast", slot: "ult" });
+          return;
+        }
+        n.kgUltPick = !n.kgUltPick;
+        e.audio.ui("select");
+        n.kgUltPick && n.toast("请点击外卖箱内的队友头像全图空投", "info");
+        return;
+      }
+      n.kgUltPick = !1;
+    }
     const gt = { type: "cast", slot: O };
     (Y &&
       (Y.dir && (gt.dir = Y.dir),
       Y.pos && (gt.pos = Y.pos),
       Y.targetId !== void 0 && (gt.targetId = Y.targetId)),
+      (n.kgUltPick = !1),
       f(gt));
   }
   function activeChargeSlot() {
@@ -1133,6 +1157,10 @@ function A$(n, t) {
         (n.toast("技能尚未学会", "warn"), e.audio.ui("error"));
         return;
       }
+      if (O === "ult" && n.me.heroId === "kangaroo") {
+        L("ult", null);
+        return;
+      }
       if (activeChargeSlot() === O && !tt) {
         L(O, solveAimForSlot(O));
         return;
@@ -1463,6 +1491,12 @@ function A$(n, t) {
           if (it.known) updateEdgePan(it.x, it.y);
         }
         break;
+      case "KeyT":
+        if (!O.repeat && !n.inputBlocked()) {
+          O.preventDefault();
+          f({ type: "kangarooMount" });
+        }
+        break;
       // 装备主动：1~6 对应普通装备格，G 对应第七格专属消耗品格（带 Ctrl 的那几个数字键是表情，上面已经 return 掉了）
       case "Digit1":
       case "Digit2":
@@ -1480,6 +1514,7 @@ function A$(n, t) {
         break;
       case "Escape":
         if ((O.preventDefault(), O.repeat)) return;
+        n.kgUltPick && (n.kgUltPick = !1);
         R !== null
           ? N()
           : n.actions.isShopOpen()

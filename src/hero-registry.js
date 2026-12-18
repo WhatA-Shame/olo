@@ -117,6 +117,9 @@ import {
   zh,
   lockPandaList,
   triggerPandaWanted,
+  isHeroInFountain,
+  applyConsumableEffect,
+  isKangarooSuppressed,
 } from './43-data-3.js';
 import { registerKartHero } from './47-kart.js';
 import { addEuler, evalChainFK, registerSpecialPose, setEuler, setId, setQ, solveArmIK } from './47-kart-poses.js';
@@ -476,6 +479,9 @@ export const simKit = {
   py,
   dy,
   hy,
+  isHeroInFountain,
+  applyConsumableEffect,
+  isKangarooSuppressed,
 };
 export const aiKit = {
   se,

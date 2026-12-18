@@ -1451,8 +1451,11 @@ function qM(n, t, e) {
       ((T = G > 0), s.rig.setTallFocus(G));
       // 肥石巨人高抛控制期间：把视角大幅拉远并跟随被高抛的英雄飞向己方二塔
       const mu = B && B.alive ? B.rt?.mushUlt : null;
+      const kgCam = B && B.alive ? B.kgUltCam : null;
       if (B && B.alive && B.colossusThrowCam > 0.005) {
         (s.rig.setZoom(1 + 1.3 * B.colossusThrowCam), s.rig.setUltPeek(B.pos.x, B.pos.y));
+      } else if (kgCam && kgCam.zoom > 1.005) {
+        (s.rig.setZoom(kgCam.zoom), s.rig.setUltPeek(kgCam.x, kgCam.y));
       } else if (mu && L.time < mu.until) {
         const et = Math.min(1, Math.hypot(mu.x - mu.fromX, mu.y - mu.fromY) / 55);
         (s.rig.setZoom(1 + 0.9 * et), s.rig.setUltPeek((mu.fromX + mu.x) * 0.5, (mu.fromY + mu.y) * 0.5));

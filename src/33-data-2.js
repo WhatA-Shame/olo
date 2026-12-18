@@ -1488,6 +1488,30 @@ const ln = {
     },
     color: "#fff4b8",
   },
+  // ⑨ 袋鼠单王外卖柜 140~80 秒空置保底消耗品：拼好饭（商店不可购买）
+  pinhaofan: {
+    id: "pinhaofan",
+    name: "拼好饭",
+    category: "consumable",
+    group: "外卖兜底",
+    tier: 1,
+    cost: 0,
+    noBuy: !0,
+    stack: 1,
+    stats: {},
+    active: {
+      name: "拼好饭",
+      cd: 1,
+      kind: "consume",
+      instantHealPct: 0.06,
+      desc: "立刻回复 6% 最大生命，并在 10 秒内每秒额外回复 2% 最大生命与 1.5% 最大法力。",
+      buffs: [
+        { id: "hp_regen", value: 0.02, duration: 10 },
+        { id: "mana_regen", value: 0.015, duration: 10 },
+      ],
+    },
+    color: "#ff9b26",
+  },
   // ── 新增实用市井装备（韧性鞋 / 重伤减疗 / 咒刃电击 / 灼烧火锅 / 技能吸血火罐 / 破肉水枪 / 保命气囊 / 复活除颤仪 / 冲锋大铁哨）──
   rain_boots: {
     id: "rain_boots",

@@ -1337,6 +1337,20 @@ const DRAW = {
       `<path d="M22 33l6-3 4 4 6-5 4 3" fill="none" stroke="#ffbe2e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` +
       `<circle cx="32" cy="32" r="5" fill="#ffffff" opacity=".78"/>` +
     `</g>`,
+
+  // 拼好饭：黄白分隔外卖餐盒 + 米饭青菜煎蛋 + 飘散热气
+  pinhaofan: () =>
+    `<g>` +
+      `<path d="M22 14c-1.5-2.5 1-5 0-7M32 12c-1.5-2.5 1-5 0-7M42 14c-1.5-2.5 1-5 0-7" stroke="#ffe5a3" stroke-width="2.2" fill="none" stroke-linecap="round"/>` +
+      `<rect x="11" y="18" width="42" height="32" rx="7" fill="url(#gOrange)" ${O(2.4)}/>` +
+      `<rect x="15" y="22" width="34" height="24" rx="5" fill="url(#gCream)" ${O(1.8)}/>` +
+      `<line x1="33" y1="22" x2="33" y2="46" stroke="#d8963e" stroke-width="2"/>` +
+      `<line x1="15" y1="34" x2="33" y2="34" stroke="#d8963e" stroke-width="2"/>` +
+      `<circle cx="41" cy="34" r="6" fill="#ffffff" ${O(1.4)}/>` +
+      `<circle cx="41" cy="34" r="3" fill="url(#gGold)"/>` +
+      `<circle cx="24" cy="28" r="4" fill="url(#gGreen)" ${O(1.2)}/>` +
+      `<path d="M19 40h10" stroke="#e25a2b" stroke-width="4" stroke-linecap="round"/>` +
+    `</g>`,
 };
 
 // 兜底图形

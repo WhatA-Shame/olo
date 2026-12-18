@@ -14,7 +14,7 @@ import { Se, ea, f5, lm } from './02-data.js';
 import { mapHasShopBay, mapOuterBoundDist, p8, qz, yo } from './21-core-4.js';
 import { kartSpec } from './47-kart.js';
 import { BG, S1, getUnitAiState, isLethalBlocked, t6 } from './40-ui-8.js';
-import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, findBushNear, findItemSlot, getHeroAi, hV, isUnseenByEnemies, jG, kV, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, runJungleFfaAi, sV, se, slimeHandlePuddle, t5, tdSegDist, tryBushRatAmbush, tryDesperateMonsterSnipe, tryOpportunisticJungle, tryPlaceWard, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
+import { E1, Fk, JG, KG, Kp, MV, Ms, SV, T1, Uk, VG, XG, YG, a6, bV, d6, dV, e5, e6, f6, findBushNear, findItemSlot, getHeroAi, hV, isUnseenByEnemies, jG, kV, kangarooManageRide, magnetHandleSky, monkeyAnnoyPeel, n6, nV, qG, runJungleFfaAi, sV, se, slimeHandlePuddle, t5, tdSegDist, tryBushRatAmbush, tryDesperateMonsterSnipe, tryOpportunisticJungle, tryPlaceWard, uV, vV, wV, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, ye, zk } from './41-ai.js';
 import { initHeroSkills } from './64-skill-quickbuy.js';
 import { FFA_TEAMS, getActiveTeamIds, getTeamBase, isJungleFfa, onMinigameMonsterSpawn, triggerAiEmote } from './65-minigames.js';
 
@@ -146,6 +146,8 @@ class TV {
         if (this.heroId === "slime" && e5(e, "slime_puddle") && slimeHandlePuddle(this)) return;
         // 智慧磁铁大招升空不可选取期间优先操控落点砸向敌方核心/人堆
         if (this.heroId === "magnet" && e5(e, "magnet_ult_sky") && magnetHandleSky(this)) return;
+        // 队友智能搭便车（被控解控/残血逃生/大招护航/下车时机）
+        if (kangarooManageRide(this)) return;
         const _ai = getHeroAi(this.heroId);
         this.dodge() ||
           tryDesperateMonsterSnipe(this) ||
@@ -3097,8 +3099,9 @@ class jV {
   skillReady(t) {
     const e = this.self,
       s = e.skills[t];
-    const isWallBounce = e.heroId === "slime" && t === "s2" && e.buffs.some((b) => b.id === "slime_wall_bounce");
-    if (!e.alive || s.level <= 0 || (s.cd > 0 && !isWallBounce) || e.rt.stunned) return !1;
+    const isWallBounce = e.heroId === "slime" && t === "s2" && e.buffs.some((b) => b.id === "slime_wall_bounce"),
+      isKgUltRecast = e.heroId === "kangaroo" && t === "ult" && e.buffs.some((b) => b.id === "kangaroo_ult_recast");
+    if (!e.alive || s.level <= 0 || (s.cd > 0 && !isWallBounce && !isKgUltRecast) || e.rt.stunned) return !1;
     const h = em(t) ? null : Se[e.heroId].skills[t],
       isRecast = !!(h && h.recastBuff && e.buffs.some((b) => b.id === h.recastBuff)),
       canBypassRoot =
@@ -3107,10 +3110,11 @@ class jV {
             e.buffs.some((b) => b.id === "scallion_beam") ||
             e.buffs.some((b) => b.id === "slime_ball_charge"))) ||
         isWallBounce ||
+        isKgUltRecast ||
         e.buffs.some((b) => b.id === "stone_train") ||
         e.buffs.some((b) => b.id === "cow_squat"),
       canBypassSilence = isRecast && e.buffs.some((b) => b.id === "scallion_beam");
-    if ((!isRecast && !isWallBounce && e.mana < s.cost) || (!em(t) && e.rt.silenced && !canBypassSilence)) return !1;
+    if ((!isRecast && !isWallBounce && !isKgUltRecast && e.mana < s.cost) || (!em(t) && e.rt.silenced && !canBypassSilence)) return !1;
     const i = Wk(e.heroId, t);
     return i.movement && e.rt.rooted && !canBypassRoot ? !1 : !(i.canCast && i.canCast(this.sim, e) !== null);
   }
@@ -4065,7 +4069,8 @@ function w6(n) {
       id === "magnet_ult" ||
       id === "magnet_ult_sky" ||
       id === "magnet_ult_victim" ||
-      id === "thunderdragon_burrow"
+      id === "thunderdragon_burrow" ||
+      id === "kangaroo_riding"
     )
       return !1;
   }

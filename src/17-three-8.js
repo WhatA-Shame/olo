@@ -54,6 +54,7 @@ const Ea = 192,
     burrowMound: 29,
     herbArray: 30,
     marqueeBox: 31,
+    kangarooMark: 32,
   },
   bb = { potato: 0.3, eco: 0.45, low: 0.6, medium: 0.9, high: 1 },
   NI = `
@@ -158,6 +159,15 @@ float runes(float r, float a, float r0, float w, float n, float seed) {
   g = max(g, (1.0 - smoothstep(0.1, 0.2, abs(fr - (h2 - 0.5) * 1.2))) * step(abs(fa), 0.3) * step(0.35, h));
   g = max(g, (1.0 - smoothstep(0.1, 0.2, abs(fr + (h - 0.5)))) * step(abs(fa + 0.1), 0.22) * step(0.5, h2));
   return g * step(abs(fa), 0.4);
+}
+float sdBox2(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+float sdSeg2(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  return length(pa - ba * h);
 }
 
 // 三层范围圈着色器（R = 0.88，预留 0.88~1.0 外光晕空间；预乘 Alpha 输出）
@@ -448,8 +458,30 @@ void main() {
     hot = pow(prof, 9.0) * taper * sweep * fade * 0.7;
     cov = pow(prof, 0.6) * taper * sweep * fade * 0.6;
   } else if (type < 13.5) {
-    // ── 已移除角色脚下移动朝向荧光箭头光圈 ──
-    discard;
+    // ── 脚下指向环 / 袋鼠发货小箭头(p0 > 0.5) ──
+    if (p0 > 0.5) {
+      float tip = 0.99;
+      float tail = 0.72;
+      float ty = abs(p.y);
+      float wing = (tip - p.x) * 0.66;
+      float notch = tail + ty * 0.42;
+      float arrow = (1.0 - smoothstep(-aa, aa, ty - wing)) * smoothstep(notch - aa, notch + aa, p.x) * step(p.x, tip + aa);
+      float outline = band(max(ty - wing, notch - p.x), 0.018, aa) * step(tail - 0.03, p.x) * step(p.x, tip + 0.03);
+      float breath = 0.88 + 0.12 * sin(now * 5.0 + p1);
+      fil = arrow * 0.94 * breath;
+      e = (arrow * 0.85 + outline * 0.8) * breath;
+      hot = arrow * 0.35 * breath;
+      cov = (arrow * 0.58 + outline * 0.65) * breath;
+    } else {
+      float ring = band(r - 0.6, 0.022, aa);
+      float ty = abs(p.y);
+      float tri = (1.0 - smoothstep(-aa, aa, ty - (0.99 - p.x) * 0.62)) * smoothstep(0.7 - aa, 0.7 + aa, p.x);
+      float breath = 0.85 + 0.15 * sin(now * 3.0);
+      fil = tri * 0.8 * breath;
+      e = (ring * 0.9 + tri * 0.5) * breath;
+      hot = tri * 0.2;
+      cov = (band(r - 0.6, 0.05, aa) + tri) * 0.45;
+    }
   } else if (type < 14.5) {
     // ── 持续技能区域 & 落点瞄准（p1=0 英雄技能域；p1=1 施法落点准星；p1=2 唢呐声波扩散域；p1=3 灵体幽印域） ──
     float xFill = uXray > 0.5 ? 0.0 : uFill;
@@ -909,7 +941,7 @@ void main() {
     e = ln * (0.95 + flash) * appear * disc;
     hot = (node * 0.55 + stem * 0.35 + hexOut * 0.25) * (0.7 + flash) * appear * disc;
     cov = clamp((leafFill * 0.35 + hexOut * 0.55 + rimRing * 0.45 + node * 0.55) * appear * disc, 0.0, 0.85);
-  } else {
+  } else if (type < 31.5) {
     // ── 转转光标专属 · 桌面鼠标框选虚线框 / 点击涟漪十字 / 拖拽虚线轨 ──
     // p0 < 0.5: 框选矩形虚线框(蚂蚁线 + 8个白色拖拽控点 + 半透明系统蓝填充)
     // p0 < 1.5: 鼠标点击涟漪(双层扩张圆环 + 4向点击短刺)
@@ -972,6 +1004,55 @@ void main() {
       hot = (nodes * 0.75 + line * seg * 0.4) * fade;
       cov = clamp((line * (1.0 - seg) * 0.7 + line * 0.35 + nodes * 0.8) * fade, 0.0, 0.9);
     }
+  } else if (type < 32.5) {
+    // ── 袋鼠外卖徽标：双环徽框 + 两侧极速羽翼 + 外卖餐盒(闪电纹) + 长耳袋鼠头肩剪影 ──
+    float pop = persist > 0.5 ? 1.0 : 1.0 - pow(1.0 - min(1.0, t * 7.0), 3.0);
+    float sc = persist > 0.5 ? 1.0 : mix(1.24, 1.0, pop);
+    vec2 u = vec2(p.x, -p.y) / sc;
+    float ru = length(u);
+    float insideD = 1.0 - smoothstep(0.96, 1.0, ru);
+    float appear = persist > 0.5 ? clamp(0.42 + 0.58 * p0, 0.25, 1.0) : 1.0 - smoothstep(0.55, 1.0, t);
+    float heat = persist > 0.5 ? p0 * 0.45 : (1.0 - smoothstep(0.0, 0.28, t)) * 0.9;
+
+    float rimCut = step(0.14, abs(u.x)) * step(0.14, abs(u.y));
+    float outerRing = band(ru - 0.89, 0.024, aa);
+    float innerRing = band(ru - 0.78, 0.012, aa) * mix(0.45, 1.0, rimCut);
+
+    float dBox = sdBox2(u - vec2(0.0, -0.32), vec2(0.28, 0.17)) - 0.025;
+    float dLid = sdBox2(u - vec2(0.0, -0.14), vec2(0.32, 0.032)) - 0.012;
+    float dBoxAll = min(dBox, dLid);
+    float dBolt = min(
+      sdSeg2(u, vec2(-0.06, -0.22), vec2(0.04, -0.31)) - 0.021,
+      min(
+        sdSeg2(u, vec2(0.04, -0.31), vec2(-0.04, -0.32)) - 0.021,
+        sdSeg2(u, vec2(-0.04, -0.32), vec2(0.06, -0.43)) - 0.021
+      )
+    );
+
+    float dNeck = sdSeg2(u, vec2(-0.06, -0.11), vec2(-0.02, 0.23)) - 0.092;
+    float dSkull = length(u - vec2(-0.02, 0.26)) - 0.105;
+    float earL = sdSeg2(u, vec2(-0.08, 0.31), vec2(-0.21, 0.62)) - mix(0.046, 0.016, clamp((u.y - 0.31) / 0.31, 0.0, 1.0));
+    float earR = sdSeg2(u, vec2(-0.01, 0.33), vec2(-0.03, 0.66)) - mix(0.048, 0.016, clamp((u.y - 0.33) / 0.33, 0.0, 1.0));
+    float snout = sdSeg2(u, vec2(0.01, 0.25), vec2(0.25, 0.19)) - mix(0.072, 0.03, clamp((u.x - 0.01) / 0.24, 0.0, 1.0));
+    float dRoo = min(min(dNeck, dSkull), min(min(earL, earR), snout));
+    float eyeHole = length(u - vec2(0.06, 0.285)) - 0.024;
+    dRoo = max(dRoo, -eyeHole);
+
+    vec2 uw = vec2(abs(u.x), u.y);
+    float wTop = sdSeg2(uw, vec2(0.36, 0.05), vec2(0.72, 0.18)) - mix(0.038, 0.014, clamp((uw.x - 0.36) / 0.36, 0.0, 1.0));
+    float wBot = sdSeg2(uw, vec2(0.34, -0.09), vec2(0.62, -0.02)) - mix(0.034, 0.012, clamp((uw.x - 0.34) / 0.28, 0.0, 1.0));
+    float dWings = min(wTop, wBot);
+
+    float dEmblem = min(min(dBoxAll, dRoo), dWings);
+    float ae = fwidth(dEmblem) * 1.2 + 1e-4;
+    float boltMask = 1.0 - smoothstep(-ae, ae, dBolt);
+    float embFill = (1.0 - smoothstep(-ae, ae, dEmblem)) * (1.0 - 0.88 * boltMask);
+    float embRim = band(dEmblem, 0.018, ae) + boltMask * 0.78;
+    float crestLine = outerRing + innerRing * 0.65 + embRim;
+    fil = embFill * (0.42 + heat * 0.35) * appear * insideD;
+    e = crestLine * (0.85 + heat * 0.75) * appear * insideD;
+    hot = (embRim * (0.28 + heat * 0.55) + outerRing * heat * 0.4) * appear * insideD;
+    cov = (embFill * 0.48 + crestLine * 0.55) * appear * insideD;
   }
 
   if (useLol) {
@@ -1786,8 +1867,9 @@ const qe = {
     origamiCrane: 19,
     paperDoll: 20,
     axeShard: 21,
+    parcel: 22,
   },
-  Gg = new Set([qe.spike, qe.rock]),
+  Gg = new Set([qe.spike, qe.rock, qe.parcel]),
   sn = {
     plain: 0,
     rim: 1,
@@ -1802,7 +1884,7 @@ const qe = {
     plate: 10,
     slime: 11,
   },
-  kb = { 0: 48, 1: 96, 2: 64, 3: 96, 4: 48, 5: 24, 6: 32, 7: 64, 8: 96, 9: 64, 10: 4, 11: 24, 12: 24, 13: 80, 14: 80, 15: 64, 16: 96, 17: 128, 18: 96, 19: 32, 20: 16, 21: 64 },
+  kb = { 0: 48, 1: 96, 2: 64, 3: 96, 4: 48, 5: 24, 6: 32, 7: 64, 8: 96, 9: 64, 10: 4, 11: 24, 12: 24, 13: 80, 14: 80, 15: 64, 16: 96, 17: 128, 18: 96, 19: 32, 20: 16, 21: 64, 22: 32 },
   GI = 640,
   VI = `
 uniform float uNow;
@@ -2849,6 +2931,54 @@ function gAxeShard() {
   return g;
 }
 
+function gParcel() {
+  // 3D 外卖餐盒飞件：亮橙保温盒身 + 奶白上掀盒盖 + 金色提带/徽带
+  const pos = [],
+    col = [],
+    glow = [];
+  const addBox = (cx, cy, cz, sx, sy, sz, rgb, glowVal) => {
+    const hx = sx * 0.5,
+      hy = sy * 0.5,
+      hz = sz * 0.5;
+    const x0 = cx - hx,
+      x1 = cx + hx,
+      y0 = cy - hy,
+      y1 = cy + hy,
+      z0 = cz - hz,
+      z1 = cz + hz;
+    const faces = [
+      [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 1.0],
+      [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0.88],
+      [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 1.12],
+      [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0.72],
+      [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 0.94],
+      [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], 0.86],
+    ];
+    for (const [a, b, c, d, shade] of faces) {
+      for (const v of [a, b, c, a, c, d]) {
+        pos.push(v[0], v[1], v[2]);
+        col.push(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
+        glow.push(glowVal);
+      }
+    }
+  };
+  addBox(0, -0.04, 0, 0.76, 0.56, 0.62, [0.98, 0.56, 0.14], 0.12);
+  addBox(0, 0.28, 0, 0.84, 0.16, 0.68, [1.0, 0.95, 0.82], 0.22);
+  addBox(0, 0.02, 0, 0.24, 0.68, 0.7, [1.0, 0.86, 0.34], 0.42);
+  addBox(0, 0.42, 0, 0.34, 0.14, 0.14, [1.0, 0.9, 0.44], 0.48);
+  const g = new Bn();
+  g.setAttribute("position", new Ae(pos, 3));
+  g.computeVertexNormals();
+  g.setAttribute("color", new On(new Float32Array(col), 3));
+  const fxA = new Uint8Array(glow.length * 4);
+  for (let i = 0; i < glow.length; i++) {
+    fxA[i * 4 + 1] = Math.round(Math.min(1, glow[i]) * 255);
+    fxA[i * 4 + 3] = 255;
+  }
+  g.setAttribute("aFx", new On(fxA, 4, !0));
+  return g;
+}
+
 class aP {
   group = new Ji();
   now = 0;
@@ -2902,6 +3032,7 @@ class aP {
         gOrigamiCrane(),
         gPaperDoll(),
         gAxeShard(),
+        gParcel(),
       ].forEach((i, a) => {
         const o = kb[a],
           r = Gg.has(a),

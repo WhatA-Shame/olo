@@ -2223,6 +2223,18 @@ function lB(n) {
           if (effOff > 0.005) D.y = baseGround;
         }
       }
+      if (Q.kind === "hero" && Q.alive) {
+        const rideBf = Q.buffs.find((bf) => bf.id === "kangaroo_riding");
+        if (rideBf && rideBf.sourceId >= 0) {
+          const cr = e.get(rideBf.sourceId);
+          if (cr) {
+            D.x = cr.x - Math.sin(cr.yaw) * 0.92;
+            D.z = cr.z - Math.cos(cr.yaw) * 0.92;
+            D.y = cr.y + 1.05;
+            D.yaw = cr.yaw;
+          }
+        }
+      }
       const Rt = $.fullVision || Q.team === $.playerTeam || f0[Q.kind] || Q.visible[$.playerTeam];
       let kt = Rt ? 1 : 0;
       let hasStasis = !1,
@@ -2741,6 +2753,7 @@ function lB(n) {
         }
         const _rs = HERO_RENDER_SYNC.get(Q.heroId);
         if (_rs) _rs(Q, D, O, dtPole);
+        D.mode = O.mode;
         D.scaleMul = Q.buffs && Q.buffs.some((bf) => bf.id === "dungbeetle_swallowed") ? 0.52 : 1;
       }
       // 穿山甲打洞视觉：钻地3秒逐渐下沉并堆起土堆；钻地后完全藏入小土堆（不可攻击），最后2秒土堆剧烈抖动提示憋不住气即将钻出
@@ -3208,8 +3221,9 @@ function lB(n) {
         lowTier = m === "low" || m === "eco" || m === "potato";
       if ((D.batch.push(D.puppet.skeleton, j), y++, (D.mode & 131072) && D.alive && D.dying < 0 && D.opacity > 0.15)) {
         const isSkelG = D.ghostTint === "skel",
+          isKgG = D.ghostTint === "kangaroo",
           ghostCap = lowTier || loadK < 0.72 ? 10 : 18,
-          ghostStep = (isSkelG ? 0.024 : 0.032) * (loadK < 0.72 || lowTier ? 1.85 : 1);
+          ghostStep = (isSkelG ? 0.024 : isKgG ? 0.026 : 0.032) * (loadK < 0.72 || lowTier ? 1.85 : 1);
         D.ghostAcc = (D.ghostAcc ?? 0.04) + $;
         if (D.ghostAcc >= ghostStep && ghosts.length < ghostCap) {
           D.ghostAcc = 0;
@@ -3218,7 +3232,8 @@ function lB(n) {
           const gl = sh();
           gl.body.copy(j.body);
           gl.team.copy(j.team);
-          gl.tint.setHex(isSkelG ? 0x6cf2d6 : 0xff381c);
+          const kgAlt = isKgG && ((D._kgGhostSeq = ((D._kgGhostSeq || 0) + 1) & 1) === 1);
+          gl.tint.setHex(isSkelG ? 0x6cf2d6 : isKgG ? (kgAlt ? 0xffbe3b : 0x52dcff) : 0xff381c);
           gl.tintAmount = 0.86;
           gl.xrayAmount = 0;
           ghosts.push({
@@ -3229,9 +3244,10 @@ function lB(n) {
               },
             },
             look: gl,
-            tintMode: isSkelG ? "skel" : "fire",
+            tintMode: isSkelG ? "skel" : isKgG ? "kangaroo" : "fire",
+            alt: kgAlt,
             age: 0,
-            dur: isSkelG ? 0.44 : 0.34,
+            dur: isSkelG ? 0.44 : isKgG ? 0.38 : 0.34,
             x: D.x,
             z: D.z,
             radius: D.radius,
@@ -3401,12 +3417,16 @@ function lB(n) {
           if (!nt(G.x, G.z, G.radius, G.height)) continue;
           const f = G.age / G.dur,
             rem = 1 - f;
-          G.look.opacity = 0.68 * rem * Math.sqrt(rem);
+          G.look.opacity = (G.tintMode === "kangaroo" ? 0.74 : 0.68) * rem * Math.sqrt(rem);
           G.look.glow = 2.6 * (0.55 + 0.45 * rem);
-          G.look.rim = 0.9 * rem;
+          G.look.rim = (G.tintMode === "kangaroo" ? 0.95 : 0.9) * rem;
           G.tintMode === "skel"
             ? G.look.tint.setRGB(0.32 + 0.56 * f, 0.96 - 0.08 * f, 0.86 + 0.12 * f)
-            : G.look.tint.setRGB(1.0, 0.22 + 0.42 * f, 0.1 + 0.08 * f);
+            : G.tintMode === "kangaroo"
+              ? G.alt
+                ? G.look.tint.setRGB(1.0, 0.72 - 0.16 * f, 0.22 + 0.18 * f)
+                : G.look.tint.setRGB(0.32 + 0.48 * f, 0.88 - 0.08 * f, 1.0)
+              : G.look.tint.setRGB(1.0, 0.22 + 0.42 * f, 0.1 + 0.08 * f);
           G.look.tintAmount = 0.88;
           G.look.xrayAmount = 0;
           G.batch.push(G.skel, G.look);

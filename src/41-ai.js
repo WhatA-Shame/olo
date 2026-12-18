@@ -4015,6 +4015,7 @@ const HERO_LANE_FIT = {
   frog: { sup: 100, top: 86, jungle: 48, mid: 42, bot: 26 },
   girlhead: { sup: 100, mid: 86, bot: 48, top: 32, jungle: 4 },
   panda: { top: 100, jungle: 88, mid: 56, bot: 36, sup: 30 },
+  kangaroo: { sup: 100, top: 86, mid: 42, bot: 36, jungle: 18 },
 };
 
 function heroLaneScore(heroId, slot) {
@@ -6269,4 +6270,67 @@ function getHeroAi(heroId) {
   });
 })();
 
-export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, tdSegDist, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky, findItemSlot, findBushNear, tryPlaceWard, tryOpportunisticJungle, heroLaneScore, assignSmartLanes, draftBalancedTeam, tryPeelDash, tryChaseDash, tryLethalSkill, tryLeadSkill, tryBushRatAmbush, tryDesperateMonsterSnipe, runJungleFfaAi, isUnseenByEnemies, CARNIVORE_JUNGLERS };
+
+// 队友 AI 智能乘坐/下车袋鼠单王 2 技能后座（被控解控/残血逃生/大招护航，安全可战时主动下车）
+function kangarooManageRide(n) {
+  const e = n.me;
+  if (!e || !e.alive || e.heroId === "kangaroo") return !1;
+  const v = n.v;
+  if (e.kgRiding) {
+    const rideBf = e.buffs.find((b) => b.id === "kangaroo_riding"),
+      kg = rideBf && rideBf.sourceId >= 0 ? v.unit(rideBf.sourceId) : null;
+    if (!kg || !kg.alive) return !1;
+    // 火箭升空/预热期间乖乖待在后座享无敌护航，绝对不下车
+    if (e5(e, "kangaroo_fly_passenger") || e5(kg, "kangaroo_ult_chan") || e5(kg, "kangaroo_ult_fly")) {
+      n.label = "kg:ult-ride";
+      return !0;
+    }
+    const mountedFor = (rideBf.duration || 6) - (rideBf.timeLeft ?? 0),
+      kgUnderTower = !!v.enemyStructureCovering(kg.pos, 0.35),
+      shouldDismountForTower = kgUnderTower && n.hpR < 0.72 && n.tankers === 0,
+      hasNearFoe = n.nearFoe && n.nearFoeD <= Math.max(e.stats.attackRange + 3.2, 6.2),
+      readyToFight =
+        n.hpR >= 0.56 &&
+        !e.rt.stunned &&
+        !e.rt.rooted &&
+        !e.rt.silenced &&
+        ((hasNearFoe && (n.adv >= 0.92 || n.killable(n.nearFoe))) || (mountedFor >= 2.8 && (!n.nearFoe || n.adv >= 1.15)));
+    if (shouldDismountForTower || readyToFight) {
+      v.command({ type: "kangarooMount" });
+      n._kgDismountAt = n.time;
+      return !1;
+    }
+    n.label = "kg:riding";
+    return !0;
+  }
+  if (!e.kgCanMount || e.kgMountSuppressed) return !1;
+  if (n.time - (n._kgDismountAt ?? -99) < 2.2) return !1;
+  let kg = null;
+  for (const fr of n.friends) {
+    if (fr.heroId === "kangaroo" && fr.alive && e5(fr, "kangaroo_overload") && (fr.kgRiderId ?? -1) < 0 && ye(e.pos, fr.pos) <= 5.25) {
+      kg = fr;
+      break;
+    }
+  }
+  if (!kg) return !1;
+  const hardCc = uh(e) > 0.16 || e.rt.stunned || e.rt.rooted || e.rt.silenced || D3(e) >= 0.25,
+    threatened = n.dmgRate > 0 || (n.nearFoe !== null && n.nearFoeD < 10.5) || n.inFoeRange,
+    kgHomeD = ye(kg.pos, n.home),
+    myHomeD = ye(e.pos, n.home),
+    kgSafe = !v.enemyStructureCovering(kg.pos, 0.35) && !n.nearFoeFountain(kg.pos, 1.5),
+    critLow = n.hpR < Math.max(0.34, (n.style?.fleeHp ?? 0.24) + 0.08) || n.time < n.fleeUntil,
+    kgSafer = kgSafe && (kg.hp / Math.max(1, kg.stats.maxHp) > n.hpR + 0.1 || kgHomeD <= myHomeD + 1.5),
+    freeRecallTaxi =
+      (n.baseStay || n.hpR < (n.style?.recallHp ?? 0.34)) &&
+      kgSafe &&
+      kgHomeD < myHomeD - 0.8 &&
+      myHomeD > 18;
+  if ((hardCc && (threatened || n.hpR < 0.72)) || (critLow && threatened && kgSafer) || freeRecallTaxi) {
+    v.command({ type: "kangarooMount" });
+    n.label = "kg:mount";
+    return !0;
+  }
+  return !1;
+}
+
+export { VG, zk, WG, jG, se, Kp, T1, e6, qG, XG, YG, n6, KG, iy, Fk, rf, ye, JG, nV, sV, Uk, a6, E1, dV, hV, uV, vV, Ms, t5, bV, wV, MV, kV, SV, e5, f6, d6, pV, registerHeroAi, getHeroAi, wn, x0, $s, _s, Bc, Cl, Kd, Ii, Bt, Dd, Zp, uh, D3, tdSegDist, monkeyAnnoyPeel, xuesongHandleScoop, xuesongPickUltTarget, xuesongSinisterBait, slimeHandlePuddle, magnetHandleSky, findItemSlot, findBushNear, tryPlaceWard, tryOpportunisticJungle, heroLaneScore, assignSmartLanes, draftBalancedTeam, tryPeelDash, tryChaseDash, tryLethalSkill, tryLeadSkill, tryBushRatAmbush, tryDesperateMonsterSnipe, runJungleFfaAi, isUnseenByEnemies, kangarooManageRide, CARNIVORE_JUNGLERS };

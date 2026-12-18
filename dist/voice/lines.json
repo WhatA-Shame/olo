@@ -370,6 +370,21 @@
    "hero": "girlhead"
   },
   {
+   "id": "h_kangaroo",
+   "name": "袋鼠单王",
+   "bank": "zh-onyx",
+   "preset": "jock",
+   "baseHz": 212,
+   "speed": 11.8,
+   "textRate": 13.5,
+   "volume": 0.88,
+   "tone": true,
+   "toneAmt": 0.85,
+   "fx": [],
+   "fxAmt": 0.8,
+   "hero": "kangaroo"
+  },
+  {
    "id": "h_panda",
    "name": "熊猫警官",
    "bank": "zh-onyx",
@@ -2165,6 +2180,143 @@
     "id": "h_girlhead_16",
     "text": "好耶好耶！全场最吵小天才登场，掌声在哪里呀！",
     "slot": "cheer"
+   }
+  ],
+  "h_kangaroo": [
+   {
+    "id": "h_kangaroo_0",
+    "text": "袋鼠单王上线，风里雨里准时送达！",
+    "slot": "select"
+   },
+   {
+    "id": "h_kangaroo_1",
+    "text": "接单啰！今天这一把五星好评我全包了！",
+    "slot": "start"
+   },
+   {
+    "id": "h_kangaroo_2",
+    "text": "油门拧到底咯",
+    "slot": "move"
+   },
+   {
+    "id": "h_kangaroo_3",
+    "text": "抄近道送餐去",
+    "slot": "move"
+   },
+   {
+    "id": "h_kangaroo_4",
+    "text": "吃我一拳！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_kangaroo_5",
+    "text": "看这记勾拳！",
+    "slot": "attack"
+   },
+   {
+    "id": "h_kangaroo_6",
+    "text": "您的热餐到啦！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_kangaroo_7",
+    "text": "请收好这单！",
+    "slot": "skill1"
+   },
+   {
+    "id": "h_kangaroo_8",
+    "text": "快上后座扶稳！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_kangaroo_9",
+    "text": "老司机带你飞！",
+    "slot": "skill2"
+   },
+   {
+    "id": "h_kangaroo_10",
+    "text": "天降外卖到！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_kangaroo_11",
+    "text": "闪开我要落地啦！",
+    "slot": "ult"
+   },
+   {
+    "id": "h_kangaroo_12",
+    "text": "差评直接拒收！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_kangaroo_13",
+    "text": "这单归我啦！",
+    "slot": "kill"
+   },
+   {
+    "id": "h_kangaroo_14",
+    "text": "别碰我保温箱！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_kangaroo_15",
+    "text": "汤差点撒了喂！",
+    "slot": "hurt"
+   },
+   {
+    "id": "h_kangaroo_16",
+    "text": "这单要超时了…",
+    "slot": "death"
+   },
+   {
+    "id": "h_kangaroo_17",
+    "text": "你这走位比高峰期堵车还慢，等我送完三单再来揍你！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_kangaroo_18",
+    "text": "别乱跑啦，你的外卖盒里装的是我这双大拳套！",
+    "slot": "taunt"
+   },
+   {
+    "id": "h_kangaroo_19",
+    "text": "客人总问为什么餐盒这么烫，我说那是我拳头打出来的锅气！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_kangaroo_20",
+    "text": "其实我车后座能载人这件事，交警叔叔一直没追上我核实！",
+    "slot": "joke"
+   },
+   {
+    "id": "h_kangaroo_21",
+    "text": "全单零超时零差评！今天又是金牌单王咯！",
+    "slot": "win"
+   },
+   {
+    "id": "h_kangaroo_22",
+    "text": "单王扭起来，电瓶车后轮都能给你甩出火星！",
+    "slot": "dance"
+   },
+   {
+    "id": "h_kangaroo_23",
+    "text": "五星好评刷满屏！下一个大单已经在路上啦！",
+    "slot": "cheer"
+   },
+   {
+    "id": "h_kangaroo_24",
+    "text": "外卖勋章到手！",
+    "slot": "medal"
+   },
+   {
+    "id": "h_kangaroo_25",
+    "text": "又拿金牌啦！",
+    "slot": "medal"
+   },
+   {
+    "id": "h_kangaroo_26",
+    "text": "五星好评加一！",
+    "slot": "medal"
    }
   ],
   "h_panda": [

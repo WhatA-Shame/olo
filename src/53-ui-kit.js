@@ -2409,6 +2409,14 @@ const CSS = `/* === ui-sf-3d-tactile === */
     0 0 calc(var(--d) * 0.28) rgba(109, 40, 217, 0.45);
 }
 
+.sf-root .sf-hud__sk.is-deliver-ready .sf-hud__sk-face {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 0 0 max(2.5px, calc(var(--d) * 0.055)) #36e690,
+    0 0 0 max(4px, calc(var(--d) * 0.085)) rgba(255, 225, 120, 0.86),
+    0 0 calc(var(--d) * 0.4) rgba(54, 230, 144, 0.88);
+}
+
 .sf-root .sf-hud__atk-face {
   color: #ffffff;
   background: radial-gradient(circle at 50% 34%, #a78bfa 0%, #6d28d9 56%, #4c1d95 100%);

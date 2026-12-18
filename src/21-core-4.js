@@ -3410,6 +3410,7 @@ const Rz = Lt(0x46c8ff),
   Iz = Lt(0xff283b),
   i2 = Lt(0xff1428),
   t_ = Lt(0x280c0a),
+  KgArrow = Lt(0xffc93c),
   a2 = 6,
   Pz = 2;
 
@@ -3421,6 +3422,7 @@ class Dz {
   lockAge = 0;
   warn = -1;
   towers = [];
+  kgArrows = [];
   facing = 0;
   stamp = 0;
   enabled = !0;
@@ -3441,6 +3443,8 @@ class Dz {
       (this.drop("pointer"), this.drop("lock"), this.drop("warn"));
       for (const v of this.towers) s.release(v.slot, 0.15);
       this.towers.length = 0;
+      for (const v of this.kgArrows) s.release(v.slot, 0.12);
+      this.kgArrows.length = 0;
       return;
     }
     const r = e.a.x,
@@ -3522,14 +3526,58 @@ class Dz {
     }
     for (let v = this.towers.length - 1; v >= 0; v--)
       this.towers[v].seen !== a && (s.release(this.towers[v].slot, 0.25), this.towers.splice(v, 1));
+    // 袋鼠单王：携带队友外卖时，脚底显示指向对应队友的小箭头
+    if (o.heroId === "kangaroo" && Array.isArray(o.kgSlots) && Array.isArray(i.heroes)) {
+      for (let ki = 0; ki < o.kgSlots.length; ki++) {
+        const sl = o.kgSlots[ki];
+        if (!sl || sl.isSelfFallback || sl.state !== "carrying" || sl.ownerId < 0) continue;
+        let ally = null;
+        for (let hi = 0; hi < i.heroes.length; hi++) {
+          if (i.heroes[hi].id === sl.ownerId) {
+            ally = i.heroes[hi];
+            break;
+          }
+        }
+        if (!ally || !ally.alive) continue;
+        const dx = ally.pos.x - o.pos.x,
+          dy = ally.pos.y - o.pos.y,
+          dist = Math.hypot(dx, dy);
+        if (dist <= 0.35) continue;
+        const targetAng = Math.atan2(dy, dx);
+        let ar = null;
+        for (const v of this.kgArrows) if (v.id === ally.id) { ar = v; break; }
+        if (!ar) {
+          ar = { id: ally.id, slot: s.hold(Xt.pointer, 0.15), ang: targetAng, seen: a };
+          this.kgArrows.push(ar);
+        } else {
+          let da = targetAng - ar.ang;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          ar.ang += da * Math.min(1, t.dt * 18);
+          ar.seen = a;
+        }
+        s
+          .at(ar.slot)
+          .at(r, c)
+          .y(0.078)
+          .radius(f + 1.18)
+          .rot(ar.ang)
+          .params(1, ki * 1.4)
+          .color(KgArrow, 1.85, 0.96)
+          .under(W.ink, 0.55);
+      }
+    }
+    for (let v = this.kgArrows.length - 1; v >= 0; v--)
+      this.kgArrows[v].seen !== a && (s.release(this.kgArrows[v].slot, 0.14), this.kgArrows.splice(v, 1));
   }
   reset() {
-    ((this.pointer = -1), (this.lock = -1), (this.lockId = -1), (this.lockAge = 0), (this.warn = -1), (this.towers.length = 0));
+    ((this.pointer = -1), (this.lock = -1), (this.lockId = -1), (this.lockAge = 0), (this.warn = -1), (this.towers.length = 0), (this.kgArrows.length = 0));
   }
   dispose() {
     (this.drop("pointer"), this.drop("lock"), this.drop("warn"));
     for (const t of this.towers) this.k.decals.release(t.slot, 0);
     this.towers.length = 0;
+    for (const t of this.kgArrows) this.k.decals.release(t.slot, 0);
+    this.kgArrows.length = 0;
   }
 }
 

@@ -1248,6 +1248,9 @@ class DT {
   pandaS2EnemySiren = null;
   pandaS2EnemyTimer = 0;
   pandaS2EnemyId = -1;
+  kgScooterVoice = null;
+  kgScooterTimer = 0;
+  kgScooterTurbo = !1;
   frame = 0;
   debug = {
     play: (t, e) => {
@@ -1381,6 +1384,10 @@ class DT {
       (this.tdBurrowVoice = null),
       (this.tdBurrowTimer = 0),
       this.stopPandaS2Beds(0.14),
+      this.kgScooterVoice?.stop(0.14),
+      (this.kgScooterVoice = null),
+      (this.kgScooterTimer = 0),
+      (this.kgScooterTurbo = !1),
       (this.hbTimer = 0),
       (this.heat = 0),
       (this.shadowLeft = 0));
@@ -1433,6 +1440,10 @@ class DT {
       (this.tdBurrowVoice = null),
       (this.tdBurrowTimer = 0),
       this.stopPandaS2Beds(0.14),
+      this.kgScooterVoice?.stop(0.14),
+      (this.kgScooterVoice = null),
+      (this.kgScooterTimer = 0),
+      (this.kgScooterTurbo = !1),
       (this.heat = 0),
       (this.annFreeAt = 0),
       (this.hbTimer = 0),
@@ -1781,6 +1792,10 @@ class DT {
                 (this.tdBurrowVoice = null),
                 (this.tdBurrowTimer = 0),
                 this.stopPandaS2Beds(0.12),
+                this.kgScooterVoice?.stop(0.12),
+                (this.kgScooterVoice = null),
+                (this.kgScooterTimer = 0),
+                (this.kgScooterTurbo = !1),
                 this.triggerUnitVoice(deadUnit, "death", e, { pos: c.pos, allowPosSeen: !0 }));
             } else if (c.team === pt) {
               (this.at("death_hero_ally", c.pos, 0.9),
@@ -1894,6 +1909,10 @@ class DT {
             (this.tdBurrowVoice = null),
             (this.tdBurrowTimer = 0),
             this.stopPandaS2Beds(0.14),
+            this.kgScooterVoice?.stop(0.12),
+            (this.kgScooterVoice = null),
+            (this.kgScooterTimer = 0),
+            (this.kgScooterTurbo = !1),
             c.winner === (a?.team ?? 0) &&
               a &&
               window.setTimeout(() => this.triggerUnitVoice(a, "win", e, { force: !0 }), 500),
@@ -1976,6 +1995,23 @@ class DT {
       this.at(o, t.pos, 1, { prio: 3, floor: 0.78 });
       return;
     }
+    if (t.key === "kangaroo_medal_gain") {
+      this.at(o, t.pos, r ? 1 : 0.75, { prio: 3 });
+      const ku = t.unitId !== void 0 ? this.unit(t.unitId) : void 0;
+      if (ku && (r || this.seen(ku))) {
+        window.setTimeout(() => {
+          if (this.disposed || this.hidden || this.studioMuted) return;
+          if (performance.now() < heroVoice.activeUntil) return;
+          this.triggerUnitVoice(ku, "medal", e, {
+            pos: t.pos,
+            tailKind: "rise",
+            prob: 0.72,
+            cooldown: 3800,
+          });
+        }, 90);
+      }
+      return;
+    }
     const l = t.key === "hit_physical" || t.key === "hit_magic" || t.key === "hit_tower",
       c = l ? (r ? 0.8 : 0.45) : r ? 1 : 0.75;
     this.at(o, t.pos, c, { prio: r && !l ? 3 : void 0 });
@@ -2054,6 +2090,12 @@ class DT {
             this.tdBurrowTimer = 0;
           }
           this.stopPandaS2Beds(0.12);
+          if (this.kgScooterVoice) {
+            this.kgScooterVoice.stop(0.12);
+            this.kgScooterVoice = null;
+            this.kgScooterTimer = 0;
+            this.kgScooterTurbo = !1;
+          }
         }
       r = Math.max(0, Math.min(0.5, (t.time - 420) / 400));
       for (const d of this.cores) {
@@ -2157,11 +2199,13 @@ class DT {
       else if (r.id === "panda_s2") pandaS2Buff = r;
     }
     const isPandaMoto = pv === "panda" || e.heroId === "panda";
+    const isKangaroo = e.heroId === "kangaroo";
+    const kgFlying = isKangaroo && e.buffs.some((bf) => bf.id === "kangaroo_ult_fly");
     const stepD = Math.hypot(e.pos.x - e.prevPos.x, e.pos.y - e.prevPos.y);
-    if (!tdBurrowed && stepD > 0.09 && e.anim !== "dash" && e.anim !== "leap" && e.anim !== "airborne") {
+    if (!tdBurrowed && !kgFlying && stepD > 0.09 && e.anim !== "dash" && e.anim !== "leap" && e.anim !== "airborne") {
       this.stepTimer -= s;
       if (this.stepTimer <= 0) {
-        if (!isPandaMoto) t.play("hero_footstep", { gain: 0.34 });
+        if (!isPandaMoto && !isKangaroo) t.play("hero_footstep", { gain: 0.34 });
         this.stepTimer = Math.max(0.24, Math.min(0.42, 0.38 - stepD * 0.12));
         if (pv && !e.inCombat)
           this.playHeroVoice(pv, "move", {
@@ -2174,6 +2218,32 @@ class DT {
       }
     } else if (this.stepTimer > 0.08) {
       this.stepTimer = 0.08;
+    }
+    // 袋鼠单王骑行专属电瓶车驱动声（彻底替代通用脚步声）
+    const kgMoving = isKangaroo && !kgFlying && stepD > 0.05 && e.anim !== "airborne";
+    if (kgMoving) {
+      const kgTurbo = e.buffs.some((bf) => bf.id === "kangaroo_s2_rush" || bf.id === "kangaroo_overload");
+      const wantGain = Math.min(1.05, (kgTurbo ? 0.88 : 0.64) + stepD * 0.55);
+      this.kgScooterTimer -= s;
+      if (!this.kgScooterVoice || this.kgScooterTimer <= 0 || this.kgScooterTurbo !== kgTurbo) {
+        if (this.kgScooterVoice && this.kgScooterTurbo !== kgTurbo) this.kgScooterVoice.stop(0.08);
+        this.kgScooterVoice = t.play("fx_kangaroo_scooter_hum", {
+          dur: 4.0,
+          gain: wantGain,
+          pitch: kgTurbo ? 1.24 : 1.0,
+          v: kgTurbo ? 1 : 0,
+          prio: 1,
+        });
+        this.kgScooterTimer = 3.2;
+        this.kgScooterTurbo = kgTurbo;
+      } else {
+        this.kgScooterVoice.set(wantGain, 0);
+      }
+    } else if (this.kgScooterVoice) {
+      this.kgScooterVoice.stop(0.12);
+      this.kgScooterVoice = null;
+      this.kgScooterTimer = 0;
+      this.kgScooterTurbo = !1;
     }
     // 独龙处于钻地状态时的专属持续潜行底噪（静止闷压 + 游动增强，破土即淡出）
     if (tdBurrowed) {
