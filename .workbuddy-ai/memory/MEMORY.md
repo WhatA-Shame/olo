@@ -119,3 +119,11 @@ olo（原星陨战纪 Starfall）—— 网页 5v5 MOBA（Three.js + WebAudio，
 ## Git
 - 远程 `WhatA-Shame/olo`，分支 `master`。默认 `https_proxy`(53456) 连 GitHub 会 502，
   推送要加 `-c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897`。
+
+## 袋鼠单王（12-18）
+- 26 个实装英雄（新增 `kangaroo`，辅助，主位辅助/副位上路，`HERO_LANE_FIT.kangaroo` sup 100/top 86）。
+- 整合落后包时先判基线：`2ea34ea`（比 d4e337f 更匹配袋鼠包）。新增贴花/形状枚举一律给**新 id**
+  （kangarooMark=32、parcel=22），别让 theirs 的旧 id 撞已有枚举。
+- `applyConsumableEffect(sim, ally, kg, id, mult)` 是 43-data-3 给送外卖用的通用消耗品效果（simKit 导出）。
+- 袋鼠包还把 GI（glow 池）改回 420 是旧值，保留 ours 640。
+- 提交 `1f8a20e`，线上 10,353,583 字节。
